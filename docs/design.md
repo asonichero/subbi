@@ -99,7 +99,7 @@ Each consequence has a weight: a warning, lines, corner time, early bed, lost pr
 - One that's too harsh for the breach, or given for nothing, builds resentment.
 - One that's too lenient fails to restore structure.
 
-Spankings run the ported correction with the hand and the hairbrush to start. The paddle and the belt come later, if the sub's limits allow them. Marks fade over real hours, and for a while afterwards the sub's room sprite sits gingerly. The sub may also **ask** for a correction, to set guilt down. That's Thorn's guilt reason.
+Spankings are always across your knee. They're seen from above: your lap, them across it, and your hand or a hairbrush hovering over them. They run the ported correction with the hand and the hairbrush to start. The engine keeps Thorn's other positions (over the table, bent over the worktop), but the game doesn't offer them. The paddle and the belt come later, if the sub's limits allow them. Marks fade over real hours, and for a while afterwards the sub's room sprite sits gingerly. The sub may also **ask** for a correction, to set guilt down. That's Thorn's guilt reason.
 
 ### Memory
 - **The event log.** Typed, timestamped events, each with a salience that fades over time: breaches, consequences, praise, gifts, neglect, firsts, a safeword used.
@@ -111,15 +111,22 @@ Spankings run the ported correction with the hand and the hairbrush to start. Th
 Thorn's `desire` track grows from care over time. How readily depends on personality, but every sub's feelings can grow. As they do, aftercare opens and closes more warmly, the sub sits closer, and their lines change. There's no sexual content.
 
 ## Look and art
-- Internal resolution is portrait 9:16, around 180×320, scaled to the screen in whole-number steps with letterboxing.
-- The room uses 16 px tiles in a 3/4 top-down view. Characters are about 16×32 px, with idle, walk, sit, sleep, eat, sulk and other animations.
-- The sprites are layered and use indexed palettes: a base body (woman or man), with skin, hair, eyes and outfits swapped by palette and layer. The creator builds on this.
-- Close-up scenes for discipline, aftercare and talk use larger sprites (about 64 px tall) for faces and expressions.
-- The UI uses chunky pixel panels and a bitmap font, and is laid out for one-thumb use.
+- **The room** is a 3/4 top-down studio, 192×208 art pixels. It's scaled to the screen in whole-number steps, so the pixels stay square and crisp.
+- **The sub** is a Habbo-style avatar, 28×58 pixels. It's built from hand-drawn parts layered front and back, with skin, hair, eyes and clothes coloured from ramps. It has four poses: standing, walking, sitting and sitting on the floor.
+  - Proportions are adult, at about 4½ heads. The head is drawn a little large for charm but never chibi, and there's a test that holds it there.
+- **The discipline close-up** is 192×160 pixels, seen from above across your lap.
+  - The lap: your thighs and shoes, and your shirt and belt at the bottom.
+  - Them across your lap: their head off to one side, and their seat in the middle.
+  - Your hand or the hairbrush hovering. Its shadow and size show the height as it rises and lands.
+  - Clothes: up, lowered to the knees, or a skirt turned up.
+  - Marks: by area and side.
+- **Faces** are 48×48 portraits in about twenty expressions, for conversations, the speech bubble and the spanking.
+- **Everything is drawn in code**, through one renderer (`js/ui/pix.js`): no image files.
+- **The UI** uses chunky pixel panels with notched corners and a pixel font. It's sized in whole UI pixels and laid out for one-thumb use.
 
 ## Milestones
 1. **The engine.** *Done.* Port `pain`, `talk`, `grow` and the line structure. Take the correction logic out of `session.js`. Write the needs, rules, brat and memory systems, and the clock with catch-up. All of it tested headless with `node --test`, plus a balance harness (`tools/simulate.js`) that plays each way of looking after them over weeks.
-2. **A vertical slice.** The 18+ gate, the creator, the terms conversation, the studio room, needs and care actions, about five rules, all four ways of catching, all four kinds of bratting, the discipline menu with an interactive spanking (hand and hairbrush), aftercare, memory-driven lines, save and export, away mode, and installing as a PWA.
+2. **A vertical slice.** *Done.* The 18+ gate, the creator, the terms conversation, the studio room, needs and care actions, about five rules, all four ways of catching, all four kinds of bratting, the discipline menu with an interactive spanking (hand and hairbrush), aftercare, memory-driven lines, save and export, away mode, and installing as a PWA.
 3. **Notifications.** Web push through a small server that sends what the app has scheduled.
 4. **Play and economy.** Coins and trust milestones, a shop, dress-up, decorating, and the first mini-games.
 5. **Release.** More rules, consequences and implements; hosting; the terms and privacy pages; polish.
@@ -128,6 +135,15 @@ Thorn's `desire` track grows from care over time. How readily depends on persona
 - With attentive care, trust gets near its top within a month, and feelings reach about a third. Playtesting in milestone 2 should decide whether that's too fast for a pet you keep for months.
 - The severity of several breaches answered together is capped at what a firm spanking within the default limits can match (3.3), so a fair answer is always possible.
 - Thorn's pain model reaches the edge in about a minute only when it's firm and steady (strength 1.5, pace 1.5, bare). At ordinary pace and strength, half a minute reaches about 0.2 distress. The scene's controls in milestone 2 should make pace and strength easy to reach.
+
+## Tuning notes from milestone 2
+- **Spanking pace.** Thorn's pain model is unchanged. At the default steady pace and firm strength, distress builds slowly:
+  - about "flinching" after a minute;
+  - "struggling" after two;
+  - the hairbrush on bare skin only a little faster than the hand over trousers.
+
+  That's Thorn's pacing for a long scene. On a phone it may want to be quicker, through higher defaults or a stronger implement weight. Playtesting should decide.
+- **Scene restore.** A spanking cut off by the app closing is cancelled when the app next opens, and the breaches stay to be answered. It isn't resumed.
 
 ## Open questions
 - **Art.** By default I'll draw the sprites in code as palette-indexed data. The pipeline will also take PNG sprite sheets (for example, Aseprite exports) if you'd rather bring in an artist later.

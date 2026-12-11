@@ -6,16 +6,26 @@ The design brief is [`docs/design.md`](docs/design.md).
 
 ## Where it's got to
 
-Milestone 1, the engine, is done: everything the game decides, with no screen yet. Milestone 2 is the vertical slice you can play on a phone: the creator, the terms, the room, care, the discipline menu and the spanking scene in pixel art.
+Milestone 1, the engine, is done: everything the game decides.
+
+Milestone 2, the vertical slice, is playable on a phone:
+- the 18+ gate and the creator;
+- the terms conversation;
+- the room in real time: their day, needs and care, the rules being kept and broken, all four ways of catching and all four kinds of bratting;
+- the discipline menu, with an interactive spanking across your knee, seen from above, with the hand or a hairbrush;
+- aftercare, the serious talk, and the ending;
+- save, export and import, away mode, and installing as an app (PWA).
 
 ## Run it
 
 ```
-npm test              # every module, a headless spanking, the world over weeks, and the balance across ways of looking after them
+npm run serve         # then open http://localhost:8124 (add ?dev=1 for buttons that skip time ahead)
+npm test              # every module, the art headless, a headless spanking, the world over weeks, and the balance
 npm run sim           # the balance harness: npm run sim -- <policy> <days> <style> <seed>
+npm run sheet         # the art into .scratch/<what>.png to look at: npm run sheet -- avatars|scenes|portraits
 ```
 
-No build step and no dependencies. Each file in `js/` works from a `<script>` tag and from `require` in Node, as Thorn's do.
+No build step and no runtime dependencies. Each file in `js/` works from a `<script>` tag and from `require` in Node, as Thorn's do. The service worker caches everything, so once opened it works offline; the save never leaves the device.
 
 ## The engine
 
@@ -34,6 +44,24 @@ No build step and no dependencies. Each file in `js/` works from a `<script>` ta
 | `js/rng.js` | The seeded RNG the save carries. |
 | `js/pain.js`, `js/talk.js` | Thorn's, unchanged. |
 | `tools/simulate.js` | The balance harness: plays a sub's life against a way of looking after them (attentive, busy on weekdays, neglectful, lenient, harsh, unfair) and prints it day by day. |
+
+## The screen
+
+All the art is drawn in code at a low resolution and scaled up in whole-number steps, so it stays crisp: no image files apart from the app icons.
+
+| File | What it is |
+|---|---|
+| `index.html`, `manifest.webmanifest`, `sw.js` | The page, the install manifest, and the offline cache. |
+| `js/ui/app.js` | The app:<br>• the gate, the creator and the terms;<br>• the room screen: their needs, what they're doing, what needs you (as chips) and what you can do;<br>• the flows for evidence, bratting, requests, consequences, the spanking, aftercare and the serious talk;<br>• the sheets for care, rules, what you know of them, away, and save/export;<br>• catching up when you come back. |
+| `js/ui/pix.js` | The pixel renderer. Shapes are drawn into a buffer of materials, then rendered with outlines, shading, light and cast shadows from each colour's ramp. |
+| `js/ui/avatar.js` | The sub in the room, Habbo-style:<br>• hand-drawn parts layered front and back;<br>• standing, walking, sitting and sitting on the floor;<br>• four hairstyles, tops, trousers, shorts or a skirt;<br>• adult proportions (about 4½ heads), never chibi. |
+| `js/ui/room.js` | The studio:<br>• bed, kitchen, table, sofa and rug;<br>• the sky and the clock;<br>• where they go and what they do there;<br>• evidence lying about, mess, emotes and care played out. |
+| `js/ui/scene.js` | The close-up across your knee, seen from above:<br>• your lap and shoes;<br>• them across it;<br>• your hand or the hairbrush hovering, rising and landing;<br>• clothes up, lowered or turned up, and marks by area and side;<br>• squirming, kicking, a hand back over their seat, the wrist held, a look back. |
+| `js/ui/spank.js` | The spanking, played:<br>• the close-up and their face;<br>• what's said and a distress bar;<br>• controls for running and stopping, soothing, pace, how hard, where, which side, with what, their clothes, and ending it;<br>• a cover prompt;<br>• their word, which always stops it. |
+| `js/ui/figure.js` | The portraits: their face in every expression, for conversations and the speech bubble. |
+| `js/ui/creator.js`, `js/ui/dialogue.js`, `js/ui/icons.js` | The creator (who they are, how they look, the rules, their terms and word); the conversation box; the small icons. |
+| `css/app.css`, `fonts/subbi-pixel.otf` | The look: pixel panels with notched corners, sized in whole UI pixels, and a pixel font built by `tools/font.js`. |
+| `tools/sheet.js`, `tools/icons.js`, `tools/png.js`, `tools/font.js` | Tools for the art:<br>• `sheet.js` renders it headless to look at;<br>• `icons.js` makes the app icons;<br>• `png.js` is a small PNG writer;<br>• `font.js` builds the font. |
 
 ## How it plays out
 
