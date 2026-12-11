@@ -12,6 +12,8 @@
 'use strict';
 const Pix = root.Pix || require('./pix.js');
 const W = 192, H = 160, A = 80;
+// (the middle of their seat, over the middle of your lap: everything along them is placed from it)
+const X0 = 114;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t);
 const TIMES = { lift: 0.42, hold: 0.14, strike: 0.1, contact: 0.24, back: 0.4 };
 
@@ -83,82 +85,79 @@ function frame(look, body, s) {
   room(P);
   lap(P);
   // ── them: from the head on the left to their feet on the right ──
-  const B = m ? { sh: 22, waist: 18, hip: 19.5, crx: 21.5, cry: 12.2, thigh: 11.6 } : { sh: 20, waist: 15.5, hip: 21, crx: 23, cry: 13, thigh: 12 };
+  // (each cheek about as long as it is wide, and rounder than the hips and the thighs, so the seat ends in a curve where the thighs begin)
+  const B = m ? { sh: 22, waist: 18, hip: 19.5, crx: 16.5, cry: 13, thigh: 10.6 } : { sh: 20, waist: 15.5, hip: 21, crx: 17.5, cry: 14, thigh: 11 };
   const kick = ph => sq * (0.5 + 0.5 * Math.sin(t * 6.1 + ph)) * (0.25 + 0.75 * fight);
   const kR = kick(0), kL = kick(2.4);
   const nearArm = s.covering ? 'cover' : s.pinned ? 'pinned' : 'head';
   // the far (lower) arm, folded up under their head
-  arm(P, [32, a + B.sh - 4], [12, a + 30], [2, a + 13], ID.armFar, ID.sleeveFar, L);
-  // the lower legs: from the knees at x 172, kicking up toward us (shorter, the feet bigger and nearer the seat)
+  arm(P, [X0 - 68, a + B.sh - 4], [X0 - 88, a + 32], [X0 - 99, a + 16], ID.armFar, ID.sleeveFar, L);
+  // the lower legs: from the knees, kicking up toward us (the feet bigger and nearer the seat)
   const trousers = L.bottomsStyle === 'trousers';
   for (const [side, k] of [[-1, kR], [1, kL]]) {
-    const ky = a + side * 7.8, ank = [lerp(206, 182, k), ky + side * lerp(1, 4, k)], fr = lerp(5.6, 7.8, k);
-    P.capsule(171, ky, ank[0], ank[1], 8 + k, 5.2 + k, trousers ? ID.legCover : ID.lowerLeg);
+    const ky = a + side * 7.8, ank = [lerp(X0 + 77, X0 + 65, k), ky + side * lerp(1, 4, k)], fr = lerp(5.6, 7.8, k);
+    P.capsule(X0 + 52, ky, ank[0], ank[1], 8 + k, 5.4 + k, trousers ? ID.legCover : ID.lowerLeg);
     P.ellipse(ank[0] + lerp(6, 2, k), ank[1], fr, fr * 0.86, ID.skinFeet);
     if (trousers) P.ellipse(ank[0] - 1, ank[1], 5.8 + k, 5.8 + k, ID.legCover);
   }
-  // body: neck, torso, hips, thighs, seat
-  P.capsule(30, a, 66, a, B.sh, B.waist, ID.skin);
-  P.capsule(66, a, 82, a, B.waist, B.hip, ID.skin);
-  for (const side of [-1, 1]) P.capsule(124, a + side * 9.6, 173, a + side * 7.8, B.thigh, 8.6, ID.skin);
-  for (const side of [-1, 1]) P.ellipse(100 - jolt, a + side * 10.4, B.crx - jolt, B.cry + jolt * 0.5, ID.skin);
-  P.capsule(20, a, 32, a, 6.2, 7.4, ID.skin);
-  // the rounding of them: a light high on each cheek; the upper cheek in shade where it turns down into the line between, the lower one
-  // catching the light there; the line itself, deeper toward the legs; the creases where they meet the thighs
-  for (const side of [-1, 1]) P.ellipse(93, a + side * 10.4 - 4, 11, 5, ID.hi, { over: [ID.skin] });
-  for (let x = 86; x < 124; x++) { P.px(x, a - 1, ID.shadeLine, { over: [ID.skin, ID.hi] }); if (x > 94) P.px(x, a - 2, ID.shadeLine, { over: [ID.skin, ID.hi] }); if (x > 90) P.px(x, a + 1, ID.hi, { over: [ID.skin] }); }
-  P.line(84, a, 123, a, ID.cleft, { over: [ID.skin, ID.hi, ID.shadeLine] });
-  for (const side of [-1, 1]) for (let k = 0; k <= 9; k++) P.px(Math.round(121 + Math.sin(k / 9 * Math.PI) * 3), Math.round(a + side * (2 + k * 2)), ID.cleft, { over: [ID.skin, ID.hi] });
+  // body: neck, torso (long), hips, thighs (short), seat: the seat over the middle of your lap
+  P.capsule(X0 - 72, a, X0 - 34, a, B.sh, B.waist, ID.skin);
+  P.capsule(X0 - 34, a, X0 - 18, a, B.waist, B.hip, ID.skin);
+  for (const side of [-1, 1]) P.capsule(X0 + 12, a + side * 9, X0 + 54, a + side * 7.8, B.thigh, 8.8, ID.skin);
+  for (const side of [-1, 1]) P.ellipse(SX - jolt, a + side * 10, B.crx - jolt, B.cry + jolt * 0.5, ID.skin);
+  P.capsule(X0 - 84, a, X0 - 70, a, 7, 8.2, ID.skin);
+  seat(P, a, B);
   // marks, on what's bare (each cheek, the sit spots, the thighs; their right is the upper side, toward the top)
   marks(P, a, s.marks || {});
   // ── what they're wearing ──
   const bare = [ID.skin, ID.hi, ID.cleft, ID.shadeLine];
   if (C.under === 'up') {
-    // (briefs: the hips and the seat, the leg openings curving in at the creases)
-    for (let y = a - 26; y <= a + 26; y++) for (let x = 62; x < 128; x++) {
-      const dy = Math.abs(y + 0.5 - a); if (x < 64 || x >= 122 - (dy > 13 ? (dy - 13) * 1.1 : 0)) continue;
-      if (bare.includes(P.get(x, y))) P.px(x, y, ID.under);
+    // (briefs: the hips and the seat, cut along the curves under the cheeks, a little higher at the sides)
+    for (let y = a - 26; y <= a + 26; y++) for (let x = X0 - 38; x < X0 + 28; x++) {
+      const dy = Math.abs(y + 0.5 - a) - 10, edge = SX + 1 + B.crx * Math.sqrt(Math.max(0, 1 - (Math.max(dy, -9) / B.cry) ** 2)) - (dy > 4 ? (dy - 4) * 0.6 : 0);
+      if (x < X0 - 36 || x >= edge) continue;
+      if (bare.includes(P.get(x, y)) || P.get(x, y) === ID.cleft) P.px(x, y, ID.under);
     }
-    for (const side of [-1, 1]) P.ellipse(93, a + side * 10.4 - 4, 10, 4.4, ID.underHi, { over: [ID.under] });
-    P.line(100, a, 119, a, ID.fold, { over: [ID.under] });
+    for (const side of [-1, 1]) P.ellipse(SX - 5, a + side * 10 - 4, 8, 4.4, ID.underHi, { over: [ID.under] });
+    P.line(SX - 2, a, SX + 13, a, ID.fold, { over: [ID.under] });
   }
   const bs = L.bottomsStyle;
   if (C.bottoms === 'up') {
     if (bs === 'skirt') {
       // (a skirt: over the seat, flaring past the tops of the thighs)
-      P.poly([[62, a - 17], [100, a - 25], [146, a - 27], [150, a], [146, a + 27], [100, a + 25], [62, a + 17]], ID.bottoms);
-      for (const yy of [-16, -6, 6, 16]) P.line(118, a + yy * 0.8, 148, a + yy * 1.3, ID.fold, { over: [ID.bottoms] });
+      P.poly([[X0 - 38, a - 17], [X0, a - 25], [X0 + 42, a - 27], [X0 + 46, a], [X0 + 42, a + 27], [X0, a + 25], [X0 - 38, a + 17]], ID.bottoms);
+      for (const yy of [-16, -6, 6, 16]) P.line(X0 + 18, a + yy * 0.8, X0 + 44, a + yy * 1.3, ID.fold, { over: [ID.bottoms] });
     } else {
-      const end = bs === 'shorts' ? 146 : W;
-      for (let y = a - 28; y <= a + 28; y++) for (let x = 60; x < end; x++) { const id = P.get(x, y); if (bare.includes(id) || id === ID.under || id === ID.underHi) P.px(x, y, ID.bottoms); }
-      if (bs === 'shorts') for (const side of [-1, 1]) P.line(145, a + side * 3, 145, a + side * 19, ID.fold, { over: [ID.bottoms] });
-      P.line(98, a, 122, a, ID.fold, { over: [ID.bottoms] });
+      const end = bs === 'shorts' ? X0 + 42 : W;
+      for (let y = a - 28; y <= a + 28; y++) for (let x = X0 - 40; x < end; x++) { const id = P.get(x, y); if (bare.includes(id) || id === ID.under || id === ID.underHi) P.px(x, y, ID.bottoms); }
+      if (bs === 'shorts') for (const side of [-1, 1]) P.line(X0 + 41, a + side * 3, X0 + 41, a + side * 19, ID.fold, { over: [ID.bottoms] });
+      P.line(SX - 2, a, SX + 16, a, ID.fold, { over: [ID.bottoms] });
     }
-    for (const side of [-1, 1]) P.ellipse(93, a + side * 10.4 - 4, 10, 4, ID.bottomsHi, { over: [ID.bottoms] });
+    for (const side of [-1, 1]) P.ellipse(SX - 5, a + side * 10 - 4, 8, 4, ID.bottomsHi, { over: [ID.bottoms] });
   } else if (bs === 'skirt') {
     // (a skirt isn't lowered: it's turned up over their back)
-    P.poly([[44, a - 19], [70, a - 18], [76, a - 15], [76, a + 15], [70, a + 18], [44, a + 19], [41, a]], ID.skirtUp);
-    for (const yy of [-12, -4, 4, 12]) P.line(47, a + yy, 73, a + yy * 0.85, ID.fold, { over: [ID.skirtUp] });
+    P.poly([[X0 - 56, a - 19], [X0 - 30, a - 18], [X0 - 24, a - 15], [X0 - 24, a + 15], [X0 - 30, a + 18], [X0 - 56, a + 19], [X0 - 59, a]], ID.skirtUp);
+    for (const yy of [-12, -4, 4, 12]) P.line(X0 - 53, a + yy, X0 - 27, a + yy * 0.85, ID.fold, { over: [ID.skirtUp] });
   } else {
     // (lowered: bunched round the knees, both legs together)
-    P.poly([[160, a - 19], [170, a - 18], [177, a - 17], [178, a + 17], [170, a + 18], [160, a + 19], [158, a]], ID.bunch);
-    for (const x of [163, 168, 173]) P.line(x, a - 15, x + 1, a + 15, ID.fold, { over: [ID.bunch] });
+    P.poly([[X0 + 43, a - 19], [X0 + 53, a - 18], [X0 + 60, a - 17], [X0 + 61, a + 17], [X0 + 53, a + 18], [X0 + 43, a + 19], [X0 + 41, a]], ID.bunch);
+    for (const x of [X0 + 46, X0 + 51, X0 + 56]) P.line(x, a - 15, x + 1, a + 15, ID.fold, { over: [ID.bunch] });
   }
   if (C.under === 'down') {
-    // (lowered underwear: a band stretched across the tops of the thighs)
-    const x0 = bs === 'skirt' ? 152 : 146;
+    // (lowered underwear: a band stretched across the thighs, well below the curve of the seat)
+    const x0 = X0 + (bs === 'skirt' ? 38 : 34);
     P.poly([[x0, a - 20], [x0 + 6, a - 19], [x0 + 7, a], [x0 + 6, a + 19], [x0, a + 20], [x0 + 1, a]], ID.bunchU);
     P.line(x0 + 3, a - 16, x0 + 3, a + 16, ID.fold, { over: [ID.bunchU] });
   }
   // the top: to the waist, or rucked up to the shoulder blades
-  const topTo = C.top === 'down' ? 68 : 48;
-  for (let y = a - 24; y <= a + 24; y++) for (let x = 20; x <= topTo; x++) if ((P.get(x, y) === ID.skin || P.get(x, y) === ID.hi) && !(x < 27 && Math.abs(y - a) < 8)) P.px(x, y, ID.top);
-  if (C.top !== 'down') P.capsule(48, a - 19, 48, a + 19, 3, 3, ID.top);
-  for (const [x0, y0, x1, y1] of [[34, a - 8, 54, a - 5], [34, a + 8, 54, a + 5], [52, a - 1, 64, a]]) if (x1 <= topTo - 2) P.line(x0, y0, x1, y1, ID.topFold, { over: [ID.top] });
+  const topTo = X0 + (C.top === 'down' ? -32 : -54);
+  for (let y = a - 24; y <= a + 24; y++) for (let x = X0 - 84; x <= topTo; x++) if ((P.get(x, y) === ID.skin || P.get(x, y) === ID.hi) && !(x < X0 - 75 && Math.abs(y - a) < 9)) P.px(x, y, ID.top);
+  if (C.top !== 'down') P.capsule(X0 - 54, a - 19, X0 - 54, a + 19, 3, 3, ID.top);
+  for (const [x0, y0, x1, y1] of [[X0 - 68, a - 8, X0 - 46, a - 5], [X0 - 68, a + 8, X0 - 46, a + 5], [X0 - 48, a - 1, X0 - 36, a]]) if (x1 <= topTo - 2) P.line(x0, y0, x1, y1, ID.topFold, { over: [ID.top] });
   // the near (upper) arm: under their head, back over their seat, or held at the small of their back
-  if (nearArm === 'head') arm(P, [32, a - B.sh + 4], [12, a - 30], [2, a - 13], ID.arm, ID.sleeve, L);
-  else if (nearArm === 'cover') arm(P, [36, a - B.sh + 2], [66, a - B.sh - 7], [97, a - 12], ID.arm, ID.sleeve, L, true);
-  else arm(P, [36, a - B.sh + 2], [58, a - B.sh - 5], [72, a - 4], ID.arm, ID.sleeve, L, true);
+  if (nearArm === 'head') arm(P, [X0 - 68, a - B.sh + 4], [X0 - 88, a - 32], [X0 - 99, a - 16], ID.arm, ID.sleeve, L);
+  else if (nearArm === 'cover') arm(P, [X0 - 64, a - B.sh + 2], [X0 - 34, a - B.sh - 7], [X0 - 3, a - 12], ID.arm, ID.sleeve, L, true);
+  else arm(P, [X0 - 64, a - B.sh + 2], [X0 - 42, a - B.sh - 5], [X0 - 28, a - 4], ID.arm, ID.sleeve, L, true);
   // head: on the cushion, face down and turned away; turned back to look at you
   head(P, L, a, !!s.glancing && fight > 0.2);
   const img = Pix.render(P, mats(L));
@@ -167,7 +166,7 @@ function frame(look, body, s) {
   shadow(img, hand);
   const HP = Pix.buffer(W, H);
   // your left hand: on the small of their back, or round their wrist there (fingers toward the top right, from the bottom left)
-  yourHand(HP, { at: s.pinned ? [72, a - 3] : [62, a + 4], h: 0, flat: true }, 'hand', true);
+  yourHand(HP, { at: s.pinned ? [X0 - 28, a - 3] : [X0 - 38, a + 4], h: 0, flat: true }, 'hand', true);
   yourHand(HP, hand, s.implement || 'hand');
   const himg = Pix.render(HP, HM);
   for (let i = 0; i < W * H; i++) if (himg[i * 4 + 3]) { const k = i * 4; img[k] = himg[k]; img[k + 1] = himg[k + 1]; img[k + 2] = himg[k + 2]; img[k + 3] = 255; }
@@ -182,13 +181,13 @@ function room(P) {
 // Your lap: thighs from your hips (the bottom) to your knees (toward the top), past the edge of the seat; the shins going down to the floor
 // beyond, your shoes on it; your shirt and belt at the very bottom.
 function lap(P) {
-  for (const [x, dx] of [[87, -2], [111, 2]]) {
+  for (const [x, dx] of [[X0 - 13, -2], [X0 + 11, 2]]) {
     P.ellipse(x + dx * 1.5, 15, 7, 10, ID.yourShoe);
     P.capsule(x + dx, 28, x, 42, 7, 8.6, ID.yourLegD);
     P.capsule(x, 130, x, 46, 11.5, 10.5, ID.yourLeg);
   }
-  P.rect(72, 135, 54, 25, ID.yourShirt); P.ellipse(99, 135, 27, 5, ID.yourShirt);
-  P.rect(72, 129, 54, 6, ID.belt); P.rect(95, 128, 8, 8, ID.buckle);
+  P.rect(X0 - 28, 135, 54, 25, ID.yourShirt); P.ellipse(X0 - 1, 135, 27, 5, ID.yourShirt);
+  P.rect(X0 - 28, 129, 54, 6, ID.belt); P.rect(X0 - 5, 128, 8, 8, ID.buckle);
 }
 // (an arm: shoulder, elbow, hand; sleeved to the elbow or the wrist)
 function arm(P, sh, el, hd, skin, sleeve, L, near) {
@@ -199,23 +198,43 @@ function arm(P, sh, el, hd, skin, sleeve, L, near) {
 }
 // The head, face down on the cushion: hair, and its spread on the cushion; turned back toward you, a cheek and an eye show.
 function head(P, L, a, turned) {
-  const hx = turned ? 11 : 7, hy = turned ? a + 4 : a, st = L.hairStyle;
-  if (st === 'long') { P.ellipse(-2, hy, 14, 22, ID.hairSpread); P.capsule(6, hy - 8, -6, hy - 20, 7, 5, ID.hairSpread); P.capsule(6, hy + 8, -6, hy + 20, 7, 5, ID.hairSpread); }
-  if (st === 'bob') P.ellipse(4, hy, 15, 17.5, ID.hairSpread);
-  P.ellipse(hx, hy, 14, 14.5, ID.head);
-  P.ellipse(hx - 1, hy, 14.6, 15, ID.hair);
-  P.ellipse(hx - 5, hy - 5, 6, 3.6, ID.hairHi, { over: [ID.hair] });
-  if (st === 'short') P.ellipse(hx + 12, hy + 1, 4, 7, ID.head);
-  if (turned) { P.ellipse(hx + 6, hy + 9, 8, 7, ID.faceSkin); P.px(hx + 9, hy + 8, ID.eye); P.px(hx + 9, hy + 9, ID.eye); P.px(hx + 4, hy + 13, ID.eye); P.px(hx + 5, hy + 13, ID.eye); }
-  if (st === 'ponytail') { P.capsule(hx + 12, hy - 1, 44, hy - 4, 3.6, 2.8, ID.hair); P.ellipse(hx + 12, hy, 2.8, 2.8, ID.hairSpread); }
+  const hx = X0 - (turned ? 93 : 97), hy = turned ? a + 4 : a, st = L.hairStyle;
+  if (st === 'long') { P.ellipse(hx - 9, hy, 17, 27, ID.hairSpread); P.capsule(hx - 1, hy - 10, hx - 15, hy - 25, 8.5, 6, ID.hairSpread); P.capsule(hx - 1, hy + 10, hx - 15, hy + 25, 8.5, 6, ID.hairSpread); }
+  if (st === 'bob') P.ellipse(hx - 4, hy, 19, 22, ID.hairSpread);
+  P.ellipse(hx, hy, 18, 18.5, ID.head);
+  P.ellipse(hx - 1, hy, 18.6, 19, ID.hair);
+  P.ellipse(hx - 6, hy - 6, 7.5, 4.5, ID.hairHi, { over: [ID.hair] });
+  if (st === 'short') P.ellipse(hx + 15, hy + 1, 5, 8.5, ID.head);
+  if (turned) { P.ellipse(hx + 8, hy + 11, 10, 9, ID.faceSkin); P.px(hx + 11, hy + 10, ID.eye); P.px(hx + 11, hy + 11, ID.eye); P.px(hx + 5, hy + 16, ID.eye); P.px(hx + 6, hy + 16, ID.eye); }
+  if (st === 'ponytail') { P.capsule(hx + 16, hy - 1, hx + 41, hy - 4, 3.8, 3, ID.hair); P.ellipse(hx + 16, hy, 3, 3, ID.hairSpread); }
+}
+// The rounding of the seat: a light high on each cheek; the upper cheek in shade where it turns down into the line between, the lower one
+// catching the light there; the line itself; and under each cheek the curve where it meets the thigh, with the thigh in its shadow.
+const SX = X0 - 3;                              // (the middle of the cheeks along the body; each ends in its curve at about SX + 17)
+function seat(P, a, B) {
+  const skin = [ID.skin, ID.hi, ID.shadeLine];
+  for (const side of [-1, 1]) P.ellipse(SX - 5, a + side * 10 - 4, 9, 5, ID.hi, { over: [ID.skin] });
+  const end = SX + B.crx * Math.sqrt(1 - (10 / B.cry) ** 2);          // (where the cheeks part at the line between)
+  for (let x = SX - 12; x < end; x++) { P.px(x, a - 1, ID.shadeLine, { over: skin }); if (x > SX - 5) P.px(x, a - 2, ID.shadeLine, { over: skin }); if (x > SX - 8) P.px(x, a + 1, ID.hi, { over: [ID.skin] }); }
+  P.line(SX - 15, a, Math.round(end) + 2, a, ID.cleft, { over: skin });
+  for (const side of [-1, 1]) {
+    // (the curve: along the bottom of the cheek from the line between, fading out before the outer edge, where the outline takes over)
+    let last = null;
+    for (let dy = -9; dy <= B.cry * 0.82; dy += 0.5) {
+      const y = Math.round(a + side * 10 + side * dy), x = Math.round(SX + B.crx * Math.sqrt(Math.max(0, 1 - (dy / B.cry) ** 2)) - 0.5);
+      if (last && last[0] === x && last[1] === y) continue; last = [x, y];
+      P.px(x, y, ID.cleft, { over: skin });
+      for (const dx of [1, 2]) P.px(x + dx, y, ID.shadeLine, { over: [ID.skin, ID.hi] });
+    }
+  }
 }
 // Marks: the upper cheek is their right, the lower their left; the main of each cheek, the sit spots where they meet the thighs, the thighs below.
 function marks(P, a, mk) {
-  for (let y = a - 26; y <= a + 26; y++) for (let x = 76; x < 160; x++) {
+  for (let y = a - 26; y <= a + 26; y++) for (let x = X0 - 24; x < X0 + 54; x++) {
     const id = P.get(x, y); if (id !== ID.skin && id !== ID.hi && id !== ID.shadeLine) continue;
-    const side = y + 0.5 < a ? 'R' : 'L', area = x < 108 ? 'cheek' : x < 124 ? 'sitspot' : 'thighs';
+    const side = y + 0.5 < a ? 'R' : 'L', area = x < SX + 6 ? 'cheek' : x < SX + 22 ? 'sitspot' : 'thighs';
     const v = mk[area + side] || 0; if (!v) continue;
-    const cx = area === 'cheek' ? 96 : area === 'sitspot' ? 116 : 136, cy = a + (side === 'R' ? -10 : 10), rx = area === 'cheek' ? 15 : area === 'sitspot' ? 11 : 17, ry = 11;
+    const cx = SX + (area === 'cheek' ? -4 : area === 'sitspot' ? 14 : 32), cy = a + (side === 'R' ? -10 : 10), rx = area === 'cheek' ? 14 : area === 'sitspot' ? 10 : 14, ry = 11;
     const d2 = ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2, fall = clamp(1.1 - 0.55 * d2, 0, 1), dith = ((x * 7 + y * 13) % 5) / 12;
     P.tint(x, y, clamp(v * 1.3 * fall + (v > 0.12 ? dith * v : 0), 0, 0.88));
   }
@@ -224,10 +243,10 @@ function marks(P, a, mk) {
 // down; landing; going back. The shadow stays on the spot it's over.
 function handAt(a, s) {
   const area = s.area || 'sitspot', side = (s.swing && s.swing.side) || 'R';
-  const tx = area === 'cheek' ? 96 : area === 'sitspot' ? 115 : 134, ty = a + (side === 'R' ? -10 : 10);
-  const target = [tx, ty], rest = [104, a - 4], sw = s.swing, T = TIMES;
+  const tx = SX + (area === 'cheek' ? -4 : area === 'sitspot' ? 13 : 31), ty = a + (side === 'R' ? -10 : 10);
+  const target = [tx, ty], rest = [SX + 4, a - 4], sw = s.swing, T = TIMES;
   let at = rest, h = 0.35 + Math.sin((s.t || 0) * 2.2) * 0.04, contact = false;
-  if (s.soothe && !sw) { at = [100 + Math.sin((s.t || 0) * 3) * 6, a + Math.cos((s.t || 0) * 3) * 7]; h = 0; }
+  if (s.soothe && !sw) { at = [SX + Math.sin((s.t || 0) * 3) * 6, a + Math.cos((s.t || 0) * 3) * 7]; h = 0; }
   if (sw) {
     const k = p => clamp(sw.t / T[p], 0, 1);
     switch (sw.phase) {

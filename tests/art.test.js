@@ -28,13 +28,17 @@ test('the avatar: every look, body, facing and pose draws, the same size, anchor
   assert.ok(diff(Avatar.draw({ top: '#c85a5a' }, {}), Avatar.draw({ top: '#5a8ac8' }, {})) > 40, 'the top’s colour shows');
 });
 
-test('the avatar: adult proportions, never chibi (the head is well under a quarter of the height)', () => {
+test('the avatar: Habbo’s big head and short legs, but an adult’s proportions: about 3½ heads, never chibi', () => {
   for (const body of ['f', 'm']) {
     const A = Avatar.draw({ hairStyle: 'short' }, { body });
+    const at = (x, y) => A.data[(y * A.w + x) * 4 + 3] > 0;
     let top = -1, bottom = -1;
-    for (let y = 0; y < A.h; y++) for (let x = 0; x < A.w; x++) if (A.data[(y * A.w + x) * 4 + 3]) { if (top < 0) top = y; bottom = y; }
-    const height = bottom - top + 1, head = 13;      // (the head template's height, hair included, from js/ui/avatar.js)
-    assert.ok(head / height < 0.25, `${body}: ${head} of ${height}`);
+    for (let y = 0; y < A.h; y++) for (let x = 0; x < A.w; x++) if (at(x, y)) { if (top < 0) top = y; bottom = y; }
+    const height = bottom - top + 1, heads = height / 15;      // (the head's 15 rows, from js/ui/avatar.js)
+    assert.ok(heads >= 3.3 && heads <= 4, `${body}: ${heads.toFixed(2)} heads`);
+    // (shoulders nearly as broad as the head, arms included broader: an adult's build, not a toddler's)
+    const row = y => { let n = 0; for (let x = 0; x < A.w; x++) if (at(x, y)) n++; return n; };
+    assert.ok(row(Avatar.HEAD.y + 22) >= 17, `${body}: shoulders and arms ${row(Avatar.HEAD.y + 22)} wide`);
   }
 });
 

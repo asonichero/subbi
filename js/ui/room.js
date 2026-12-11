@@ -271,7 +271,7 @@ function create(cv) {
     if (V.activity === 'asleep' || V.activity === 'upLate') {
       const up = V.activity === 'upLate';
       if (up) { g.drawImage(fig('front', false, 'sit', 0, 'open', false), 0, 8, Avatar.W, 30, 11, 33, Avatar.W, 30); g.drawImage(coversSit, 0, 0); }
-      else { const c = fig('front', false, 'stand', 0, 'closed', false); g.drawImage(c, 4, 1, 20, 15, 15, 44, 20, 15); g.drawImage(coversLie, 0, 0); }
+      else { const c = fig('front', false, 'stand', 0, 'closed', false); g.drawImage(c, Avatar.HEAD.x - 1, Avatar.HEAD.y, 20, 16, 15, 40, 20, 16); g.drawImage(coversLie, 0, 0); }
       if (up) { g.globalAlpha = 0.3 + 0.1 * Math.sin(st.t * 3); g.fillStyle = '#9ad0f0'; g.fillRect(20, 46, 10, 8); g.globalAlpha = 1; g.fillStyle = '#2a2a30'; g.fillRect(23, 58, 3, 4); g.fillStyle = '#9ad0f0'; g.fillRect(24, 59, 1, 2); }
       else if (Math.floor(st.t * 1.2) % 3 !== 0) { const z = Icons.canvas('e_zzz'); g.drawImage(z, 36, 40 - Math.round((st.t * 3) % 6)); }
       return;
