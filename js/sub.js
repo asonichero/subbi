@@ -51,7 +51,18 @@ const PRONOUNS = {
   he: { they: 'he', them: 'him', their: 'his', theirs: 'his', themself: 'himself', is: 'is', has: 'has', was: 'was', s: 's', es: 'es' },
   they: { they: 'they', them: 'them', their: 'their', theirs: 'theirs', themself: 'themself', is: 'are', has: 'have', was: 'were', s: '', es: '' },
 };
-const LOOK = { skin: '#e8c4a4', hair: '#5a3a2a', hairStyle: 'short', eyes: '#5a4a3a', outfit: 'casual' };
+// (how they look: colours, and the cut of their hair and clothes; anything else, or anything malformed, is left at the default)
+const LOOK = { skin: '#e8b48a', hair: '#6a4028', hairStyle: 'long', eyes: '#4a6a8a', top: '#5a8ac8', bottoms: '#3d4a73', shoes: '#5a4a42', under: '#e8e2e8',
+  topStyle: 'tee', bottomsStyle: 'trousers' };
+const LOOK_STYLES = { hairStyle: ['short', 'bob', 'long', 'ponytail'], topStyle: ['tee', 'long'], bottomsStyle: ['trousers', 'shorts', 'skirt'] };
+function look(l) {
+  const out = Object.assign({}, LOOK);
+  for (const k in l || {}) {
+    if (LOOK_STYLES[k]) { if (LOOK_STYLES[k].includes(l[k])) out[k] = l[k]; }
+    else if (k in LOOK && /^#[0-9a-f]{6}$/i.test(String(l[k]))) out[k] = String(l[k]).toLowerCase();
+  }
+  return out;
+}
 
 const text = (x, max) => String(x == null ? '' : x).trim().slice(0, max);
 function create(input, rng) {
@@ -77,7 +88,7 @@ function create(input, rng) {
   const prefs = Object.assign({ food: pick(FOODS), pastime: pick(PASTIMES), approach: pick(APPROACHES) }, I.prefs || {});
   return {
     name, age, pronouns, body, style, word, reasons,
-    look: Object.assign({}, LOOK, I.look || {}),
+    look: look(I.look),
     resist: { style, overt: S.resist.overt, covert: S.resist.covert },
     meters: Object.assign({}, S.meters),
     pain: { tolerance: P.tolerance != null ? c01(P.tolerance) : 0.5, resilience: P.resilience != null ? c01(P.resilience) : 0.5 },
@@ -120,7 +131,7 @@ function grow(p, rel, r) {
 // (where they start with you: their wilfulness is their defiance; they asked for this, so there's some trust already, and no resentment)
 const startRel = p => ({ submission: 0.1, desire: 0.05, comfort: 0.3, defiance: p.meters.wilfulness, resentment: 0, compliance: 0 });
 
-const api = { REASONS, STYLES, CONSEQUENCES, IMPLEMENTS, DEFAULT_LIMITS, FEELINGS, FOODS, PASTIMES, APPROACHES, PRONOUNS, LOOK,
+const api = { REASONS, STYLES, CONSEQUENCES, IMPLEMENTS, DEFAULT_LIMITS, FEELINGS, FOODS, PASTIMES, APPROACHES, PRONOUNS, LOOK, LOOK_STYLES, look,
   create, pronouns, allows, wriggle, grow, startRel };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Sub = api;

@@ -161,3 +161,30 @@ test('balance: neglect, harshness, unfairness and never holding them to anything
     assert.ok(S.memory.log.some(e => e.type === 'talkRaised'), `${policy}: a talk first`);
   }
 });
+
+test('a spanking the app closed in the middle of: cancelled, nothing settled, still to be answered', () => {
+  const S = make(); World.advance(S, T0 + HOUR, { present: true });
+  const r = S.rules.find(x => x.type === 'manners');
+  S.breaches.push({ id: 'b-x', rule: r.id, type: r.type, t: T0 + HOUR, how: 'caught', deliberate: false, status: 'known', knownAt: T0 + HOUR });
+  const c = World.consequence(S, ['b-x'], 'spanking', { implement: 'hand' }, T0 + HOUR);
+  assert.ok(c.scene); assert.equal(c.scene.position, 'otk'); assert.ok(S.scene);
+  const back = Save.fromJSON(Save.toJSON(S));
+  assert.equal(World.cancelScene(back), true); assert.equal(back.scene, null); assert.equal(World.cancelScene(back), false);
+  assert.equal(back.breaches.find(b => b.id === 'b-x').status, 'known', 'still to answer for');
+  assert.throws(() => World.spanked(back, { outcome: 'done' }, T0 + HOUR), /No spanking/);
+});
+
+test('mischief answered (firmly, with attention or with play) puts the room back; ignored, it stays as it is', () => {
+  for (const response of ['firm', 'attention', 'play', 'ignore']) {
+    const S = make(); World.advance(S, T0 + HOUR, { present: true });
+    S.room.hidden = 'the remote'; S.room.moved = true;
+    S.pending.push({ id: 'p-m', kind: 'brat', act: 'mischief', mischief: 'hide', t: S.clock.t, text: 'Lost something?' });
+    const r = World.handleBrat(S, 'p-m', response, S.clock.t);
+    assert.ok(r);
+    if (response === 'ignore') { assert.equal(S.room.hidden, 'the remote'); assert.equal(S.room.moved, true); }
+    else { assert.equal(S.room.hidden, null, response); assert.equal(S.room.moved, false, response); }
+  }
+  const S = make(); World.advance(S, T0 + HOUR, { present: true });
+  S.room.hidden = 'the remote'; S.pending.push({ id: 'p-m', kind: 'brat', act: 'mischief', mischief: 'hide', t: S.clock.t });
+  World.care(S, 'play', S.clock.t); assert.equal(S.room.hidden, null, 'play answers it too');
+});

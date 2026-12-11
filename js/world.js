@@ -19,7 +19,7 @@
 //   World.create({ sub, title, rules, now, tz, seed, schedule }) → state · World.advance(S, now, { present }) → events · World.tick(S, now)
 //   · World.setAway(S, on, now) · World.care(S, action, now, opts?) · World.handleBrat(S, id, response, now) · World.answer(S, id, yes, now)
 //   · World.find(S, evidenceId, now) · World.ask(S, evidenceId, now) · World.press(S, evidenceId, now) · World.believe(S, evidenceId, now)
-//   · World.consequence(S, breachIds, kind, opts, now) · World.spanked(S, result, now) · World.letGo(S, breachId, now)
+//   · World.consequence(S, breachIds, kind, opts, now) · World.spanked(S, result, now) · World.cancelScene(S) · World.letGo(S, breachId, now)
 //   · World.aftercare(S, { approaches, order }, now) · World.talk(S, response, now) · World.addRule / editRule / removeRule
 //   · World.status(S) · World.ctx(S, extra) (for js/lines.js) · World.pressure(S)
 (function (root) {
@@ -411,7 +411,7 @@ function care(S, action, now, opts) {
     if (action === 'meal') { S.room.dishes = true; const ph = ruleOfType(S, 'phone'); if (ph) phoneAtMeal(S, ph, now, rng, out); }
     if (action === 'tidy') S.room.mess = c01(S.room.mess - 0.6);
     // (answering bratting through care: play for mischief)
-    if (action === 'play') { const m = S.pending.find(p => p.kind === 'brat' && p.act === 'mischief'); if (m) resolveBrat(S, m, 'play', now); }
+    if (action === 'play') { const m = S.pending.find(p => p.kind === 'brat' && p.act === 'mischief'); if (m) { resolveBrat(S, m, 'play', now); S.room.hidden = null; S.room.moved = false; } }
     out.text = out.text || line(S, key, rng, { fav: out.fav, fills: favKey && out[favKey] ? { [favKey]: out[favKey] } : {} });
     out.effect = k;
     Memory.add(S.memory, now, 'care', { action }, 0.2);
@@ -436,8 +436,8 @@ function handleBrat(S, id, response, now) {
   advance(S, now, { present: true });
   const p = S.pending.find(x => x.id === id && x.kind === 'brat'); if (!p) return null;
   const H = resolveBrat(S, p, response, now);
-  // (a mischief to put right: firmness has them put it back)
-  if (response === 'firm' && p.act === 'mischief') { if (p.mischief === 'hide') S.room.hidden = null; if (p.mischief === 'rearrange') S.room.moved = false; if (p.mischief === 'mess') S.room.mess = c01(S.room.mess - 0.3); }
+  // (a mischief answered at all: what was hidden comes back and the furniture goes back; firmness has them clear up the mess too)
+  if (response !== 'ignore' && p.act === 'mischief') { S.room.hidden = null; S.room.moved = false; if (response === 'firm' && p.mischief === 'mess') S.room.mess = c01(S.room.mess - 0.3); }
   return { right: H.right, breach: p.breach || null };
 }
 // (a request of theirs, answered: a treat, asked for properly)
@@ -573,6 +573,8 @@ function spanked(S, result, now) {
   S.pending.push(after);
   return { verdict: F.verdict, diff: F.diff, weight: r3(w), severity: r3(sc.sev), aftercare: after.id };
 }
+// (a spanking that never finished: the app closed mid-scene. Nothing's settled, and the breaches stay to be answered)
+function cancelScene(S) { if (!S.scene) return false; S.scene = null; return true; }
 function letGo(S, id, now) {
   const b = S.breaches.find(x => x.id === id && x.status === 'known'); if (!b) return null;
   const E = Discipline.excuse(b); applyNeeds(S, E.needs); applyRel(S, E.rel);
@@ -608,7 +610,7 @@ function status(S) {
     pending: S.pending.map(p => ({ id: p.id, kind: p.kind, act: p.act })), marks: Object.keys(S.marks).length > 0, room: Object.assign({}, S.room) };
 }
 
-const api = { V, MIN, HOUR, DAY, STEP, create, advance, tick, setAway, care, handleBrat, answer, find, ask, press, believe, consequence, spanked, letGo,
+const api = { V, MIN, HOUR, DAY, STEP, create, advance, tick, setAway, care, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo,
   aftercare, aftercareSteps, termsSteps, talk, addRule, editRule, removeRule, status, ctx, pressure, severity, localMin, dayOf, nextAt, known };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;
