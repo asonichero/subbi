@@ -111,7 +111,8 @@ function create(opts) {
     R.cool -= dt; R.broke -= dt;
     const free = !st.ending && !st.act && st.phase === 'turn' && !st.word && R.ff > 0.4 && R.cool <= 0 && !R.cover;
     const w = dfy * (1 - 0.6 * sub);
-    if (free && dfy > 0.25 && D > 0.3 && otk && !R.pinOn && coverReady() && rng.chance(dt * 0.1 * w)) startCover();
+    // (Subbi; Thorn: 0.1 a second. The scene's quicker here, so the window for it is shorter, and they reach back sooner in it.)
+    if (free && dfy > 0.25 && D > 0.3 && otk && !R.pinOn && coverReady() && rng.chance(dt * 0.25 * w)) startCover();
     if (R.glance <= 0 && dfy > 0.2 && R.ff > 0.4 && !st.ending && rng.chance(dt * 0.18 * dfy)) { R.glance = 0.9 + 0.8 * rng.next(); R.n.glances++; }
     if (R.glance > 0) R.glance -= dt;
     if (R.cover) {

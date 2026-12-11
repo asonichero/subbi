@@ -86,3 +86,15 @@ test('defiance drains as it goes: to compliance at a steady pace, to resentment 
   assert.ok(a.compliance > a.resentment, `steady: ${a.compliance} compliance, ${a.resentment} resentment`);
   assert.ok(b.resentment > a.resentment, `harsh: ${b.resentment} resentment`);
 });
+
+test('(Subbi) the pace: at a steady pace, firm, the hand over clothes reaches the edge in about two minutes; the hairbrush on bare skin in under one', () => {
+  const at = (implement, clothes) => {
+    const p = profile(), { c } = scene({ profile: p, rel: Object.assign(Sub.startRel(p), { defiance: 0 }), implement, clothes, rng: Rng.create(4) });
+    c.run(true); let t = 0;
+    while (c.distress() < 1 && t < 400) { run(c, 1, x => { if (x.covering) x.takeHand(); if (!x.st.running) x.run(true); }); t++; }
+    return t;
+  };
+  const hand = at('hand', { bottoms: 'up', under: 'up' }), brush = at('hairbrush', { bottoms: 'down', under: 'down' });
+  assert.ok(hand > 80 && hand < 160, `the hand over clothes: ${hand}s`);
+  assert.ok(brush > 25 && brush < 60, `the hairbrush on bare skin: ${brush}s`);
+});

@@ -15,10 +15,12 @@ test('distress fades with time unless it is held', () => {
   const d0 = p.distress(); p.update(30); assert.ok(p.distress() < d0);
 });
 
-test('a cushion cuts the sting but not the ache', () => {
+test('a cushion cuts the sting, and (Subbi) some of the ache: less of it than of the sting', () => {
   const bare = createPain(), clad = createPain();
   const h0 = bare.hit({ implement: 'hand' }), h1 = clad.hit({ implement: 'hand', cushion: 0.4 });
-  assert.ok(h1.pain < h0.pain); assert.equal(clad.ache, bare.ache); assert.ok(clad.sting < bare.sting);
+  assert.ok(h1.pain < h0.pain); assert.ok(clad.sting < bare.sting); assert.ok(clad.ache < bare.ache);
+  assert.ok(clad.ache / bare.ache > clad.sting / bare.sting, 'the ache comes through more of it');
+  assert.ok(Math.abs(clad.ache / bare.ache - (1 - PAIN.CUSHION_ACHE * 0.4)) < 1e-9);
 });
 
 test('the bands rise with distress and too much, held, sets tooHarsh', () => {
@@ -69,7 +71,9 @@ test('the implements: the hairbrush harder and sharper than the hand, the paddle
   const share = p => p.sting / p.level();
   assert.ok(share(brush) > share(hand) && share(belt) > share(brush) && share(paddle) < share(hand), 'the belt’s mostly sting, the paddle’s mostly ache');
   for (const k of ['hairbrush', 'paddle', 'belt']) assert.ok(PAIN.implement[k], k);
-  // (clothing still only blunts the sting)
+  // (clothing blunts the sting more than the ache)
   const bare = createPain(), clad = createPain(); bare.hit({ implement: 'paddle' }); clad.hit({ implement: 'paddle', cushion: 0.4 });
-  assert.equal(clad.ache, bare.ache); assert.ok(clad.sting < bare.sting);
+  assert.ok(clad.sting < bare.sting && clad.ache < bare.ache && clad.ache / bare.ache > clad.sting / bare.sting);
+  // (Subbi: the hairbrush's lasting ache is more than the hand's, so it builds faster, not only stings more)
+  assert.ok(brush.ache > 1.3 * hand.ache);
 });

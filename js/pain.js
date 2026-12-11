@@ -1,4 +1,5 @@
-// Subbi: copied from Thorn (github.com/asonichero/Thorn, js/pain.js) with its workings unchanged. Only this line is new.
+// Subbi: copied from Thorn (github.com/asonichero/Thorn, js/pain.js). Its workings are unchanged but for Subbi's tuning, each marked
+// “(Subbi; Thorn: …)”: a session on a phone runs minutes, not a quarter of an hour, and the hairbrush and clothes have to be felt.
 // Thorn (ported from Fenwick Hall) — the pain model, ported unchanged in its workings from Little Red’s Lessons (and Climbing Toward Consequence before it): each
 // smack adds a sharp sting (which fades in seconds) and a deep ache (which fades over minutes); distress is their total against how much the subject
 // can take, and the band it falls in drives their reactions (expression, kicking, voice). Clothing takes the edge off the sting only. (Thorn: the
@@ -12,7 +13,7 @@ const PAIN = {
   // long and thick, the heaviest, its weight more in the deep ache than the sting; the folded belt the stingiest, a broad band of it at once.)
   implement: {
     hand: { base: 0.8, sting: 0.55 },
-    hairbrush: { base: 1.15, sting: 0.68 },
+    hairbrush: { base: 1.4, sting: 0.6 },     // (Subbi; Thorn: base 1.15, sting 0.68, which left its lasting ache no more than the hand's)
     paddle: { base: 1.5, sting: 0.42 },
     belt: { base: 1.2, sting: 0.78 },
   },
@@ -23,8 +24,9 @@ const PAIN = {
   DWELL_RATE: 0.9, DWELL_MAX: 2.0,      // staying on the skin adds this share of the smack per second, up to this many seconds
   TENDER: 0.6,                           // fully marked skin hurts this much more
   // What clothing takes off the sting (the sharp part; the deep ache goes through cloth untouched): by garment, stacking.
-  CUSHION: {}, CUSHION_MAX: 0.7,   // PENDING: what's worn in a session isn't in the GDD; garments and how much each cushions are added once decided
-  CAP: 70,                               // the capacity at tolerance 0.5 is CAP × (0.7 + 0.6 × tolerance)
+  CUSHION: {}, CUSHION_MAX: 0.7,
+  CUSHION_ACHE: 0.5,                     // (Subbi; Thorn: 0) clothing takes this share of what it takes off the sting off the deep ache too   // PENDING: what's worn in a session isn't in the GDD; garments and how much each cushions are added once decided
+  CAP: 30,                               // the capacity at tolerance 0.5 is CAP × (0.7 + 0.6 × tolerance) (Subbi; Thorn: 70)
   // Distress at the edge of resistance, and where it's too harsh. Meridian raises redlessons' bar (1.5) to 2: past the edge they cry, steadily
   // from CRYING on, and still at STILL (the player's tell to wind down); too harsh from TOO_HARSH, and the safe word called if it's held there
   // a moment (HARSH_HOLD seconds) or goes on past it to TOO_HARSH × HARSH_SPIKE (2.05). Since the player is the one who disciplines, this is
@@ -64,8 +66,8 @@ function createPain(stats = {}) {
     const antic = PAIN.ANTIC_MAX * (1 - Math.exp(-(info.raised || 0) / PAIN.ANTIC_TAU)) * (1 - 0.5 * st.tolerance);
     const p = I.base * (info.strength == null ? 1 : info.strength) * Math.pow(speed, PAIN.SPEED_EXP) * (1 + antic)
       * (1 + PAIN.TENDER * (info.tender || 0)) * (1 - PAIN.RESIST * st.resilience);
-    // Clothing blunts the sting only: the sharp share is cut, the ache comes through whole.
-    const sting = p * I.sting * (1 - cushion), ache = p * (1 - I.sting), eff = sting + ache;
+    // Clothing blunts the sting: the sharp share is cut, and (Subbi) some of the ache with it.
+    const sting = p * I.sting * (1 - cushion), ache = p * (1 - I.sting) * (1 - PAIN.CUSHION_ACHE * cushion), eff = sting + ache;
     P.sting += sting; P.ache += ache;
     P.hits++; P.dwell = 0; P.last = { sting, ache, p: eff, cushion };
     P.peak = Math.max(P.peak, P.distress());
