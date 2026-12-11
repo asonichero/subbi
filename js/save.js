@@ -2,11 +2,12 @@
 // kept on the device, and exported or imported as a file for a backup. An import is checked as a new sub would be: it's refused unless the
 // sub is an adult and has a name and a word.
 //
-//   Save.toJSON(S) → text · Save.fromJSON(text) → S (throws if it isn't a Subbi save, or is refused) · Save.store(storage?) → { load(), save(S), clear() }
+//   Save.toJSON(S) → text · Save.fromJSON(text) → S (throws if it isn't a Subbi save, or is refused) · Save.store(storage?, key?) → { load(), save(S), clear() }
+//   (key: another slot, kept apart from the real save: the sandbox's is Save.SANDBOX)
 (function (root) {
 'use strict';
 const use = (name, file) => root[name] || require(file);
-const KEY = 'subbi.save';
+const KEY = 'subbi.save', SANDBOX = 'subbi.sandbox';
 // (each step moves a save from one version to the next: none yet)
 const MIGRATE = {};
 function toJSON(S) { return JSON.stringify({ app: 'subbi', v: S.v, saved: S.clock.t, state: S }); }
@@ -24,16 +25,16 @@ function fromJSON(text) {
   return S;
 }
 // (the device's storage: localStorage in a browser, or anything with getItem/setItem/removeItem; in memory otherwise)
-function store(storage) {
-  const mem = {}, S = storage || (typeof localStorage !== 'undefined' ? localStorage : { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } });
+function store(storage, key) {
+  const K = key || KEY, mem = {}, S = storage || (typeof localStorage !== 'undefined' ? localStorage : { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } });
   return {
-    load() { const t = S.getItem(KEY); return t ? fromJSON(t) : null; },
-    save(state) { S.setItem(KEY, toJSON(state)); },
-    clear() { S.removeItem(KEY); },
+    load() { const t = S.getItem(K); return t ? fromJSON(t) : null; },
+    save(state) { S.setItem(K, toJSON(state)); },
+    clear() { S.removeItem(K); },
   };
 }
 
-const api = { KEY, toJSON, fromJSON, store };
+const api = { KEY, SANDBOX, toJSON, fromJSON, store };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Save = api;
 })(typeof window !== 'undefined' ? window : globalThis);

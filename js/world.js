@@ -21,7 +21,7 @@
 //   · World.find(S, evidenceId, now) · World.ask(S, evidenceId, now) · World.press(S, evidenceId, now) · World.believe(S, evidenceId, now)
 //   · World.consequence(S, breachIds, kind, opts, now) · World.spanked(S, result, now) · World.cancelScene(S) · World.letGo(S, breachId, now)
 //   · World.aftercare(S, { approaches, order }, now) · World.talk(S, response, now) · World.addRule / editRule / removeRule
-//   · World.status(S) · World.ctx(S, extra) (for js/lines.js) · World.pressure(S)
+//   · World.status(S) · World.ctx(S, extra) (for js/lines.js) · World.pressure(S) · World.force(S, what, opts, now) (the sandbox)
 (function (root) {
 'use strict';
 const use = (name, file) => root[name] || require(file);
@@ -108,7 +108,11 @@ function outOfSight(S, rng, rule, t, present, extra) {
   if (present && rng.chance(0.85 - 0.4 * S.sub.resist.covert)) return breach(S, rng, rule, 'caught', t, extra);
   if (!E) return breach(S, rng, rule, 'hidden', t, extra);
   if (rng.chance(Math.min(0.9, E.hide * 1.5 * S.sub.resist.covert))) return breach(S, rng, rule, 'hidden', t, extra);
-  const b = breach(S, rng, rule, 'evidence', t, extra);
+  return leaveEvidence(S, rng, rule, t, extra);
+}
+// (broken, and it left something behind)
+function leaveEvidence(S, rng, rule, t, extra) {
+  const E = Rules.TYPES[rule.type].evidence, b = breach(S, rng, rule, 'evidence', t, extra);
   const ev = { id: uid(S, 'e'), breach: b.id, rule: rule.id, kind: E.kind, text: Rules.fill(E.text, rule.params), proof: E.proof, t, expires: t + E.hours * HOUR, found: false };
   S.evidence.push(ev); b.evidence = ev.id;
   return b;
@@ -259,6 +263,10 @@ function brat(S, hours, t, present, rng, ev) {
   let kind = Brat.choose(rng, S.needs, S.rel, S.sub, present); if (!kind) return;
   if (kind === 'sulk' && sulking(S)) return;
   if (S.pending.some(p => p.kind === 'brat' && p.act === kind)) return;      // (one of each at a time)
+  bratAct(S, kind, t, present, rng, ev);
+}
+// (an act of bratting, of the kind given: what it does, and what they say)
+function bratAct(S, kind, t, present, rng, ev) {
   const act = { id: uid(S, 'p'), kind: 'brat', act: kind, t };
   if (kind === 'sass') {
     act.text = line(S, 'sass', rng);
@@ -288,6 +296,7 @@ function brat(S, hours, t, present, rng, ev) {
   if (present) act.seen = t;
   S.pending.push(act); Memory.add(S.memory, t, 'brat', { act: act.act }, 0.35);
   ev.push({ t, type: 'brat', act: act.act, id: act.id, text: act.text });
+  return act;
 }
 function confessions(S, hours, t, rng, ev) {
   const R = S.rel, p = S.sub, guilt = p.reasons.includes('guilt');
@@ -601,6 +610,68 @@ function aftercareSteps(S, id) {
 }
 function termsSteps(S) { const r = lineRng(S); try { return Lines.terms(ctx(S, { rng: r, rules: S.rules })); } finally { S.lineRng = r.state; } }
 
+// ── The sandbox (js/ui/app.js, ?sandbox): make something happen now, whatever the odds, the way it would have happened ──
+//   World.force(S, what, opts, now) → events. what: 'breach' { type, how: 'caught' | 'evidence' | 'confess' | 'hidden', deliberate }
+//   · 'brat' { act: 'sass' | 'deliberate' | 'mischief' | 'sulk', present } · 'request' · 'talk' { reason } · 'sleep' · 'wake' · 'upLate'
+//   · 'needs' { fed, … } · 'rel' { comfort, … } · 'marks' { cheekL, … } (or {} to clear) · 'mess' { mess }
+const FORCE_HOW = ['caught', 'evidence', 'confess', 'hidden'];
+function force(S, what, opts, now) {
+  const o = opts || {}, t = now == null ? S.clock.t : now, ev = [];
+  if (S.bond.status === 'ended') return ev;
+  withRng(S, rng => {
+    switch (what) {
+      case 'breach': {
+        const rule = ruleOfType(S, o.type); if (!rule) throw new Error('No such rule in force: ' + o.type);
+        const how = FORCE_HOW.includes(o.how) ? o.how : 'caught', extra = { deliberate: !!o.deliberate };
+        if (how === 'caught') { const b = breach(S, rng, rule, 'caught', t, extra); b.knownAt = t; ev.push({ t, type: 'breach', rule: rule.id, how: 'caught', breach: b.id }); }
+        else if (how === 'evidence' && Rules.TYPES[rule.type].evidence) { const b = leaveEvidence(S, rng, rule, t, extra); ev.push({ t, type: 'breach', rule: rule.id, how: 'evidence', breach: b.id }); }
+        else {
+          const b = breach(S, rng, rule, 'hidden', t, extra);
+          if (how === 'confess') {
+            const guilt = S.sub.reasons.includes('guilt'); b.status = 'known'; b.how = 'confessed'; b.knownAt = t; b.asks = guilt && rng.chance(0.5);
+            Memory.add(S.memory, t, 'confessed', { rule: b.rule }, 0.55);
+            ev.push({ t, type: 'confess', breach: b.id, text: line(S, b.asks ? 'askCorrection' : 'confess', rng, { rule }) });
+          } else ev.push({ t, type: 'breach', rule: rule.id, how: 'hidden', breach: b.id });
+        }
+        break;
+      }
+      case 'brat': {
+        const act = Brat.KINDS.includes(o.act) ? o.act : 'sass';
+        S.pending = S.pending.filter(p => !(p.kind === 'brat' && p.act === act));
+        if (act === 'sulk') S.flags.sulkUntil = 0;
+        bratAct(S, act, t, o.present !== false, rng, ev); break;
+      }
+      case 'request': {
+        S.pending = S.pending.filter(p => p.kind !== 'request');
+        const p = { id: uid(S, 'p'), kind: 'request', what: 'treat', t, text: line(S, 'askTreat', rng) };
+        S.pending.push(p); ev.push({ t, type: 'request', id: p.id, text: p.text }); break;
+      }
+      case 'talk': {
+        if (S.bond.status !== 'together') break;
+        const why = ['neglect', 'harsh', 'unfair', 'word', 'slack'].includes(o.reason) ? o.reason : 'harsh';
+        S.bond = Object.assign({}, S.bond, { status: 'talk', reason: why, since: t });
+        const text = line(S, 'talk_' + why, rng);
+        S.pending.push({ id: uid(S, 'p'), kind: 'talk', t, reason: why, text });
+        Memory.add(S.memory, t, 'talkRaised', { reason: why }, 0.9); ev.push({ t, type: 'talk', reason: why, text }); break;
+      }
+      case 'sleep': if (!asleep(S)) { goToSleep(S, t, rng); ev.push({ t, type: 'bed' }); } break;
+      case 'wake': if (asleep(S) || S.activity.kind === 'upLate') wakeUp(S, t, rng, ev); break;
+      case 'upLate': {
+        const rule = ruleOfType(S, 'bedtime');
+        const b = rule ? breach(S, rng, rule, 'caught', t, { deliberate: true }) : null; if (b) b.knownAt = t;
+        S.activity = { kind: 'upLate', since: t, until: t + rng.int(40, 90) * MIN };
+        ev.push({ t, type: 'upLate', breach: b && b.id, text: rule ? line(S, 'deliberate', rng, { rule }) : null }); break;
+      }
+      case 'needs': for (const k of Needs.NEEDS) if (typeof o[k] === 'number') S.needs[k] = r3(c01(o[k])); break;
+      case 'rel': for (const k of Object.keys(S.rel)) if (typeof o[k] === 'number') S.rel[k] = r3(c01(o[k])); break;
+      case 'marks': S.marks = {}; for (const k in o) if (typeof o[k] === 'number' && o[k] > 0) S.marks[k] = Math.min(1, o[k]); break;
+      case 'mess': S.room.mess = c01(+o.mess || 0); break;
+      default: throw new Error('Nothing to force: ' + what);
+    }
+  });
+  return ev;
+}
+
 // ── For the room's display ──
 function status(S) {
   const P = pressure(S);
@@ -610,7 +681,7 @@ function status(S) {
     pending: S.pending.map(p => ({ id: p.id, kind: p.kind, act: p.act })), marks: Object.keys(S.marks).length > 0, room: Object.assign({}, S.room) };
 }
 
-const api = { V, MIN, HOUR, DAY, STEP, create, advance, tick, setAway, care, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo,
+const api = { V, MIN, HOUR, DAY, STEP, create, advance, tick, setAway, care, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, termsSteps, talk, addRule, editRule, removeRule, status, ctx, pressure, severity, localMin, dayOf, nextAt, known };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;

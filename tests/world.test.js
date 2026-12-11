@@ -188,3 +188,46 @@ test('mischief answered (firmly, with attention or with play) puts the room back
   S.room.hidden = 'the remote'; S.pending.push({ id: 'p-m', kind: 'brat', act: 'mischief', mischief: 'hide', t: S.clock.t });
   World.care(S, 'play', S.clock.t); assert.equal(S.room.hidden, null, 'play answers it too');
 });
+
+// ── The sandbox ──
+test('the sandbox: World.force makes each thing happen now, the way it would have, and moves no time', () => {
+  const S = make(); World.advance(S, T0 + HOUR, { present: true });
+  const t = S.clock.t, at = (what, o) => World.force(S, what, o);
+  // a rule broken: caught, leaving evidence, owned up, got away with
+  const caught = at('breach', { type: 'manners', how: 'caught', deliberate: true });
+  assert.equal(caught[0].type, 'breach'); const b1 = S.breaches.find(b => b.id === caught[0].breach);
+  assert.equal(b1.status, 'known'); assert.equal(b1.deliberate, true);
+  at('breach', { type: 'treats', how: 'evidence' });
+  assert.equal(S.evidence.length, 1); assert.equal(S.breaches.at(-1).status, 'unknown'); assert.equal(S.evidence[0].breach, S.breaches.at(-1).id);
+  const own = at('breach', { type: 'tidy', how: 'confess' }); assert.equal(own[0].type, 'confess'); assert.ok(own[0].text);
+  assert.equal(S.breaches.at(-1).how, 'confessed'); assert.equal(S.breaches.at(-1).status, 'known');
+  at('breach', { type: 'tidy', how: 'hidden' }); assert.equal(S.breaches.at(-1).status, 'unknown');
+  assert.throws(() => at('breach', { type: 'chores' }), /No such rule/);
+  // bratting: each kind, one of each at a time
+  for (const act of ['sass', 'deliberate', 'mischief', 'sulk']) { const e = at('brat', { act }); assert.equal(e.find(x => x.type === 'brat').act === act || act === 'deliberate', true); }
+  at('brat', { act: 'sass' }); assert.equal(S.pending.filter(p => p.kind === 'brat' && p.act === 'sass').length, 1);
+  assert.ok(S.flags.sulkUntil > t);
+  // a request, a talk
+  at('request'); at('request'); assert.equal(S.pending.filter(p => p.kind === 'request').length, 1);
+  const talk = at('talk', { reason: 'slack' }); assert.equal(S.bond.status, 'talk'); assert.equal(talk[0].reason, 'slack');
+  assert.equal(World.talk(S, 'listen', t).ended, false); assert.equal(S.bond.status, 'together');
+  // sleep and wake; needs, where things stand, marks and mess set outright
+  at('sleep'); assert.equal(S.activity.kind, 'asleep'); at('wake'); assert.notEqual(S.activity.kind, 'asleep');
+  at('needs', { fed: 0.05, fun: 2 }); assert.equal(S.needs.fed, 0.05); assert.equal(S.needs.fun, 1);
+  at('rel', { defiance: 0.9 }); assert.equal(S.rel.defiance, 0.9);
+  at('marks', { cheekL: 0.6 }); assert.deepEqual(S.marks, { cheekL: 0.6 }); at('marks', {}); assert.deepEqual(S.marks, {});
+  at('mess', { mess: 0.8 }); assert.equal(S.room.mess, 0.8);
+  assert.equal(S.clock.t, t, 'no time passes');
+  assert.throws(() => at('fireworks'), /Nothing to force/);
+  // and it all saves and loads
+  assert.equal(Save.fromJSON(Save.toJSON(S)).breaches.length, S.breaches.length);
+});
+
+test('the sandbox keeps its own save, apart from the real one', () => {
+  const mem = {}, storage = { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } };
+  const real = Save.store(storage), sbx = Save.store(storage, Save.SANDBOX);
+  const A = make(), B = make({ sub: { name: 'Sam', age: 30, word: 'Red' } });
+  real.save(A); sbx.save(B);
+  assert.equal(real.load().sub.name, 'Robin'); assert.equal(sbx.load().sub.name, 'Sam');
+  sbx.clear(); assert.equal(sbx.load(), null); assert.equal(real.load().sub.name, 'Robin');
+});
