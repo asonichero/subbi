@@ -1,0 +1,99 @@
+// Subbi: the balance harness. Plays a sub's life against a way of looking after them, for a number of days, and prints how it went day by
+// day: needs, brat pressure, the relationship, breaches, and whether the arrangement held. Spankings run headless through js/correction.js.
+//
+//   node tools/simulate.js [policy] [days] [style] [seed]
+//   policies: attentive (the default), neglect, lenient, harsh, unfair, absent-weekdays
+const World = require('../js/world.js'), Correction = require('../js/correction.js'), Lines = require('../js/lines.js'), Rng = require('../js/rng.js');
+const HOUR = World.HOUR, DAY = World.DAY;
+
+function world(style, seed) {
+  return World.create({
+    now: Date.UTC(2026, 0, 5, 8, 0), tz: 0, seed,
+    sub: { name: 'Robin', age: 27, pronouns: 'she', body: 'f', style, word: 'Lantern', reasons: ['habits', 'guilt'] },
+    title: 'Sir',
+    rules: [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'checkin' }, { type: 'treats' }, { type: 'tidy' }, { type: 'manners' }, { type: 'chores' }],
+  });
+}
+// A spanking played headless: runs at the given strength until distress reaches `to` (firmer and faster if it levels off short of it),
+// then ends it, soothing and dressing as you would. Four minutes at most.
+function spank(S, scene, to, strength, rng) {
+  const c = Correction.create(Object.assign({}, scene, { rng, voice: Lines.voice(World.ctx(S, { rng: Rng.create(rng.int(1, 1e9)), rule: scene.rule })), clothes: { top: 'down', bottoms: 'down', under: 'down' } }));
+  let t = 0, s = strength || 1, pace = 1; c.set({ strength: s });
+  while (!c.result && t < 240) {
+    if (c.covering) c.takeHand();
+    if (!c.st.ending && !c.st.word) { if (c.distress() < to) c.run(true); else { c.run(false); c.end(); } }
+    if (t > 0 && Math.round(t * 30) % 900 === 0 && !c.st.ending) { s = Math.min(1.5, s + 0.25); pace = Math.min(1.75, pace + 0.25); c.set({ strength: s, pace }); }
+    c.update(1 / 30); t += 1 / 30;
+  }
+  if (!c.result) { c.end(); for (let i = 0; i < 300 && !c.result; i++) c.update(0.05); }
+  return c.result;
+}
+const ALL = ['reassure', 'explain', 'ask'];
+// How each policy looks after them: when it checks in (hours of the day), and what it does there.
+const POLICY = {
+  attentive: { visits: [8, 12.5, 18, 21.5], care: true, deal: 'fair', aftercare: ALL },
+  neglect: { visits: [], care: false },
+  lenient: { visits: [8, 12.5, 18, 21.5], care: true, deal: 'letGo' },
+  harsh: { visits: [8, 12.5, 18, 21.5], care: true, deal: 'harsh', aftercare: [] },
+  unfair: { visits: [8, 18], care: true, deal: 'fair', unfair: true, aftercare: ['reassure'] },
+  'absent-weekdays': { visits: [8, 21.5], care: true, deal: 'fair', aftercare: ALL, weekendOnly: [12.5, 18] },
+};
+function visit(S, now, P, rng, log) {
+  World.tick(S, now);
+  if (S.bond.status === 'ended') return;
+  const st = World.status(S);
+  if (S.bond.status === 'talk') { const r = World.talk(S, P.deal === 'harsh' ? 'dismiss' : 'listen', now); log.push(`talk: ${r.ended ? 'ended' : 'put right'}`); if (r.ended) return; }
+  if (P.care && st.activity !== 'asleep') {
+    if (S.needs.fed < 0.6) World.care(S, 'meal', now);
+    World.care(S, 'talk', now);
+    if (S.needs.fun < 0.6) World.care(S, 'play', now);
+    if (S.needs.attention < 0.6) World.care(S, 'cuddle', now);
+    if (S.needs.clean < 0.4) World.care(S, 'bath', now);
+    if (S.room.mess > 0.5) World.care(S, 'tidy', now);
+  }
+  for (const p of S.pending.filter(x => x.kind === 'brat')) World.handleBrat(S, p.id, P.deal === 'letGo' ? 'ignore' : { sass: 'firm', deliberate: 'firm', mischief: 'play', sulk: 'attention' }[p.act], now);
+  for (const p of S.pending.filter(x => x.kind === 'request')) World.answer(S, p.id, true, now);
+  for (const e of S.evidence.slice()) { World.find(S, e.id, now); if (S.evidence.includes(e)) { const a = World.ask(S, e.id, now); if (a && a.answer === 'denied') { const r = World.press(S, e.id, now); if (!r.shown) World.believe(S, e.id, now); } } }
+  const known = World.known(S);
+  if (known.length && P.deal === 'letGo') for (const b of known) World.letGo(S, b.id, now);
+  else if (known.length) {
+    const ids = known.map(b => b.id), sev = World.severity(S, ids);
+    // (fair: the consequence nearest the severity; a spanking for the serious, taken as far as it needs to go)
+    const pick = [['warning', 0.5], ['lines', 1.0], ['corner', 1.24], ['earlyBed', 1.4], ['privileges', 2.0]].reduce((a, b) => (Math.abs(b[1] - sev) < Math.abs(a[1] - sev) ? b : a));
+    if (P.deal === 'harsh' || (P.deal === 'fair' && sev >= 2.2)) {
+      const imp = P.deal === 'harsh' || sev > 2.7 ? 'hairbrush' : 'hand', base = 1.6 + (imp === 'hairbrush' ? 0.3 : 0);
+      const to = P.deal === 'harsh' ? 1.9 : sev - base <= 0.9 ? Math.max(0.5, (sev - base) / 0.9) : Math.min(1.6, 1 + (sev - base - 0.9) / 0.4);
+      const r = World.consequence(S, ids, 'spanking', { implement: imp }, now);
+      const res = spank(S, r.scene, to, P.deal === 'harsh' ? 1.5 : 1, rng);
+      const out = World.spanked(S, res, now); log.push(`spanked(${imp}) ${res.hits}× peak ${res.peak} ${res.outcome} (${out.verdict} ${out.weight}/${out.severity})`);
+    } else {
+      const out = World.consequence(S, ids, pick[0], {}, now);
+      log.push(out.refused ? 'refused' : `${pick[0]} (${out.verdict} ${out.weight}/${out.severity})`);
+      if (out.until) World.tick(S, out.until + 1000);
+    }
+  }
+  if (P.unfair && rng.chance(0.3)) { const r = World.consequence(S, [], 'corner', {}, now); log.push(`unfair corner (${r.verdict || 'refused'})`); if (r.until) World.tick(S, r.until + 1000); }
+  for (const p of S.pending.filter(x => x.kind === 'aftercare')) World.aftercare(S, { id: p.id, approaches: P.aftercare || [], order: 'sofa' }, S.clock.t);
+}
+function run(policy, days, style, seed) {
+  const S = world(style, seed), P = POLICY[policy], rng = Rng.create(seed + 7), start = S.clock.t;
+  const r2 = x => x.toFixed(2);
+  console.log(`${policy}, ${days} days, ${style}`);
+  console.log('day  fed  rest clean attn struc fun | press | sub  des  com  def  res | broken caught kept | bond');
+  for (let d = 0; d < days; d++) {
+    const dayStart = start - 8 * HOUR + d * DAY, log = [];
+    const weekend = d % 7 >= 5, hours = P.weekendOnly ? (weekend ? P.visits.concat(P.weekendOnly).sort((a, b) => a - b) : P.visits) : P.visits;
+    for (const h of hours) { const t = dayStart + h * HOUR; if (t > S.clock.t) visit(S, t, P, rng, log); }
+    World.advance(S, dayStart + DAY);
+    const N = S.needs, R = S.rel, b = S.breaches.filter(x => x.t >= dayStart && x.t < dayStart + DAY);
+    const kept = S.memory.log.filter(e => e.type === 'kept' && e.t >= dayStart && e.t < dayStart + DAY).length;
+    console.log(`${String(d + 1).padStart(3)}  ${[N.fed, N.rest, N.clean, N.attention, N.structure, N.fun].map(r2).join(' ')} | ${r2(World.pressure(S))} | ${[R.submission, R.desire, R.comfort, R.defiance, R.resentment].map(r2).join(' ')} | ${String(b.length).padStart(6)} ${String(b.filter(x => x.status !== 'missed' && x.status !== 'unknown').length).padStart(6)} ${String(kept).padStart(4)} | ${S.bond.status}${S.bond.reason ? ' (' + S.bond.reason + ')' : ''}${log.length ? '  ' + log.join('; ') : ''}`);
+    if (S.bond.status === 'ended') break;
+  }
+  return S;
+}
+if (require.main === module) {
+  const [policy = 'attentive', days = '14', style = 'overt', seed = '42'] = process.argv.slice(2);
+  run(policy, +days, style, +seed);
+}
+module.exports = { run, spank, world, POLICY };

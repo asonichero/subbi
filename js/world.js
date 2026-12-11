@@ -1,0 +1,615 @@
+// Subbi: the world. One sub, one room, your rules, on your clock. Everything here is plain JSON (the save: js/save.js), and everything random
+// goes through the save's own Rng, so catching up on time away always plays out the same way for the same save.
+//
+// Time runs in real time. When you open the app, World.advance() simulates from when it was last saved to now, in steps. The sub's needs
+// drain, and their day goes on: they wake, wash, eat if you've left them to fend for themselves, keep or break your rules as they come up,
+// act up if the pressure's high, and go to bed (or don't). What happened out of your sight leaves evidence, or doesn't. While you're there
+// (World.tick, with present), breaking a rule is mostly caught in the act, bratting can be aimed at you, and guilt can bring a confession.
+// Away mode stops the clock.
+//
+// You answer it with care (World.care), with how you handle their bratting (World.handleBrat), by finding the evidence and asking about it
+// (World.find, World.ask, World.press, World.believe), and with consequences that fit (World.consequence, World.spanked, World.letGo). Aftercare
+// always follows a consequence (World.aftercare).
+//
+// The arrangement can be taken back. They ask for a serious talk if trust collapses, if they're punished unfairly or too harshly again and
+// again, if they need their word too often, if they're left alone too long, or if you never hold them to anything (they asked for this).
+// Listen and put it right, and it goes on, with a week's probation: only what happens after the talk counts. Dismiss it, ignore it for
+// three days, or let it happen again on probation, and they end it.
+//
+//   World.create({ sub, title, rules, now, tz, seed, schedule }) → state · World.advance(S, now, { present }) → events · World.tick(S, now)
+//   · World.setAway(S, on, now) · World.care(S, action, now, opts?) · World.handleBrat(S, id, response, now) · World.answer(S, id, yes, now)
+//   · World.find(S, evidenceId, now) · World.ask(S, evidenceId, now) · World.press(S, evidenceId, now) · World.believe(S, evidenceId, now)
+//   · World.consequence(S, breachIds, kind, opts, now) · World.spanked(S, result, now) · World.letGo(S, breachId, now)
+//   · World.aftercare(S, { approaches, order }, now) · World.talk(S, response, now) · World.addRule / editRule / removeRule
+//   · World.status(S) · World.ctx(S, extra) (for js/lines.js) · World.pressure(S)
+(function (root) {
+'use strict';
+const use = (name, file) => root[name] || require(file);
+const Rng = use('Rng', './rng.js'), Sub = use('Sub', './sub.js'), Needs = use('Needs', './needs.js'), Rules = use('Rules', './rules.js');
+const Memory = use('Memory', './memory.js'), Brat = use('Brat', './brat.js'), Discipline = use('Discipline', './discipline.js'), Lines = use('Lines', './lines.js');
+const MIN = 60e3, HOUR = 3600e3, DAY = 86400e3, STEP = 5 * MIN;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), c01 = x => clamp(x, 0, 1), r3 = x => Math.round(x * 1000) / 1000;
+const V = 1;
+
+// ── Time of day: the save keeps the device's offset (minutes, as Date.getTimezoneOffset gives it) ──
+const localMin = (t, tz) => ((((t / MIN - tz) % 1440) + 1440) % 1440);
+const dayOf = (t, tz) => Math.floor((t / MIN - tz) / 1440);
+const nextAt = (t, tz, m) => { const now = localMin(t, tz); let d = m - now; if (d <= 0) d += 1440; return t + d * MIN; };
+// (the minute of the day crossed between two times, wrapping past midnight)
+const crossed = (from, to, at) => (to < from ? at > from || at <= to : at > from && at <= to);
+
+const uid = (S, k) => `${k}${(S.seq = (S.seq || 0) + 1).toString(36)}`;
+
+function create(o) {
+  const now = o.now == null ? Date.now() : o.now, tz = o.tz == null ? 0 : o.tz;
+  const seed = o.seed == null ? Rng.seedOf((o.sub && o.sub.name) + ':' + now) : o.seed >>> 0, rng = Rng.create(seed);
+  const sub = Sub.create(o.sub, rng);
+  const S = {
+    v: V, created: now, seed, rng: rng.state, seq: 0,
+    clock: { t: now, tz, away: null },
+    player: { title: (o.title || 'Sir').slice(0, 24) },
+    schedule: Object.assign({ wake: '07:30', bed: '23:30' }, o.schedule || {}),
+    sub, needs: Needs.create(), rel: Sub.startRel(sub),
+    rules: [], breaches: [], evidence: [], pending: [], inbox: [],
+    activity: { kind: 'idle', since: now },
+    flags: { groundedUntil: 0, earlyBed: null, sulkUntil: 0, washedDay: dayOf(now, tz), willWash: true, lowAttnSince: null, mealDay: null },
+    room: { mess: 0.1, hidden: null, moved: false, dishes: false },
+    marks: {}, consequence: null, scene: null,
+    bond: { status: 'together', reason: null, since: now, probation: 0 },
+    memory: Memory.create(), last: {}, coins: 0, termsDone: false,
+  };
+  for (const r of o.rules || []) addRule(S, r.type, r, now);
+  Memory.add(S.memory, now, 'met', { name: sub.name }, 1);
+  return S;
+}
+// (the RNG for a call: from the save, and back into it after)
+function withRng(S, fn) { const r = Rng.create(1); r.state = S.rng; try { return fn(r); } finally { S.rng = r.state; } }
+const ctx = (S, extra) => Object.assign({ profile: S.sub, title: S.player.title, mem: S.memory, now: S.clock.t }, extra || {});
+// (what's said draws on an Rng of its own, so which line comes up never changes what happens: the packs it deals from aren't in the save)
+function lineRng(S) { const r = Rng.create(1); r.state = S.lineRng || (S.seed ^ 0x5bd1e995); return r; }
+function line(S, key, _rng, extra) { const r = lineRng(S); try { return Lines.say(key, ctx(S, Object.assign({}, extra, { rng: r }))); } finally { S.lineRng = r.state; } }
+const ruleById = (S, id) => S.rules.find(r => r.id === id) || (id === 'honesty' ? Rules.HONESTY : id === 'defied' ? Rules.DEFIED : null);
+const ruleOfType = (S, type) => S.rules.find(r => r.type === type);
+const pressure = S => Brat.pressure(S.needs, S.rel, S.sub);
+const asleep = S => S.activity.kind === 'asleep';
+const busy = S => ['corner', 'lines'].includes(S.activity.kind);
+const sulking = S => S.flags.sulkUntil > S.clock.t;
+const applyRel = (S, d) => { for (const k in d) if (k in S.rel) S.rel[k] = r3(c01(S.rel[k] + d[k])); };
+const applyNeeds = (S, d, k) => Needs.apply(S.needs, d, k);
+const gentle = S => (S.rel.desire > 0.5 ? 'fond' : null);
+
+// ── The rules ──
+function addRule(S, type, opts, now) {
+  if (ruleOfType(S, type)) throw new Error('That rule’s already in force.');
+  const r = Rules.make(type, opts, now == null ? S.clock.t : now); S.rules.push(r);
+  Memory.add(S.memory, r.made, 'ruleAdded', { rule: r.id, type }, 0.4);
+  return r;
+}
+function editRule(S, id, opts) {
+  const r = S.rules.find(x => x.id === id); if (!r) return null;
+  if (opts.params) { const test = Rules.make(r.type, { params: Object.assign({}, r.params, opts.params) }); r.params = test.params; }
+  if (opts.strictness && Rules.STRICT[opts.strictness]) r.strictness = opts.strictness;
+  if ('label' in opts) r.label = opts.label ? String(opts.label).slice(0, 60) : null;
+  return r;
+}
+function removeRule(S, id) { const i = S.rules.findIndex(x => x.id === id); if (i < 0) return false; S.rules.splice(i, 1); return true; }
+
+// ── Breaches, and the evidence they leave ──
+function breach(S, rng, rule, how, t, extra) {
+  const b = Object.assign({ id: uid(S, 'b'), rule: rule.id, type: rule.type, t, how, deliberate: false, status: how === 'hidden' || how === 'evidence' ? 'unknown' : 'known' }, extra || {});
+  S.breaches.push(b);
+  if (!rule.builtIn) rule.broken++;
+  Memory.add(S.memory, t, 'breach', { rule: rule.id, type: rule.type, how, deliberate: b.deliberate }, b.deliberate ? 0.6 : 0.45);
+  return b;
+}
+// (out of your sight: they cover it up, or it leaves evidence. In front of you: mostly caught, unless they're sly about it.)
+function outOfSight(S, rng, rule, t, present, extra) {
+  const T = Rules.TYPES[rule.type], E = T && T.evidence;
+  if (present && rng.chance(0.85 - 0.4 * S.sub.resist.covert)) return breach(S, rng, rule, 'caught', t, extra);
+  if (!E) return breach(S, rng, rule, 'hidden', t, extra);
+  if (rng.chance(Math.min(0.9, E.hide * 1.5 * S.sub.resist.covert))) return breach(S, rng, rule, 'hidden', t, extra);
+  const b = breach(S, rng, rule, 'evidence', t, extra);
+  const ev = { id: uid(S, 'e'), breach: b.id, rule: rule.id, kind: E.kind, text: Rules.fill(E.text, rule.params), proof: E.proof, t, expires: t + E.hours * HOUR, found: false };
+  S.evidence.push(ev); b.evidence = ev.id;
+  return b;
+}
+const known = S => S.breaches.filter(b => b.status === 'known');
+function kept(S, rule, t) {
+  rule.kept++; applyNeeds(S, { structure: 0.03 * Rules.severity(rule) });
+  Memory.add(S.memory, t, 'kept', { rule: rule.id }, 0.15);
+}
+
+// ── A step of the day ──
+function ruleCtx(S) { return { sub: S.sub, rel: S.rel, needs: S.needs, brat: pressure(S) }; }
+function goToSleep(S, t, rng) {
+  // (up by their usual time, or in time for a morning check-in, if that's earlier)
+  const ci = ruleOfType(S, 'checkin'), ciAt = ci ? Rules.minutesOf(ci.params.time) + Rules.grace(ci) - 20 : Infinity;
+  const wake = Math.min(Rules.minutesOf(S.schedule.wake), ciAt >= 4 * 60 ? ciAt : Infinity);
+  const over = S.needs.rest < 0.4 ? rng.int(0, 60) : 0;
+  S.activity = { kind: 'asleep', since: t, wakeAt: nextAt(t, S.clock.tz, wake) + over * MIN };
+  S.flags.earlyBed = null;
+}
+function wakeUp(S, t, rng, ev) {
+  S.activity = { kind: 'idle', since: t };
+  const day = dayOf(t, S.clock.tz), shower = ruleOfType(S, 'shower');
+  // (whether they'll wash today: with a shower rule, as the rule decides; without, most days)
+  S.flags.willWash = shower ? !rng.chance(Rules.chance(shower, ruleCtx(S))) : rng.chance(0.85);
+  if (S.flags.willWash) { applyNeeds(S, { clean: 0.8 }); S.flags.washedDay = day; }
+  ev.push({ t, type: 'wake' });
+}
+function intendedBed(S, t) {
+  const rule = ruleOfType(S, 'bedtime');
+  const base = Rules.minutesOf(rule ? rule.params.time : S.schedule.bed) + (rule ? Rules.grace(rule) : 0);
+  return S.flags.earlyBed != null && S.flags.earlyBedDay === dayOf(t - 6 * HOUR, S.clock.tz) ? S.flags.earlyBed : base % 1440;
+}
+function step(S, t0, t1, present, rng, ev) {
+  const hours = (t1 - t0) / HOUR, tz = S.clock.tz, m0 = localMin(t0, tz), m1 = localMin(t1, tz), day = dayOf(t1, tz);
+  S.clock.t = t1;
+  // 1. their day: sleep and waking
+  const A = S.activity;
+  if (A.kind === 'asleep') { if (t1 >= A.wakeAt) wakeUp(S, t1, rng, ev); }
+  else if (A.kind === 'upLate') { if (t1 >= A.until) goToSleep(S, t1, rng); }
+  else if (busy(S)) { if (t1 >= A.until) finishConsequence(S, t1, rng, ev); }
+  else {
+    const bed = intendedBed(S, t1);
+    if (crossed(m0, m1, bed)) bedtime(S, t1, present, rng, ev);
+    else if (S.needs.rest < 0.05) { goToSleep(S, t1, rng); ev.push({ t: t1, type: 'dozed' }); }
+  }
+  // 2. needs
+  Needs.drain(S.needs, S.sub, hours, { asleep: asleep(S), present: present && !asleep(S), grounded: S.flags.groundedUntil > t1 });
+  if (!asleep(S)) S.room.mess = c01(S.room.mess + 0.03 * hours * (1.2 - S.sub.traits.tidy));
+  // 3. fending for themselves, left hungry
+  if (!asleep(S) && !busy(S) && S.needs.fed < 0.15) {
+    applyNeeds(S, { fed: 0.45, attention: -0.03 }); S.room.dishes = true;
+    Memory.add(S.memory, t1, 'fended', {}, 0.35); ev.push({ t: t1, type: 'fended', text: line(S, 'need_fed', rng) });
+  }
+  // 4. the rules, as they come up
+  if (!['upLate'].includes(S.activity.kind)) dailyRules(S, m0, m1, t1, day, present, rng, ev);
+  hazardRules(S, hours, t1, present, rng, ev);
+  // 5. bratting
+  if (!asleep(S) && S.activity.kind !== 'upLate') brat(S, hours, t1, present, rng, ev);
+  // 6. owning up, while you're there
+  if (present && !asleep(S)) confessions(S, hours, t1, rng, ev);
+  // 7. evidence nobody found in time: they got away with it
+  for (const e of S.evidence) if (!e.found && t1 >= e.expires) {
+    e.gone = true; const b = S.breaches.find(x => x.id === e.breach);
+    if (b && b.status === 'unknown') gotAway(S, b, t1, ev);
+  }
+  S.evidence = S.evidence.filter(e => !e.gone);
+  for (const b of S.breaches) if (b.status === 'unknown' && b.how === 'hidden' && t1 - b.t > 2 * DAY) gotAway(S, b, t1, ev);
+  // (known, and left without an answer for a day: let slide)
+  for (const b of S.breaches) if (b.status === 'known' && t1 - (b.knownAt || b.t) > DAY) { b.status = 'slid'; const r = ruleById(S, b.rule); if (r && !r.builtIn) Rules.slid(r); applyNeeds(S, { structure: -0.08 }); applyRel(S, { defiance: 0.03 }); Memory.add(S.memory, t1, 'slid', { rule: b.rule }, 0.4); }
+  // (a brat act never answered, an hour after you've seen it: ignored. What they got up to while you were away waits for you.)
+  if (present) for (const p of S.pending) if (p.seen == null) p.seen = t1;
+  for (const p of S.pending.filter(x => x.kind === 'brat' && x.seen != null && t1 - x.seen > HOUR)) resolveBrat(S, p, 'ignore', t1);
+  // 8. marks fade over the day; resentment fades over days; defiance drifts toward what their needs and nature make it
+  const fade = Math.exp(-hours / 8); for (const k in S.marks) { S.marks[k] *= fade; if (S.marks[k] < 0.01) delete S.marks[k]; }      // (not rounded: a step's fade is smaller than the rounding)
+  S.rel.resentment = c01(S.rel.resentment - 0.03 * hours / 24);
+  // (trust follows everyday attention, slowly: kept up, it grows a little; left to run out, it wears away)
+  if (!asleep(S)) S.rel.comfort = c01(S.rel.comfort + (S.needs.attention > 0.6 ? 0.012 : S.needs.attention < 0.2 ? -0.03 : 0) * hours / 16);
+  const defTo = c01(S.sub.meters.wilfulness + 0.25 * (1 - S.needs.structure) - 0.3 * S.rel.submission);
+  S.rel.defiance = c01(S.rel.defiance + (defTo - S.rel.defiance) * Math.min(1, 0.08 * hours / 24));
+  // 9. whether the arrangement still holds
+  bond(S, t1, rng, ev);
+  if (localMin(t1, tz) < localMin(t0, tz)) tidyUp(S, t1);
+}
+// (once a day: the memory pruned, settled breaches more than a fortnight old let go, the inbox kept to its last fifty)
+function tidyUp(S, t) {
+  Memory.prune(S.memory, t, 400);
+  S.breaches = S.breaches.filter(b => ['unknown', 'known'].includes(b.status) || t - b.t < 14 * DAY);
+  if (S.inbox.length > 50) S.inbox.splice(0, S.inbox.length - 50);
+}
+function bedtime(S, t, present, rng, ev) {
+  const rule = ruleOfType(S, 'bedtime'), early = S.flags.earlyBed != null;
+  if (rule && !early && rng.chance(Rules.chance(rule, ruleCtx(S)))) {
+    const b = outOfSight(S, rng, rule, t, present, { deliberate: present });
+    S.activity = { kind: 'upLate', since: t, until: t + rng.int(40, 150) * MIN };
+    ev.push({ t, type: 'upLate', breach: b.id, text: present ? line(S, 'deliberate', rng, { rule }) : null });
+    return;
+  }
+  if (rule && !early) kept(S, rule, t);
+  goToSleep(S, t, rng); ev.push({ t, type: 'bed' });
+}
+function dailyRules(S, m0, m1, t, day, present, rng, ev) {
+  for (const rule of S.rules) {
+    const T = Rules.TYPES[rule.type];
+    if (T.when !== 'daily' || rule.type === 'bedtime' || !Rules.due(rule, m0, m1)) continue;
+    const c = ruleCtx(S);
+    switch (rule.type) {
+      case 'checkin':
+        if (asleep(S) || rng.chance(Rules.chance(rule, c))) { outOfSight(S, rng, rule, t, false); ev.push({ t, type: 'breach', rule: rule.id }); }
+        else { kept(S, rule, t); S.inbox.push({ t, kind: 'checkin', text: line(S, 'greetMorning', rng) }); ev.push({ t, type: 'checkin' }); }
+        break;
+      case 'tidy':
+        if (S.room.mess < 0.35) { kept(S, rule, t); break; }
+        if (rng.chance(Rules.chance(rule, c))) { outOfSight(S, rng, rule, t, present); ev.push({ t, type: 'breach', rule: rule.id }); }
+        else { S.room.mess = 0.05; kept(S, rule, t); }
+        break;
+      case 'chores':
+        if (rng.chance(Rules.chance(rule, c))) { outOfSight(S, rng, rule, t, present); ev.push({ t, type: 'breach', rule: rule.id }); }
+        else { S.room.dishes = false; kept(S, rule, t); }
+        break;
+      case 'shower':
+        if (S.flags.washedDay === day) kept(S, rule, t);
+        else { outOfSight(S, rng, rule, t, present); ev.push({ t, type: 'breach', rule: rule.id }); }
+        break;
+    }
+  }
+  // (without a tidy rule, they tidy now and then, as tidy as they are)
+  if (!ruleOfType(S, 'tidy') && S.room.mess > 0.3 && rng.chance(1 - Math.exp(-0.1 * S.sub.traits.tidy * 0.5))) S.room.mess = 0.1;
+}
+function hazardRules(S, hours, t, present, rng, ev) {
+  const rule = ruleOfType(S, 'treats');
+  if (!rule || asleep(S) || busy(S)) return;
+  const c = ruleCtx(S); if (!Rules.TYPES.treats.tempted(c)) return;
+  if (rng.chance(1 - Math.exp(-Rules.chance(rule, c) * hours))) {
+    applyNeeds(S, { fed: 0.1, fun: 0.1 });
+    const b = outOfSight(S, rng, rule, t, present);
+    ev.push({ t, type: 'breach', rule: rule.id, how: b.how });
+  } else if (present && !S.pending.some(p => p.kind === 'request') && rng.chance(1 - Math.exp(-0.3 * hours))) {
+    // (keeping it, with you there: they ask)
+    const p = { id: uid(S, 'p'), kind: 'request', what: 'treat', t, text: line(S, 'askTreat', rng) };
+    S.pending.push(p); kept(S, rule, t); ev.push({ t, type: 'request', id: p.id, text: p.text });
+  }
+}
+function brat(S, hours, t, present, rng, ev) {
+  if (busy(S)) return;
+  const P = pressure(S), rate = Brat.rate(P);
+  if (!(rate > 0) || !rng.chance(1 - Math.exp(-rate * hours))) return;
+  let kind = Brat.choose(rng, S.needs, S.rel, S.sub, present); if (!kind) return;
+  if (kind === 'sulk' && sulking(S)) return;
+  if (S.pending.some(p => p.kind === 'brat' && p.act === kind)) return;      // (one of each at a time)
+  const act = { id: uid(S, 'p'), kind: 'brat', act: kind, t };
+  if (kind === 'sass') {
+    act.text = line(S, 'sass', rng);
+    const m = ruleOfType(S, 'manners'); if (m) act.breach = breach(S, rng, m, 'caught', t, { deliberate: true }).id;
+  } else if (kind === 'deliberate') {
+    const evening = localMin(t, S.clock.tz) > intendedBed(S, t) - 90 || localMin(t, S.clock.tz) < 180;
+    const options = S.rules.filter(r => Rules.TYPES[r.type].defiable && (r.type !== 'bedtime' || evening) && r.type !== 'phone');
+    const r = options.length ? rng.pick(options) : null;
+    if (!r) { act.act = 'sass'; act.text = line(S, 'sass', rng); }
+    else {
+      act.breach = breach(S, rng, r, 'caught', t, { deliberate: true }).id; act.rule = r.id; act.text = line(S, 'deliberate', rng, { rule: r });
+      if (r.type === 'treats') applyNeeds(S, { fed: 0.1, fun: 0.1 });
+      if (r.type === 'tidy') S.room.mess = c01(S.room.mess + 0.3);
+      if (r.type === 'bedtime') S.activity = { kind: 'upLate', since: t, until: t + rng.int(30, 90) * MIN };
+    }
+  } else if (kind === 'mischief') {
+    const k = rng.weighted(Object.entries(Brat.MISCHIEF).map(([n, M]) => [n, M.weight]));
+    const M = Brat.MISCHIEF[k]; act.mischief = k; applyNeeds(S, M.needs);
+    if (M.mess) S.room.mess = c01(S.room.mess + M.mess);
+    if (M.hides) S.room.hidden = rng.pick(['your keys', 'your phone charger', 'the remote', 'your favourite mug']);
+    if (k === 'rearrange') S.room.moved = true;
+    if (M.rule) { const r = ruleOfType(S, M.rule); if (r) act.breach = outOfSight(S, rng, r, t, present).id; }
+    act.text = line(S, 'mischief_' + k, rng);
+  } else if (kind === 'sulk') {
+    S.flags.sulkUntil = t + rng.int(2, 6) * HOUR; act.text = line(S, 'sulk', rng);
+  }
+  if (present) act.seen = t;
+  S.pending.push(act); Memory.add(S.memory, t, 'brat', { act: act.act }, 0.35);
+  ev.push({ t, type: 'brat', act: act.act, id: act.id, text: act.text });
+}
+function confessions(S, hours, t, rng, ev) {
+  const R = S.rel, p = S.sub, guilt = p.reasons.includes('guilt');
+  const c = clamp(0.15 + 0.5 * R.comfort + (guilt ? 0.3 : 0) + 0.2 * p.meters.mindfulness - 0.4 * R.resentment - 0.3 * p.resist.covert - 0.2 * R.defiance, 0, 1);
+  for (const b of S.breaches.filter(x => x.status === 'unknown' && !x.denied)) {
+    if (!rng.chance(1 - Math.exp(-0.6 * c * hours))) continue;
+    const rule = ruleById(S, b.rule); b.status = 'known'; b.how = 'confessed'; b.knownAt = t; b.asks = guilt && rng.chance(0.5);
+    const ev_ = S.evidence.find(e => e.breach === b.id); if (ev_) ev_.gone = true;
+    Memory.add(S.memory, t, 'confessed', { rule: b.rule }, 0.55);
+    ev.push({ t, type: 'confess', breach: b.id, text: line(S, b.asks ? 'askCorrection' : 'confess', rng, { rule }) });
+  }
+  S.evidence = S.evidence.filter(e => !e.gone);
+}
+function gotAway(S, b, t, ev) {
+  b.status = 'missed'; const r = ruleById(S, b.rule); if (r && !r.builtIn) Rules.missed(r);
+  applyNeeds(S, { structure: -0.05 }); applyRel(S, { defiance: 0.02 });
+  Memory.add(S.memory, t, 'gotAway', { rule: b.rule }, 0.3); ev.push({ t, type: 'gotAway', breach: b.id });
+}
+// ── Whether the arrangement holds ──
+// (how long a condition has held, in flags[key]: set when it starts, cleared when it stops)
+const holding = (S, key, on, t) => { if (on) { if (S.flags[key] == null) S.flags[key] = t; return t - S.flags[key]; } S.flags[key] = null; return 0; };
+function bond(S, t, rng, ev) {
+  const B = S.bond; if (B.status === 'ended') return;
+  const from = Math.max(t - 7 * DAY, B.fresh || 0), M = S.memory;
+  const neglect = holding(S, 'lowAttnSince', S.needs.attention < 0.05, t), collapse = holding(S, 'collapseSince', S.rel.comfort < 0.12 && S.rel.resentment > 0.6, t);
+  const slack = holding(S, 'slackSince', S.needs.structure < 0.1, t);
+  const why = neglect > 2 * DAY ? 'neglect'
+    : collapse > DAY ? 'harsh'
+    : Memory.count(M, 'unfair', from) >= 3 ? 'unfair'
+    : Memory.count(M, 'harsh', from) >= 3 ? 'harsh'
+    : Memory.count(M, 'word', from) >= 3 ? 'word'
+    : slack > 3 * DAY ? 'slack' : null;
+  if (B.status === 'talk') { if (t - B.since > 3 * DAY) end(S, t, B.reason, ev, rng); return; }
+  if (!why) return;
+  if (B.probation > t) { end(S, t, why, ev, rng); return; }
+  B.status = 'talk'; B.reason = why; B.since = t;
+  const text = line(S, 'talk_' + why, rng);
+  S.pending.push({ id: uid(S, 'p'), kind: 'talk', t, reason: why, text });
+  Memory.add(M, t, 'talkRaised', { reason: why }, 0.9); ev.push({ t, type: 'talk', reason: why, text });
+}
+function end(S, t, why, ev, rng) {
+  S.bond = { status: 'ended', reason: why, since: t, probation: 0 };
+  S.pending = []; S.activity = { kind: 'gone', since: t };
+  const text = line(S, 'leave', rng); Memory.add(S.memory, t, 'ended', { reason: why }, 1); if (ev) ev.push({ t, type: 'ended', reason: why, text });
+  return text;
+}
+function talk(S, response, now) {
+  advance(S, now, { present: true });
+  const B = S.bond; if (B.status !== 'talk') return { ok: false };
+  S.pending = S.pending.filter(p => p.kind !== 'talk');
+  if (response !== 'listen') { const text = withRng(S, rng => end(S, now, B.reason, null, rng)); return { ok: true, ended: true, text }; }
+  applyRel(S, { resentment: -0.15, comfort: 0.05 }); applyNeeds(S, { attention: 0.3 });
+  if (B.reason === 'neglect') applyNeeds(S, { attention: 0.4 });
+  if (B.reason === 'slack') applyNeeds(S, { structure: 0.3 });
+  S.bond = { status: 'together', reason: null, since: now, probation: now + 7 * DAY, fresh: now };
+  S.flags.lowAttnSince = S.flags.collapseSince = S.flags.slackSince = null;
+  Memory.add(S.memory, now, 'talk', { reason: B.reason }, 0.9);
+  return withRng(S, rng => ({ ok: true, ended: false, text: line(S, 'talk_repaired', rng) }));
+}
+
+// ── Time passing ──
+function advance(S, now, opts) {
+  const present = !!(opts && opts.present), ev = [];
+  if (S.clock.away || S.bond.status === 'ended') { if (!S.clock.away) S.clock.t = Math.max(S.clock.t, now); return ev; }
+  if (!(now > S.clock.t)) return ev;
+  withRng(S, rng => {
+    let t = S.clock.t;
+    while (t < now) { const t1 = Math.min(now, t + STEP); step(S, t, t1, present, rng, ev); t = t1; if (S.bond.status === 'ended') break; }
+  });
+  if (S.bond.status === 'ended') S.clock.t = now;
+  return ev;
+}
+const tick = (S, now) => advance(S, now, { present: true });
+function setAway(S, on, now) {
+  if (on) { advance(S, now, { present: true }); S.clock.away = { since: now }; Memory.add(S.memory, now, 'awayStart', {}, 0.2); return true; }
+  if (!S.clock.away) return false;
+  const since = S.clock.away.since, gap = now - since, days = gap / DAY; S.clock.away = null; S.clock.t = now;
+  // (time away doesn't count against you: what was under way picks up where it left off, and asleep, they wake at the next morning)
+  if (S.activity.wakeAt && S.activity.wakeAt < now) S.activity.wakeAt = nextAt(now, S.clock.tz, Rules.minutesOf(S.schedule.wake));
+  if (S.activity.until) S.activity.until += gap;
+  for (const e of S.evidence) e.expires += gap;
+  if (S.flags.groundedUntil > since) S.flags.groundedUntil += gap;
+  if (S.flags.sulkUntil > since) S.flags.sulkUntil += gap;
+  Memory.add(S.memory, now, 'awayEnd', { days: r3(days) }, 0.3);
+  return true;
+}
+
+// ── Care ──
+function care(S, action, now, opts) {
+  advance(S, now, { present: true });
+  const C = Needs.CARE[action]; if (!C) throw new Error('No such care: ' + action);
+  if (S.bond.status === 'ended') return { ok: false, reason: 'gone' };
+  if (asleep(S)) return { ok: false, reason: 'asleep' };
+  if (busy(S)) return { ok: false, reason: S.activity.kind };
+  return withRng(S, rng => {
+    const o = opts || {}, out = { ok: true, action };
+    // (sulking: talking and closeness reach them, and end it; anything else, they won't have)
+    if (sulking(S)) {
+      const s = S.pending.find(p => p.kind === 'brat' && p.act === 'sulk');
+      if (action === 'talk' || action === 'cuddle') { if (s) resolveBrat(S, s, 'attention', now); S.flags.sulkUntil = 0; }
+      else if (action !== 'meal') { out.ok = false; out.reason = 'sulking'; out.text = line(S, 'care_refuse', rng); return out; }
+    }
+    if (action === 'meal' && S.needs.fed > 0.9) { out.ok = false; out.reason = 'full'; out.text = line(S, 'care_full', rng); return out; }
+    const since = S.last[action] != null ? (now - S.last[action]) / HOUR : Infinity;
+    let k = Needs.effect(action, since), key = 'care_' + action;
+    if (action === 'praise' && since < 0.5) key = 'care_praiseHollow';
+    if (action === 'praise' && Memory.recent(S.memory, now, 2 * HOUR, ['served', 'kept']).length) k *= 1.5;
+    applyNeeds(S, C.gives, k); S.last[action] = now;
+    // (their favourite food, or pastime: found out, and better)
+    const favKey = action === 'meal' ? 'food' : action === 'play' ? 'pastime' : null;
+    if (favKey) {
+      const list = favKey === 'food' ? Sub.FOODS : Sub.PASTIMES, chosen = o[favKey] || rng.pick(list);
+      out[favKey] = chosen;
+      if (chosen === S.sub.prefs[favKey]) {
+        applyNeeds(S, { fun: 0.1, attention: 0.05 });
+        const isNew = Memory.learn(S.memory, favKey, chosen, now);
+        key = isNew ? (action === 'meal' ? 'care_mealFav' : 'care_playFav') : key;
+        out.fav = true;
+      }
+    }
+    if (action === 'meal') { S.room.dishes = true; const ph = ruleOfType(S, 'phone'); if (ph) phoneAtMeal(S, ph, now, rng, out); }
+    if (action === 'tidy') S.room.mess = c01(S.room.mess - 0.6);
+    // (answering bratting through care: play for mischief)
+    if (action === 'play') { const m = S.pending.find(p => p.kind === 'brat' && p.act === 'mischief'); if (m) resolveBrat(S, m, 'play', now); }
+    out.text = out.text || line(S, key, rng, { fav: out.fav, fills: favKey && out[favKey] ? { [favKey]: out[favKey] } : {} });
+    out.effect = k;
+    Memory.add(S.memory, now, 'care', { action }, 0.2);
+    return out;
+  });
+}
+function phoneAtMeal(S, rule, t, rng, out) {
+  if (rng.chance(Rules.chance(rule, ruleCtx(S)))) { const b = breach(S, rng, rule, 'caught', t); b.knownAt = t; out.breach = b.id; }
+  else kept(S, rule, t);
+}
+
+// ── Bratting, answered ──
+function resolveBrat(S, p, response, now) {
+  const H = Brat.handle(p.act, response);
+  applyNeeds(S, H.needs); applyRel(S, H.rel);
+  if (p.act === 'sulk' && H.ends) S.flags.sulkUntil = 0;
+  S.pending = S.pending.filter(x => x !== p);
+  Memory.add(S.memory, now, 'bratHandled', { act: p.act, response, right: H.right }, 0.3);
+  return H;
+}
+function handleBrat(S, id, response, now) {
+  advance(S, now, { present: true });
+  const p = S.pending.find(x => x.id === id && x.kind === 'brat'); if (!p) return null;
+  const H = resolveBrat(S, p, response, now);
+  // (a mischief to put right: firmness has them put it back)
+  if (response === 'firm' && p.act === 'mischief') { if (p.mischief === 'hide') S.room.hidden = null; if (p.mischief === 'rearrange') S.room.moved = false; if (p.mischief === 'mess') S.room.mess = c01(S.room.mess - 0.3); }
+  return { right: H.right, breach: p.breach || null };
+}
+// (a request of theirs, answered: a treat, asked for properly)
+function answer(S, id, yes, now) {
+  const p = S.pending.find(x => x.id === id && x.kind === 'request'); if (!p) return null;
+  S.pending = S.pending.filter(x => x !== p);
+  if (yes) { applyNeeds(S, { fed: 0.08, fun: 0.1, attention: 0.04 }); applyNeeds(S, { structure: 0.02 }); }
+  else applyRel(S, { defiance: 0.01 });
+  return { ok: true };
+}
+
+// ── Evidence, found and asked about ──
+function find(S, evId, now) {
+  advance(S, now, { present: true });
+  const e = S.evidence.find(x => x.id === evId); if (!e) return null;
+  e.found = true; const b = S.breaches.find(x => x.id === e.breach);
+  if (e.proof >= 1 && b && b.status === 'unknown') { b.status = 'known'; b.knownAt = now; }
+  return { evidence: e, known: !!(b && b.status === 'known') };
+}
+// (asked: they own up, or deny it. Honesty rises with trust and submission; it falls with slyness, defiance and resentment)
+function ask(S, evId, now) {
+  advance(S, now, { present: true });
+  const e = S.evidence.find(x => x.id === evId); if (!e) return null;
+  const b = S.breaches.find(x => x.id === e.breach), rule = ruleById(S, b.rule), R = S.rel, p = S.sub;
+  return withRng(S, rng => {
+    const honest = clamp(0.35 + 0.4 * R.comfort + 0.2 * R.submission - 0.4 * p.resist.covert - 0.3 * R.defiance - 0.3 * R.resentment + (p.reasons.includes('guilt') ? 0.15 : 0), 0.05, 0.95);
+    e.found = true;
+    if (rng.chance(honest)) { b.status = 'known'; b.how = 'owned'; b.knownAt = now; e.gone = true; S.evidence = S.evidence.filter(x => !x.gone); return { answer: 'owned', text: line(S, 'confess', rng, { rule }) }; }
+    b.denied = true; return { answer: 'denied', text: line(S, 'deny', rng, { rule }) };
+  });
+}
+// (pressed on a denial: the evidence shows it, as surely as it's proof; a lie shown up is its own breach)
+function press(S, evId, now) {
+  advance(S, now, { present: true });
+  const e = S.evidence.find(x => x.id === evId); if (!e) return null;
+  const b = S.breaches.find(x => x.id === e.breach);
+  return withRng(S, rng => {
+    if (!b.denied) return { shown: false };
+    if (!rng.chance(e.proof)) return { shown: false, text: line(S, 'deny', rng) };
+    b.status = 'known'; b.how = 'evidence'; b.knownAt = now; e.gone = true; S.evidence = S.evidence.filter(x => !x.gone);
+    const lie = breach(S, rng, Rules.HONESTY, 'caught', now, { about: b.id }); lie.knownAt = now;
+    return { shown: true, lie: lie.id, text: line(S, 'admit', rng) };
+  });
+}
+// (taken at their word: if they lied, it worked, and they learn that it can)
+function believe(S, evId, now) {
+  const e = S.evidence.find(x => x.id === evId); if (!e) return null;
+  const b = S.breaches.find(x => x.id === e.breach);
+  S.evidence = S.evidence.filter(x => x !== e);
+  if (b && b.status === 'unknown') { gotAway(S, b, now, []); if (b.denied) { Memory.add(S.memory, now, 'lieWorked', {}, 0.5); S.sub.resist.covert = r3(c01(S.sub.resist.covert + 0.01)); } }
+  return { ok: true };
+}
+
+// ── Consequences ──
+// (how serious what's being answered is, together: the worst, and a little for each other, up to one more; never more than a firm spanking
+// within the usual terms can answer)
+const SEV_MAX = 3.3;
+function combined(S, bs) {
+  const sev = bs.map(b => Discipline.severity(b, ruleById(S, b.rule), { repeats: S.breaches.filter(x => x !== b && x.rule === b.rule && x.t < b.t && b.t - x.t < 7 * DAY && x.status !== 'unknown').length })).sort((a, b) => b - a);
+  return sev.length ? Math.min(SEV_MAX, sev[0] + Math.min(1, 0.2 * sev.slice(1).reduce((a, b) => a + b, 0))) : 0;
+}
+// (for the menu: how serious the known breaches given are together)
+const severity = (S, ids) => r3(combined(S, (ids || []).map(id => S.breaches.find(b => b.id === id && b.status === 'known')).filter(Boolean)));
+function consequence(S, ids, kind, opts, now) {
+  advance(S, now, { present: true });
+  if (!Sub.allows(S.sub, kind)) throw new Error('That isn’t in your terms with them.');
+  const o = opts || {}, bs = (ids || []).map(id => S.breaches.find(b => b.id === id && b.status === 'known')).filter(Boolean);
+  const sev = combined(S, bs), mainRule = bs.length ? ruleById(S, bs[0].rule) : null;
+  if (kind === 'spanking') {
+    if (o.implement && !Sub.allows(S.sub, 'spanking', o.implement)) throw new Error('That isn’t in your terms with them.');
+    S.scene = { kind, ids: bs.map(b => b.id), sev, rule: mainRule ? mainRule.id : null, t: now };
+    return { scene: { profile: S.sub, rel: Object.assign({}, S.rel), marks: Object.assign({}, S.marks), implement: o.implement || 'hand', position: o.position || 'otk', rule: mainRule } };
+  }
+  return withRng(S, rng => {
+    const w = Discipline.weight(kind, o), F = Discipline.fit(w, sev);
+    // (refused: the consequence isn't taken, and refusing it is a breach of its own)
+    if (rng.chance(Discipline.defyChance(S.rel, kind))) {
+      const d = breach(S, rng, Rules.DEFIED, 'caught', now); d.knownAt = now;
+      Memory.add(S.memory, now, 'refused', { kind }, 0.6);
+      return { refused: true, breach: d.id, text: line(S, 'refuse', rng) };
+    }
+    const E = Discipline.effects(F.verdict, sev, F.diff);
+    applyNeeds(S, E.needs); applyRel(S, E.rel); settle(S, bs, now);
+    if (F.verdict === 'unwarranted') Memory.add(S.memory, now, 'unfair', { kind }, 0.8);
+    if (F.verdict === 'harsh') Memory.add(S.memory, now, 'harsh', { kind }, 0.6);
+    Memory.add(S.memory, now, 'consequence', { kind, verdict: F.verdict }, 0.5);
+    const out = { verdict: F.verdict, diff: F.diff, weight: r3(w), severity: r3(sev), text: line(S, 'take_' + kind, rng) || line(S, 'warned', rng) };
+    const after = { id: uid(S, 'p'), kind: 'aftercare', t: now, consequence: kind, weight: w, rule: mainRule ? mainRule.id : null, outcome: 'done', compliance: E.rel.compliance || 0 };
+    switch (kind) {
+      case 'warning': case 'privileges': case 'earlyBed':
+        if (kind === 'privileges') S.flags.groundedUntil = now + (o.hours || 24) * HOUR;
+        if (kind === 'earlyBed') {
+          const bed = Rules.minutesOf(ruleOfType(S, 'bedtime') ? ruleOfType(S, 'bedtime').params.time : S.schedule.bed);
+          S.flags.earlyBed = (bed - 60 * (o.hours || 1) + 1440) % 1440; S.flags.earlyBedDay = dayOf(now - 6 * HOUR, S.clock.tz);
+          const m = localMin(now, S.clock.tz); if (m >= S.flags.earlyBed && m > 18 * 60) goToSleep(S, now, rng);
+        }
+        S.pending.push(after); out.aftercare = after.id; break;
+      case 'corner': case 'lines': {
+        const mins = kind === 'corner' ? (o.minutes || 10) : Math.ceil((o.count || 20) * 0.5);
+        S.activity = { kind, since: now, until: now + mins * MIN, after }; out.until = S.activity.until; break;
+      }
+    }
+    return out;
+  });
+}
+function settle(S, bs, now) {
+  for (const b of bs) { b.status = 'dealt'; const r = ruleById(S, b.rule); if (r && !r.builtIn) Rules.dealt(r); }
+  Memory.add(S.memory, now, 'served', { n: bs.length }, 0.3);
+}
+function finishConsequence(S, t, rng, ev) {
+  const A = S.activity; S.activity = { kind: 'idle', since: t };
+  S.pending.push(A.after);
+  Memory.add(S.memory, t, 'served', { kind: A.kind }, 0.3);
+  ev.push({ t, type: 'served', kind: A.kind, text: line(S, A.kind === 'corner' ? 'corner_done' : 'lines_done', rng), aftercare: A.after.id });
+}
+// (a spanking's done: js/correction.js's result)
+function spanked(S, result, now) {
+  const sc = S.scene; if (!sc) throw new Error('No spanking under way.');
+  S.scene = null;
+  const bs = sc.ids.map(id => S.breaches.find(b => b.id === id)).filter(Boolean);
+  const w = Discipline.weight('spanking', { result }), word = result.outcome === 'word';
+  const F = word ? { verdict: 'word', diff: 0 } : Discipline.fit(w, sc.sev);
+  S.marks = Object.assign({}, result.marks);
+  applyRel(S, Discipline.afterSpanking(result).rel);
+  if (!word) { const E = Discipline.effects(F.verdict, sc.sev, F.diff); applyNeeds(S, E.needs); applyRel(S, E.rel); }
+  settle(S, bs, now);
+  if (word) Memory.add(S.memory, now, 'word', {}, 0.9);
+  if (F.verdict === 'unwarranted') Memory.add(S.memory, now, 'unfair', { kind: 'spanking' }, 0.9);
+  if (F.verdict === 'harsh') Memory.add(S.memory, now, 'harsh', { kind: 'spanking' }, 0.7);
+  Memory.add(S.memory, now, 'spanking', { verdict: F.verdict, hits: result.hits, peak: result.peak, outcome: result.outcome }, 0.7);
+  const after = { id: uid(S, 'p'), kind: 'aftercare', t: now, consequence: 'spanking', weight: w, rule: sc.rule, outcome: result.outcome, compliance: result.compliance || 0,
+    mood: word ? null : result.defiance.to > 0.35 ? 'unbroken' : gentle(S) };
+  S.pending.push(after);
+  return { verdict: F.verdict, diff: F.diff, weight: r3(w), severity: r3(sc.sev), aftercare: after.id };
+}
+function letGo(S, id, now) {
+  const b = S.breaches.find(x => x.id === id && x.status === 'known'); if (!b) return null;
+  const E = Discipline.excuse(b); applyNeeds(S, E.needs); applyRel(S, E.rel);
+  b.status = 'excused'; const r = ruleById(S, b.rule); if (r && !r.builtIn) Rules.slid(r);
+  Memory.add(S.memory, now, 'excused', { rule: b.rule }, 0.3);
+  return withRng(S, rng => ({ ok: true, text: line(S, 'excused', rng) }));
+}
+// ── Aftercare: always, after a consequence ──
+function aftercare(S, info, now) {
+  const p = S.pending.find(x => x.kind === 'aftercare' && (!info.id || x.id === info.id)); if (!p) return null;
+  S.pending = S.pending.filter(x => x !== p);
+  const A = Discipline.aftercare(S.sub, S.rel, { weight: p.weight, outcome: p.outcome, compliance: p.compliance, approaches: info.approaches || [], order: info.order });
+  S.rel = Object.assign(S.rel, A.rel); applyNeeds(S, A.needs);
+  if (A.learned) Memory.learn(S.memory, 'approach', A.learned.approach, now);
+  if (info.order === 'rest') { const m = localMin(now, S.clock.tz); if (m > 19 * 60 || m < 180) withRng(S, rng => goToSleep(S, now, rng)); }
+  Memory.add(S.memory, now, 'aftercare', { approaches: info.approaches || [], order: info.order }, 0.5);
+  return { delta: A.delta, learned: A.learned };
+}
+// (the conversation for it: js/lines.js after(), with what you'd say about the rule)
+function aftercareSteps(S, id) {
+  const p = S.pending.find(x => x.kind === 'aftercare' && (!id || x.id === id)); if (!p) return null;
+  const mood = p.mood || (p.weight < 1.5 ? 'light' : gentle(S));
+  const r = lineRng(S); try { return Lines.after(ctx(S, { rng: r, rule: p.rule ? ruleById(S, p.rule) : null }), p.outcome, mood); } finally { S.lineRng = r.state; }
+}
+function termsSteps(S) { const r = lineRng(S); try { return Lines.terms(ctx(S, { rng: r, rules: S.rules })); } finally { S.lineRng = r.state; } }
+
+// ── For the room's display ──
+function status(S) {
+  const P = pressure(S);
+  return { t: S.clock.t, away: !!S.clock.away, bond: S.bond.status, activity: S.activity.kind, sulking: sulking(S),
+    grounded: S.flags.groundedUntil > S.clock.t, needs: Object.assign({}, S.needs), mood: r3(Needs.mood(S.needs)), pressure: r3(P), bratty: P > Brat.THRESHOLD,
+    rel: Object.assign({}, S.rel), known: known(S).map(b => b.id), evidence: S.evidence.filter(e => !e.gone).map(e => ({ id: e.id, kind: e.kind, found: e.found })),
+    pending: S.pending.map(p => ({ id: p.id, kind: p.kind, act: p.act })), marks: Object.keys(S.marks).length > 0, room: Object.assign({}, S.room) };
+}
+
+const api = { V, MIN, HOUR, DAY, STEP, create, advance, tick, setAway, care, handleBrat, answer, find, ask, press, believe, consequence, spanked, letGo,
+  aftercare, aftercareSteps, termsSteps, talk, addRule, editRule, removeRule, status, ctx, pressure, severity, localMin, dayOf, nextAt, known };
+if (typeof module !== 'undefined' && module.exports) module.exports = api;
+root.World = api;
+})(typeof window !== 'undefined' ? window : globalThis);

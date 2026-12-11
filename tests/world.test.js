@@ -1,0 +1,163 @@
+// The world (js/world.js), the save (js/save.js), and the balance (tools/simulate.js): a sub's life on your clock.
+const test = require('node:test'), assert = require('node:assert/strict');
+globalThis.window = globalThis;
+const World = require('../js/world.js'), Save = require('../js/save.js'), Rng = require('../js/rng.js'), Correction = require('../js/correction.js'), Sim = require('../tools/simulate.js');
+const { HOUR, DAY } = World;
+const T0 = Date.UTC(2026, 0, 5, 8, 0);      // (a Monday, eight in the morning, in UTC: tz 0)
+const make = (o, seed) => World.create(Object.assign({
+  now: T0, tz: 0, seed: seed == null ? 5 : seed, title: 'Sir',
+  sub: { name: 'Robin', age: 27, pronouns: 'she', style: 'overt', word: 'Lantern', reasons: ['habits'] },
+  rules: [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'checkin' }, { type: 'treats' }, { type: 'tidy' }, { type: 'manners' }],
+}, o || {}));
+const clone = S => JSON.parse(JSON.stringify(S));
+
+test('a new world: an adult sub, your rules, and the terms to begin', () => {
+  assert.throws(() => make({ sub: { name: 'X', age: 16, word: 'Stop' } }), /adult/);
+  const S = make();
+  assert.equal(S.sub.name, 'Robin'); assert.equal(S.rules.length, 5); assert.equal(S.bond.status, 'together');
+  const steps = World.termsSteps(S); assert.ok(steps.some(s => /My word’s Lantern/.test(s.text)));
+  assert.throws(() => World.addRule(S, 'bedtime', {}), /already/);
+  const r = World.addRule(S, 'chores', { params: { chore: 'hoovering', time: '18:00' } }); assert.equal(World.editRule(S, r.id, { strictness: 'strict' }).strictness, 'strict');
+  assert.ok(World.removeRule(S, r.id)); assert.equal(S.rules.length, 5);
+});
+
+test('catching up: the same save plays out the same way however it’s opened, and their day goes on while you’re gone', () => {
+  const a = make(), b = clone(a);
+  const ev = World.advance(a, T0 + 3 * DAY);
+  World.advance(make({}, 77), T0 + 2 * DAY);      // (another world in between, dealing from the same line packs)
+  for (let t = T0 + HOUR; t <= T0 + 3 * DAY; t += HOUR) World.advance(b, t);
+  assert.deepEqual(a.needs, b.needs); assert.deepEqual(a.breaches, b.breaches); assert.equal(a.rng, b.rng);
+  assert.ok(ev.some(e => e.type === 'bed' || e.type === 'upLate') && ev.some(e => e.type === 'wake'), 'they sleep and wake');
+  assert.ok(a.needs.attention < 0.2, 'left alone three days: attention runs down');
+});
+
+test('away mode stops the clock: nothing drains, nothing happens, and the day picks up where it was', () => {
+  const S = make(); World.advance(S, T0 + 2 * HOUR); const before = clone(S.needs);
+  World.setAway(S, true, T0 + 2 * HOUR);
+  assert.deepEqual(World.advance(S, T0 + 5 * DAY), []); assert.deepEqual(S.needs, before);
+  World.setAway(S, false, T0 + 5 * DAY); assert.equal(S.clock.t, T0 + 5 * DAY); assert.equal(S.clock.away, null);
+  assert.ok(S.memory.log.some(e => e.type === 'awayEnd' && Math.abs(e.d.days - (5 - 2 / 24)) < 0.001));
+  World.advance(S, T0 + 5 * DAY + HOUR); assert.ok(S.needs.fed < before.fed);
+});
+
+test('bedtime: they go, or stay up and leave their phone’s record of it', () => {
+  let upLate = 0, bed = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    const S = make({}, seed), ev = World.advance(S, T0 + 17 * HOUR);
+    if (ev.some(e => e.type === 'upLate')) { upLate++; const b = S.breaches.find(x => x.type === 'bedtime'); assert.ok(b); assert.ok(b.how === 'hidden' || S.evidence.some(e => e.kind === 'phoneLog'), b.how); }
+    else if (ev.some(e => e.type === 'bed')) bed++;
+  }
+  assert.ok(upLate > 0 && bed > 0, `${upLate} stayed up, ${bed} went to bed`);
+});
+
+test('evidence: found, asked about; owned up to, or denied, and a denial pressed shows the lie, which is a breach of its own', () => {
+  let owned = 0, lies = 0, believed = 0;
+  for (let seed = 1; seed <= 40 && (owned === 0 || lies === 0 || believed === 0); seed++) {
+    const S = make({}, seed); World.advance(S, T0 + 2 * DAY);
+    const e = S.evidence.find(x => x.proof < 1); if (!e) continue;
+    World.find(S, e.id, S.clock.t);
+    const a = World.ask(S, e.id, S.clock.t); assert.ok(a.text);
+    if (a.answer === 'owned') { owned++; assert.equal(S.breaches.find(b => b.id === e.breach).status, 'known'); continue; }
+    const p = World.press(S, e.id, S.clock.t);
+    if (p.shown) { lies++; assert.equal(S.breaches.find(b => b.id === p.lie).type, 'honesty'); assert.equal(World.severity(S, [p.lie]), 3); }
+    else { World.believe(S, e.id, S.clock.t); believed++; assert.equal(S.breaches.find(b => b.id === e.breach).status, 'missed'); }
+  }
+  assert.ok(owned > 0 && lies > 0, `${owned} owned up, ${lies} lies shown up, ${believed} believed`);
+});
+
+test('consequences: only within the terms; given for nothing, it’s unfair; a fair one settles the breach and brings aftercare', () => {
+  const S = make({ sub: { name: 'Robin', age: 27, style: 'charm', word: 'Lantern', limits: { consequences: ['lines', 'corner'] } } });
+  assert.throws(() => World.consequence(S, [], 'spanking', {}, T0), /terms/);
+  for (let i = 0; i < 3; i++) { const r = World.consequence(S, [], 'lines', { count: 10 }, T0 + i * HOUR); if (r.until) World.tick(S, r.until + 1000); }
+  assert.ok(S.memory.log.filter(e => e.type === 'unfair').length >= 1);
+  const T = make({}, 9); World.advance(T, T0 + DAY); World.tick(T, T0 + DAY + 1);
+  const rule = T.rules.find(r => r.type === 'treats'), b = { id: 'bx', rule: rule.id, type: 'treats', t: T.clock.t, how: 'caught', status: 'known' }; T.breaches.push(b);
+  assert.equal(World.severity(T, ['bx']), 1);
+  const r = World.consequence(T, ['bx'], 'lines', { count: 20 }, T.clock.t);
+  if (!r.refused) {
+    assert.equal(r.verdict, 'fair'); assert.equal(b.status, 'dealt'); assert.ok(rule.consistency > 0.5);
+    World.tick(T, r.until + 1000); const p = T.pending.find(x => x.kind === 'aftercare'); assert.ok(p, 'aftercare after the lines');
+    const before = T.rel.comfort; World.aftercare(T, { id: p.id, approaches: ['reassure', 'explain', 'ask'], order: 'sofa' }, T.clock.t); assert.ok(T.rel.comfort > before);
+  }
+});
+
+test('a spanking: from the menu to the scene to the result, and its aftercare', () => {
+  const S = make({}, 3); World.advance(S, T0 + 4 * HOUR); World.tick(S, T0 + 4 * HOUR + 1);
+  const rule = S.rules.find(r => r.type === 'bedtime'); S.breaches.push({ id: 'b1', rule: rule.id, type: 'bedtime', t: S.clock.t, how: 'caught', status: 'known', deliberate: true });
+  assert.throws(() => World.consequence(S, ['b1'], 'spanking', { implement: 'belt' }, S.clock.t), /terms/);
+  const { scene } = World.consequence(S, ['b1'], 'spanking', { implement: 'hand' }, S.clock.t);
+  assert.equal(scene.profile, S.sub); assert.equal(scene.rule.id, rule.id);
+  const res = Sim.spank(S, scene, 0.95, 1, Rng.create(4));
+  const out = World.spanked(S, res, S.clock.t);
+  assert.equal(out.verdict, 'fair', `${out.weight} for ${out.severity}`); assert.equal(S.breaches.find(b => b.id === 'b1').status, 'dealt');
+  assert.ok(Object.keys(S.marks).length, 'marks, fading over the day');
+  const steps = World.aftercareSteps(S); assert.ok(steps[1].explore);
+  const r = World.aftercare(S, { approaches: ['reassure', 'explain'], order: 'rest' }, S.clock.t); assert.ok(r.delta.comfort > 0);
+  World.advance(S, S.clock.t + DAY); assert.ok(Object.values(S.marks).every(m => m < 0.1), 'faint by the next day');
+  World.advance(S, S.clock.t + DAY); assert.deepEqual(S.marks, {}, 'gone in two');
+});
+
+test('care: diminishing returns, refused when full, their favourite found out; sulking answered with attention', () => {
+  const S = make(); World.tick(S, T0 + HOUR);
+  S.needs.attention = 0.2; const a = World.care(S, 'talk', T0 + HOUR), b = World.care(S, 'talk', T0 + HOUR + 60e3);
+  assert.ok(a.effect > b.effect);
+  S.needs.fed = 0.95; assert.equal(World.care(S, 'meal', T0 + HOUR + 120e3).reason, 'full');
+  S.needs.fed = 0.3; const fav = World.care(S, 'meal', T0 + 2 * HOUR, { food: S.sub.prefs.food });
+  assert.ok(fav.fav); assert.equal(S.memory.known.food, S.sub.prefs.food); assert.ok(fav.text.includes(S.sub.prefs.food));
+  S.flags.sulkUntil = T0 + 10 * HOUR; S.pending.push({ id: 'ps', kind: 'brat', act: 'sulk', t: T0 + 2 * HOUR });
+  assert.equal(World.care(S, 'play', T0 + 2 * HOUR + 1000).reason, 'sulking');
+  assert.ok(World.care(S, 'cuddle', T0 + 2 * HOUR + 2000).ok); assert.equal(S.flags.sulkUntil, 0); assert.ok(!S.pending.some(p => p.id === 'ps'));
+  S.activity = { kind: 'asleep', since: 0, wakeAt: T0 + 30 * HOUR }; assert.equal(World.care(S, 'talk', T0 + 3 * HOUR).reason, 'asleep');
+});
+
+test('the arrangement can be taken back: left alone, they ask to talk; listened to, it goes on; ignored, they end it', () => {
+  const S = make(); World.advance(S, T0 + 5 * DAY);
+  assert.equal(S.bond.status, 'talk'); assert.equal(S.bond.reason, 'neglect'); assert.ok(S.pending.some(p => p.kind === 'talk'));
+  const kept = clone(S), r = World.talk(kept, 'listen', kept.clock.t);
+  assert.equal(r.ended, false); assert.equal(kept.bond.status, 'together'); assert.ok(kept.bond.probation > kept.clock.t);
+  World.advance(S, T0 + 9 * DAY); assert.equal(S.bond.status, 'ended'); assert.ok(S.memory.log.some(e => e.type === 'ended'));
+  assert.deepEqual(World.advance(S, T0 + 20 * DAY), [], 'nothing more happens'); assert.equal(World.care(S, 'talk', T0 + 20 * DAY).reason, 'gone');
+  const D = make(); World.advance(D, T0 + 5 * DAY); assert.equal(World.talk(D, 'dismiss', D.clock.t).ended, true);
+});
+
+test('what they get up to while you’re away waits for you; an early check-in gets them up for it', () => {
+  let found = false;
+  for (let seed = 1; seed <= 30 && !found; seed++) {
+    const S = make({}, seed); S.needs.fun = 0; S.needs.structure = 0.1; S.needs.attention = 0.1;
+    World.advance(S, T0 + 10 * HOUR);
+    const m = S.pending.find(p => p.kind === 'brat' && p.act === 'mischief'); if (!m) continue;
+    found = true; World.advance(S, T0 + 30 * HOUR); assert.ok(S.pending.includes(m), 'still there, unseen');
+    World.tick(S, T0 + 30 * HOUR + 60e3); assert.ok(m.seen); World.tick(S, T0 + 32 * HOUR); assert.ok(!S.pending.includes(m), 'seen and left: ignored');
+  }
+  assert.ok(found, 'mischief while away');
+  const E = make({ rules: [{ type: 'checkin', params: { time: '06:30' }, strictness: 'strict' }], schedule: { wake: '08:00' } });
+  World.advance(E, T0 + 14 * HOUR); E.activity = { kind: 'idle', since: E.clock.t }; World.advance(E, T0 + 16 * HOUR);
+  assert.equal(E.activity.kind, 'asleep'); assert.equal(World.localMin(E.activity.wakeAt, 0) <= 6 * 60 + 10 + 60, true, 'up before half six, give or take a lie-in');
+});
+
+test('the save: round trip, and an import that isn’t an adult sub is refused', () => {
+  const S = make(); World.advance(S, T0 + DAY);
+  const back = Save.fromJSON(Save.toJSON(S)); assert.deepEqual(back, JSON.parse(JSON.stringify(S)));
+  World.advance(back, T0 + 2 * DAY);
+  const bad = JSON.parse(Save.toJSON(S)); bad.state.sub.age = 17; assert.throws(() => Save.fromJSON(JSON.stringify(bad)), /adult/);
+  assert.throws(() => Save.fromJSON('{"app":"other"}'), /isn’t a Subbi save/); assert.throws(() => Save.fromJSON('not json'), /isn’t a Subbi save/);
+  const st = Save.store(); st.save(S); assert.equal(st.load().sub.name, 'Robin'); st.clear(); assert.equal(st.load(), null);
+});
+
+// ── The balance: how each way of looking after them plays out over three weeks (tools/simulate.js) ──
+const quiet = fn => { const log = console.log; console.log = () => {}; try { return fn(); } finally { console.log = log; } };
+test('balance: steady, fair care keeps the arrangement, builds trust and brings bratting down, whatever their style', () => {
+  for (const style of ['repetition', 'overt', 'charm', 'control']) {
+    const S = quiet(() => Sim.run('attentive', 21, style, 42));
+    assert.equal(S.bond.status, 'together', style); assert.ok(S.rel.comfort > 0.6, `${style} trust ${S.rel.comfort}`);
+    assert.ok(World.pressure(S) < 0.5, `${style} pressure ${World.pressure(S)}`); assert.ok(S.rel.defiance < S.sub.meters.wilfulness, `${style} defiance`);
+    assert.ok(S.rel.resentment < 0.2, `${style} resentment ${S.rel.resentment}`);
+  }
+});
+test('balance: neglect, harshness, unfairness and never holding them to anything each end it, after a talk', () => {
+  for (const [policy, reason] of [['neglect', 'neglect'], ['harsh', 'harsh'], ['unfair', 'unfair'], ['lenient', 'slack']]) {
+    const S = quiet(() => Sim.run(policy, 28, 'overt', 42));
+    assert.equal(S.bond.status, 'ended', policy); assert.equal(S.bond.reason, reason, policy);
+    assert.ok(S.memory.log.some(e => e.type === 'talkRaised'), `${policy}: a talk first`);
+  }
+});

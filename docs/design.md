@@ -36,7 +36,7 @@ These are fixed parts of the design, not settings:
 - **Terms first.** A new sub's first scene is Thorn's terms conversation. You set out the rules and what you'll do, and they agree and choose a safeword. They also set their **limits**, meaning which consequences and implements they agree to. Terms can be renegotiated later, and some limits only open as trust grows.
 - **The safeword always works.** When distress passes Thorn's `TOO_HARSH` bar, or when the sub chooses to use it, the scene stops at once. Nothing the player does can override it.
 - **Aftercare always happens.** Every discipline scene ends in aftercare. The game always goes there; the player's choices decide how good it is.
-- **Consent can be withdrawn.** This is the fail state. Collapsed trust or sustained unfairness leads first to a serious talk, which gives you a chance to repair things, and then to the sub ending the arrangement.
+- **Consent can be withdrawn.** This is the fail state. The sub asks for a serious talk if trust collapses, if they're punished unfairly or too harshly again and again, if they need their safeword too often, if they're left alone too long, or if you never hold them to anything (they asked for this, after all). Listen and put it right, and it goes on with a week's probation, in which only new incidents count. Dismiss the talk, leave it for three days, or let it happen again on probation, and they end the arrangement.
 
 ## What comes from Thorn
 
@@ -55,7 +55,7 @@ The ported files keep Thorn's pattern: an IIFE that sets a global in the browser
 ## The simulation
 
 ### Clock and catch-up
-The game state is plain JSON, saved to IndexedDB with an option to export and import a backup. When the app opens, the engine simulates from the last saved time to now in fixed steps, with a seeded random-number generator. It produces the same events it would have produced live: needs drain, rules come due, breaches and bratting happen, evidence is left behind. Then a short "while you were away" summary plays. Away mode stops the clock.
+The game state is plain JSON, saved to the device's local storage with an option to export and import a backup. When the app opens, the engine simulates from the last saved time to now in five-minute steps, with a seeded random-number generator kept in the save. Which line gets said draws on a separate generator, so dialogue can never change what happens. It produces the same events it would have produced live: needs drain, rules come due, breaches and bratting happen, evidence is left behind. Then a short "while you were away" summary plays. Away mode stops the clock.
 
 ### Needs
 Each need runs from 0 to 1 and drains at its own rate, adjusted by personality:
@@ -118,11 +118,16 @@ Thorn's `desire` track grows from care over time. How readily depends on persona
 - The UI uses chunky pixel panels and a bitmap font, and is laid out for one-thumb use.
 
 ## Milestones
-1. **The engine.** Port `pain`, `talk`, `grow` and the line structure. Take the correction logic out of `session.js`. Write the needs, rules, brat and memory systems, and the clock with catch-up. All of it tested headless with `node --test`.
+1. **The engine.** *Done.* Port `pain`, `talk`, `grow` and the line structure. Take the correction logic out of `session.js`. Write the needs, rules, brat and memory systems, and the clock with catch-up. All of it tested headless with `node --test`, plus a balance harness (`tools/simulate.js`) that plays each way of looking after them over weeks.
 2. **A vertical slice.** The 18+ gate, the creator, the terms conversation, the studio room, needs and care actions, about five rules, all four ways of catching, all four kinds of bratting, the discipline menu with an interactive spanking (hand and hairbrush), aftercare, memory-driven lines, save and export, away mode, and installing as a PWA.
 3. **Notifications.** Web push through a small server that sends what the app has scheduled.
 4. **Play and economy.** Coins and trust milestones, a shop, dress-up, decorating, and the first mini-games.
 5. **Release.** More rules, consequences and implements; hosting; the terms and privacy pages; polish.
+
+## Tuning notes from milestone 1
+- With attentive care, trust gets near its top within a month, and feelings reach about a third. Playtesting in milestone 2 should decide whether that's too fast for a pet you keep for months.
+- The severity of several breaches answered together is capped at what a firm spanking within the default limits can match (3.3), so a fair answer is always possible.
+- Thorn's pain model reaches the edge in about a minute only when it's firm and steady (strength 1.5, pace 1.5, bare). At ordinary pace and strength, half a minute reaches about 0.2 distress. The scene's controls in milestone 2 should make pace and strength easy to reach.
 
 ## Open questions
 - **Art.** By default I'll draw the sprites in code as palette-indexed data. The pipeline will also take PNG sprite sheets (for example, Aseprite exports) if you'd rather bring in an artist later.

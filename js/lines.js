@@ -1,0 +1,318 @@
+// Subbi: what's said. The structure is Thorn's js/lines.js. Each list is dealt like a shuffled pack, so no line comes round again until the
+// rest of its list has been said, and never the same one twice running. Lines are filled in for whoever the sub is. The text is written fresh
+// for Subbi: the sub talks to you (unseen), in the voice of their style (js/sub.js STYLES), and any gender. Lines can draw on memory: a
+// line whose fills can't be made (say, {food} before you've found out their favourite) is passed over for another.
+//
+// Fills: {name} theirs · {you} what they call you · {word} their safeword · {they} {them} {their} {theirs} {themself} and capitalised, with
+// {is} {has} {was} {s} {es} to agree with them · {did}, {Did}: what they did, in their words (ctx.rule) · {rule}: its label · {ago}: when it
+// last happened · {food}, {pastime}: once you know them · {chore}: the rule's · any of ctx.fills.
+//
+//   Lines.say(key, ctx) → a line or null · Lines.fill(text, ctx) → text or null · Lines.voice(ctx) → { react(key), you(key) } (js/correction.js)
+//   · Lines.terms(ctx) → steps (js/talk.js) · Lines.after(ctx, outcome, mood) → steps · Lines.did(rule, ctx)
+//   ctx: { profile, title, rng?, mem?, now?, rule?, rules?, fills? }
+(function (root) {
+'use strict';
+const use = (name, file) => root[name] || require(file);
+// (each list dealt like a shuffled pack: Thorn's pick, with the world's Rng where there is one)
+const packs = new WeakMap();
+function deal(list, rng) {
+  if (list.length < 2) return list[0];
+  let P = packs.get(list); if (!P) packs.set(list, (P = { left: [], last: -1 }));
+  const rnd = () => (rng ? rng.next() : Math.random());
+  if (!P.left.length) { P.left = list.map((_, i) => i).filter(i => i !== P.last); for (let i = P.left.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [P.left[i], P.left[j]] = [P.left[j], P.left[i]]; } }
+  P.last = P.left.pop(); return list[P.last];
+}
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+// ── What they did, in their own words (for {did}) ──
+const DID = {
+  bedtime: 'I stayed up', checkin: 'I didn’t check in', treats: 'I took a treat without asking', tidy: 'I left the room in a state',
+  manners: 'I spoke to you like that', phone: 'I had my phone out at the table', chores: 'I didn’t do the {chore}', shower: 'I skipped my shower',
+  honesty: 'I lied to you', defied: 'I walked out of my consequence',
+};
+const did = (rule, ctx) => (rule ? fill(DID[rule.type] || 'I broke a rule', Object.assign({}, ctx, { rule: null, fills: Object.assign({}, rule.params || {}, ctx && ctx.fills) })) : null);
+
+function fills(ctx) {
+  const Sub = use('Sub', './sub.js'), Memory = use('Memory', './memory.js'), Rules = use('Rules', './rules.js');
+  const p = ctx.profile, pr = Sub.pronouns(p), F = {};
+  F.name = p.name; F.word = p.word; F.you = ctx.title || 'you';
+  for (const k in pr) F[k] = pr[k];
+  for (const k of ['they', 'them', 'their', 'theirs', 'themself']) F[cap(k)] = cap(pr[k]);
+  F.You = cap(F.you);
+  const M = ctx.mem;
+  if (M && M.known) { if (M.known.food) F.food = M.known.food; if (M.known.pastime) F.pastime = M.known.pastime; }
+  if (ctx.rule) {
+    if (ctx.rule.params) Object.assign(F, ctx.rule.params);
+    F.rule = Rules.label(ctx.rule);
+    const d = did(ctx.rule, ctx); if (d) { F.did = d.charAt(0).toLowerCase() + d.slice(1); F.Did = cap(d); }
+  }
+  if (M && ctx.now != null) { const last = Memory.last(M, 'breach'); if (last) F.ago = Memory.ago(ctx.now - last.t); }
+  return Object.assign(F, ctx.fills || {});
+}
+// (the text with its fills made, or null if one can't be)
+function fill(text, ctx) {
+  const F = ctx && ctx.profile ? fills(ctx) : Object.assign({}, ctx && ctx.fills);
+  let ok = true;
+  const out = String(text).replace(/\{(\w+)\}/g, (m, k) => { if (F[k] == null) { ok = false; return m; } return F[k]; });
+  return ok ? out : null;
+}
+// (a list, an entry with a condition: { t: text, if: ctx => bool }, or a single line)
+function from(list, ctx) {
+  if (list == null) return null;
+  if (!Array.isArray(list)) list = [list];
+  const ok = list.filter(e => typeof e === 'string' || !e.if || e.if(ctx));
+  if (!ok.length) return null;
+  // (dealt from the pack, passing over any whose fills can't be made yet)
+  for (let tries = 0; tries < ok.length * 2; tries++) {
+    const e = ok.length === list.length ? deal(list, ctx.rng) : deal(ok, ctx.rng);
+    const t = fill(typeof e === 'string' ? e : e.t, ctx);
+    if (t != null) return t;
+  }
+  for (const e of ok) { const t = fill(typeof e === 'string' ? e : e.t, ctx); if (t != null) return t; }
+  return null;
+}
+
+// ── The sub's lines, by style; `any` for what's the same for everyone ──
+const SUB = {
+  any: {
+    // (in a spanking, as it goes: Thorn's keys)
+    first: ['Oh!', 'Ah—'], plead: ['{You}—', 'Please—'], spent: ['…', 'Mm…', '…'], word: '{word}— {word}, please stop.',
+    // (in the room)
+    greetMorning: ['Morning.', 'Morning, {you}.', 'Is it morning already?'],
+    greetDay: ['Hi.', 'Oh— hi.', 'There you are.'],
+    greetEvening: ['Evening, {you}.', 'Hi. Long day?', 'You’re back.'],
+    greetNight: ['It’s late.', 'Couldn’t sleep either?', 'Hi. Quietly, though.'],
+    greetBack: ['You were gone ages.', 'Oh. You’re back. Finally.', 'I wondered when you’d turn up.'],
+    greetFond: ['There you are. I was hoping you’d come.', 'Hi. I missed you, a bit.', '{You}. Good.'],
+    greetSulk: ['Oh. It’s you.', '…Hi.', 'Hm.'],
+    need_fed: ['I’m starving.', 'Is there anything to eat?', 'My stomach’s making noises.'],
+    need_rest: ['I can barely keep my eyes open.', 'I’m so tired.', '*yawns*'],
+    need_clean: ['I could do with a bath.', 'I feel grubby.'],
+    need_attention: ['Are you busy? You’re always busy.', 'Talk to me?', 'Hello? I’m here, you know.'],
+    need_fun: ['I’m so bored.', 'There’s nothing to do.', 'Can we do something?'],
+    need_structure: ['Nobody minds what I do anyway.', 'Does anything I do even matter?', 'I could do anything I liked, couldn’t I.'],
+    care_meal: ['Thank you. That’s lovely.', 'Oh, that smells good.', 'Thank you, {you}.', { t: '{food}! You remembered.', if: c => c.fav }],
+    care_mealFav: ['Oh— {food}. That’s my favourite. How did you know?', '{food}? I love {food}.'],
+    care_full: ['I couldn’t eat another thing.', 'I’m full, honestly.'],
+    care_snack: ['Ta.', 'Thanks.'],
+    care_treat: ['A treat? For me?', 'Oh, thank you!'],
+    care_bath: ['Oh, that’s lovely. Thank you.', 'A proper bath. Thank you.'],
+    care_talk: ['I like it when you just talk to me.', 'Mm. Tell me about your day.', 'I’m glad you asked.'],
+    care_praise: ['…Thank you.', 'Really? You mean it?', 'Oh. That’s nice to hear.'],
+    care_praiseHollow: ['You said that already.', 'Mm. Thanks.'],
+    care_cuddle: ['…mm. Stay.', 'This is nice.', 'Don’t let go yet.'],
+    care_play: ['Yes! Let’s.', 'Finally. I’m bored stiff.', { t: '{pastime}? Yes!', if: c => c.fav }],
+    care_playFav: ['Oh— {pastime}. That’s my favourite.', 'I love {pastime}. How did you know?'],
+    care_tidy: ['Okay. Together, though.', 'Fine. It is a mess.'],
+    care_refuse: ['Not now.', 'I don’t want to.', 'Leave me alone.'],
+    // (bratting: js/brat.js)
+    mischief_mess: ['Oops.', 'What? It’s lived in.', 'I’ll tidy it. Later.'],
+    mischief_raid: ['I was hungry.', 'Just one. Or two.', 'What? They were there.'],
+    mischief_hide: ['Lost something?', 'No idea where that went.', 'Hm? Haven’t seen it.'],
+    mischief_rearrange: ['I prefer it this way.', 'It needed a change.'],
+    sulk: ['Fine.', 'Whatever.', 'I’m fine.', 'Don’t.'],
+    // (owning up, or not)
+    confess: ['I need to tell you something. {Did}.', 'Can I tell you something? {Did}. I’m sorry.', 'I can’t keep it in. {Did}.'],
+    deny: ['What? No. I didn’t.', 'That wasn’t me.', 'I don’t know what you mean.'],
+    admit: ['…Okay. I did. I’m sorry I said I didn’t.', '…Yes. It was me. I’m sorry.'],
+    caught: ['Oh. You saw that.', '…That wasn’t what it looked like.', 'Ah.'],
+    askTreat: ['May I have a treat?', 'Can I have something sweet? Please?', 'I asked first. Can I?'],
+    askCorrection: ['Can you… deal with it? I can’t stop thinking about it.', 'I need it to be over. Will you?', '{Did}. I want it dealt with, so I can stop carrying it.'],
+    // (consequences, given)
+    warned: ['Yes, {you}.', 'Okay. I hear you.', 'I know. Sorry.'],
+    excused: ['Thank you.', 'Oh. Okay. Thank you.'],
+    take_lines: ['Fine. Pen and paper.', 'How many?'],
+    take_corner: ['…Yes, {you}.', 'Fine.'],
+    take_earlyBed: ['But it’s so early.', '…Yes, {you}.'],
+    take_privileges: ['All of it? Fine.', '…Okay.'],
+    refuse: ['No. I’m not doing it.', 'You can’t make me.', 'I’m done with this.'],
+    corner_done: ['Can I come out now?', '…Am I done?'],
+    lines_done: ['Done. Every single one.', 'There. Happy?'],
+    // (when it's not right between you: js/world.js)
+    talk_unfair: ['Can we talk? Properly? Some of what’s been happening hasn’t been fair.', 'I need to say something. You’ve been punishing me for things that aren’t things.'],
+    talk_harsh: ['Can we talk? It’s been too much. More than I agreed to.', 'I need to say something. It’s gone too far, lately.'],
+    talk_neglect: ['Can we talk? I feel like I’m on my own in this.', 'Do you even want to do this any more? You’re never here.'],
+    talk_word: ['Can we talk? I’ve had to use my word too often. That scares me.', 'I need to talk about the last few times. I had to stop it.'],
+    talk_slack: ['Can we talk? You said you’d hold me to it. You don’t. I need you to.', 'I asked you for this because I can’t do it on my own. And you just… let me.'],
+    talk_repaired: ['…Okay. Thank you for hearing me.', 'Okay. Let’s try again. Properly.'],
+    leave: ['I can’t do this any more. I’m taking it back. All of it.', 'I’m ending it. I’m sorry. I need to look after myself now.'],
+  },
+  repetition: {
+    start: ['I know. {Did}. I know.', 'All right. I did promise.', 'I know. I forgot. I always forget.'],
+    flinching: ['I’ll remember— I will—', 'Ow— yes— I hear you—'],
+    struggling: ['I wasn’t thinking— I just drifted—', 'Ah! I know, I know—'],
+    edge: ['I’m sorry— I’ll remember this time—', 'Please— I’ll pay attention, I promise—'],
+    past: ['I’m sorry— I’m sorry, {you}—'],
+    accept: ['Yes. I know. You’re right.', 'I know why. I do.'],
+    flushed: ['Don’t look at my face.', 'I’m bright red, aren’t I. Don’t say it.'],
+    soothe: ['…mm. That’s kind.', 'Oh— that helps.'],
+    defy: ['It was only once!', 'I didn’t mean to. That should count.', 'You sound exactly like my mum.', 'I just forgot. That’s not a crime.'],
+    yield: ['…All right. You’re right. I don’t think. I never think.', 'All right. All right. I’m listening.'],
+    end: ['…I’ll remember. I mean it this time.', '…Can we have tea after?'],
+    hairbrush: ['Not the hairbrush—', 'Oh— not the brush—'], paddle: ['That’s enormous—', 'Oh, no. Not that one.'], belt: ['The belt? {You}—', 'Oh— not the belt—'],
+    sass: ['Yeah, yeah.', 'I heard you the first time.', 'Mm-hm. Sure.'],
+    deliberate: ['Oops. Did I do that?', 'What? I forgot. Again.', 'You did say something about that, didn’t you.'],
+    confess: ['I think I forgot something. {Did}.', 'Don’t be cross. {Did}. I wasn’t thinking.'],
+  },
+  overt: {
+    start: ['Fine. {Did}. Fine.', 'This is so— okay. Okay. I agreed to this.', 'Can I just say, for the record, that this is ridiculous?'],
+    first: ['Ow!', 'Oh my god—'],
+    flinching: ['Okay— okay, I get it—', 'Ow— that’s— right—'],
+    struggling: ['I know I did— I know—', 'Ah— fine— fine, I was wrong—'],
+    edge: ['I’m sorry— I make everything a fight— I’m sorry—', 'Please— I’ll stop arguing, I will—'],
+    past: ['I’m sorry— I’m so sorry—'],
+    accept: ['I know. I needed this.', 'Yeah. I know why.'],
+    flushed: ['Don’t look at my face. I’m a tomato.', 'This is not my best angle.'],
+    soothe: ['…oh. Okay. That’s nice.', 'Mm. Can you just do that for a bit.'],
+    defy: ['This is so unfair.', 'You’re being really dramatic about this.', 'Everyone does it sometimes!', 'I was literally about to. Literally.'],
+    yield: ['…Okay. You’re right. I’m listening. I’m actually listening.', 'All right— I hear you. I’ll stop fighting it.'],
+    end: ['…Okay. I think I can actually think now.', '…Fine. You win. This time.'],
+    hairbrush: ['Not the hairbrush— that’s so—', 'Oh, come on—'], paddle: ['That has to be a joke.', 'No— that’s enormous—'], belt: ['The belt? Oh my god.', 'Okay— okay. I deserve that.'],
+    sass: ['Oh, here we go.', 'You’re not the boss of— okay, you are, but still.', 'Wow. Okay. Rude.', 'Make me.'],
+    deliberate: ['Watch this.', 'What are you going to do about it?', 'I don’t see why that’s even a rule.'],
+    deny: ['No! I didn’t! Why do you always think it’s me?', 'That is so unfair. It wasn’t me.'],
+  },
+  charm: {
+    start: ['Okay. Okay. {Did}. You know I did.', 'Can we negotiate? No? No. Okay.', 'What if I said sorry really nicely?'],
+    flinching: ['Okay, I’ll do it— I’ll actually do it—', 'Ow— okay— point made—'],
+    struggling: ['Ah— I know— I always think I can get away with it—', 'Okay— okay— no more excuses—'],
+    edge: ['I’m sorry— I keep trying to talk my way out— I’m sorry—', 'Please— I’ll do it properly, I will—'],
+    past: ['I don’t want to just get away with it— I don’t—'],
+    accept: ['Yeah. I know. I needed this.', 'I know why.'],
+    flushed: ['Don’t look at my face, it’s all blotchy.', 'I am so red right now.'],
+    soothe: ['…oh. Okay. That’s really nice.', 'Mm. Five more minutes of that.'],
+    defy: ['Can’t we just do a warning?', 'I was going to do it later. Literally later.', 'This is so not fair.', 'What if I make you dinner instead?'],
+    yield: ['…Okay. Okay. I’ll stop bargaining.', 'All right— you win. You actually win.'],
+    end: ['…Okay. That worked. I hate that it worked.', '…Nobody ever doesn’t let me off.'],
+    hairbrush: ['Not the hairbrush— seriously—', 'Oh, that’s so unfair.'], paddle: ['Is that a paddle? Is that an actual paddle?', 'No— not that one—'], belt: ['The belt? Okay— okay.', 'Oh my god. Okay.'],
+    sass: ['You love me really.', 'Is that your stern voice? It’s cute.', 'What if I didn’t, though?'],
+    deliberate: ['Oops. Are you going to do something about that?', 'I’m sure it’s fine just this once.', 'Bet you won’t.'],
+    deny: ['Me? Would I?', 'I have no idea what you’re talking about.'],
+    excused: ['You’re the best. Honestly.', 'Knew you’d see it my way.'],
+  },
+  control: {
+    start: ['Right. Okay. I asked for this. I know I did.', 'Okay. I’m not in charge of anything for the next while.', 'Right. {Did}. I know.'],
+    first: ['Oh—', 'Ah!'],
+    flinching: ['Okay— okay, that’s real—', 'Mm— right— right—'],
+    struggling: ['I know— I let it slide— I know—', 'Ah— I’m sorry— I’m trying to hold it together—'],
+    edge: ['I’m sorry— I keep trying to hold it all—', 'Please— I can’t keep it all up—'],
+    past: ['I don’t have to be in charge— I don’t—', 'I can put it down— I can put it all down—'],
+    accept: ['I know. I know why.', 'Yes. Thank you.'],
+    flushed: ['Don’t look at me— I’m bright red—', 'Oh god, my face.'],
+    soothe: ['…oh. That’s lovely.', 'Mm. Don’t stop that.'],
+    defy: ['I’m perfectly capable of managing this myself, thank you.', 'It wasn’t that bad.', 'You don’t know what my week’s been like.', 'I’m fine. I’m always fine.'],
+    yield: ['…Okay. Okay. I’ll stop. I’ll let you.', 'All right— you’ve got it. You’ve got it.'],
+    end: ['…That’s the first time I’ve breathed out all week.', '…Okay. Okay. I feel lighter.'],
+    hairbrush: ['Oh, not the brush—', 'That’s— okay. Okay.'], paddle: ['That’s huge—', 'Oh, that’s not fair.'], belt: ['Oh— okay. Okay.', 'The belt? …All right.'],
+    sass: ['I know what I’m doing, thank you.', 'I don’t need managing.', 'Fine. Noted.'],
+    deliberate: ['I’ll do it my way, thanks.', 'It’s fine. I’ve got it under control.'],
+    sulk: ['I’m fine. Honestly.', 'It doesn’t matter.', 'Don’t worry about me.'],
+    confess: ['I have to tell you. {Did}. I’ve been carrying it all day.', 'I should have said straight away. {Did}.'],
+  },
+};
+// ── Your lines (you're unseen; these are shown as what you say) ──
+const YOU = {
+  'place:otk': ['Across my knee, {name}.', 'Here. Over my lap.', 'Come here. Across my knee.'],
+  'place:table': ['Over the table, {name}.', 'Bend over the table. Hold the sides.', 'Here. Chest down on the table.'],
+  'place:worktop': ['Hands on the worktop, {name}. Step back. Bend.', 'Palms flat on the counter. Feet apart.', 'Over here. Both hands on the worktop, and keep them there.'],
+  hands: ['Hand down, {name}.', 'Move the hand.', 'That hand goes back where it was.'],
+  pin: ['That’s twice. I’ll hold it for you.', 'Give me your wrist. There.', 'All right. I’ve got it. Stay.'],
+  take: ['Give me your wrist. There.', 'I’ll hold that for you.', 'All right. I’ve got it. Stay.'],
+  hairbrush: ['The hairbrush now, {name}.', 'Now the brush.', 'I’m using the hairbrush for this.'],
+  paddle: ['The paddle now. Hold on.', 'Now the paddle. Stay down.', 'Hold on. The paddle.'],
+  belt: ['The belt now. Hold on.', 'Now the belt. Stay where you are.', 'Hold on. The belt.'],
+  hand: ['Just my hand now.', 'My hand again.'],
+  warn: ['That’s a warning, {name}. Don’t make me give you another.', 'I saw that. Consider yourself warned.', 'Once. That’s your warning.'],
+  give_lines: ['Lines. “I will keep to the rules.” Twenty of them, neatly.', 'Paper and pen. You’ll write it out until you mean it.'],
+  give_corner: ['Corner. Nose to the wall, hands by your sides.', 'Go and stand in the corner. I’ll tell you when.'],
+  give_earlyBed: ['Early night for you. Bed, now.', 'You’re going to bed early tonight.'],
+  give_privileges: ['Phone. Hand it over. You’ll get it back when I say.', 'No phone, no telly, no treats. Until I say.'],
+  give_spanking: ['Come here.', 'You know what happens now.', 'Right. Come here, {name}.'],
+};
+// (aftercare: your three ways of answering them, Thorn's; and what happens next)
+const APPROACH = [
+  { id: 'reassure', label: 'Reassure them', you: ['It’s done. It stays done. You’re all right, and so are we.', 'Come here. It’s over, and nobody’s going anywhere.'] },
+  { id: 'explain', label: 'Say why it mattered' },
+  { id: 'ask', label: 'Ask how they are', you: ['Talk to me. How are you, really?', 'Breathe first. Then tell me where you are.'] },
+];
+const ORDERS = [
+  { id: 'rest', label: 'Early night', you: 'You’re done for today. A bath, some water, and bed. I’ll bring you tea.' },
+  { id: 'supper', label: 'Eat with me', you: 'Kitchen. You’ll eat something warm in front of me, and we won’t talk about it.' },
+  { id: 'sofa', label: 'Sit with me', you: 'Sofa. Blanket. Something daft on the telly. Nothing’s needed of you for an hour.' },
+  { id: 'carryOn', label: 'Carry on', you: 'Back to whatever you were doing when you’re ready. Not before.' },
+];
+const AFTER = {
+  any: {
+    open: { done: ['…I’m all right. I’m all right.', '…It’s over.'], word: ['I’m sorry. I had to say it. It was too much.'], unbroken: ['Are we finished?', 'Fine. I heard you.'],
+      fond: ['…Stay a minute? Just like this.', '…I like it when you’re like this, after. Steady.', '…Don’t go anywhere yet.'], light: ['Okay.', '…Okay. I know.'] },
+    reply: { reassure: '…Thank you. I needed to hear you say it.', explain: '…I know. I do know.', ask: 'Sore. Shaky. Better than I was.' },
+    replyLight: { reassure: '…Thanks.', explain: 'I know.', ask: 'I’m fine. Honestly.' },
+    order: { rest: 'Yes, {you}.', supper: 'I’d like that.', sofa: 'I’d like that a lot.', carryOn: 'Okay. I will.' },
+    close: '…Thank you, {you}.', closeFond: '…Thank you. For all of it. Not just— you know. All of it.',
+  },
+  repetition: { reply: { explain: 'I know. It’s just— I don’t mean to. I just drift.', ask: 'Shaky. Warm. Like after a long walk home.' } },
+  overt: { open: { done: ['…That was a lot.', '…Okay. Okay.'], unbroken: ['Can we not do the talking bit?', 'I’m fine. Can I go?'] },
+    reply: { reassure: '…Thank you. Nobody tells me I’m all right unless I’ve just been brilliant.', explain: 'I know. It’s just easier to argue than to be sorry.', ask: 'Sore. Quiet inside, for once.' } },
+  charm: { open: { done: ['…Okay. That worked. I hate that it worked.', '…Wow. My whole brain’s gone quiet.'], unbroken: ['Are we done? I’ve got a thing.', 'Fine. Lesson learned. Can I go?'] },
+    reply: { reassure: '…Thanks. People usually just let me off.', explain: 'I know. It’s just easier to be charming than to do it.', ask: 'Sore. Focused. Weirdly calm.' } },
+  control: { open: { done: ['…I didn’t think I could let go like that.', '…Everything’s very quiet in my head.'], unbroken: ['I’m fine. Honestly. I should get on.', 'Can we just leave it there?'] },
+    reply: { reassure: '…Thank you. I didn’t know how much I needed someone to say that.', explain: 'I know. Nobody’s ever offered to take it off me before.', ask: 'Sore. Light. Really, really light.' } },
+};
+// (the terms: why they asked, by reason)
+const ASK = {
+  guilt: ['When I get something wrong, I carry it for days. I need it dealt with, and then done.', 'I can’t let things go. I need someone to make it be over.'],
+  habits: ['I know what I should do. I just don’t do it. I need someone who’ll notice, and mind.', 'I keep saying I’ll change, and then I don’t. I need someone to hold me to it.'],
+  behaviour: ['I don’t like how I am sometimes. I can’t change it on my own.', 'I keep doing things I’m not proud of. I want to be better.'],
+  release: ['I’m in charge of everything, all the time. I want somewhere I’m not.', 'I need somewhere I don’t have to decide. Where someone else does, and I can let them.'],
+};
+const CHANGE = { repetition: 'And if I forget why I wanted it?', overt: 'And if I hate it?', charm: 'And if I change my mind?', control: 'And if it stops being what I need?' };
+const AGREE = { repetition: '…All right. Yes. I want it to be you.', overt: '…Yes. I want to try it.', charm: '…Okay. Let’s do it. Properly.', control: '…Yes. Please. I want that.' };
+const WORD_ASK = 'And a word. If it’s ever more than you can bear, you say it, and it stops at once. Whatever it is, wherever we are.';
+const NAMES = { warning: 'a warning', lines: 'lines', corner: 'corner time', earlyBed: 'an early night', privileges: 'losing your privileges', spanking: 'my hand' };
+
+const style = ctx => (ctx.profile && SUB[ctx.profile.style] ? ctx.profile.style : 'any');
+// A line of theirs (their style's, or everyone's).
+function say(key, ctx) { const S = SUB[style(ctx)] || {}; return from(S[key] != null ? S[key] : SUB.any[key], ctx); }
+const you = (key, ctx) => from(YOU[key], ctx);
+// (for js/correction.js)
+const voice = ctx => ({ react: key => say(key, ctx), you: key => you(key, ctx) });
+const list = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' or ' + a[a.length - 1]);
+// The terms, the first scene with a new sub (Thorn's): they ask, and say why; you set out the rules and what you'll do, and that none of it is
+// owed and it can be taken back; they agree, and choose their word.
+function terms(ctx) {
+  const Rules = use('Rules', './rules.js'), p = ctx.profile, rules = (ctx.rules || []).map(r => Rules.label(r));
+  const asks = p.reasons.map(k => ASK[k] ? from(ASK[k], ctx) : null).filter(Boolean);
+  const cons = p.limits.consequences.filter(k => k !== 'spanking').map(k => NAMES[k]);
+  const S = (k, t) => ({ who: k, text: fill(t, ctx) });
+  const steps = asks.map(t => ({ who: 'sub', text: t }));
+  steps.push(S('you', rules.length ? `Then this is how it works. These are the rules: ${rules.join('; ')}.` : 'Then this is how it works. We’ll agree the rules as we go.'));
+  steps.push(S('you', `When you break one, I deal with it. It might be ${list(cons)}.` + (p.limits.consequences.includes('spanking') ? ' Or you go across my knee.' : '') + ' And then it’s done, and it stays done.'));
+  steps.push(S('sub', CHANGE[p.style] || CHANGE.charm));
+  steps.push(S('you', 'Then you say so, and it stops, and nothing else changes between us. You don’t owe me this. Not now, not ever.'));
+  steps.push(S('sub', AGREE[p.style] || AGREE.charm));
+  steps.push({ who: 'you', text: WORD_ASK });
+  steps.push(S('sub', 'My word’s {word}.'));
+  steps.push(S('you', '{word}, then. Say it and I stop.'));
+  return steps;
+}
+// Aftercare, as steps for js/talk.js: their opening (by outcome, or mood: unbroken, fond, or light for a lighter consequence); then your
+// three ways of answering, explored (any or all); then what happens next; then their last word. ctx.rule gives what you say when you say why.
+function after(ctx, outcome, mood) {
+  const Rules = use('Rules', './rules.js');
+  const A = AFTER[style(ctx)] || {}, B = AFTER.any, get = (k, sub) => (A[k] && A[k][sub] != null ? A[k][sub] : B[k][sub]);
+  const k = outcome === 'word' ? 'word' : ['unbroken', 'fond', 'light'].includes(mood) ? mood : 'done', light = mood === 'light';
+  const why = ctx.rule ? Rules.type(ctx.rule).why : 'It mattered, so I dealt with it. Now it’s done, and it stays done.';
+  const said = a => (a.id === 'explain' ? why : deal(a.you, ctx.rng));
+  return [
+    { who: 'sub', text: from(get('open', k), ctx), expr: k === 'word' ? 'sad' : k === 'unbroken' ? 'defiant' : k === 'fond' ? 'tender' : 'teary' },
+    { explore: true, choose: APPROACH.map(a => ({ label: a.label, approach: a.id, then: [{ who: 'you', text: fill(said(a), ctx) }, { who: 'sub', text: fill(light ? B.replyLight[a.id] : get('reply', a.id), ctx), expr: a.id === 'reassure' ? 'teary' : a.id === 'explain' ? 'concerned' : 'wistful' }] }))
+      .concat([{ label: 'Tell them what’s next', end: true, then: [] }]) },
+    { choose: ORDERS.map(o => ({ label: o.label, order: o.id, then: [{ who: 'you', text: fill(o.you, ctx) }, { who: 'sub', text: fill(get('order', o.id), ctx), expr: 'soft' }] })) },
+    { who: 'sub', text: fill(k === 'fond' ? (A.closeFond || B.closeFond) : (A.close || B.close), ctx), expr: k === 'fond' ? 'tender' : 'soft' },
+  ];
+}
+
+const api = { SUB, YOU, APPROACH, ORDERS, AFTER, ASK, DID, say, you, voice, terms, after, fill, did, deal };
+if (typeof module !== 'undefined' && module.exports) module.exports = api;
+root.Lines = api;
+})(typeof window !== 'undefined' ? window : globalThis);

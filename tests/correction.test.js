@@ -1,0 +1,88 @@
+// A spanking, played headless (js/correction.js): Thorn's session logic without the 3D. Distress rises through the bands with their lines;
+// their word stops it at once and nothing overrides it; ending is soothing, then dressing, then the result; a hand back over the seat waits
+// for you; their terms and the position limit what it's given with; clothes blunt the sting; defiance drains into compliance, or into
+// resentment where it's harsh; and the same seed plays the same way.
+const test = require('node:test'), assert = require('node:assert/strict');
+globalThis.window = globalThis;
+const Correction = require('../js/correction.js'), Sub = require('../js/sub.js'), Rng = require('../js/rng.js'), Lines = require('../js/lines.js'), Pain = require('../js/pain.js');
+const profile = o => Sub.create(Object.assign({ name: 'Robin', age: 25, word: 'Lantern', style: 'overt', pronouns: 'she' }, o), Rng.create(3));
+const DT = 1 / 30;
+function scene(o) {
+  const p = (o && o.profile) || profile(), said = [], events = [];
+  const c = Correction.create(Object.assign({ profile: p, rel: Sub.startRel(p), rng: Rng.create(11), voice: Lines.voice({ profile: p, title: 'Sir', rng: Rng.create(5) }) }, o || {}));
+  c.on((type, d) => { events.push(type); if (type === 'say') said.push(d); });
+  return { c, said, events, p };
+}
+const run = (c, secs, each) => { for (let t = 0; t < secs && !c.result; t += DT) { if (each) each(c); c.update(DT); } };
+
+test('placed: you say where, and they answer in their own way; distress rises as it runs and fades when it stops', () => {
+  const { c, said } = scene({ clothes: { bottoms: 'down', under: 'down' } });
+  run(c, 2.5); assert.equal(said[0].who, 'you'); assert.match(said[0].text, /knee|lap/i); assert.equal(said[1].who, 'sub');
+  assert.equal(c.phase().key, 'placed');
+  c.run(true); run(c, 30, x => x.covering && x.takeHand());
+  assert.ok(c.hits > 20 && c.distress() > 0.15, `${c.hits} hits, ${c.distress()}`);
+  c.run(false); const d = c.distress(); run(c, 20); assert.ok(c.distress() < d);
+  assert.ok(Object.values(c.marks).some(m => m > 0.1), 'marks where it landed');
+});
+
+test('their word: past the too-harsh bar it’s called, everything stops at once, and it can’t be overridden', () => {
+  const { c, said, events } = scene({ clothes: { bottoms: 'down', under: 'down' }, position: 'table', implement: 'hairbrush' });
+  c.set({ strength: 1.5, pace: 2 }); c.run(true);
+  run(c, 400);
+  assert.ok(events.includes('word')); assert.equal(c.result.outcome, 'word');
+  assert.ok(said.some(s => s.who === 'sub' && /Lantern/.test(s.text)), 'they say their word');
+  assert.ok(c.result.peak >= Pain.PAIN.TOO_HARSH, 'it was called at the bar');
+  const hits = c.hits; assert.equal(c.run(true), false, 'no running it again'); run(c, 5); assert.equal(c.hits, hits);
+  assert.equal(c.end(), false); assert.ok(c.result.resentment >= 0.12, 'taken past what they could bear: resented');
+});
+
+test('the end: soothing, then dressing, then the result Thorn’s summary reads', () => {
+  const { c, said } = scene({ clothes: { bottoms: 'down', under: 'down' } });
+  c.run(true); run(c, 20, x => x.covering && x.takeHand());
+  assert.ok(c.end()); assert.equal(c.st.soothe, true); assert.equal(c.phase().key, 'ending');
+  run(c, 10);
+  const r = c.result; assert.ok(r, 'over'); assert.equal(r.outcome, 'done'); assert.deepEqual(c.clothes, { top: 'down', bottoms: 'up', under: 'up' }, 'dressed again');
+  for (const k of ['hits', 'peak', 'band', 'position', 'defiance', 'compliance', 'resentment', 'implements', 'marks', 'duration']) assert.ok(k in r, k);
+  assert.deepEqual(r.implements, ['hand']); assert.ok(said.some(s => s.key === 'soothe'));
+});
+
+test('a hand back over their seat waits for you: told once, then the wrist held for the rest of it', () => {
+  const p = profile({ style: 'overt' }), rel = Object.assign(Sub.startRel(p), { defiance: 0.9, submission: 0 });
+  const { c, events } = scene({ profile: p, rel, clothes: { bottoms: 'down', under: 'down' }, rng: Rng.create(2) });
+  c.run(true);
+  let saw = false; run(c, 120, x => { if (x.covering && !saw) { saw = true; } });
+  assert.ok(events.includes('cover'), 'a defiant sub covers'); assert.ok(c.covering, 'and it waits'); assert.equal(c.st.running, false, 'the run stops for it');
+  assert.equal(c.run(true), false, 'no running over a hand');
+  assert.ok(c.takeHand()); run(c, 2); assert.ok(c.pinned, 'held from then on'); assert.ok(c.run(true));
+});
+
+test('what it’s given with: within their terms and the position', () => {
+  const p = profile({ limits: { consequences: Sub.CONSEQUENCES, implements: ['hairbrush', 'paddle'] } });
+  const otk = scene({ profile: p }).c; assert.deepEqual(otk.implements(), ['hand', 'hairbrush'], 'the paddle not across the knee');
+  const table = scene({ profile: p, position: 'table' }).c; assert.deepEqual(table.implements(), ['hand', 'hairbrush', 'paddle'], 'the belt not in their terms');
+  assert.equal(table.implement('belt'), false); assert.ok(table.implement('paddle')); assert.equal(table.st.implement, 'paddle');
+  const handOnly = scene({ profile: profile({ limits: { consequences: Sub.CONSEQUENCES, implements: [] } }) }).c; assert.deepEqual(handOnly.implements(), ['hand']);
+});
+
+test('clothes take the edge off it, and the same seed plays the same way', () => {
+  const go = clothes => { const { c } = scene({ clothes, rng: Rng.create(7) }); c.run(true); run(c, 15, x => x.covering && x.takeHand()); return [c.distress(), c.hits]; };
+  const [bare] = go({ bottoms: 'down', under: 'down' }), [clad] = go({ bottoms: 'up', under: 'up' });
+  assert.ok(clad < bare, `${clad} < ${bare}`);
+  assert.deepEqual(go({ bottoms: 'down', under: 'down' }), go({ bottoms: 'down', under: 'down' }));
+  const { c } = scene({}); assert.ok(c.dress({ under: 'down' })); assert.equal(c.st.running, false);
+  run(c, 3); assert.deepEqual(c.clothes, { top: 'down', bottoms: 'down', under: 'down' }, 'lowering underwear lowers what’s over it first');
+});
+
+test('defiance drains as it goes: to compliance at a steady pace, to resentment by main force past the edge', () => {
+  const p = profile(), rel = Object.assign(Sub.startRel(p), { defiance: 0.6 });
+  const steady = scene({ profile: p, rel, clothes: { bottoms: 'down', under: 'down' } }).c;
+  steady.run(true); run(steady, 240, x => { if (x.covering) x.takeHand(); if (x.distress() > 1.05) x.run(false); else if (!x.st.running && !x.covering) x.run(true); });
+  steady.end(); run(steady, 10);
+  const hard = scene({ profile: p, rel, clothes: { bottoms: 'down', under: 'down' }, position: 'table', implement: 'hairbrush' }).c;
+  hard.set({ strength: 1.5, pace: 1.75 }); hard.run(true); run(hard, 240, x => { if (x.distress() > 1.85) { x.run(false); x.end(); } });
+  run(hard, 10);
+  const a = steady.result, b = hard.result;
+  assert.ok(a.defiance.to < a.defiance.from - 0.2, 'broken');
+  assert.ok(a.compliance > a.resentment, `steady: ${a.compliance} compliance, ${a.resentment} resentment`);
+  assert.ok(b.resentment > a.resentment, `harsh: ${b.resentment} resentment`);
+});

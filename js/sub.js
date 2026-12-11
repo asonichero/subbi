@@ -1,0 +1,127 @@
+// Subbi: the sub, as the creator makes them. This is Thorn's js/cast.js turned into a profile you fill in rather than a fixed roster. The
+// fields the correction engine reads are kept: how they resist (resist, meters), how they take pain (pain), how readily their feelings grow
+// (feelings.rate), why they asked for this (reasons) and their word. Subbi adds a few things for life in the room: needy, playful, appetite
+// and tidy; the limits they agreed to in the terms; and a few likes, hidden until you find them out.
+//
+// The premise is Thorn's (docs/lore.md there): the sub asked for this arrangement and agreed its terms first; they have a word that stops
+// anything at once; aftercare always follows; and they can take the agreement back. Every sub is an adult: create() refuses anyone under 18.
+//
+//   Sub.create(input, rng?) → a profile (throws on what can't be made) · Sub.STYLES · Sub.REASONS · Sub.CONSEQUENCES · Sub.IMPLEMENTS
+//   · Sub.pronouns(profile) · Sub.grow(profile, rel, result) · Sub.wriggle(profile) · Sub.allows(profile, consequence, implement?)
+(function (root) {
+'use strict';
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), c01 = x => clamp(+x || 0, 0, 1), r3 = x => Math.round(x * 1000) / 1000;
+
+// (why they asked for this: Thorn's docs/lore.md)
+const REASONS = {
+  guilt: 'to set guilt down',
+  habits: 'to build better habits',
+  behaviour: 'to change how they behave',
+  release: 'to stop being in charge for a while',
+};
+// How they resist, after Thorn's four: Rose drifts (repetition), Niamh argues (overt), Saskia bargains (charm), Bethan manages it (control).
+// Each gives the numbers Thorn's cast gave its subject, and how likely each kind of bratting is (js/brat.js). `forget`: how often a rule
+// slips their mind, apart from any wish to break it.
+const STYLES = {
+  repetition: { label: 'Drifts', about: 'Not rebellion but repetition: forgets, dawdles, gets distracted, turns up late with a flat battery.',
+    resist: { overt: 0.3, covert: 0.2 }, meters: { wilfulness: 0.3, compliance: 0.45, mindfulness: 0.3 }, forget: 0.3,
+    brat: { sass: 0.7, deliberate: 0.6, mischief: 1.3, sulk: 0.8 } },
+  overt: { label: 'Argues', about: 'Argues out loud: it’s unfair, you’re being dramatic, they were just about to. Proud until they aren’t.',
+    resist: { overt: 0.6, covert: 0.25 }, meters: { wilfulness: 0.6, compliance: 0.35, mindfulness: 0.3 }, forget: 0.1,
+    brat: { sass: 1.5, deliberate: 1.2, mischief: 0.9, sulk: 0.8 } },
+  charm: { label: 'Bargains', about: 'Charm and excuses: bargains, jokes, promises, tries to talk their way out, and sulks when it doesn’t work.',
+    resist: { overt: 0.35, covert: 0.5 }, meters: { wilfulness: 0.45, compliance: 0.4, mindfulness: 0.35 }, forget: 0.15,
+    brat: { sass: 1.2, deliberate: 0.8, mischief: 1.2, sulk: 0.7 } },
+  control: { label: 'Manages it', about: 'Holds everything together: apologises, talks themself through it, and keeps it in until they can’t.',
+    resist: { overt: 0.4, covert: 0.55 }, meters: { wilfulness: 0.4, compliance: 0.6, mindfulness: 0.65 }, forget: 0.05,
+    brat: { sass: 0.6, deliberate: 0.5, mischief: 0.5, sulk: 1.4 } },
+};
+// What can be done when a rule's broken, lightest first, and what a spanking can be given with. The terms set which of them the sub agrees to.
+const CONSEQUENCES = ['warning', 'lines', 'corner', 'earlyBed', 'privileges', 'spanking'];
+const IMPLEMENTS = ['hand', 'hairbrush', 'paddle', 'belt'];
+const DEFAULT_LIMITS = { consequences: CONSEQUENCES.slice(), implements: ['hand', 'hairbrush'] };
+// (how readily their feelings for you grow: never nothing, since every sub's can)
+const FEELINGS = { slowly: 0.7, usual: 1.0, easily: 1.3 };
+// (the likes you find out in play: js/world.js reveals them)
+const FOODS = ['pancakes', 'toast and jam', 'noodles', 'curry', 'a fry-up', 'pasta', 'soup', 'a bacon sandwich', 'porridge with honey', 'pizza'];
+const PASTIMES = ['cards', 'drawing', 'a film', 'a puzzle', 'video games', 'a board game'];
+const APPROACHES = ['reassure', 'explain', 'ask'];
+const PRONOUNS = {
+  she: { they: 'she', them: 'her', their: 'her', theirs: 'hers', themself: 'herself', is: 'is', has: 'has', was: 'was', s: 's', es: 'es' },
+  he: { they: 'he', them: 'him', their: 'his', theirs: 'his', themself: 'himself', is: 'is', has: 'has', was: 'was', s: 's', es: 'es' },
+  they: { they: 'they', them: 'them', their: 'their', theirs: 'theirs', themself: 'themself', is: 'are', has: 'have', was: 'were', s: '', es: '' },
+};
+const LOOK = { skin: '#e8c4a4', hair: '#5a3a2a', hairStyle: 'short', eyes: '#5a4a3a', outfit: 'casual' };
+
+const text = (x, max) => String(x == null ? '' : x).trim().slice(0, max);
+function create(input, rng) {
+  const I = input || {};
+  const name = text(I.name, 24); if (!name) throw new Error('A sub needs a name.');
+  const age = Math.floor(+I.age);
+  if (!(age >= 18)) throw new Error('A sub must be an adult: 18 or over.');
+  const word = text(I.word, 24); if (!word) throw new Error('A sub needs a safeword.');
+  if (word.toLowerCase() === name.toLowerCase()) throw new Error('The safeword can’t be their name.');
+  const style = STYLES[I.style] ? I.style : 'repetition', S = STYLES[style];
+  const pronouns = PRONOUNS[I.pronouns] ? I.pronouns : 'they', body = I.body === 'm' ? 'm' : 'f';
+  const reasons = (Array.isArray(I.reasons) ? I.reasons : []).filter(k => REASONS[k]);
+  if (!reasons.length) reasons.push('habits');
+  // (their limits: what they agree to be given; the hand comes with any spanking)
+  const L = I.limits || DEFAULT_LIMITS;
+  const consequences = CONSEQUENCES.filter(k => (L.consequences || DEFAULT_LIMITS.consequences).includes(k));
+  if (!consequences.includes('warning')) consequences.unshift('warning');
+  const implements_ = consequences.includes('spanking') ? IMPLEMENTS.filter(k => k === 'hand' || (L.implements || []).includes(k)) : [];
+  const T = I.traits || {}, P = I.pain || {};
+  const feelings = typeof I.feelings === 'number' ? clamp(I.feelings, 0.5, 1.5) : FEELINGS[I.feelings] || FEELINGS.usual;
+  // (what they like, decided now and found out in play)
+  const pick = list => (rng ? rng.pick(list) : list[0]);
+  const prefs = Object.assign({ food: pick(FOODS), pastime: pick(PASTIMES), approach: pick(APPROACHES) }, I.prefs || {});
+  return {
+    name, age, pronouns, body, style, word, reasons,
+    look: Object.assign({}, LOOK, I.look || {}),
+    resist: { style, overt: S.resist.overt, covert: S.resist.covert },
+    meters: Object.assign({}, S.meters),
+    pain: { tolerance: P.tolerance != null ? c01(P.tolerance) : 0.5, resilience: P.resilience != null ? c01(P.resilience) : 0.5 },
+    feelings: { rate: feelings },
+    traits: { needy: T.needy != null ? c01(T.needy) : 0.5, playful: T.playful != null ? c01(T.playful) : 0.5,
+      appetite: T.appetite != null ? c01(T.appetite) : 0.5, tidy: T.tidy != null ? c01(T.tidy) : 0.5 },
+    limits: { consequences, implements: implements_ },
+    prefs,
+  };
+}
+
+const pronouns = p => PRONOUNS[p && p.pronouns] || PRONOUNS.they;
+// (whether the terms allow it: a consequence, and for a spanking, what it's given with)
+function allows(p, consequence, implement) {
+  if (!p.limits.consequences.includes(consequence)) return false;
+  return consequence !== 'spanking' || !implement || p.limits.implements.includes(implement);
+}
+// How much of what they feel goes into squirming and kicking (Thorn's Cast.wriggle, without the height and build Subbi doesn't keep).
+function wriggle(p) {
+  const tol = p.pain.tolerance, styleK = { overt: 0.1, charm: 0.05, repetition: 0, control: -0.1 }[p.style] || 0;
+  return clamp(0.65 - 0.5 * (tol - 0.5) + styleK, 0.15, 1);
+}
+// ── What your steadiness does, over time (Thorn's Cast.grow, unchanged in its workings) ──
+// After discipline seen through with care, with the aftercare done, their trust in you (comfort) grows. It grows more the more ways you
+// answered them (reassured them, said why it mattered, asked how they are). Their feelings for you (desire) grow more slowly, and faster the
+// more they trust you. What they took to heart leaves them a little readier to give way (submission). Any resentment they carry holds all
+// of it back. Discipline ended by their word, heard and honoured at once, still builds a little trust, but nothing else.
+//   Sub.grow(profile, rel, result) → { rel, delta }  (result: js/correction.js's or js/discipline.js's, with `approaches`: how you answered them)
+function grow(p, rel, r) {
+  const rate = p && p.feelings ? p.feelings.rate : 0;
+  const n = new Set(r.approaches || []).size, care = 0.4 + 0.2 * Math.min(3, n), res = c01(rel.resentment), comfort = c01(rel.comfort), word = r.outcome === 'word';
+  const delta = {
+    comfort: r3((word ? 0.03 : 0.06 * care) * (1 - 0.6 * res)),
+    desire: r3(word ? 0 : 0.045 * rate * care * (0.5 + 0.5 * comfort) * (1 - res)),
+    submission: r3(word ? 0 : 0.12 * Math.max(0, r.compliance || 0) * (1 - res)),
+  };
+  const out = Object.assign({}, rel); for (const k in delta) out[k] = r3(c01((rel[k] || 0) + delta[k]));
+  return { rel: out, delta };
+}
+// (where they start with you: their wilfulness is their defiance; they asked for this, so there's some trust already, and no resentment)
+const startRel = p => ({ submission: 0.1, desire: 0.05, comfort: 0.3, defiance: p.meters.wilfulness, resentment: 0, compliance: 0 });
+
+const api = { REASONS, STYLES, CONSEQUENCES, IMPLEMENTS, DEFAULT_LIMITS, FEELINGS, FOODS, PASTIMES, APPROACHES, PRONOUNS, LOOK,
+  create, pronouns, allows, wriggle, grow, startRel };
+if (typeof module !== 'undefined' && module.exports) module.exports = api;
+root.Sub = api;
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,11 @@
+{
+  "name": "subbi",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Subbi: an adult virtual pet. A submissive you create and look after, on Thorn's correction engine.",
+  "scripts": {
+    "serve": "python3 -m http.server 8124",
+    "test": "node --test tests/*.test.js",
+    "sim": "node tools/simulate.js"
+  }
+}
