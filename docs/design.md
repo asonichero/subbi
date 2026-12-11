@@ -1,0 +1,130 @@
+# Subbi: design brief
+
+An adult virtual pet. You look after a submissive you created. They need regular care, play and discipline, and they must follow house rules you set. When they're neglected, under-stimulated or left without structure, they turn into a brat. When they break a rule, you choose a consequence. Spankings play through the correction engine from [Thorn](https://github.com/asonichero/Thorn). The sub remembers what happens between you, and their behaviour changes as a result.
+
+This brief records the decisions made so far. The open questions are at the end.
+
+## Decisions
+
+| Area | Decision |
+|---|---|
+| The sub | Made only in the creator (no presets). Any gender: separate base bodies for women and men, with pronouns chosen. |
+| You | Unseen, as on a Tamagotchi. Your taps are your hands. The sub addresses you by the name or title you choose. |
+| Memory | Scripted and offline. An event log and traits that change over time feed written line packs. Built so a Claude layer could be added later. |
+| Platform | An installable web app (PWA), mobile first, with no build step (as in Thorn). |
+| Time | Real time, on your clock, including while the app is closed. An away mode pauses it. |
+| Rules | A library of rules the engine can simulate. Times and strictness are adjustable. |
+| Catching | All four ways: caught in the act, evidence, confession, and lies or cover-ups (a lie is its own breach). |
+| Discipline | A menu of consequences. Spankings are interactive and play as a 2D port of Thorn's correction. The other consequences are short scenes. |
+| Needs | Physical (hunger, energy, hygiene), attention and affection, structure, and fun. |
+| Bratting | Sass, deliberate rule-breaking, mischief in the room, and sulking. |
+| Fail state | The relationship takes damage but can recover. If it collapses, the sub ends the arrangement. |
+| Play | Mini-games, talk, dress-up, and decorating the room. |
+| Look | Stardew-like pixel art from a 3/4 top-down view: characters about 16×32 px, scaled up with nearest-neighbour. Discipline and aftercare cut to close-up pixel scenes. |
+| Content | As in Thorn: clothes are lowered for discipline and marks are shown. No sexual content. |
+| Audience | Public release, so it needs an 18+ gate, terms and a privacy note. |
+| World | One room to start: a studio flat. |
+| Economy | Coins, plus unlocks at trust milestones. |
+| Notifications | In-app catch-up in the first version, then web push in the following milestone. |
+| Feelings | Every sub's feelings for you can grow, as in Thorn. How readily depends on their personality. |
+
+## Ground rules (from Thorn's premise)
+
+These are fixed parts of the design, not settings:
+
+- **Adults only.** The creator enforces an age of 18 or over and adult body proportions. The art never uses chibi or childlike styling. An 18+ gate appears before anything else.
+- **Terms first.** A new sub's first scene is Thorn's terms conversation. You set out the rules and what you'll do, and they agree and choose a safeword. They also set their **limits**, meaning which consequences and implements they agree to. Terms can be renegotiated later, and some limits only open as trust grows.
+- **The safeword always works.** When distress passes Thorn's `TOO_HARSH` bar, or when the sub chooses to use it, the scene stops at once. Nothing the player does can override it.
+- **Aftercare always happens.** Every discipline scene ends in aftercare. The game always goes there; the player's choices decide how good it is.
+- **Consent can be withdrawn.** This is the fail state. Collapsed trust or sustained unfairness leads first to a serious talk, which gives you a chance to repair things, and then to the sub ending the arrangement.
+
+## What comes from Thorn
+
+| Thorn | In Subbi |
+|---|---|
+| `js/pain.js` | Ported with its workings unchanged: sting and ache, the distress bands, receptivity, the safeword bar, and soothing. Implement weights are kept. |
+| `js/talk.js` | Ported unchanged. It runs every conversation: terms, aftercare, check-ins and confessions. |
+| `js/cast.js` `grow()` and the subject schema | The relationship tracks (defiance, submission, comfort, desire, resentment, compliance) and the per-character fields: `resist` style and amounts, `pain` tolerance and resilience, `feelings.rate`, `agreed.reasons` and `word`. The creator fills these in. |
+| `js/lines.js` | Its structure: shuffled-pack line lists, `{name}`/`{word}` fills, and per-style reactions, terms and aftercare. The text is written fresh for a second-person "you" and any gender. |
+| `js/session.js` | Its **logic**, taken out of the three.js posing: runs of smacks, pace, strength, side and area, the phases (defiance, covering, pride, breaking, receptive, spent), covering and pinning, soothing, the word, and the result summary. It drives 2D sprites instead of the 3D rig. |
+| Resistance styles | Thorn's four become personality presets in the creator. **Repetition** (Rose) drifts and forgets. **Overt** (Niamh) argues. **Charm** (Saskia) bargains and jokes. **Control** (Bethan) manages it and holds herself together. |
+| Thorn's `REASONS` | Why the sub asked for this arrangement: to relieve guilt, to build habits, to improve their behaviour, or to set responsibility down for a while. The reasons set how they respond to discipline (for example, guilt makes confession more likely). |
+
+The ported files keep Thorn's pattern: an IIFE that sets a global in the browser and uses `module.exports` in Node, so they work from `<script>` tags and in `node --test` with no build step. Each file says where it came from, so it stays diffable against Thorn.
+
+## The simulation
+
+### Clock and catch-up
+The game state is plain JSON, saved to IndexedDB with an option to export and import a backup. When the app opens, the engine simulates from the last saved time to now in fixed steps, with a seeded random-number generator. It produces the same events it would have produced live: needs drain, rules come due, breaches and bratting happen, evidence is left behind. Then a short "while you were away" summary plays. Away mode stops the clock.
+
+### Needs
+Each need runs from 0 to 1 and drains at its own rate, adjusted by personality:
+- **Hunger, energy, hygiene.** Restored through meals, sleep and bathing. Some of these are tied to rules (a bedtime, meal times).
+- **Attention.** Drains faster while you're away. Restored by talk, praise and closeness.
+- **Structure.** Restored when rules are kept and when breaches are caught and dealt with *consistently*. A breach you notice and let slide drains structure hard.
+- **Fun.** Restored by play, mini-games and new things.
+
+### Brat pressure
+Brat pressure is a score built from the need deficits (mostly structure, attention and fun), plus defiance and resentment, minus submission and comfort. When it crosses a threshold, the sub starts bratting. Their personality weights which kind:
+- **Sass** comes mostly from defiance.
+- **Deliberate rule-breaking** comes from low structure and attention together. It's testing whether you'll hold the line.
+- **Mischief** comes from low fun: mess, raiding the snacks, moving the furniture, hiding things.
+- **Sulking** comes from resentment and neglect.
+
+Bratting that's handled well, whether by firmness, attention or play depending on its cause, brings the pressure down. Handling it with the wrong tool doesn't.
+
+### Rules
+Each rule in the library is a type the engine can simulate, with settings you choose:
+- Bedtime at a set time.
+- Ask before treats.
+- Keep the room tidy.
+- Manners, so no back-talk.
+- A morning check-in.
+- No phone at meals.
+- Chores.
+- Shower daily.
+- More to come.
+
+Each rule tracks its own **consistency**, meaning how reliably breaches have been dealt with. The chance of a breach rises with low needs, brat pressure, defiance and the rule's strictness, and falls with consistency, submission and comfort.
+
+### Catching
+- **In the act.** The breach happens on screen while the app is open.
+- **Evidence.** A sign is left in the room or the log. If you don't find it within a time window, the sub got away with it: structure drops and defiance rises.
+- **Confession.** The sub owns up. This is likelier with high comfort and the guilt reason.
+- **Lies.** When you ask, the sub may deny it. A lie that's later shown up is a breach of its own.
+
+### Discipline
+Each consequence has a weight: a warning, lines, corner time, early bed, lost privileges or a spanking. Fit decides the outcome:
+- A consequence that fits the breach builds compliance and submission and restores structure.
+- One that's too harsh for the breach, or given for nothing, builds resentment.
+- One that's too lenient fails to restore structure.
+
+Spankings run the ported correction with the hand and the hairbrush to start. The paddle and the belt come later, if the sub's limits allow them. Marks fade over real hours, and for a while afterwards the sub's room sprite sits gingerly. The sub may also **ask** for a correction, to set guilt down. That's Thorn's guilt reason.
+
+### Memory
+- **The event log.** Typed, timestamped events, each with a salience that fades over time: breaches, consequences, praise, gifts, neglect, firsts, a safeword used.
+- **Traits.** The personality sliders shift slowly with experience. Consistent care lowers defiance. Unfairness raises resentment, and resentment takes a long time to fade.
+- **What you learn about them.** Likes and dislikes (foods, activities, outfits) are revealed over time.
+- **Lines.** Each line can carry conditions and use fills from memory (`{lastBreach}`, `{daysSince:spanking}`, `{favouriteFood}`), so dialogue refers back to what actually happened.
+
+### Feelings
+Thorn's `desire` track grows from care over time. How readily depends on personality, but every sub's feelings can grow. As they do, aftercare opens and closes more warmly, the sub sits closer, and their lines change. There's no sexual content.
+
+## Look and art
+- Internal resolution is portrait 9:16, around 180×320, scaled to the screen in whole-number steps with letterboxing.
+- The room uses 16 px tiles in a 3/4 top-down view. Characters are about 16×32 px, with idle, walk, sit, sleep, eat, sulk and other animations.
+- The sprites are layered and use indexed palettes: a base body (woman or man), with skin, hair, eyes and outfits swapped by palette and layer. The creator builds on this.
+- Close-up scenes for discipline, aftercare and talk use larger sprites (about 64 px tall) for faces and expressions.
+- The UI uses chunky pixel panels and a bitmap font, and is laid out for one-thumb use.
+
+## Milestones
+1. **The engine.** Port `pain`, `talk`, `grow` and the line structure. Take the correction logic out of `session.js`. Write the needs, rules, brat and memory systems, and the clock with catch-up. All of it tested headless with `node --test`.
+2. **A vertical slice.** The 18+ gate, the creator, the terms conversation, the studio room, needs and care actions, about five rules, all four ways of catching, all four kinds of bratting, the discipline menu with an interactive spanking (hand and hairbrush), aftercare, memory-driven lines, save and export, away mode, and installing as a PWA.
+3. **Notifications.** Web push through a small server that sends what the app has scheduled.
+4. **Play and economy.** Coins and trust milestones, a shop, dress-up, decorating, and the first mini-games.
+5. **Release.** More rules, consequences and implements; hosting; the terms and privacy pages; polish.
+
+## Open questions
+- **Art.** By default I'll draw the sprites in code as palette-indexed data. The pipeline will also take PNG sprite sheets (for example, Aseprite exports) if you'd rather bring in an artist later.
+- **Hosting.** Some static hosts' acceptable-use policies restrict adult content with nudity. Choose a host before the public release, including where the push server will run.
+- **Name.** Is "Subbi" the product name?
