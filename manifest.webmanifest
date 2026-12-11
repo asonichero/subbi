@@ -1,0 +1,15 @@
+{
+  "name": "Subbi",
+  "short_name": "Subbi",
+  "description": "A virtual sub to look after, keep to your rules, and correct. For adults only.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#241820",
+  "theme_color": "#241820",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

@@ -1,0 +1,110 @@
+// Subbi: the spanking, played: js/correction.js (Thorn's session, in 2D) with the close-up from above (js/ui/scene.js), their face beside it
+// (we can't see it from up here), what's said, and your controls: start and stop, soothe, the pace and how hard, which side, where, the hand
+// or the hairbrush, their clothes, and ending it. A hand back over their seat waits for you: tell them to move it, or hold the wrist. Their
+// word stops everything at once, and nothing here can override it. Across your knee only.
+//
+//   Spank.open({ look, body, profile, rel, marks, implement, rng, voice, name, word }) → Promise<result> (js/correction.js's result)
+(function (root) {
+'use strict';
+const { Correction, SceneView, Figure, Pix, Icons } = root;
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+const btn = (label, cls, fn) => { const b = el('button', 'btn' + (cls ? ' ' + cls : ''), label); b.type = 'button'; if (fn) b.addEventListener('click', fn); return b; };
+const AREAS = [['cheek', 'Cheeks'], ['sitspot', 'Sit spots'], ['thighs', 'Thighs']];
+const SIDES = [['alt', 'Both'], ['L', 'Left'], ['R', 'Right']];
+const IMPL = { hand: 'Hand', hairbrush: 'Hairbrush', paddle: 'Paddle', belt: 'Belt' };
+
+function open(o) {
+  return new Promise(resolve => {
+    const c = Correction.create({ profile: o.profile, rel: o.rel, position: 'otk', implement: o.implement || 'hand', clothes: { top: 'down', bottoms: 'up', under: 'up' },
+      marks: o.marks, rng: o.rng, voice: o.voice, coverWaits: true });
+    const skirt = (o.look && o.look.bottomsStyle) === 'skirt';
+    // ── The view ──
+    const wrap = el('div'); wrap.id = 'scene';
+    const view = el('div', 'view'), cv = el('canvas', 'main'), face = el('canvas', 'face'), phase = el('div', 'phase panel'), said = el('div', 'said panel gone');
+    face.width = 48; face.height = 48;
+    view.append(cv, face, phase, said);
+    const k = o.scale || 2; cv.style.width = SceneView.W * k / (devicePixelRatio || 1) + 'px'; cv.style.height = SceneView.H * k / (devicePixelRatio || 1) + 'px';
+    const V = SceneView.create(cv, { look: o.look, body: o.body });
+    // ── The controls ──
+    const ctl = el('div', 'ctl');
+    const dist = el('div', 'dist'), bar = el('div', 'bar'), fill = el('i'), bandLab = el('span', null, '');
+    const MAX = c.harshAt * 1.05;
+    for (const at of [0.3, 0.6, 0.9, 1]) { const b = el('b'); b.style.left = (at / MAX * 100) + '%'; bar.appendChild(b); }
+    const hb = el('b', 'harsh'); hb.style.left = (c.harshAt / MAX * 100) + '%'; bar.append(hb, fill);
+    dist.append(el('span', null, 'Them'), bar);
+    const bandRow = el('div', 'lab'); bandRow.appendChild(bandLab);
+    const runB = btn('Spank', 'go big run', () => { if (c.st.soothe) c.set({ soothe: false }); c.run(); sync(); });
+    const sootheB = btn('Soothe', 'big', () => { c.set({ soothe: !c.st.soothe }); sync(); });
+    const two = el('div', 'two'); two.append(runB, sootheB);
+    const stepper = (label, key, lo, hi, step, fmt) => {
+      const box = el('div'), lab = el('div', 'lab', label), row = el('div', 'step'), v = el('span', 'v');
+      const set = d => { c.set({ [key]: Math.round(Math.min(hi, Math.max(lo, c.st[key] + d)) * 100) / 100 }); sync(); };
+      row.append(btn('−', '', () => set(-step)), v, btn('+', '', () => set(step))); box.append(lab, row);
+      return { box, draw: () => { v.textContent = fmt(c.st[key]); } };
+    };
+    const pace = stepper('Pace', 'pace', 0.5, 2, 0.25, x => x <= 0.75 ? 'Slow' : x <= 1.25 ? 'Steady' : x <= 1.75 ? 'Brisk' : 'Fast');
+    const hard = stepper('How hard', 'strength', 0.5, 1.5, 0.25, x => x <= 0.75 ? 'Light' : x <= 1.0 ? 'Firm' : x <= 1.25 ? 'Hard' : 'Very hard');
+    const two2 = el('div', 'two'); two2.append(pace.box, hard.box);
+    const segs = [];
+    const seg = (label, opts, get, set) => {
+      const box = el('div'), d = el('div', 'seg'); box.append(el('div', 'lab', label), d);
+      const draw = () => { d.innerHTML = ''; for (const [v, l] of opts()) d.appendChild(btn(l, v === get() ? 'on' : '', () => { set(v); sync(); })); };
+      segs.push(draw); return box;
+    };
+    const areaS = seg('Where', () => AREAS, () => c.st.area, v => c.set({ area: v }));
+    const sideS = seg('Which side', () => SIDES, () => c.st.side, v => c.set({ side: v }));
+    const implS = seg('With', () => c.implements().map(k => [k, IMPL[k]]), () => c.st.implement, v => c.implement(v));
+    // (clothes: each layer, as it is; the underwear can't come down with the bottoms still up)
+    const clothes = el('div'), cl = el('div', 'seg'); clothes.append(el('div', 'lab', 'Their clothes'), cl);
+    const drawClothes = () => {
+      const C = c.clothes; cl.innerHTML = '';
+      cl.appendChild(btn(C.top === 'down' ? 'Top up' : 'Top down', '', () => { c.dress({ top: C.top === 'down' ? 'up' : 'down' }); sync(); }));
+      cl.appendChild(btn(C.bottoms === 'up' ? (skirt ? 'Lift skirt' : 'Lower bottoms') : (skirt ? 'Skirt down' : 'Pull bottoms up'), '', () => { c.dress({ bottoms: C.bottoms === 'up' ? 'down' : 'up' }); sync(); }));
+      const u = btn(C.under === 'up' ? 'Lower underwear' : 'Underwear up', '', () => { c.dress({ under: C.under === 'up' ? 'down' : 'up' }); sync(); });
+      if (C.under === 'up' && C.bottoms === 'up') u.disabled = true;
+      cl.appendChild(u);
+    };
+    const endB = btn('That’s enough', 'good wide', () => { c.end(); sync(); });
+    ctl.append(dist, bandRow, two, two2, areaS, sideS, implS, clothes, endB);
+    // ── A hand back over their seat; their word ──
+    const cover = el('div', 'cover panel hide');
+    cover.append(el('div', null, 'A hand back over their seat.'), btn('Tell them to move it', 'go', () => { c.handDown(); sync(); }), btn('Hold their wrist', '', () => { c.takeHand(); sync(); }));
+    const word = el('div', 'word panel hide'); view.append(cover, word);
+    wrap.append(view, ctl); document.body.appendChild(wrap);
+
+    // ── What's said ──
+    let saidT = 0;
+    c.on((type, d) => {
+      if (type === 'say') { said.textContent = d.text; said.className = 'said panel' + (d.who === 'you' ? ' you' : ''); saidT = 2.6 + d.text.length / 40; }
+      if (type === 'word') { word.innerHTML = ''; word.append(el('div', null, `“${o.word}.”`), el('small', null, 'Everything stops.')); word.classList.remove('hide'); }
+      if (type === 'end') { result = d; setTimeout(close, d.outcome === 'word' ? 2600 : 1400); }
+      if (type === 'state' || type === 'cover' || type === 'pin') sync();
+    });
+    let result = null, raf = 0, last = performance.now(), faceKey = '', T = 0;
+    function sync() {
+      runB.textContent = c.st.running ? 'Stop' : 'Spank'; runB.classList.toggle('on', c.st.running);
+      sootheB.classList.toggle('on', !!c.st.soothe);
+      const busy = c.st.phase !== 'turn' || !!c.st.ending || c.st.word;
+      for (const b of ctl.querySelectorAll('button')) b.disabled = busy;
+      pace.draw(); hard.draw(); segs.forEach(f => f()); drawClothes();
+      if (busy) for (const b of ctl.querySelectorAll('button')) b.disabled = true;
+      cover.classList.toggle('hide', !c.covering);
+    }
+    function frame(now) {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
+      if (!result) c.update(dt);
+      const D = c.distress(); fill.style.width = Math.min(100, D / MAX * 100) + '%'; bandLab.textContent = c.band()[0].toUpperCase() + c.band().slice(1);
+      phase.textContent = c.phase().label;
+      const f = c.face(), bl = c.blush > 0.3 ? 1 : 0, key = f + bl;
+      if (key !== faceKey) { faceKey = key; const P = Figure.portrait(o.look, { body: o.body, expr: f, blush: !!bl }); Pix.toCanvas(P.data, P.w, P.h, face); }
+      if (saidT > 0) { saidT -= dt; if (saidT <= 0) said.classList.add('gone'); }
+      V.draw({ t: T, swing: c.swing, area: c.st.area, implement: c.st.implement, soothe: c.st.soothe && !c.swing, clothes: c.clothes, marks: c.marks,
+        squirm: c.squirm(), fight: c.fight(), covering: c.covering, pinned: c.pinned, glancing: c.glancing(), hits: c.hits });
+      raf = requestAnimationFrame(frame);
+    }
+    function close() { cancelAnimationFrame(raf); wrap.remove(); resolve(result); }
+    sync(); raf = requestAnimationFrame(frame);
+  });
+}
+root.Spank = { open };
+})(typeof window !== 'undefined' ? window : globalThis);
