@@ -2,6 +2,7 @@
 // what needs you (a talk they've asked for, aftercare, bratting, a request, evidence, what they've to answer for), and what you can do (care,
 // correct, the rules, what you know of them). Everything they do comes from the world (js/world.js), which catches up on the time you were
 // away when you come back. Saved on this device after everything; exported and imported as a file.
+// ?sandbox: a sub of its own, outside time, with a panel that makes anything happen; ?sandbox&test: the correction test.
 (function (root) {
 'use strict';
 const { World, Save, Sub, Rules, Needs, Lines, Talk, Discipline, Rng, Memory, Figure, Pix, Icons, RoomView, Dialogue, Creator, Spank } = root;
@@ -10,15 +11,17 @@ function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.
 const btn = (label, cls, fn) => { const b = el('button', 'btn' + (cls ? ' ' + cls : ''), label); b.type = 'button'; if (fn) b.addEventListener('click', fn); return b; };
 const img = (name, k) => { const i = el('img'); i.src = Icons.url(name, k || 1); i.alt = ''; return i; };
 const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : s);
-const DEV = /[?&]dev=1/.test(location.search);
+// (?sandbox: a sub of its own, kept apart from the real one, outside time; ?sandbox&test: the correction test)
+const SANDBOX = /[?&]sandbox\b/.test(location.search), TEST = SANDBOX && /[?&]test\b/.test(location.search);
+const DEV = !SANDBOX && /[?&]dev=1/.test(location.search);
 
-// ── The clock (with an offset, for trying things out: ?dev=1) ──
-const Clock = { off: DEV ? +(localStorage.getItem('subbi.dev.off') || 0) : 0, now() { return Date.now() + this.off; },
+// ── The clock (with an offset, for trying things out: ?dev=1). In the sandbox it stands still: it's the sub's own, moved only by skipping ──
+const Clock = { off: DEV ? +(localStorage.getItem('subbi.dev.off') || 0) : 0, now() { return SANDBOX && S ? S.clock.t : Date.now() + this.off; },
   skip(ms) { this.off += ms; localStorage.setItem('subbi.dev.off', String(this.off)); } };
 const tz = () => new Date(Clock.now()).getTimezoneOffset();
 
 // ── State ──
-const store = Save.store();
+const store = Save.store(undefined, SANDBOX ? Save.SANDBOX : undefined);
 let S = null, room = null, modal = 0, lastSave = 0, tickAt = 0, roomEl = null;
 const pr = () => Sub.pronouns(S.sub);
 const name = () => S.sub.name;
@@ -77,11 +80,17 @@ function boot() {
   fit(); addEventListener('resize', () => { fit(); });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
   if (DEV) devTools();
+  document.body.classList.toggle('sandbox', SANDBOX);
   try { S = store.load(); } catch (e) { return broken(e); }
   if (!localStorage.getItem('subbi.gate')) return gate();
+  begin();
+}
+function begin() {
+  if (SANDBOX && !S) return sandboxNew();
   if (!S) return create();
   S.clock.tz = tz();
   if (S.scene) { World.cancelScene(S); setTimeout(() => toast('The spanking didn’t finish. It’s still to be dealt with.'), 800); }
+  if (TEST) return testSetup();
   if (!S.termsDone) return terms();
   enter(true);
 }
@@ -103,7 +112,7 @@ function gate() {
   row.append(box, el('span', 'grow', 'I’m 18 or over, and old enough to see adult content where I live.'));
   row.addEventListener('click', () => { ok = !ok; box.classList.toggle('on', ok); go.disabled = !ok; });
   p.appendChild(row);
-  const go = btn('Come in', 'go big wide', () => { localStorage.setItem('subbi.gate', String(Date.now())); S ? (S.termsDone ? enter(true) : terms()) : create(); });
+  const go = btn('Come in', 'go big wide', () => { localStorage.setItem('subbi.gate', String(Date.now())); begin(); });
   go.disabled = true; go.style.marginTop = 'calc(var(--u) * 8)'; p.appendChild(go);
   c.appendChild(p);
 }
@@ -130,7 +139,7 @@ function enter(back) {
   const top = el('div'); top.id = 'top';
   const them = btn('', 'ibtn', () => themSheet()); them.appendChild(img('them'));
   const when = el('div', 'when'); when.append(el('b'), el('span'), el('small'));
-  const away = btn('', 'ibtn', () => awaySheet()); away.appendChild(img('away'));
+  const away = SANDBOX ? btn('', 'ibtn', () => sandboxSheet()) : btn('', 'ibtn', () => awaySheet()); away.appendChild(img(SANDBOX ? 'sandbox' : 'away'));
   const menu = btn('', 'ibtn', () => menuSheet()); menu.appendChild(img('menu'));
   top.append(them, when, away, menu);
   const needs = el('div'); needs.id = 'needs';
@@ -172,9 +181,14 @@ function greet() {
   bubble(say(key) || say('greetDay'), sulk ? 'sulk' : 'happy'); S.lastSeen = Clock.now();
 }
 // (what happened while you were away: the notable parts)
-function digest(evs, back) {
+function digest(evs, back, title, all) {
   const notes = [];
   for (const e of evs) {
+    if (all && e.type === 'breach' && e.how === 'caught') { const r = S.rules.find(x => x.id === e.rule); notes.push(['rule', `Caught: ${r ? Rules.label(r) : 'a rule broken'}.`]); }
+    if (all && e.type === 'bed') notes.push(['e_zzz', `${name()} went to bed.`]);
+    if (all && e.type === 'wake') notes.push(['e_sparkle', `${name()} woke up.`]);
+    if (all && e.type === 'upLate') notes.push(['phone', `${name()} stayed up late.`]);
+    if (all && e.type === 'dozed') notes.push(['e_zzz', `${name()} dozed off.`]);
     if (e.type === 'checkin') { const m = S.inbox[S.inbox.length - 1]; notes.push(['phone', `${name()} checked in: “${m ? m.text : 'Morning.'}”`]); }
     if (e.type === 'confess') notes.push(['e_sweat', `${name()} owned up: “${e.text}”`]);
     if (e.type === 'brat' && e.text) notes.push([e.act === 'sulk' ? 'e_cloud' : 'e_anger', `“${e.text}”`]);
@@ -184,7 +198,7 @@ function digest(evs, back) {
     if (e.type === 'talk') notes.push(['e_exclaim', `${name()} wants to talk to you.`]);
   }
   if (!back || !notes.length) return;
-  setTimeout(() => sheet('While you were away', body => {
+  setTimeout(() => sheet(title || 'While you were away', body => {
     const l = el('div', 'list'); for (const [ic, t] of notes.slice(-12)) { const r = el('div', 'li'); r.append(img(ic), el('span', 'grow', t)); l.appendChild(r); }
     body.appendChild(l);
   }), 900);
@@ -242,7 +256,7 @@ function refresh() {
   if (doing && (S.activity.kind === 'corner' || S.activity.kind === 'lines')) doing += ` · ${left} min`;
   if (!doing && S.flags.sulkUntil > S.clock.t) doing = 'Sulking';
   if (!doing && S.flags.groundedUntil > S.clock.t) doing = 'Grounded';
-  $('small', when).textContent = S.clock.away ? 'You’re away' : doing || moodWord();
+  $('small', when).textContent = (SANDBOX ? 'Sandbox · ' : '') + (S.clock.away ? 'You’re away' : doing || moodWord());
   for (const n of document.querySelectorAll('#needs .need')) { const v = S.needs[n.dataset.k], mtr = $('.meter', n); $('i', mtr).style.width = Math.round(v * 100) + '%'; mtr.className = 'meter' + (v < 0.2 ? ' bad' : v < 0.4 ? ' warn' : ''); }
   const known = S.breaches.filter(b => b.status === 'known').length, cb = $('#actions [data-a="Correct"]');
   let badge = $('.badge', cb); if (known) { if (!badge) { badge = el('span', 'badge'); cb.appendChild(badge); } badge.textContent = known; } else if (badge) badge.remove();
@@ -559,10 +573,18 @@ function menuSheet() {
   sheet('Subbi', (body, sh) => {
     const l = el('div', 'list');
     const row = (label, fn, cls) => { const b = btn(label, 'wide ' + (cls || ''), () => { fn(); }); b.style.justifyContent = 'flex-start'; l.appendChild(b); };
+    if (SANDBOX) {
+      row('Sandbox controls', () => { sh.close(); sandboxSheet(); });
+      row('Correction test', () => { sh.close(); testSetup(); });
+      row('Leave the sandbox', leaveSandbox);
+    } else {
+      row('Sandbox: a sub outside time', () => { location.href = location.pathname + '?sandbox'; });
+      row('Correction test', () => { location.href = location.pathname + '?sandbox&test'; });
+    }
     row('Save a copy (export)', exportSave);
-    row('Open a saved copy (import)', importSave);
+    row(SANDBOX ? 'Open a saved copy here (import)' : 'Open a saved copy (import)', importSave);
     row('About, and your privacy', () => { sh.close(); aboutSheet(); });
-    row('Start over', startOver);
+    row(SANDBOX ? 'A new sandbox sub' : 'Start over', startOver);
     body.appendChild(l);
   });
 }
@@ -589,7 +611,7 @@ function importSave() {
   i.click();
 }
 function startOver() {
-  if (!confirm('Start over? Everything about them will be deleted from this device. Export a copy first if you want to keep it.')) return;
+  if (!confirm(SANDBOX ? 'Start the sandbox over? Only the sandbox’s sub is deleted; your real one isn’t touched.' : 'Start over? Everything about them will be deleted from this device. Export a copy first if you want to keep it.')) return;
   store.clear(); S = null; location.reload();
 }
 
@@ -597,9 +619,173 @@ function startOver() {
 document.addEventListener('visibilitychange', () => {
   if (!S || !room) return;
   if (document.visibilityState === 'hidden') { S.lastSeen = Clock.now(); save(); return; }
+  if (SANDBOX) return;
   const evs = World.advance(S, Clock.now(), { present: false }); digest(evs, true); save(); refresh();
   if (S.bond.status === 'ended') ending();
 });
+
+// ═══ The sandbox (?sandbox): a sub of its own, kept apart from the real one (its own save). Time stands still: it moves only when you
+// skip it, and the panel sets their needs and where things stand, and makes anything happen (js/world.js's World.force). ═══
+const SBX = { here: true };
+function leaveSandbox() { location.href = location.pathname; }
+function sandboxNew() {
+  const s = screen(), c = el('div', 'center scroll'); s.appendChild(c);
+  c.append(el('h1', 'title', 'Sandbox'), el('p', 'lede', 'A sub of its own, kept apart from your real one. Time stands still here: it moves only when you skip it, and you can make anything happen.'));
+  const Q = { style: 'overt', body: 'f' }, p = el('div', 'panel');
+  const draw = () => {
+    p.innerHTML = '';
+    p.append(el('h2', null, 'A ready-made sub'), el('p', 'small', 'How they resist'));
+    const sg = el('div', 'seg'); for (const k of Object.keys(Sub.STYLES)) sg.appendChild(btn(Sub.STYLES[k].label, Q.style === k ? 'on' : '', () => { Q.style = k; draw(); }));
+    const bg = el('div', 'seg'); for (const [k, l] of [['f', 'Woman'], ['m', 'Man']]) bg.appendChild(btn(l, Q.body === k ? 'on' : '', () => { Q.body = k; draw(); }));
+    p.append(sg, el('p', 'small', 'Body'), bg);
+    const go = btn(TEST ? 'Start the test' : 'Start', 'go big wide', () => quickSub(Q)); go.style.marginTop = 'calc(var(--u) * 8)'; p.appendChild(go);
+  };
+  draw(); c.appendChild(p);
+  const more = el('div', 'list'); more.style.marginTop = 'calc(var(--u) * 6)';
+  more.append(btn('Make one in the creator', 'wide', () => create()), btn('Back to the real one', 'quiet wide', leaveSandbox));
+  c.appendChild(more);
+}
+function quickSub(Q) {
+  const m = Q.body === 'm';
+  S = World.create({ now: Date.now(), tz: tz(), title: 'Sir',
+    sub: { name: m ? 'Sam' : 'Alex', age: 28, pronouns: m ? 'he' : 'she', body: Q.body, style: Q.style, word: 'red', reasons: ['habits'],
+      look: m ? { hairStyle: 'short', hair: Figure.HAIRS[0], top: '#c85a5a', bottoms: '#3a3a3e' } : { hairStyle: 'bob', hair: Figure.HAIRS[6], top: '#7aa85a', bottomsStyle: 'skirt', bottoms: '#5a4a42' } },
+    rules: Object.keys(Rules.TYPES).map(type => ({ type, strictness: 'firm' })) });
+  S.termsDone = true; save();
+  TEST ? testSetup() : enter(false);
+}
+const hhmm = m => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(Math.floor(m % 60)).padStart(2, '0')}`;
+const SKIPS = [['+5m', 5], ['+15m', 15], ['+1h', 60], ['+6h', 360], ['+1d', 1440]], AT = ['07:00', '12:00', '18:00', '22:00', '23:45'];
+const HOWS = [['caught', 'Caught at it'], ['evidence', 'Leaves evidence'], ['confess', 'Owns up'], ['hidden', 'Gets away with it']];
+const TALKS = [['neglect', 'Neglected'], ['harsh', 'Too harsh'], ['unfair', 'Unfair'], ['word', 'Their word, too often'], ['slack', 'Too slack']];
+function skip(ms) {
+  if (!(ms > 0) || S.bond.status === 'ended') return;
+  const evs = World.advance(S, S.clock.t + ms, { present: SBX.here });
+  save(); refresh();
+  if (S.bond.status === 'ended') return ending();
+  digest(evs, true, 'In the meantime', true);
+  if (!evs.length) toast(`It’s ${hhmm(World.localMin(Clock.now(), S.clock.tz))}. Nothing happened.`);
+}
+function untilTime(hm) { const [h, mi] = hm.split(':').map(Number), m = World.localMin(Clock.now(), S.clock.tz); return (((h * 60 + mi - m) % 1440 + 1440) % 1440 || 1440) * World.MIN; }
+function force(what, o) {
+  let evs; try { evs = World.force(S, what, o, Clock.now()); } catch (e) { toast(e.message); return []; }
+  if (evs.length) events(evs);
+  save(); refresh(); return evs;
+}
+function slider(v, fn) {
+  const r = el('input'); r.type = 'range'; r.min = 0; r.max = 100; r.value = Math.round((v || 0) * 100);
+  r.addEventListener('input', () => fn(+r.value / 100)); return r;
+}
+function sandboxSheet() {
+  if (modal) return;
+  const F = { rule: S.rules.length ? S.rules[0].type : null, how: 'caught', deliberate: false, talk: 'harsh' };
+  sheet('Sandbox', (body, sh) => {
+    const m = World.localMin(Clock.now(), S.clock.tz), day = Math.floor((S.clock.t - S.created) / World.DAY) + 1;
+    const segOf = (items, on, pick) => { const g = el('div', 'seg'); for (const [k, l] of items) g.appendChild(btn(l, on(k) ? 'on' : '', () => pick(k))); return g; };
+    body.appendChild(el('p', 'small', `Time stands still at ${hhmm(m)}, day ${day}. It moves only when you skip it.`));
+    // time
+    body.appendChild(el('div', 'group', 'Skip time'));
+    body.appendChild(segOf([[true, 'You’re in the room'], [false, 'You’re out']], k => SBX.here === k, k => { SBX.here = k; sh.redraw(); }));
+    const sk = segOf(SKIPS.map(([l, mins]) => [mins, l]), () => false, mins => { sh.close(); skip(mins * World.MIN); }); sk.style.marginTop = 'calc(var(--u) * 3)'; body.appendChild(sk);
+    const at = segOf(AT.map(x => [x, 'To ' + x]), () => false, x => { sh.close(); skip(untilTime(x)); }); at.style.marginTop = 'calc(var(--u) * 3)'; body.appendChild(at);
+    // needs, and where things stand
+    body.appendChild(el('div', 'group', 'Needs'));
+    const kn = el('div', 'kv'); for (const k of Needs.NEEDS) kn.append(el('span', null, Needs.LABELS[k]), slider(S.needs[k], v => force('needs', { [k]: v }))); body.appendChild(kn);
+    body.appendChild(el('div', 'group', 'Between you'));
+    const kr = el('div', 'kv'); for (const [k, l] of REL) kr.append(el('span', null, l), slider(S.rel[k], v => force('rel', { [k]: v }))); body.appendChild(kr);
+    // a rule broken
+    if (S.rules.length) {
+      body.appendChild(el('div', 'group', 'A rule broken'));
+      const sel = el('select', 'wide'); for (const r of S.rules) { const o = el('option', null, Rules.label(r)); o.value = r.type; o.selected = r.type === F.rule; sel.appendChild(o); }
+      sel.onchange = () => { F.rule = sel.value; sh.redraw(); }; body.appendChild(sel);
+      const hasEv = !!(Rules.TYPES[F.rule] && Rules.TYPES[F.rule].evidence);
+      const hw = segOf(HOWS.filter(([k]) => k !== 'evidence' || hasEv), k => F.how === k, k => { F.how = k; sh.redraw(); }); hw.style.marginTop = 'calc(var(--u) * 3)'; body.appendChild(hw);
+      const row = el('div', 'row'); row.style.marginTop = 'calc(var(--u) * 3)';
+      const ck = el('label', 'li grow'), box = el('span', 'check' + (F.deliberate ? ' on' : '')); ck.append(box, el('span', null, 'On purpose'));
+      ck.addEventListener('click', () => { F.deliberate = !F.deliberate; box.classList.toggle('on', F.deliberate); });
+      row.append(ck, btn('Break it', 'go', () => { sh.close(); const evs = force('breach', { type: F.rule, how: F.how === 'evidence' && !hasEv ? 'caught' : F.how, deliberate: F.deliberate });
+        if (F.how === 'evidence') toast('Done. It’s left something behind: Look round the room.', 3200); if (F.how === 'hidden') toast('Done. They got away with it, for now.', 3200); if (!evs.length) toast('Nothing happened.'); }));
+      body.appendChild(row);
+    }
+    // bratting, and the rest
+    body.appendChild(el('div', 'group', 'Bratting'));
+    body.appendChild(segOf(Object.entries(BRAT), () => false, k => { sh.close(); force('brat', { act: k, present: SBX.here }); }));
+    body.appendChild(el('div', 'group', 'Other things'));
+    const other = [['request', 'Ask for a treat', () => force('request')], ['sleep', 'Go to bed', () => force('sleep')], ['wake', 'Wake up', () => force('wake')],
+      ['upLate', 'Stay up late', () => force('upLate')], ['mess', 'Make a mess', () => force('mess', { mess: 0.8 })], ['tidy', 'Tidy the room', () => force('mess', { mess: 0 })],
+      ['marks', 'Fresh marks', () => force('marks', { cheekL: 0.7, cheekR: 0.7, sitspotL: 0.8, sitspotR: 0.8, thighsL: 0.3, thighsR: 0.3 })], ['clear', 'Clear the marks', () => force('marks', {})]];
+    body.appendChild(segOf(other.map(([k, l]) => [k, l]), () => false, k => { sh.close(); other.find(x => x[0] === k)[2](); }));
+    body.appendChild(el('div', 'group', 'A serious talk'));
+    if (S.bond.status === 'talk') body.appendChild(el('p', 'small', 'They’ve asked for one already. It’s waiting for you in the room.'));
+    else {
+      body.appendChild(segOf(TALKS, k => F.talk === k, k => { F.talk = k; sh.redraw(); }));
+      const tb = btn('They ask for a talk', 'wide', () => { sh.close(); force('talk', { reason: F.talk }); }); tb.style.marginTop = 'calc(var(--u) * 3)'; body.appendChild(tb);
+    }
+    body.appendChild(el('div', 'group', 'This sandbox'));
+    const l = el('div', 'list');
+    for (const [label, fn, cls] of [['Correction test', () => { sh.close(); testSetup(); }], ['A new sandbox sub', startOver], ['Leave the sandbox', leaveSandbox, 'quiet']]) { const b = btn(label, 'wide ' + (cls || ''), fn); b.style.justifyContent = 'flex-start'; l.appendChild(b); }
+    body.appendChild(l);
+  });
+}
+
+// ═══ The correction test (?sandbox&test, or from the sandbox): straight into a spanking of the sandbox's sub, set up however you like.
+// Nothing is kept: the result is shown, and the sandbox's sub is as it was. ═══
+const TST = { style: null, implement: 'hand', clothes: 'dressed', defiance: 0.5, submission: 0.4, comfort: 0.5, resentment: 0, tolerance: null, marks: 'none', last: null };
+const CLOTHES = { dressed: { bottoms: 'up', under: 'up' }, under: { bottoms: 'down', under: 'up' }, bare: { bottoms: 'down', under: 'down' } };
+function testSetup() {
+  if (S.scene) World.cancelScene(S);
+  if (TST.style == null) { TST.style = S.sub.style; TST.tolerance = S.sub.pain.tolerance; Object.assign(TST, { defiance: S.rel.defiance, submission: S.rel.submission, comfort: S.rel.comfort, resentment: S.rel.resentment }); }
+  room = null; roomEl = null;
+  const s = screen(), c = el('div', 'center scroll'); s.appendChild(c);
+  c.append(el('h1', 'title', 'Correction test'), el('p', 'lede', `Straight into a spanking, with ${name()}, set up however you like. Nothing’s kept.`));
+  if (TST.last) c.appendChild(testResult(TST.last));
+  const p = el('div', 'panel'), segOf = (items, on, pick) => { const g = el('div', 'seg'); for (const [k, l] of items) g.appendChild(btn(l, on(k) ? 'on' : '', () => { pick(k); draw(); })); return g; };
+  const draw = () => {
+    p.innerHTML = '';
+    p.append(el('h2', null, 'Set up'));
+    p.append(el('p', 'small', 'How they resist'), segOf(Object.keys(Sub.STYLES).map(k => [k, Sub.STYLES[k].label]), k => TST.style === k, k => { TST.style = k; }));
+    p.append(el('p', 'small', 'With'), segOf(S.sub.limits.implements.map(k => [k, k === 'hand' ? 'Hand' : cap(k)]), k => TST.implement === k, k => { TST.implement = k; }));
+    p.append(el('p', 'small', 'They start'), segOf([['dressed', 'Dressed'], ['under', 'In their underwear'], ['bare', 'Bare']], k => TST.clothes === k, k => { TST.clothes = k; }));
+    p.append(el('p', 'small', 'Already marked'), segOf([['none', 'No'], ['some', 'A little'], ['lots', 'Very']], k => TST.marks === k, k => { TST.marks = k; }));
+    const kv = el('div', 'kv'); kv.style.marginTop = 'calc(var(--u) * 5)';
+    for (const [k, l] of [['defiance', 'Defiance'], ['submission', 'Gives way to you'], ['comfort', 'Trusts you'], ['resentment', 'Resentment'], ['tolerance', 'Takes pain']]) {
+      const out = el('small', null, Math.round(TST[k] * 100)); const r = slider(TST[k], v => { TST[k] = v; out.textContent = Math.round(v * 100); });
+      const cell = el('div', 'row'); cell.style.flexWrap = 'nowrap'; cell.append(r, out); kv.append(el('span', null, l), cell);
+    }
+    p.appendChild(kv);
+    const go = btn('Start', 'go big wide', () => runTest()); go.style.marginTop = 'calc(var(--u) * 8)'; p.appendChild(go);
+  };
+  draw(); c.appendChild(p);
+  const more = el('div', 'list'); more.style.marginTop = 'calc(var(--u) * 6)';
+  more.append(btn(TEST ? 'Into the sandbox' : 'Back to the sandbox', 'wide', () => { if (TEST) location.href = location.pathname + '?sandbox'; else enter(true); }), btn('Back to the real one', 'quiet wide', leaveSandbox));
+  c.appendChild(more);
+}
+async function runTest() {
+  const profile = Sub.create(Object.assign({}, S.sub, { style: TST.style, pain: { tolerance: TST.tolerance, resilience: S.sub.pain.resilience } }));
+  const rel = Object.assign({}, S.rel, { defiance: TST.defiance, submission: TST.submission, comfort: TST.comfort, resentment: TST.resentment });
+  const mk = TST.marks === 'none' ? {} : TST.marks === 'some' ? { cheekL: 0.3, cheekR: 0.3, sitspotL: 0.35, sitspotR: 0.35, thighsL: 0.1, thighsR: 0.1 } : { cheekL: 0.75, cheekR: 0.75, sitspotL: 0.85, sitspotR: 0.85, thighsL: 0.4, thighsR: 0.4 };
+  const res = await Spank.open({ look: S.sub.look, body: S.sub.body, profile, rel, marks: mk, implement: TST.implement, clothes: Object.assign({ top: 'down' }, CLOTHES[TST.clothes]),
+    rng: Rng.create((Date.now() ^ 0x5bd1e995) >>> 0), voice: Lines.voice(World.ctx(S, { rng: uiRng, profile })), name: name(), word: S.sub.word, scale: roomK });
+  TST.last = Object.assign({}, res, { from: { implement: TST.implement, clothes: TST.clothes } });
+  testSetup();
+}
+function testResult(r) {
+  const p = el('div', 'panel'); p.style.marginBottom = 'calc(var(--u) * 6)';
+  const m = Math.floor((r.duration || 0) / 60), sec = Math.round((r.duration || 0) % 60);
+  p.append(el('h2', null, r.outcome === 'word' ? `Stopped: they used their word` : 'How it went'));
+  const kv = el('div', 'kv'), add = (k, v) => kv.append(el('span', null, k), el('span', null, v));
+  add('Smacks', String(r.hits)); add('How long', `${m}:${String(sec).padStart(2, '0')}`);
+  add('At its worst', `${cap(r.band)} (${Math.round(r.peak * 100)}%)`);
+  add('Defiance', `${Math.round(r.defiance.from * 100)} → ${Math.round(r.defiance.to * 100)}`);
+  add('Broke', r.broke ? 'Yes: they gave in' : 'No');
+  add('Compliance gained', String(Math.round(r.compliance * 100))); add('Resentment', String(Math.round(r.resentment * 100)));
+  add('Hands back', String(r.covers || 0));
+  const mk = Object.entries(r.marks || {}).filter(([, v]) => v > 0.05).map(([k, v]) => `${k.replace(/([LR])$/, ' $1')} ${Math.round(v * 100)}`);
+  add('Marks', mk.length ? mk.join(', ') : 'None');
+  const w = Discipline.weight('spanking', { result: r }); add('Counts as', `${Math.round(w * 10) / 10} (how serious a correction it was)`);
+  p.appendChild(kv);
+  return p;
+}
 
 // ── For trying things out (?dev=1): skip time ahead ──
 function devTools() {

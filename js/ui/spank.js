@@ -3,7 +3,8 @@
 // or the hairbrush, their clothes, and ending it. A hand back over their seat waits for you: tell them to move it, or hold the wrist. Their
 // word stops everything at once, and nothing here can override it. Across your knee only.
 //
-//   Spank.open({ look, body, profile, rel, marks, implement, rng, voice, name, word }) → Promise<result> (js/correction.js's result)
+//   Spank.open({ look, body, profile, rel, marks, implement, clothes?, rng, voice, name, word }) → Promise<result> (js/correction.js's result)
+//   (clothes: how they start; dressed unless it says otherwise: the correction test's)
 (function (root) {
 'use strict';
 const { Correction, SceneView, Figure, Pix, Icons } = root;
@@ -15,7 +16,7 @@ const IMPL = { hand: 'Hand', hairbrush: 'Hairbrush', paddle: 'Paddle', belt: 'Be
 
 function open(o) {
   return new Promise(resolve => {
-    const c = Correction.create({ profile: o.profile, rel: o.rel, position: 'otk', implement: o.implement || 'hand', clothes: { top: 'down', bottoms: 'up', under: 'up' },
+    const c = Correction.create({ profile: o.profile, rel: o.rel, position: 'otk', implement: o.implement || 'hand', clothes: Object.assign({ top: 'down', bottoms: 'up', under: 'up' }, o.clothes),
       marks: o.marks, rng: o.rng, voice: o.voice, coverWaits: true });
     const skirt = (o.look && o.look.bottomsStyle) === 'skirt';
     // ── The view ──

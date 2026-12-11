@@ -38,10 +38,14 @@ small, .small { font-size: var(--f); color: var(--dim); }
 .row.end { justify-content: flex-end; } .row.stretch > * { flex: 1 1 0; }
 .seg { display: flex; gap: calc(var(--u) * 3); flex-wrap: wrap; }
 .seg .btn { flex: 1 1 auto; padding-left: calc(var(--u) * 3); padding-right: calc(var(--u) * 3); }
-input[type=text], input[type=number], input[type=time] { background: #fffaf2; border: 0; padding: calc(var(--u) * 3) calc(var(--u) * 4); min-height: calc(var(--u) * 17); width: 100%; outline: none;
+input[type=text], input[type=number], input[type=time], select { background: #fffaf2; border: 0; padding: calc(var(--u) * 3) calc(var(--u) * 4); min-height: calc(var(--u) * 17); width: 100%; outline: none;
   box-shadow: calc(var(--u) * -1) 0 0 0 var(--ink), var(--u) 0 0 0 var(--ink), 0 calc(var(--u) * -1) 0 0 var(--ink), 0 var(--u) 0 0 var(--ink), inset 0 var(--u) 0 0 var(--paper3); user-select: text; -webkit-user-select: text; }
 input:focus { background: #fff; }
 input[type=range] { width: 100%; accent-color: var(--coral); height: calc(var(--u) * 10); }
+select { appearance: none; -webkit-appearance: none; border-radius: 0; }
+/* the sandbox: a cooler night, so it's never mistaken for the real one */
+body.sandbox { background-image: radial-gradient(circle at 50% 0, #243a3a 0, transparent 70%); }
+body.sandbox #top .when small { color: #8ad8d0; }
 label.field { display: block; margin-bottom: calc(var(--u) * 7); } label.field > span { display: block; margin-bottom: calc(var(--u) * 3); color: var(--woodD); }
 .meter { height: calc(var(--u) * 5); background: #d8c4a4; position: relative; box-shadow: 0 0 0 var(--u) var(--ink); }
 .meter > i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--green); }

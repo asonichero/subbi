@@ -113,10 +113,11 @@ Thorn's `desire` track grows from care over time. How readily depends on persona
 ## Look and art
 - **The room** is a 3/4 top-down studio, 192×208 art pixels. It's scaled to the screen in whole-number steps, so the pixels stay square and crisp.
 - **The sub** is a Habbo-style avatar, 28×58 pixels. It's built from hand-drawn parts layered front and back, with skin, hair, eyes and clothes coloured from ramps. It has four poses: standing, walking, sitting and sitting on the floor.
-  - Proportions are adult, at about 4½ heads. The head is drawn a little large for charm but never chibi, and there's a test that holds it there.
+  - Proportions are Habbo's big head and short legs, kept adult: about 3½ heads, with eyes at the middle of the head, a jaw, shoulders wider than the head, and an adult's build. Never chibi. A test holds it there (`tests/art.test.js`).
 - **The discipline close-up** is 192×160 pixels, seen from above across your lap.
   - The lap: your thighs and shoes, and your shirt and belt at the bottom.
-  - Them across your lap: their head off to one side, and their seat in the middle.
+  - Them across your lap: their head off to one side, a long back, their seat over the middle of your lap, and short thighs.
+  - The seat: each cheek about as long as it's wide, rounder than the hips and thighs, and ending in a visible curve where the thighs begin. Lowered underwear sits on the thighs, well below that curve.
   - Your hand or the hairbrush hovering. Its shadow and size show the height as it rises and lands.
   - Clothes: up, lowered to the knees, or a skirt turned up.
   - Marks: by area and side.
@@ -144,6 +145,16 @@ Thorn's `desire` track grows from care over time. How readily depends on persona
 
   That's Thorn's pacing for a long scene. On a phone it may want to be quicker, through higher defaults or a stronger implement weight. Playtesting should decide.
 - **Scene restore.** A spanking cut off by the app closing is cancelled when the app next opens, and the breaches stay to be answered. It isn't resumed.
+
+## Tuning after milestone 2
+- **Spanking pace, quicker.** Playtesting found Thorn's pacing too slow for a phone. Three changes, each marked in `js/pain.js` with Thorn's value beside it:
+  - the hairbrush is firmer, with a bigger share of ache: base 1.4 and sting 0.6 (Thorn: 1.15 and 0.68);
+  - clothes take half as much off the ache as off the sting (Thorn: none off the ache);
+  - the capacity is lower: 30 (Thorn: 70).
+
+  At a steady pace and firm strength, the hand over trousers is "flinching" at about 35 seconds, "struggling" at about a minute, and at the edge at about two. The hairbrush on bare skin reaches the edge in under a minute. A test holds both (`tests/correction.test.js`).
+  - The hand back over their seat comes more often (`js/correction.js`: 0.25 a second at full defiance; Thorn: 0.1), so it still shows up in a shorter scene.
+- **The sandbox and the correction test** are for trying all this out (see the README). In the sandbox, `World.force` (`js/world.js`) makes anything happen through the engine's own paths: breaches, evidence, confessions, bratting, requests, talks, sleep and waking. So what you see there is what the game would do. The sandbox's save is its own (`Save.SANDBOX`) and never touches the real one.
 
 ## Open questions
 - **Art.** By default I'll draw the sprites in code as palette-indexed data. The pipeline will also take PNG sprite sheets (for example, Aseprite exports) if you'd rather bring in an artist later.

@@ -39,6 +39,7 @@ const ART = {
   phone: ['..kkkkk..', '..kcccK..', '..kcccK..', '..kcccK..', '..kcccK..', '..kkkkk..', '..kkwkk..', '...kkk...'],
   away: ['....kkk..', '...kwwwk.', '..kwkwkwk', '..kwkkkwk', '..kwwwwwk', '...kwwwk.', '....kkk..', '.........'],
   menu: ['.........', 'kkkkkkkkk', '.........', 'kkkkkkkkk', '.........', 'kkkkkkkkk', '.........', '.........'],
+  sandbox: ['kkkkkkkkk', '.kwwwwwk.', '..kyyyk..', '...kyk...', '...kwk...', '..kwywk..', '.kyyyyyk.', 'kkkkkkkkk'],
   them: ['...kkk...', '..knnnk..', '..kttnk..', '..kttk...', '...kk....', '.kkbbkk..', 'kbbbbbbk.', 'kbbbbbbk.'],
   // emotes
   e_heart: ['.kk.kk.', 'kppkppk', 'kpwpppk', 'kpppppk', '.kpppk.', '..kpk..', '...k...'],

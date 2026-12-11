@@ -16,10 +16,17 @@ Milestone 2, the vertical slice, is playable on a phone:
 - aftercare, the serious talk, and the ending;
 - save, export and import, away mode, and installing as an app (PWA).
 
+For trying things out there's a **sandbox** and a **correction test**, both on the menu:
+- **The sandbox** (`?sandbox`) has a sub of its own, with a save kept apart from the real one. Time stands still there and moves only when you skip it: by 5 minutes up to a day, or to a time of day, with you in the room or out. Its panel (the hourglass) does three things:
+  - it sets their needs and where things stand between you;
+  - it makes anything happen now: a rule broken (caught, leaving evidence, owned up, or got away with), any of the four kinds of bratting, a request, a serious talk for any reason, bed, waking, staying up late, mess and marks;
+  - it opens the correction test.
+- **The correction test** (`?sandbox&test`) goes straight into a spanking of the sandbox's sub. You set how they resist, their defiance, trust and pain tolerance, the hand or the hairbrush, how they start dressed, and any marks. When it's over you see how it went, and nothing is kept.
+
 ## Run it
 
 ```
-npm run serve         # then open http://localhost:8124 (add ?dev=1 for buttons that skip time ahead)
+npm run serve         # then open http://localhost:8124 (?sandbox for the sandbox, ?sandbox&test for the correction test, ?dev=1 to skip real time)
 npm test              # every module, the art headless, a headless spanking, the world over weeks, and the balance
 npm run sim           # the balance harness: npm run sim -- <policy> <days> <style> <seed>
 npm run sheet         # the art into .scratch/<what>.png to look at: npm run sheet -- avatars|scenes|portraits
@@ -52,9 +59,9 @@ All the art is drawn in code at a low resolution and scaled up in whole-number s
 | File | What it is |
 |---|---|
 | `index.html`, `manifest.webmanifest`, `sw.js` | The page, the install manifest, and the offline cache. |
-| `js/ui/app.js` | The app:<br>• the gate, the creator and the terms;<br>• the room screen: their needs, what they're doing, what needs you (as chips) and what you can do;<br>• the flows for evidence, bratting, requests, consequences, the spanking, aftercare and the serious talk;<br>• the sheets for care, rules, what you know of them, away, and save/export;<br>• catching up when you come back. |
+| `js/ui/app.js` | The app:<br>• the gate, the creator and the terms;<br>• the room screen: their needs, what they're doing, what needs you (as chips) and what you can do;<br>• the flows for evidence, bratting, requests, consequences, the spanking, aftercare and the serious talk;<br>• the sheets for care, rules, what you know of them, away, and save/export;<br>• catching up when you come back;<br>• the sandbox (a sub outside time, with its own save and a panel that makes anything happen) and the correction test. |
 | `js/ui/pix.js` | The pixel renderer. Shapes are drawn into a buffer of materials, then rendered with outlines, shading, light and cast shadows from each colour's ramp. |
-| `js/ui/avatar.js` | The sub in the room, Habbo-style:<br>• hand-drawn parts layered front and back;<br>• standing, walking, sitting and sitting on the floor;<br>• four hairstyles, tops, trousers, shorts or a skirt;<br>• adult proportions (about 4½ heads), never chibi. |
+| `js/ui/avatar.js` | The sub in the room, Habbo-style:<br>• hand-drawn parts layered front and back;<br>• standing, walking, sitting and sitting on the floor;<br>• four hairstyles, tops, trousers, shorts or a skirt;<br>• Habbo's big head and short legs, kept to an adult's proportions (about 3½ heads, with a jaw), never chibi. |
 | `js/ui/room.js` | The studio:<br>• bed, kitchen, table, sofa and rug;<br>• the sky and the clock;<br>• where they go and what they do there;<br>• evidence lying about, mess, emotes and care played out. |
 | `js/ui/scene.js` | The close-up across your knee, seen from above:<br>• your lap and shoes;<br>• them across it;<br>• your hand or the hairbrush hovering, rising and landing;<br>• clothes up, lowered or turned up, and marks by area and side;<br>• squirming, kicking, a hand back over their seat, the wrist held, a look back. |
 | `js/ui/spank.js` | The spanking, played:<br>• the close-up and their face;<br>• what's said and a distress bar;<br>• controls for running and stopping, soothing, pace, how hard, where, which side, with what, their clothes, and ending it;<br>• a cover prompt;<br>• their word, which always stops it. |
