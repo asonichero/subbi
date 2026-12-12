@@ -67,7 +67,15 @@ Each need runs from 0 to 1 and drains at its own rate, adjusted by personality:
 - **Hunger, energy, hygiene.** Restored through meals, sleep and bathing. Some of these are tied to rules (a bedtime, meal times).
 - **Attention.** Drains faster while you're away. Restored by talk, praise and closeness.
 - **Structure.** Restored when rules are kept and when breaches are caught and dealt with *consistently*. A breach you notice and let slide drains structure hard.
-- **Fun.** Restored by play, mini-games and new things.
+- **Fun.** Restored by play, mini-games and new things. While they're at something of their own, it drains at half the rate.
+
+### Their own time
+Left to themselves (awake, free, not sulking, and not waiting on you for aftercare or a talk), they find things to do. About half their free time goes on these:
+- **Watching TV**, from the sofa: the old CRT on its unit throws its flickering light toward them.
+- **Video games** at the desk: the cream monitor's light on their face. The desk is where working from home or coursework could go later.
+- **Reading** a book from the shelf by the door, on the sofa, on the bed, or at the table. A book takes three to seven hours, read a sitting at a time. Finished, it goes back on the shelf (and into the diary); not, it waits on the bedside table, and on most nights they read a few pages of it in bed before they sleep, by the lamp.
+
+They pick what they like more often: their favourite pastime if it's a film or video games, a book if they're less playful or have one on the go. Without their privileges it's books only. A meal, a bath, a game with you, tidying, or any consequence but a warning stops what they're at, and a book they were reading goes on the bedside table. These choices draw on a generator of their own, so the rest of the day plays out as it would have.
 
 ### Brat pressure
 Brat pressure is a score built from the need deficits (mostly structure, attention and fun), plus defiance and resentment, minus submission and comfort. When it crosses a threshold, the sub starts bratting. Their personality weights which kind:
@@ -117,6 +125,8 @@ Thorn's `desire` track grows from care over time. How readily depends on persona
 
 ## Look and art
 - **The room** is a 3/4 top-down studio, 192×208 art pixels. It's scaled to the screen in whole-number steps, so the pixels stay square and crisp.
+  - The layout: the bed and bedside table top left, the window (its curtains tied back, clear of the lamp), the shelf of books, the bathroom door and the kitchen along the back wall; the table, its middle level with the foot of the bed; the sofa on the left wall, with the rug close to it and level with its middle; the TV on a unit toward the rug's right side, facing the sofa, with rug behind it; the desk on the right wall, halfway down; the plant in the corner. A test keeps every walking path out of the furniture.
+  - The light: daylight through the window by day; the room's lights on after dark; in bed, lights out (only dimmer by day), moonlight through the window, and the bedside lamp's glow close round the bed while they're awake in it (up late, or reading).
 - **The sub** is a Habbo-style avatar, 28×58 pixels. It's built from hand-drawn parts layered front and back, with skin, hair, eyes and clothes coloured from ramps. It has four poses: standing, walking, sitting and sitting on the floor.
   - Proportions are Habbo's big head and short legs, kept adult: about 3½ heads, with eyes at the middle of the head, a jaw, shoulders wider than the head, and an adult's build. Never chibi. A test holds it there (`tests/art.test.js`).
 - **The discipline close-up** is 192×120 pixels, seen from above across your lap, cropped to the sofa's cushions.

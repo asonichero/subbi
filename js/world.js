@@ -12,6 +12,10 @@
 // follows every consequence but a warning, which needs none (World.aftercare): straight after, or after an early night, the next morning. In
 // it you answer them one way; then they're free, and for a few minutes a meal or a cuddle is eating with you, sitting with you (World.care).
 //
+// Left to themselves, they find things to do (World.PASTIMES): the telly, from the sofa; a game at the desk; a book from the shelf, read on
+// the sofa, the bed or at the table. A book they finish goes back on the shelf; one they don't waits on the bedside table, and they might
+// read a little of it in bed before they sleep. Without their privileges, it's only books. While they're at something, boredom comes slower.
+//
 // The arrangement can be taken back. They ask for a serious talk if trust collapses, if they're punished unfairly or too harshly again and
 // again, if they need their word too often, if they're left alone too long, or if you never hold them to anything (they asked for this).
 // Listen and put it right, and it goes on, with a week's probation: only what happens after the talk counts. Dismiss it, ignore it for
@@ -24,6 +28,7 @@
 //   · World.followUps(S, aftercareId, now) · World.followUp(S, aftercareId, kind, opts, now) (after a spanking, before its aftercare)
 //   · World.aftercare(S, { id, approaches }, now) · World.talk(S, response, now) · World.addRule / editRule / removeRule
 //   · World.status(S) · World.ctx(S, extra) (for js/lines.js) · World.pressure(S) · World.force(S, what, opts, now) (the sandbox)
+//   · S.pastime: { what, at, since, until } or null · S.room.book: { slot, at: 'reading' | 'bedside', read, of } or null (on the shelf)
 (function (root) {
 'use strict';
 const use = (name, file) => root[name] || require(file);
@@ -55,7 +60,7 @@ function create(o) {
     rules: [], breaches: [], evidence: [], pending: [], inbox: [],
     activity: { kind: 'idle', since: now },
     flags: { groundedUntil: 0, earlyBed: null, sulkUntil: 0, washedDay: dayOf(now, tz), willWash: true, lowAttnSince: null, mealDay: null },
-    room: { mess: 0.1, hidden: null, moved: false, dishes: false },
+    room: { mess: 0.1, hidden: null, moved: false, dishes: false, book: null }, pastime: null,
     marks: {}, consequence: null, scene: null,
     bond: { status: 'together', reason: null, since: now, probation: 0 },
     memory: Memory.create(), last: {}, coins: 0, termsDone: false,
@@ -125,9 +130,65 @@ function kept(S, rule, t) {
   Memory.add(S.memory, t, 'kept', { rule: rule.id }, 0.15);
 }
 
+// ── Their own time: the telly, a game at the desk, a book from the shelf ──
+// Awake, at a loose end (not busy, not sulking), they start something now and then: what they like more often (their favourite pastime, if
+// it's a film or video games; a book, the less playful they are, or if they've one on the go), and never the telly or a game while they've
+// lost their privileges. It draws on an Rng of its own, like what's said, so the rest of their day plays out as it would have.
+const PASTIMES = {
+  tv: { at: ['sofa'], mins: [30, 90], privilege: true },
+  games: { at: ['desk'], mins: [30, 120], privilege: true },
+  reading: { at: ['sofa', 'bed', 'table'], mins: [20, 60] },
+};
+const BOOKS = ['a detective story', 'a book of sea stories', 'a fantasy novel', 'a book of ghost stories'];     // (the shelf's four, left to right)
+const BOOK_MINS = [180, 420], PASTIME_RATE = 1.2, PASTIME_GAP = 15 * MIN;
+function pastRng(S, fn) { const r = Rng.create(1); r.state = S.pastRng || (S.seed ^ 0x2545f491); try { return fn(r); } finally { S.pastRng = r.state; } }
+// (at a loose end: up, free, not sulking, and not waiting on you for aftercare or a talk)
+const atLooseEnd = (S, t) => S.activity.kind === 'idle' && !(S.flags.sulkUntil > t) && !S.scene && S.bond.status === 'together' && !S.pending.some(p => p.kind === 'aftercare');
+function pastimes(S, t0, t1, ev) {
+  const P = S.pastime;
+  if (P) {
+    const over = P.at === 'inBed' ? S.activity.kind !== 'asleep' : !atLooseEnd(S, t1) || (PASTIMES[P.what].privilege && S.flags.groundedUntil > t1);
+    if (over || t1 >= P.until) stopPastime(S, t1, ev);
+    return;
+  }
+  if (!atLooseEnd(S, t1) || t1 - (S.flags.pastimeEnd || 0) < PASTIME_GAP) return;
+  pastRng(S, rng => {
+    if (!rng.chance(1 - Math.exp(-PASTIME_RATE * (t1 - t0) / HOUR))) return;
+    const fav = S.sub.prefs.pastime, play = S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful;
+    const opts = [['reading', 1.2 - 0.6 * play + (S.room.book ? 0.8 : 0)]];
+    if (!(S.flags.groundedUntil > t1)) opts.push(['tv', fav === 'a film' ? 2.2 : 1], ['games', fav === 'video games' ? 2.2 : 0.4 + 0.8 * play]);
+    const what = rng.weighted(opts), D = PASTIMES[what];
+    startPastime(S, what, rng.pick(D.at), t1, rng.int(D.mins[0], D.mins[1]), rng, ev);
+  });
+}
+function startPastime(S, what, at, t, mins, rng, ev) {
+  if (what === 'reading') {
+    if (!S.room.book) S.room.book = { slot: rng.int(0, BOOKS.length - 1), read: 0, of: rng.int(BOOK_MINS[0], BOOK_MINS[1]) };
+    S.room.book.at = 'reading';
+  }
+  S.pastime = { what, at, since: t, until: t + mins * MIN };
+  if (ev) ev.push({ t, type: 'pastime', what, at });
+}
+// (stopped, or done: a book finished goes back on the shelf; one that isn't, on the bedside table)
+function stopPastime(S, t, ev) {
+  const P = S.pastime; if (!P) return; S.pastime = null; S.flags.pastimeEnd = t;
+  if (P.what === 'reading' && S.room.book) {
+    const B = S.room.book; B.read = Math.round(B.read + Math.max(0, Math.min(t, P.until) - P.since) / MIN);
+    if (B.read >= B.of) { S.room.book = null; Memory.add(S.memory, t, 'book', { title: BOOKS[B.slot] }, 0.25); if (ev) ev.push({ t, type: 'bookDone', title: BOOKS[B.slot] }); }
+    else B.at = 'bedside';
+  }
+  if (ev) ev.push({ t, type: 'pastimeEnd', what: P.what });
+}
+// (in bed for the night, with a book on the go: a few pages first, now and then)
+function readInBed(S, t) {
+  const B = S.room.book; if (!B || B.at !== 'bedside') return;
+  pastRng(S, rng => { if (rng.chance(0.6)) { B.at = 'reading'; S.pastime = { what: 'reading', at: 'inBed', since: t, until: t + rng.int(10, 35) * MIN }; } });
+}
+
 // ── A step of the day ──
 function ruleCtx(S) { return { sub: S.sub, rel: S.rel, needs: S.needs, brat: pressure(S) }; }
 function goToSleep(S, t, rng) {
+  stopPastime(S, t);
   // (up by their usual time, or in time for a morning check-in, if that's earlier)
   const ci = ruleOfType(S, 'checkin'), ciAt = ci ? Rules.minutesOf(ci.params.time) + Rules.grace(ci) - 20 : Infinity;
   const wake = Math.min(Rules.minutesOf(S.schedule.wake), ciAt >= 4 * 60 ? ciAt : Infinity);
@@ -164,8 +225,10 @@ function step(S, t0, t1, present, rng, ev) {
     if (crossed(m0, m1, bed)) bedtime(S, t1, present, rng, ev);
     else if (S.needs.rest < 0.05) { goToSleep(S, t1, rng); ev.push({ t: t1, type: 'dozed' }); }
   }
+  // 1b. their own time
+  pastimes(S, t0, t1, ev);
   // 2. needs
-  Needs.drain(S.needs, S.sub, hours, { asleep: asleep(S), present: present && !asleep(S), grounded: S.flags.groundedUntil > t1 });
+  Needs.drain(S.needs, S.sub, hours, { asleep: asleep(S), present: present && !asleep(S), grounded: S.flags.groundedUntil > t1, amused: !!S.pastime && S.pastime.at !== 'inBed' });
   if (!asleep(S)) S.room.mess = c01(S.room.mess + 0.03 * hours * (1.2 - S.sub.traits.tidy));
   // 3. fending for themselves, left hungry
   if (!asleep(S) && !busy(S) && S.needs.fed < 0.15) {
@@ -212,12 +275,13 @@ function bedtime(S, t, present, rng, ev) {
   const rule = ruleOfType(S, 'bedtime'), early = S.flags.earlyBed != null;
   if (rule && !early && rng.chance(Rules.chance(rule, ruleCtx(S)))) {
     const b = outOfSight(S, rng, rule, t, present, { deliberate: present });
-    S.activity = { kind: 'upLate', since: t, until: t + rng.int(40, 150) * MIN };
+    stopPastime(S, t, ev); S.activity = { kind: 'upLate', since: t, until: t + rng.int(40, 150) * MIN };
     ev.push({ t, type: 'upLate', breach: b.id, text: present ? line(S, 'deliberate', rng, { rule }) : null });
     return;
   }
   if (rule && !early) kept(S, rule, t);
   goToSleep(S, t, rng); ev.push({ t, type: 'bed' });
+  if (!early) readInBed(S, t);
 }
 function dailyRules(S, m0, m1, t, day, present, rng, ev) {
   for (const rule of S.rules) {
@@ -285,7 +349,7 @@ function bratAct(S, kind, t, present, rng, ev) {
       act.breach = breach(S, rng, r, 'caught', t, { deliberate: true }).id; act.rule = r.id; act.text = line(S, 'deliberate', rng, { rule: r });
       if (r.type === 'treats') applyNeeds(S, { fed: 0.1, fun: 0.1 });
       if (r.type === 'tidy') S.room.mess = c01(S.room.mess + 0.3);
-      if (r.type === 'bedtime') S.activity = { kind: 'upLate', since: t, until: t + rng.int(30, 90) * MIN };
+      if (r.type === 'bedtime') { stopPastime(S, t, ev); S.activity = { kind: 'upLate', since: t, until: t + rng.int(30, 90) * MIN }; }
     }
   } else if (kind === 'mischief') {
     const k = rng.weighted(Object.entries(Brat.MISCHIEF).map(([n, M]) => [n, M.weight]));
@@ -296,7 +360,7 @@ function bratAct(S, kind, t, present, rng, ev) {
     if (M.rule) { const r = ruleOfType(S, M.rule); if (r) act.breach = outOfSight(S, rng, r, t, present).id; }
     act.text = line(S, 'mischief_' + k, rng);
   } else if (kind === 'sulk') {
-    S.flags.sulkUntil = t + rng.int(2, 6) * HOUR; act.text = line(S, 'sulk', rng);
+    stopPastime(S, t, ev); S.flags.sulkUntil = t + rng.int(2, 6) * HOUR; act.text = line(S, 'sulk', rng);
   }
   if (present) act.seen = t;
   S.pending.push(act); Memory.add(S.memory, t, 'brat', { act: act.act }, 0.35);
@@ -382,6 +446,7 @@ function setAway(S, on, now) {
   // (time away doesn't count against you: what was under way picks up where it left off, and asleep, they wake at the next morning)
   if (S.activity.wakeAt && S.activity.wakeAt < now) S.activity.wakeAt = nextAt(now, S.clock.tz, Rules.minutesOf(S.schedule.wake));
   if (S.activity.until) S.activity.until += gap;
+  if (S.pastime) { S.pastime.since += gap; S.pastime.until += gap; }
   for (const e of S.evidence) e.expires += gap;
   if (S.flags.groundedUntil > since) S.flags.groundedUntil += gap;
   if (S.flags.sulkUntil > since) S.flags.sulkUntil += gap;
@@ -405,6 +470,8 @@ function care(S, action, now, opts) {
       else if (action !== 'meal') { out.ok = false; out.reason = 'sulking'; out.text = line(S, 'care_refuse', rng); return out; }
     }
     if (action === 'meal' && S.needs.fed > 0.9) { out.ok = false; out.reason = 'full'; out.text = line(S, 'care_full', rng); return out; }
+    // (a meal, a bath, a game with you, tidying: they leave what they were at)
+    if (['meal', 'bath', 'play', 'tidy'].includes(action)) stopPastime(S, now);
     const since = S.last[action] != null ? (now - S.last[action]) / HOUR : Infinity;
     let k = Needs.effect(action, since), key = 'care_' + action;
     if (action === 'praise' && since < 0.5) key = 'care_praiseHollow';
@@ -525,6 +592,7 @@ const severity = (S, ids) => r3(combined(S, (ids || []).map(id => S.breaches.fin
 function consequence(S, ids, kind, opts, now) {
   advance(S, now, { present: true });
   if (!Sub.allows(S.sub, kind)) throw new Error('That isn’t in your terms with them.');
+  if (kind !== 'warning') stopPastime(S, now);
   const o = opts || {}, bs = (ids || []).map(id => S.breaches.find(b => b.id === id && b.status === 'known')).filter(Boolean);
   const sev = combined(S, bs), mainRule = bs.length ? ruleById(S, bs[0].rule) : null;
   if (kind === 'spanking') {
@@ -709,13 +777,22 @@ function force(S, what, opts, now) {
       case 'upLate': {
         const rule = ruleOfType(S, 'bedtime');
         const b = rule ? breach(S, rng, rule, 'caught', t, { deliberate: true }) : null; if (b) b.knownAt = t;
-        S.activity = { kind: 'upLate', since: t, until: t + rng.int(40, 90) * MIN };
+        stopPastime(S, t, ev); S.activity = { kind: 'upLate', since: t, until: t + rng.int(40, 90) * MIN };
         ev.push({ t, type: 'upLate', breach: b && b.id, text: rule ? line(S, 'deliberate', rng, { rule }) : null }); break;
       }
       case 'needs': for (const k of Needs.NEEDS) if (typeof o[k] === 'number') S.needs[k] = r3(c01(o[k])); break;
       case 'rel': for (const k of Object.keys(S.rel)) if (typeof o[k] === 'number') S.rel[k] = r3(c01(o[k])); break;
       case 'marks': S.marks = {}; for (const k in o) if (typeof o[k] === 'number' && o[k] > 0) S.marks[k] = Math.min(1, o[k]); break;
       case 'mess': S.room.mess = c01(+o.mess || 0); break;
+      case 'pastime': {
+        stopPastime(S, t, ev);
+        if (!o.what) break;
+        const D = PASTIMES[o.what]; if (!D) throw new Error('No such pastime: ' + o.what);
+        if (D.privilege && S.flags.groundedUntil > t) throw new Error('Not without their privileges.');
+        if (S.activity.kind !== 'idle') throw new Error('They’re not free.');
+        pastRng(S, r => startPastime(S, o.what, D.at.includes(o.at) ? o.at : r.pick(D.at), t, o.mins || r.int(D.mins[0], D.mins[1]), r, ev));
+        break;
+      }
       default: throw new Error('Nothing to force: ' + what);
     }
   });
@@ -728,10 +805,12 @@ function status(S) {
   return { t: S.clock.t, away: !!S.clock.away, bond: S.bond.status, activity: S.activity.kind, sulking: sulking(S),
     grounded: S.flags.groundedUntil > S.clock.t, needs: Object.assign({}, S.needs), mood: r3(Needs.mood(S.needs)), pressure: r3(P), bratty: P > Brat.THRESHOLD,
     rel: Object.assign({}, S.rel), known: known(S).map(b => b.id), evidence: S.evidence.filter(e => !e.gone).map(e => ({ id: e.id, kind: e.kind, found: e.found })),
-    pending: S.pending.map(p => ({ id: p.id, kind: p.kind, act: p.act })), marks: Object.keys(S.marks).length > 0, room: Object.assign({}, S.room) };
+    pending: S.pending.map(p => ({ id: p.id, kind: p.kind, act: p.act })), marks: Object.keys(S.marks).length > 0, room: Object.assign({}, S.room),
+    pastime: S.pastime ? { what: S.pastime.what, at: S.pastime.at, until: S.pastime.until } : null,
+    book: S.room.book ? { slot: S.room.book.slot, at: S.room.book.at, title: BOOKS[S.room.book.slot], read: S.room.book.read / S.room.book.of } : null };
 }
 
-const api = { V, MIN, HOUR, DAY, STEP, create, advance, tick, setAway, care, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+const api = { V, MIN, HOUR, DAY, STEP, PASTIMES, BOOKS, create, advance, tick, setAway, care, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, status, ctx, pressure, severity, localMin, dayOf, nextAt, known };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;

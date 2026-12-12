@@ -6,7 +6,7 @@
 //   structure: rules kept, and breaches dealt with consistently (js/rules.js, js/discipline.js). When it runs low, bratting starts.
 //   fun: play and new things. Boredom feeds mischief.
 //
-//   Needs.create() · Needs.drain(N, profile, hours, { asleep, present, grounded }) · Needs.CARE · Needs.effect(action, sinceLast, opts)
+//   Needs.create() · Needs.drain(N, profile, hours, { asleep, present, grounded, amused }) · Needs.CARE · Needs.effect(action, sinceLast, opts)
 //   · Needs.apply(N, delta, k?) · Needs.low(N, below?) · Needs.mood(N)
 (function (root) {
 'use strict';
@@ -25,6 +25,7 @@ const DRAIN = {
 };
 const PRESENT = { attention: 0.3 };            // (with you there, attention drains at this share)
 const GROUNDED = { fun: 1.6 };                 // (privileges lost: no phone, no telly; boredom comes faster)
+const AMUSED = { fun: 0.5 };                   // (at something of their own, the telly, a game, a book: boredom comes slower)
 const clamp01 = x => Math.max(0, Math.min(1, x));
 const traitK = x => 0.6 + 0.8 * (x == null ? 0.5 : x);      // (a trait of 0 drains at 0.6 times the rate, 1 at 1.4 times)
 
@@ -36,6 +37,7 @@ function drain(N, p, hours, ctx) {
     if (r > 0 && D.trait) r *= traitK(tr[D.trait]);
     if (!c.asleep && c.present && PRESENT[k] != null) r *= PRESENT[k];
     if (c.grounded && GROUNDED[k]) r *= GROUNDED[k];
+    if (c.amused && AMUSED[k]) r *= AMUSED[k];
     N[k] = clamp01(N[k] - r * hours);
   }
   return N;

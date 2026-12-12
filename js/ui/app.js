@@ -190,6 +190,7 @@ function digest(evs, back, title, all) {
     if (e.type === 'aftercareDue') notes.push(['cuddle', `${name()}’s up after the early night. Time for aftercare.`]);
     if (all && e.type === 'upLate') notes.push(['phone', `${name()} stayed up late.`]);
     if (all && e.type === 'dozed') notes.push(['e_zzz', `${name()} dozed off.`]);
+    if (all && e.type === 'bookDone') notes.push(['fun', `${name()} finished ${e.title}, and put it back on the shelf.`]);
     if (e.type === 'checkin') { const m = S.inbox[S.inbox.length - 1]; notes.push(['phone', `${name()} checked in: “${m ? m.text : 'Morning.'}”`]); }
     if (e.type === 'confess') notes.push(['e_sweat', `${name()} owned up: “${e.text}”`]);
     if (e.type === 'brat' && e.text) notes.push([e.act === 'sulk' ? 'e_cloud' : 'e_anger', `“${e.text}”`]);
@@ -221,7 +222,9 @@ function loop(now) {
 }
 function view() {
   const st = World.status(S);
+  const P = S.pastime, B = S.room.book;
   return { activity: S.activity.kind, sulking: st.sulking, marks: st.marks, mess: S.room.mess, dishes: S.room.dishes, moved: S.room.moved,
+    doing: P ? P.what : null, doingAt: P ? P.at : null, readingInBed: !!(P && P.at === 'inBed'), book: B ? { slot: B.slot, at: B.at } : null,
     evidence: S.evidence.filter(e => !e.gone), localMin: World.localMin(Clock.now(), S.clock.tz), gone: S.bond.status === 'ended', scene: !!S.scene,
     mood: st.mood, fond: S.rel.desire > 0.45, blush: false };
 }
@@ -248,13 +251,15 @@ function events(evs) {
 }
 // ── The display: the clock and what they're doing, their needs, what needs you ──
 const DOING = { idle: null, asleep: 'Asleep', upLate: 'Up late, on their phone', corner: 'In the corner', lines: 'Writing lines', gone: 'Gone' };
+// (their own time: what it says they're at)
+const PASTIME = { tv: () => 'Watching TV', games: () => 'Playing video games', reading: at => ({ sofa: 'Reading on the sofa', bed: 'Reading on the bed', table: 'Reading at the table', inBed: 'Reading in bed' }[at] || 'Reading') };
 function refresh() {
   if (!roomEl || !roomEl.isConnected) return;
   const t = Clock.now(), m = World.localMin(t, S.clock.tz), hh = Math.floor(m / 60), mm = Math.floor(m % 60);
   const when = $('#top .when');
   $('b', when).textContent = name(); $('span', when).textContent = ` · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
   const left = S.activity.until ? Math.max(0, Math.ceil((S.activity.until - t) / World.MIN)) : 0;
-  let doing = DOING[S.activity.kind] || null;
+  let doing = S.pastime && (S.activity.kind === 'idle' || S.pastime.at === 'inBed') ? PASTIME[S.pastime.what](S.pastime.at) : DOING[S.activity.kind] || null;
   if (doing && (S.activity.kind === 'corner' || S.activity.kind === 'lines')) doing += ` · ${left} min`;
   if (!doing && S.flags.sulkUntil > S.clock.t) doing = 'Sulking';
   if (!doing && S.flags.groundedUntil > S.clock.t) doing = 'Grounded';
@@ -294,11 +299,13 @@ function chips() {
 function poke() {
   if (S.bond.status !== 'together') return;
   const a = S.activity.kind;
+  if (a === 'asleep' && S.pastime && S.pastime.at === 'inBed') return bubble(say('busy_readingBed'), 'soft');
   if (a === 'asleep') { room.emote('e_zzz', 1.6); return toast(`${name()}’s asleep.`); }
   if (a === 'corner' || a === 'lines') { room.emote('e_dots', 1.4); return; }
   const low = Needs.NEEDS.filter(k => S.needs[k] < 0.35).sort((x, y) => S.needs[x] - S.needs[y])[0];
   if (low) { bubble(say('need_' + low), 'sad'); room.emote('e_dots', 1.4); return; }
   if (S.flags.sulkUntil > S.clock.t) { bubble(say('greetSulk'), 'sulk'); return; }
+  if (S.pastime) { bubble(say('busy_' + S.pastime.what), S.pastime.what === 'reading' ? 'soft' : 'happy'); return; }
   bubble(say(S.rel.desire > 0.45 ? 'greetFond' : 'greetDay'), 'happy'); room.emote(S.rel.desire > 0.45 ? 'e_heart' : 'e_note', 1.4);
 }
 async function lookAround() {
@@ -442,7 +449,7 @@ function careSheet() {
 function doCare(k, what) {
   const o = k === 'meal' ? { food: what } : k === 'play' ? { pastime: what } : {};
   const r = World.care(S, k, Clock.now(), o);
-  if (!r.ok) { if (r.text) bubble(r.text, r.reason === 'sulking' ? 'sulk' : 'neutral'); else toast(REFUSED[r.reason] || 'Not now.'); save(); refresh(); return; }
+  if (!r.ok) { if (r.text) bubble(r.text, r.reason === 'sulking' ? 'sulk' : 'neutral'); else toast(r.reason === 'asleep' && S.pastime ? 'They’re in bed, reading. It’ll keep till morning.' : REFUSED[r.reason] || 'Not now.'); save(); refresh(); return; }
   room.act(k); bubble(r.text, r.fav ? 'happy' : k === 'praise' ? 'shy' : k === 'cuddle' ? 'tender' : 'happy');
   if (r.fav) toast(`${cap(what)}: a favourite.`);
   if (r.breach) toast('Phone out at the table. That’s a rule broken.', 3000);
@@ -579,7 +586,7 @@ function diary(e) {
     care: e.d.action === 'praise' ? 'You praised them.' : e.d.action === 'cuddle' ? 'A cuddle.' : e.d.action === 'play' ? 'You played together.' : e.d.action === 'meal' ? 'You made them a meal.' : null,
     consequence: `${Discipline.LABELS[e.d.kind] || 'A consequence'}${e.d.verdict === 'harsh' ? ' (harsh)' : e.d.verdict === 'unwarranted' ? ' (unfair)' : ''}.`,
     spanking: `A spanking: ${e.d.hits} smacks${e.d.outcome === 'word' ? ', stopped by their word' : ''}.`, aftercare: 'Aftercare.', word: 'They used their word.',
-    together: e.d.action === 'meal' ? 'You ate together, after.' : 'You sat together, after.',
+    together: e.d.action === 'meal' ? 'You ate together, after.' : 'You sat together, after.', book: `Finished ${e.d.title}.`,
     followUp: { lines: 'Lines, after a spanking.', corner: 'Corner time, after a spanking.', privileges: 'Privileges lost, after a spanking.', bed: 'Sent to bed, after a spanking.' }[e.d.kind],
     excused: `You let it go: ${rule(e.d.rule)}.`, refused: 'They refused a consequence.', brat: { sass: 'Answered back.', deliberate: 'Broke a rule on purpose.', mischief: 'Mischief.', sulk: 'Sulked.' }[e.d.act],
     talk: 'A serious talk. You listened.', talkRaised: 'They asked for a serious talk.', awayStart: 'You went away.', awayEnd: null, ended: 'They left.', lieWorked: null, unfair: null, harsh: null, kept: null, served: null, bratHandled: null, gotAway: null, slid: null, fended: 'Fended for themselves.',
@@ -741,6 +748,9 @@ function sandboxSheet() {
       ['upLate', 'Stay up late', () => force('upLate')], ['mess', 'Make a mess', () => force('mess', { mess: 0.8 })], ['tidy', 'Tidy the room', () => force('mess', { mess: 0 })],
       ['marks', 'Fresh marks', () => force('marks', { cheekL: 0.7, cheekR: 0.7, sitspotL: 0.8, sitspotR: 0.8, thighsL: 0.3, thighsR: 0.3 })], ['clear', 'Clear the marks', () => force('marks', {})]];
     body.appendChild(segOf(other.map(([k, l]) => [k, l]), () => false, k => { sh.close(); other.find(x => x[0] === k)[2](); }));
+    body.appendChild(el('div', 'group', 'Their own time'));
+    const own = [['tv', 'Watch TV'], ['games', 'Play a game'], ['reading', 'Read a book'], ['', 'Stop']];
+    body.appendChild(segOf(own, k => (S.pastime ? S.pastime.what : '') === k && !!k, k => { sh.close(); force('pastime', { what: k }); }));
     body.appendChild(el('div', 'group', 'A serious talk'));
     if (S.bond.status === 'talk') body.appendChild(el('p', 'small', 'They’ve asked for one already. It’s waiting for you in the room.'));
     else {
@@ -822,6 +832,6 @@ function devTools() {
   document.body.appendChild(d);
 }
 
-root.App = { boot, Clock, get S() { return S; } };
+root.App = { boot, Clock, get S() { return S; }, get room() { return room; } };
 addEventListener('DOMContentLoaded', boot);
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -103,6 +103,11 @@ const SUB = {
     care_cuddle: ['…mm. Stay.', 'This is nice.', 'Don’t let go yet.'],
     care_togetherMeal: ['…Thank you. I didn’t know how hungry I was.', 'Warm food, and you across the table. That’s exactly right.', '…This helps. Thank you, {you}.'],
     care_togetherCuddle: ['…This. This is what I needed.', '…Can we stay like this a bit?', 'Mm. Don’t go anywhere yet.'],
+    // (tapped while they're at something of their own)
+    busy_tv: ['Shh— it’s just getting good.', 'Come and watch with me?', 'Five more minutes. It’s nearly the end.', 'It’s so bad it’s good. Sit down.'],
+    busy_games: ['One sec— boss fight.', 'Nearly beat my best. Don’t distract me.', 'Want a go after this level?', 'I’m saving. I’m saving! Okay. Hi.'],
+    busy_reading: ['Just let me finish this chapter.', 'Mm? Sorry— miles away. It’s good, this.', 'One more chapter.', 'You can read over my shoulder, if you like.'],
+    busy_readingBed: ['Just to the end of the chapter. Promise.', 'Two more pages.', 'I’m nearly asleep anyway. Nearly.'],
     care_play: ['Yes! Let’s.', 'Finally. I’m bored stiff.', { t: '{pastime}? Yes!', if: c => c.fav }],
     care_playFav: ['Oh— {pastime}. That’s my favourite.', 'I love {pastime}. How did you know?'],
     care_tidy: ['Okay. Together, though.', 'Fine. It is a mess.'],

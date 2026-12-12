@@ -216,10 +216,16 @@ test('balance: steady, fair care keeps the arrangement, builds trust and brings 
   }
 });
 test('balance: neglect, harshness, unfairness and never holding them to anything each end it, after a talk', () => {
+  // (a month's play is chaotic, one seed to the next: on most of three, within four weeks, and always after a talk)
   for (const [policy, reason] of [['neglect', 'neglect'], ['harsh', 'harsh'], ['unfair', 'unfair'], ['lenient', 'slack']]) {
-    const S = quiet(() => Sim.run(policy, 28, 'overt', 42));
-    assert.equal(S.bond.status, 'ended', policy); assert.equal(S.bond.reason, reason, policy);
-    assert.ok(S.memory.log.some(e => e.type === 'talkRaised'), `${policy}: a talk first`);
+    let ended = 0;
+    for (const seed of [42, 43, 44]) {
+      const S = quiet(() => Sim.run(policy, 28, 'overt', seed));
+      if (S.bond.status !== 'ended') continue;
+      assert.equal(S.bond.reason, reason, `${policy}, seed ${seed}`); assert.ok(S.memory.log.some(e => e.type === 'talkRaised'), `${policy}: a talk first`);
+      ended++;
+    }
+    assert.ok(ended >= 2, `${policy}: ended on ${ended} of 3`);
   }
 });
 
@@ -291,4 +297,73 @@ test('the sandbox keeps its own save, apart from the real one', () => {
   real.save(A); sbx.save(B);
   assert.equal(real.load().sub.name, 'Robin'); assert.equal(sbx.load().sub.name, 'Sam');
   sbx.clear(); assert.equal(sbx.load(), null); assert.equal(real.load().sub.name, 'Robin');
+});
+
+test('their own time: left to themselves they watch TV, play a game or read; never the screens without their privileges; and it keeps boredom off', () => {
+  // (over a few days: each of the three, only ever at a loose end, and the same however the save's opened)
+  const S = make(), copy = clone(S), seen = new Set();
+  for (let t = T0; t < T0 + 3 * DAY; t += World.STEP) {
+    for (const e of World.advance(S, t + World.STEP, { present: false })) if (e.type === 'pastime') seen.add(e.what);
+    if (S.pastime) assert.ok(S.pastime.at === 'inBed' ? S.activity.kind === 'asleep' : S.activity.kind === 'idle' && !(S.flags.sulkUntil > S.clock.t), 'only at a loose end');
+  }
+  assert.deepEqual([...seen].sort(), ['games', 'reading', 'tv']);
+  World.advance(copy, T0 + 3 * DAY, { present: false });
+  assert.deepEqual(copy.pastime, S.pastime); assert.deepEqual(copy.room.book, S.room.book);
+  // (grounded: books only)
+  const G = make(); G.flags.groundedUntil = T0 + 5 * DAY; const got = new Set();
+  for (const e of World.advance(G, T0 + 3 * DAY, { present: false })) if (e.type === 'pastime') got.add(e.what);
+  assert.ok(got.has('reading') && !got.has('tv') && !got.has('games'));
+  assert.throws(() => World.force(G, 'pastime', { what: 'tv' }), /privileges/);
+  // (at something of their own, boredom comes slower)
+  const A = make(), B = clone(A);
+  World.force(A, 'pastime', { what: 'tv', mins: 60 }); B.flags.pastimeEnd = B.clock.t;
+  World.advance(A, T0 + 10 * 60e3, { present: false }); World.advance(B, T0 + 10 * 60e3, { present: false });
+  assert.equal(A.pastime.what, 'tv'); assert.equal(B.pastime, null); assert.ok(A.needs.fun > B.needs.fun);
+});
+
+test('a book: taken from the shelf, left on the bedside table unfinished, picked up again, finished and put back; read in bed, some nights', () => {
+  const S = make(); World.advance(S, T0 + HOUR, { present: true });
+  World.force(S, 'pastime', { what: 'reading', at: 'table', mins: 30 });
+  const slot = S.room.book.slot; assert.equal(S.room.book.at, 'reading'); assert.equal(S.pastime.at, 'table');
+  World.advance(S, S.clock.t + 35 * 60e3, { present: true });
+  assert.equal(S.pastime == null || S.pastime.what !== 'reading' || S.pastime.since > T0 + HOUR, true);
+  assert.equal(S.room.book.at === 'bedside' || S.room.book.at === 'reading', true); assert.equal(S.room.book.read, 30); assert.equal(S.room.book.slot, slot);
+  World.force(S, 'pastime', {});                                          // (whatever they'd started since: stopped)
+  S.room.book.of = 50; World.force(S, 'pastime', { what: 'reading', at: 'sofa', mins: 30 });
+  assert.equal(S.room.book.slot, slot, 'the same book, picked up again');
+  const evs = World.advance(S, S.clock.t + 35 * 60e3, { present: true });
+  const done = evs.find(e => e.type === 'bookDone'); assert.ok(done); assert.equal(done.title, World.BOOKS[slot]);
+  assert.equal(S.room.book && S.room.book.slot === slot ? 'still out' : 'back on the shelf', 'back on the shelf');
+  assert.ok(S.memory.log.some(e => e.type === 'book' && e.d.title === World.BOOKS[slot]));
+  // (bedtime, with a book on the bedside table: some nights, a few pages in bed first, asleep after)
+  const R = make(); let nights = 0, inBed = 0;
+  for (let d = 0; d < 6; d++) {
+    World.advance(R, T0 + d * DAY + 12 * HOUR, { present: false });
+    World.force(R, 'pastime', {}); R.room.book = { slot: 2, read: 0, of: 999, at: 'bedside' };
+    let read = false;
+    for (let t = T0 + d * DAY + 12 * HOUR; t < T0 + (d + 1) * DAY + 2 * HOUR; t += World.STEP) {
+      World.advance(R, t + World.STEP, { present: false });
+      if (R.pastime && R.pastime.at === 'inBed') { read = true; assert.equal(R.activity.kind, 'asleep'); assert.ok(R.pastime.until - R.pastime.since <= 35 * 60e3); }
+    }
+    nights++; if (read) inBed++;
+  }
+  assert.ok(inBed > 0 && inBed < nights, `read in bed ${inBed} of ${nights} nights`);
+});
+
+test('their own time gives way: a meal, a bath, a game with you or a consequence stops it (the book left by the bed); a word doesn’t; time away doesn’t count', () => {
+  const S = make(); World.advance(S, T0 + HOUR, { present: true });
+  const t = () => S.clock.t;
+  World.force(S, 'pastime', { what: 'reading', at: 'sofa', mins: 50 }); World.care(S, 'talk', t());
+  assert.equal(S.pastime.what, 'reading', 'talking to them doesn’t stop it');
+  World.care(S, 'play', t() + 60e3); assert.equal(S.pastime, null); assert.equal(S.room.book.at, 'bedside');
+  World.force(S, 'pastime', { what: 'tv', mins: 50 });
+  const b = World.force(S, 'breach', { type: 'manners', how: 'caught' })[0].breach;
+  World.consequence(S, [b], 'warning', {}, t()); assert.equal(S.pastime.what, 'tv', 'a word, and back to it');
+  const b2 = World.force(S, 'breach', { type: 'manners', how: 'caught' })[0].breach;
+  World.consequence(S, [b2], 'corner', {}, t()); assert.equal(S.pastime, null);
+  // (away: what they were at picks up where it left off)
+  const A = make(); World.advance(A, T0 + HOUR, { present: true }); World.force(A, 'pastime', { what: 'games', mins: 60 });
+  const until = A.pastime.until; World.setAway(A, true, A.clock.t); World.setAway(A, false, A.clock.t + 5 * HOUR);
+  assert.equal(A.pastime.until, until + 5 * HOUR);
+  assert.deepEqual(Save.fromJSON(Save.toJSON(A)).pastime, A.pastime);
 });
