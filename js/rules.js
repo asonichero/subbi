@@ -87,7 +87,8 @@ const TOLD = { id: 'told', type: 'told', label: 'When you’re asked, you do it'
     tidy: { kind: 'toldTidy', text: 'The mess is still there, and you asked them to tidy it.', proof: 1, hours: 24, hide: 0 },
     dishes: { kind: 'toldDishes', text: 'The washing-up’s still in the sink, and you asked them to do it.', proof: 1, hours: 24, hide: 0 },
     bed: { kind: 'toldBed', text: 'The bed’s still not made properly, and you asked them to make it.', proof: 1, hours: 24, hide: 0 },
-    plant: { kind: 'toldPlant', text: 'The plant’s dry again, after you reminded them to keep it watered.', proof: 1, hours: 72, hide: 0 } },
+    plant: { kind: 'toldPlant', text: 'The plant’s dry again, after you reminded them to keep it watered.', proof: 1, hours: 72, hide: 0 },
+    shower: { kind: 'toldShower', text: 'The towel’s still dry, and you asked them to have a shower.', proof: 1, hours: 16, hide: 0 } },
   why: 'When I ask you to do something, you do it. Not later, not half of it. If I have to ask twice, it isn’t yours any more.' };
 const BUILT_IN = { honesty: HONESTY, defied: DEFIED, grounded: GROUNDED, told: TOLD };
 

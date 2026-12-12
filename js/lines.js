@@ -29,6 +29,7 @@ const DID = {
   bedtime: 'I stayed up', checkin: 'I didn’t check in', treats: 'I took a treat without asking', tidy: 'I left the room in a state',
   manners: 'I spoke to you like that', telly: 'I had the telly on through dinner', chores: 'I didn’t do the {chore}', shower: 'I skipped my shower',
   honesty: 'I lied to you', defied: 'I walked out of my consequence', bed: 'I didn’t make my bed', told: 'I didn’t do what you asked',
+  grounded: 'I had the telly or a game on while I was grounded',
 };
 const did = (rule, ctx) => (rule ? fill(DID[rule.type] || 'I broke a rule', Object.assign({}, ctx, { rule: null, fills: Object.assign({}, rule.params || {}, ctx && ctx.fills) })) : null);
 
@@ -164,6 +165,18 @@ const SUB = {
     // (tucked in, and the lamp off)
     goodnight: ['Night, {you}.', 'Goodnight. Thank you for tucking me in.', 'Mm. Night night.', 'Sleep well, {you}.', '*snuggles down* Night.'],
     goodnight_ill: ['Night. Thanks for looking after me.', '*sniffs* Goodnight, {you}.', 'Maybe I’ll be better in the morning. Night.'],
+    // (how's your day been: how it's felt; asked if there's anything to tell you, and there isn't, or they say there isn't; reminded to
+    // make sure they do what's still to do)
+    day_good: ['Good, actually.', 'Really nice, {you}.', 'Better now you’re asking.', 'Pretty good.'],
+    day_okay: ['All right.', 'Fine. Ordinary.', 'Not bad.', 'Okay, I think.'],
+    day_bad: ['Long.', 'Honestly? Not great.', 'Meh.', 'It’s been a bit rubbish.'],
+    day_nothing: ['No. Nothing.', 'Nothing I can think of.', 'No, {you}. Honestly.', 'Nope. All good.'],
+    night_nothing: ['No. It was a good day.', 'Nothing. Promise.', 'Mm-mm. Nothing.', 'No, {you}. Night.'],
+    confess_yesterday: ['About yesterday. {Did}. I never said.', 'I should have told you yesterday. {Did}.', 'Yesterday… {Did}. I’m sorry.'],
+    confess_earlier: ['When you asked earlier, I said nothing. {Did}. I’m sorry.', 'I wasn’t honest before. {Did}.', 'I can’t sleep on it. {Did}.'],
+    remind_day: ['I will.', 'I know. I won’t forget.', 'Yes, {you}.', 'It’s on my list.'],
+    remind_daySass: ['I know. You don’t have to keep saying.', 'Yes. I can tell the time.', 'Noted. Again.'],
+    tell_does_shower: ['Okay. Shower. Now.', 'Fine. Going.', 'On my way.'],
     // (an unmade bed, pointed out, before you ask them to make it)
     bed_unmade: ['I was going to.', 'It’s only a bed.', 'I overslept. Sort of.', '…Oh. Yes. That.'],
     bed_half: ['It is made.', 'That counts.', 'What? It’s flat.', 'It’s nearly made.'],

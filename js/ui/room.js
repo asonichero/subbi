@@ -333,7 +333,7 @@ const PICK = [[49, 134, 'bed'], [153, 186, 'desk'], [83, 199, 'fore'], [43, 148,
 const EVIDENCE_AT = { wrapper: [34, 198], dryTowel: null, lateTelly: [22, 171], lateGame: [170, 116], lateBook: [110, 83], remote: [20, 142], joystick: [177, 131],
   lateCards: [79, 85], lateDrawing: [80, 88], latePuzzle: [80, 85],
   chore: [140, 36], mess: [46, 128], noCheckin: null,
-  unmadeBed: [24, 70], halfBed: [24, 70], toldBed: [24, 70], toldPlant: [176, 180], toldDishes: [140, 36], toldTidy: [46, 128] };
+  unmadeBed: [24, 70], halfBed: [24, 70], toldBed: [24, 70], toldPlant: [176, 180], toldDishes: [140, 36], toldTidy: [46, 128], toldShower: null };
 // (the evidence a chore leaves: found by tapping the chore itself)
 const THING_OF = { unmadeBed: 'bed', halfBed: 'bed', toldBed: 'bed', toldPlant: 'plant', chore: 'sink', toldDishes: 'sink', mess: 'mess', toldTidy: 'mess' };
 // (where the chores are, to be tapped: the bed, the plant, the sink and the worktop by it)

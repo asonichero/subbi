@@ -279,6 +279,7 @@ function startPastime(S, what, at, t, mins, rng, ev) {
     S.room.book.at = 'reading';
   }
   S.pastime = { what, at, since: t, until: t + mins * MIN };
+  if (S.activity.kind === 'idle') noteDid(S, what);
   if (ev) ev.push({ t, type: 'pastime', what, at });
 }
 // (stopped, or done: a book finished goes back on the shelf; one that isn't, on the bedside table)
@@ -326,11 +327,12 @@ function wakeUp(S, t, rng, ev, woken) {
   const day = dayOf(t, S.clock.tz), shower = ruleOfType(S, 'shower');
   // (run down, they wake with a cold, or still have one: poorly, they stay in bed, unwashed, the bed theirs)
   const fell = fallIll(S, t, ev, woken);
-  if (S.ill) { S.activity.kind = 'poorly'; S.flags.bedBy = null; S.flags.willWash = false; ev.push({ t, type: 'wake', washed: false, ill: true, fellIll: fell, woken: !!woken }); }
+  if (S.ill) { S.activity.kind = 'poorly'; S.flags.bedBy = null; S.flags.willWash = false; S.today = freshDay(t); ev.push({ t, type: 'wake', washed: false, ill: true, fellIll: fell, woken: !!woken }); }
   else {
     // (whether they'll wash today: with a shower rule, as the rule decides; without, most days)
     S.flags.willWash = shower ? !rng.chance(Rules.chance(shower, ruleCtx(S))) : rng.chance(0.85);
     if (S.flags.willWash) { applyNeeds(S, { clean: 0.8 }); S.flags.washedDay = day; }
+    S.today = freshDay(t); if (S.flags.willWash) S.today.washed = 'morning';
     ev.push({ t, type: 'wake', washed: S.flags.willWash, woken: !!woken });
   }
   // (an early night's aftercare: the morning after it)
@@ -346,7 +348,7 @@ function napTime(S, t) {
 function nap(S, t, rng, ev) {
   stopPastime(S, t, ev);
   S.activity = { kind: 'asleep', since: t, wakeAt: t + rng.int(NAP_MINS[0], NAP_MINS[1]) * MIN, nap: true };
-  S.flags.napDay = dayOf(t, S.clock.tz);
+  S.flags.napDay = dayOf(t, S.clock.tz); today(S).nap = true;
   ev.push({ t, type: 'nap', text: line(S, 'self_nap', rng) });
 }
 function napEnd(S, t, ev) { S.activity = { kind: S.ill ? 'poorly' : 'idle', since: t }; ev.push({ t, type: 'napEnd' }); }
@@ -386,13 +388,13 @@ function step(S, t0, t1, present, rng, ev) {
   // 3. fending for themselves, getting hungry: something scrappy, and the dishes left (poorly, only once they're really hungry)
   if (!asleep(S) && !busy(S) && !S.scene && S.needs.fed < (poorly ? FEND / 2 : FEND)) {
     applyNeeds(S, { fed: FENDED, attention: -0.03 }); S.room.dishes = Math.min(DISHES_MAX, (S.room.dishes || 0) + 1);
-    Memory.add(S.memory, t1, 'fended', {}, 0.35); ev.push({ t: t1, type: 'fended', text: line(S, 'self_fed', rng) });
+    Memory.add(S.memory, t1, 'fended', {}, 0.35); today(S).fended++; ev.push({ t: t1, type: 'fended', text: line(S, 'self_fed', rng) });
   }
   // 3b. a wash in the evening, if they skipped the morning's and feel it; not when they're skipping it against your rule
   if (S.flags.washedDay !== day && !S.flags.willWash && !ruleOfType(S, 'shower') && S.needs.clean < 0.5 && m1 >= WASH_FROM && atLooseEnd(S, t1) && !S.pastime) {
     pastRng(S, r => {
       if (!r.chance(1 - Math.exp(-(0.3 + 0.6 * (S.sub.traits.tidy == null ? 0.5 : S.sub.traits.tidy)) * hours))) return;
-      applyNeeds(S, { clean: 0.8 }); S.flags.washedDay = day; S.flags.willWash = true;
+      applyNeeds(S, { clean: 0.8 }); S.flags.washedDay = day; S.flags.willWash = true; today(S).washed = 'evening';
       ev.push({ t: t1, type: 'washed', text: line(S, 'self_wash', r) });
     });
   }
@@ -461,25 +463,29 @@ function dailyRules(S, m0, m1, t, day, present, rng, ev) {
         break;
       case 'tidy':
         if (S.room.mess < 0.35) { kept(S, rule, t); break; }
-        if (rng.chance(Rules.chance(rule, c))) { outOfSight(S, rng, rule, t, present); ev.push({ t, type: 'breach', rule: rule.id }); }
-        else { S.room.mess = 0.05; kept(S, rule, t); }
+        if (rng.chance(Rules.chance(rule, c, { reminded: reminded(S, 'tidy', day) }))) { outOfSight(S, rng, rule, t, present); ev.push({ t, type: 'breach', rule: rule.id }); }
+        else { S.room.mess = 0.05; noteChore(S, 'tidy'); kept(S, rule, t); }
         break;
       case 'chores': {
         // (nothing in the sink: kept. The more that's piled up, the less they want to start; reminded today, they can't have forgotten)
         if (!S.room.dishes) { kept(S, rule, t); break; }
         const p = Math.min(0.92, Rules.chance(rule, c, { reminded: S.flags.remindedDishes === day }) * (1 + 0.15 * Math.max(0, S.room.dishes - 2)));
         if (rng.chance(p)) { outOfSight(S, rng, rule, t, present); ev.push({ t, type: 'breach', rule: rule.id }); }
-        else { S.room.dishes = 0; kept(S, rule, t); ev.push({ t, type: 'washedUp' }); }
+        else { S.room.dishes = 0; noteChore(S, 'dishes'); kept(S, rule, t); ev.push({ t, type: 'washedUp' }); }
         break;
       }
       case 'shower':
         if (S.flags.washedDay === day) kept(S, rule, t);
-        else { outOfSight(S, rng, rule, t, present); ev.push({ t, type: 'breach', rule: rule.id }); }
+        // (reminded of it today, and up and free: they can still have it, just in time; or choose not to)
+        else if (reminded(S, 'shower', day) && S.activity.kind === 'idle' && !rng.chance(Rules.chance(rule, c, { reminded: true }))) {
+          applyNeeds(S, { clean: 0.8 }); S.flags.washedDay = day; S.flags.willWash = true; today(S).washed = 'evening';
+          kept(S, rule, t); ev.push({ t, type: 'washed', text: line(S, 'self_wash', rng) });
+        } else { outOfSight(S, rng, rule, t, present); ev.push({ t, type: 'breach', rule: rule.id }); }
         break;
     }
   }
   // (without a tidy rule, they tidy now and then, as tidy as they are)
-  if (!ruleOfType(S, 'tidy') && S.room.mess > 0.3 && rng.chance(1 - Math.exp(-0.1 * S.sub.traits.tidy * 0.5))) S.room.mess = 0.1;
+  if (!ruleOfType(S, 'tidy') && S.room.mess > 0.3 && rng.chance(1 - Math.exp(-0.1 * S.sub.traits.tidy * 0.5))) { S.room.mess = 0.1; noteChore(S, 'tidy'); }
 }
 function hazardRules(S, hours, t, present, rng, ev) {
   const rule = ruleOfType(S, 'treats');
@@ -558,6 +564,8 @@ function confessions(S, hours, t, rng, ev) {
 }
 function gotAway(S, b, t, ev) {
   b.status = 'missed'; const r = ruleById(S, b.rule); if (r && !r.builtIn) Rules.missed(r);
+  // (and they'd said there was nothing, or that it wasn't them: the lie worked, and they learn that it can)
+  if (b.denied) { Memory.add(S.memory, t, 'lieWorked', {}, 0.5); S.sub.resist.covert = r3(c01(S.sub.resist.covert + 0.01)); }
   applyNeeds(S, { structure: -0.05 }); applyRel(S, { defiance: 0.02 });
   Memory.add(S.memory, t, 'gotAway', { rule: b.rule }, 0.3); ev.push({ t, type: 'gotAway', breach: b.id });
 }
@@ -637,6 +645,123 @@ function tuckIn(S, now) {
     return { ok: true, streak: S.flags.tuckStreak, nursed, text: line(S, S.ill ? 'goodnight_ill' : 'goodnight', rng) };
   });
 }
+// ── Talking it over: their day, and anything they need to tell you ──
+// "How's your day been?": three hours apart, up and free, not sulking or poorly. It's talking, so it's attention, as a talk is. They run
+// through what they've done (only what's true and to their credit: what they've let slip isn't in it), then what's still to do today: a
+// rule yet to come due (the room by its time, the washing-up, a shower), what they said they'd do, the bed, the plant. Asked if there's
+// anything they need to tell you (confide), each thing you haven't found out gets a chance of being owned up to, likelier than owning up
+// unprompted; said there's nothing, it stays said. Owned up when asked, it's less serious (Discipline.severity), and they trust you a
+// little more for hearing it. Said nothing, and it's found for certain, that's a lie as well (find); never found, the lie worked (gotAway).
+// Tucked in at bedtime, the same question, likelier still, and more so the more nights running you've tucked them in; and something
+// they said nothing about earlier can come out then (half as likely), and isn't held against them as a lie.
+// Still to do, you can tell them to do it now (a told chore: the shower's one too) or to make sure they do (remindDay: reminded of a rule
+// today, they can't forget it, only choose not to; reminded of a shower, they can still have it in time).
+const DAY_TALK_GAP = 3 * HOUR, TALK_WINDOW = 15 * MIN;
+function freshDay(t) { return { since: t, washed: null, meals: 0, fended: 0, did: [], played: [], chores: [], nap: false }; }
+function today(S) { if (!S.today) S.today = freshDay(S.clock.t); return S.today; }
+function noteDid(S, what) { const T = today(S); if (!T.did.includes(what)) T.did.push(what); }
+function noteChore(S, what, withYou) { const T = today(S), c = T.chores.find(x => x.what === what); if (c) { if (withYou) c.with = true; } else T.chores.push({ what, with: !!withYou }); }
+const reminded = (S, what, day) => !!(S.flags.reminded && S.flags.reminded[what] === day);
+function canDayTalk(S, t) {
+  const D = S.flags.dayTalk;
+  return S.bond.status === 'together' && S.activity.kind === 'idle' && !sulking(S) && !S.ill && !S.scene && !(D && t - D.at < DAY_TALK_GAP);
+}
+// (a time as they'd say it: nine, half seven, quarter to ten)
+const NUMS = ['twelve', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven'];
+function spoken(hhmm) {
+  const m = Rules.minutesOf(hhmm), h = Math.floor(m / 60), mm = m % 60;
+  if (m === 0) return 'midnight'; if (m === 720) return 'midday';
+  return mm === 0 ? NUMS[h % 12] : mm === 30 ? 'half ' + NUMS[h % 12] : mm === 15 ? 'quarter past ' + NUMS[h % 12] : mm === 45 ? 'quarter to ' + NUMS[(h + 1) % 12]
+    : `${h % 12 || 12}:${String(mm).padStart(2, '0')}`;
+}
+const SAID = {
+  wash: { morning: 'I had a shower first thing', evening: 'I had a wash', told: 'I had my shower', bath: 'You ran me a bath' },
+  chore: { bed: ['I made the bed', 'I made the bed'], dishes: ['I did the washing-up', 'We did the washing-up'], tidy: ['I tidied up', 'We tidied up'], plant: ['I watered the plant', 'I watered the plant'] },
+  did: { reading: 'I read for a bit', tv: 'I watched some telly', games: 'I played on the computer', cards: 'I played patience', drawing: 'I did some drawing', puzzle: 'I did some of the jigsaw' },
+  played: { cards: 'We played cards', drawing: 'We drew together', 'a film': 'We watched a film', 'a puzzle': 'We did a puzzle', 'video games': 'We played video games', 'a board game': 'We played a board game' },
+  told: { tidy: 'I said I’d tidy up', dishes: 'I said I’d do the washing-up', bed: 'I said I’d make the bed', plant: 'I said I’d water the plant', shower: 'I said I’d have a shower' },
+};
+const chunk = (xs, n) => { const out = []; for (let i = 0; i < xs.length; i += n) out.push(xs.slice(i, i + n).join(' ')); return out; };
+function doneToday(S, now) {
+  const T = today(S), out = [];
+  if (T.washed) out.push(SAID.wash[T.washed]);
+  for (const c of T.chores) out.push(SAID.chore[c.what][c.with ? 1 : 0]);
+  if (T.meals) out.push(T.meals === 1 ? 'You made me a meal' : `You made me ${NUMS[Math.min(T.meals, 11)]} meals`);
+  if (T.fended) out.push('I got myself something from the fridge');
+  for (const p of T.played) out.push(SAID.played[p] || 'We played something together');
+  for (const d of T.did) out.push(SAID.did[d]);
+  if (T.nap) out.push('I had a nap');
+  out.splice(6);
+  if (!out.length) out.push(now - T.since < 45 * MIN ? 'I’ve only just got up' : 'Not much, really. It’s been quiet');
+  return out.map(x => x + '.');
+}
+function stillToDo(S, now) {
+  const m = localMin(now, S.clock.tz), day = dayOf(now, S.clock.tz), out = [];
+  // (a rule still to come due today: its time, and the grace it allows, within the next seventeen hours)
+  const due = r => { if (!r) return null; let d = (Rules.minutesOf(r.params.time) + Rules.grace(r)) % 1440 - m; if (d <= 0) d += 1440; return d < 17 * 60 ? r : null; };
+  for (const x of S.told || []) out.push({ what: x.what, tell: x.what === 'plant' ? null : x.what, remind: x.what === 'plant' ? 'plant' : null, text: SAID.told[x.what] + '.' });
+  const has = w => out.some(x => x.what === w);
+  const tidy = due(ruleOfType(S, 'tidy')), dishes = due(ruleOfType(S, 'chores')), shower = due(ruleOfType(S, 'shower'));
+  if (S.flags.bedBy && S.room.bed !== 'made' && ruleOfType(S, 'bed') && !has('bed')) out.push({ what: 'bed', tell: 'bed', remind: null, text: 'I still need to make the bed.' });
+  if (tidy && S.room.mess >= 0.35 && !has('tidy')) out.push({ what: 'tidy', tell: 'tidy', remind: 'tidy', text: `The room needs tidying by ${spoken(tidy.params.time)}.` });
+  if (dishes && S.room.dishes > 0 && !has('dishes')) out.push({ what: 'dishes', tell: 'dishes', remind: 'dishes', text: `The washing-up’s still to do, by ${spoken(dishes.params.time)}.` });
+  if (shower && S.flags.washedDay !== day && !has('shower')) out.push({ what: 'shower', tell: 'shower', remind: 'shower', text: `I haven’t had my shower yet. That’s by ${spoken(shower.params.time)}.` });
+  const P = S.room.plant;
+  if (!P.dead && P.water < 0.34 && !has('plant')) out.push({ what: 'plant', tell: null, remind: 'plant', text: 'The plant looks thirsty.' });
+  return out;
+}
+function dayTalk(S, now) {
+  advance(S, now, { present: true });
+  if (S.bond.status !== 'together') return { ok: false, reason: 'gone' };
+  if (asleep(S)) return { ok: false, reason: 'asleep' };
+  if (busy(S)) return { ok: false, reason: S.activity.kind };
+  if (S.ill) return { ok: false, reason: 'poorly' };
+  if (!canDayTalk(S, now)) return { ok: false, reason: sulking(S) ? 'sulking' : 'soon', at: S.flags.dayTalk ? S.flags.dayTalk.at + DAY_TALK_GAP : null };
+  return withRng(S, rng => {
+    S.flags.dayTalk = { at: now, asked: false };
+    const since = S.last.talk != null ? (now - S.last.talk) / HOUR : Infinity;
+    applyNeeds(S, Needs.CARE.talk.gives, Needs.effect('talk', since)); S.last.talk = now;
+    Memory.add(S.memory, now, 'dayTalk', {}, 0.2);
+    const mood = Needs.mood(S.needs), todo = stillToDo(S, now);
+    return { ok: true, opener: line(S, mood > 0.6 ? 'day_good' : mood < 0.35 ? 'day_bad' : 'day_okay', rng), done: chunk(doneToday(S, now), 3), todo, todoText: chunk(todo.map(x => x.text), 2) };
+  });
+}
+function confide(S, now, o) {
+  advance(S, now, { present: true });
+  const bedtime = !!(o && o.bedtime), D = S.flags.dayTalk, T = S.flags.tuck;
+  if (bedtime ? !(T && T.done && !T.asked && asleep(S)) : !(D && !D.asked && now - D.at <= TALK_WINDOW)) return { ok: false, reason: 'notNow' };
+  if (bedtime) T.asked = true; else D.asked = true;
+  return withRng(S, rng => {
+    const h = honesty(S), p = bedtime ? h + 0.15 + 0.02 * Math.min(7, S.flags.tuckStreak || 0) : h + 0.1, owned = [];
+    for (const b of S.breaches.filter(x => x.status === 'unknown')) {
+      const before = !!b.denied; if (before && !bedtime) continue;
+      if (!rng.chance(clamp(before ? p / 2 : p, 0.05, 0.95))) { b.denied = true; continue; }
+      b.status = 'known'; b.how = 'owned'; b.ownedAsked = true; b.knownAt = now; b.denied = false;
+      S.evidence = S.evidence.filter(e => e.breach !== b.id); b.evidence = null;
+      Memory.add(S.memory, now, 'ownedAsked', { rule: b.rule }, 0.5);
+      const older = dayOf(b.t, S.clock.tz) < dayOf(now, S.clock.tz);
+      owned.push({ breach: b.id, rule: b.rule, text: line(S, before ? 'confess_earlier' : older ? 'confess_yesterday' : 'confess', rng, { rule: ruleById(S, b.rule) }) });
+    }
+    if (owned.length) applyRel(S, { comfort: Math.min(0.02, 0.01 * owned.length) });
+    return { ok: true, owned, text: owned.length ? null : line(S, bedtime ? 'night_nothing' : 'day_nothing', rng) };
+  });
+}
+function remindDay(S, whats, now) {
+  advance(S, now, { present: true });
+  if (S.bond.status !== 'together') return { ok: false, reason: 'gone' };
+  if (asleep(S) || busy(S)) return { ok: false, reason: asleep(S) ? 'asleep' : S.activity.kind };
+  const day = dayOf(now, S.clock.tz);
+  return withRng(S, rng => {
+    for (const w of whats) {
+      if (w === 'plant') S.room.plant.reminded = now;
+      else if (['tidy', 'dishes', 'shower'].includes(w)) { S.flags.reminded = Object.assign({}, S.flags.reminded, { [w]: day }); if (w === 'dishes') S.flags.remindedDishes = day; }
+    }
+    const sass = rng.chance(clamp(0.3 * S.rel.defiance + 0.4 * Math.max(0, pressure(S) - 0.45), 0, 0.5) * (S.sub.style === 'overt' ? 1.5 : 1));
+    const out = { ok: true, sass, text: line(S, sass ? 'remind_daySass' : 'remind_day', rng) };
+    if (sass) { const m = ruleOfType(S, 'manners'); if (m) { const b = breach(S, rng, m, 'caught', now, { deliberate: true }); b.knownAt = now; out.breach = b.id; } }
+    return out;
+  });
+}
 // ── Chores: the bed, the plant, the washing-up, the mess; and what you've asked of them ──
 // Left to themselves they keep up, after a fashion. The bed: made within half an hour of getting up, if there's a rule for it, as the rule
 // decides (made badly, the duvet thrown over, it isn't made); without one, as tidy as they are. The plant: three days to dry out, then
@@ -655,7 +780,7 @@ function chores(S, t, hours, present, ev) {
     if (S.flags.bedBy && t >= S.flags.bedBy) { S.flags.bedBy = null; makeBed(S, t, rng, ev); }
     plantStep(S, t, hours, awake, rng, ev);
     if (!ruleOfType(S, 'chores') && R.dishes >= 2 && atLooseEnd(S, t) && !S.pastime && rng.chance(1 - Math.exp(-(0.03 + 0.12 * tidyOf(S)) * (R.dishes >= 5 ? 1.5 : 1) * hours))) {
-      R.dishes = 0; ev.push({ t, type: 'washedUp' });
+      R.dishes = 0; noteChore(S, 'dishes'); ev.push({ t, type: 'washedUp' });
     }
     toldStep(S, t, hours, rng, ev);
   });
@@ -667,12 +792,12 @@ function makeBed(S, t, rng, ev) {
   const R = S.room, rule = ruleOfType(S, 'bed');
   if (R.bed === 'made') { if (rule) kept(S, rule, t); return; }
   if (rule) {
-    if (!rng.chance(Rules.chance(rule, ruleCtx(S)))) { R.bed = 'made'; kept(S, rule, t); ev.push({ t, type: 'madeBed' }); return; }
+    if (!rng.chance(Rules.chance(rule, ruleCtx(S)))) { R.bed = 'made'; kept(S, rule, t); noteChore(S, 'bed'); ev.push({ t, type: 'madeBed' }); return; }
     R.bed = rng.chance(0.3 + 0.4 * (1 - tidyOf(S))) ? 'half' : 'unmade';
     if (R.bed === 'half') ev.push({ t, type: 'madeBed', half: true });
     const b = leaveEvidence(S, rng, rule, t, { what: R.bed });
     ev.push({ t, type: 'breach', rule: rule.id, how: 'evidence', breach: b.id });
-  } else if (rng.chance(0.2 + 0.6 * tidyOf(S))) { R.bed = 'made'; ev.push({ t, type: 'madeBed' }); }
+  } else if (rng.chance(0.2 + 0.6 * tidyOf(S))) { R.bed = 'made'; noteChore(S, 'bed'); ev.push({ t, type: 'madeBed' }); }
   else if (rng.chance(0.4)) { R.bed = 'half'; ev.push({ t, type: 'madeBed', half: true }); }
 }
 // (not rounded: a step's change is smaller than the rounding)
@@ -683,7 +808,7 @@ function plantStep(S, t, hours, awake, rng, ev) {
   const reminded = !!P.reminded && t - P.reminded < REMIND_DAYS * DAY;
   if (awake && atLooseEnd(S, t) && P.water < 0.2 + 0.3 * tidyOf(S)) {
     const st = S.needs.structure, rate = (0.05 + 0.1 * tidyOf(S)) * (0.1 + 0.9 * st ** 1.5) * (1 + 3 * (1 - P.health)) * (reminded ? 2.5 : 1);
-    if (rng.chance(1 - Math.exp(-rate * hours))) { P.water = 1; ev.push({ t, type: 'watered' }); return; }
+    if (rng.chance(1 - Math.exp(-rate * hours))) { P.water = 1; noteChore(S, 'plant'); ev.push({ t, type: 'watered' }); return; }
   }
   // (reminded to keep it watered, and they let it go dry again, a day or more after: they were asked)
   if (reminded && P.water === 0 && t - P.reminded > DAY) {
@@ -710,7 +835,8 @@ function toldRate(S) {
 }
 function choreDone(S, what) {
   const R = S.room;
-  return what === 'tidy' ? R.mess < 0.2 : what === 'dishes' ? !R.dishes : what === 'bed' ? R.bed === 'made' : what === 'plant' ? !!R.plant.dead || R.plant.water > 0.5 : true;
+  return what === 'tidy' ? R.mess < 0.2 : what === 'dishes' ? !R.dishes : what === 'bed' ? R.bed === 'made' : what === 'plant' ? !!R.plant.dead || R.plant.water > 0.5
+    : what === 'shower' ? S.flags.washedDay === dayOf(S.clock.t, S.clock.tz) : true;
 }
 // (done, or half done: the mess shoved about, half the washing-up, the duvet thrown over)
 function doChore(S, what, half) {
@@ -719,13 +845,15 @@ function doChore(S, what, half) {
   else if (what === 'dishes') R.dishes = half ? Math.floor(R.dishes / 2) : 0;
   else if (what === 'bed') R.bed = half ? 'half' : 'made';
   else if (what === 'plant' && !R.plant.dead) R.plant.water = 1;
+  else if (what === 'shower') { applyNeeds(S, { clean: 0.8 }); S.flags.washedDay = dayOf(S.clock.t, S.clock.tz); S.flags.willWash = true; today(S).washed = 'told'; }
+  if (!half && what !== 'shower') noteChore(S, what);
   stopPastime(S, S.clock.t);
 }
 // How they answer being told to do it now, by their style and their mood: they do it; do it with attitude (back-talk, if there's a rule
 // against it); say "in a minute" (Drifts, mostly; tired, bored); do half and say it's done (Manages it, mostly); bargain for something
 // (Bargains); or refuse to your face (Argues, mostly; defiant, past bratting), which is bratting, and breaks Rules.TOLD there and then.
 const ANSWERS = ['does', 'attitude', 'later', 'half', 'bargain', 'refuses'];
-const THING = { tidy: 'the room', dishes: 'the washing-up', bed: 'the bed', plant: 'the plant' };
+const THING = { tidy: 'the room', dishes: 'the washing-up', bed: 'the bed', plant: 'the plant', shower: 'my shower' };
 function answerOf(S, rng, noBargain) {
   const R = S.rel, st = S.sub.style, P = pressure(S), c = R.compliance || 0;
   const w = [
@@ -745,6 +873,7 @@ function tell(S, what, now, o) {
     if (sulking(S)) { out.ok = false; out.reason = 'sulking'; out.text = line(S, 'care_refuse', rng); return out; }
     let a = o.deal === true ? 'deal' : ANSWERS.includes(S.flags.nextAnswer) ? S.flags.nextAnswer : answerOf(S, rng, o.deal === false);
     S.flags.nextAnswer = null; if (a === 'bargain' && o.deal === false) a = 'does';
+    if (a === 'half' && what === 'shower') a = 'later';
     out.answer = a;
     if (a === 'does' || a === 'deal' || a === 'attitude') {
       doChore(S, what); out.did = true; S.told = (S.told || []).filter(x => x.what !== what);
@@ -771,12 +900,12 @@ function tell(S, what, now, o) {
 }
 // (doing it with them: what tidying together has always been, attention and structure, wearing off if it's done again soon)
 function help(S, what, now) {
-  if (what === 'bed' || what === 'plant') throw new Error('That one’s theirs to do.');
+  if (what === 'bed' || what === 'plant' || what === 'shower') throw new Error('That one’s theirs to do.');
   return withRng(S, rng => {
     if (sulking(S)) return { ok: false, reason: 'sulking', text: line(S, 'care_refuse', rng) };
     const since = S.last.tidy != null ? (now - S.last.tidy) / HOUR : Infinity, k = Needs.effect('tidy', since);
     applyNeeds(S, Needs.CARE.tidy.gives, k); S.last.tidy = now;
-    doChore(S, what); S.told = (S.told || []).filter(x => x.what !== what);
+    doChore(S, what); noteChore(S, what, true); S.told = (S.told || []).filter(x => x.what !== what);
     Memory.add(S.memory, now, 'care', { action: 'tidy', what }, 0.2);
     return { ok: true, what, effect: k, text: line(S, 'help_' + what, rng) };
   });
@@ -950,7 +1079,8 @@ function care(S, action, now, opts) {
     if (action === 'praise' && Memory.recent(S.memory, now, 2 * HOUR, ['served', 'kept']).length) k *= 1.5;
     applyNeeds(S, C.gives, k); S.last[action] = now;
     // (a bath you give them is their wash for the day: it keeps a shower rule as well as one they take themselves)
-    if (action === 'bath') S.flags.washedDay = dayOf(now, S.clock.tz);
+    if (action === 'bath') { S.flags.washedDay = dayOf(now, S.clock.tz); today(S).washed = 'bath'; }
+    if (action === 'meal') today(S).meals++;
     if (work) { applyNeeds(S, { attention: 0.06, fun: 0.05 }); applyRel(S, { desire: 0.01 }); Memory.add(S.memory, now, 'drawingPraised', {}, 0.3); }
     if (joined) applyNeeds(S, { attention: 0.06 });
     // (their favourite food, or pastime: found out, and better)
@@ -979,6 +1109,7 @@ function care(S, action, now, opts) {
     const O = S.flags.owed;
     if (action === 'play' && O && out.pastime === O.what && now <= O.until) { S.flags.owed = null; applyNeeds(S, { attention: 0.06, fun: 0.05 }); out.owed = true; key = 'care_playOwed'; }
     if (action === 'tidy') S.room.mess = c01(S.room.mess - 0.6);
+    if (action === 'play' && out.pastime) { const T = today(S); if (!T.played.includes(out.pastime)) T.played.push(out.pastime); }
     // (answering bratting through care: play for mischief)
     if (action === 'play') { const m = S.pending.find(p => p.kind === 'brat' && p.act === 'mischief'); if (m) { resolveBrat(S, m, 'play', now); S.room.hidden = null; S.room.moved = false; } }
     out.text = out.text || line(S, key, rng, { fav: out.fav, fills: favKey && out[favKey] ? { [favKey]: out[favKey] } : {} });
@@ -1027,8 +1158,13 @@ function find(S, evId, now) {
   advance(S, now, { present: true });
   const e = S.evidence.find(x => x.id === evId); if (!e) return null;
   e.found = true; const b = S.breaches.find(x => x.id === e.breach);
-  if (e.proof >= 1 && b && b.status === 'unknown') { b.status = 'known'; b.knownAt = now; }
-  return { evidence: e, known: !!(b && b.status === 'known') };
+  let lie = null;
+  if (e.proof >= 1 && b && b.status === 'unknown') {
+    b.status = 'known'; b.knownAt = now;
+    // (asked if there was anything to tell you, they said there wasn't: that's a lie, shown up)
+    if (b.denied) { const l = breach(S, null, Rules.HONESTY, 'caught', now, { about: b.id }); l.knownAt = now; lie = l.id; }
+  }
+  return { evidence: e, known: !!(b && b.status === 'known'), lie };
 }
 // (asked: they own up, or deny it. Honesty rises with trust and submission; it falls with slyness, defiance and resentment)
 function honesty(S) {
@@ -1064,7 +1200,7 @@ function believe(S, evId, now) {
   const e = S.evidence.find(x => x.id === evId); if (!e) return null;
   const b = S.breaches.find(x => x.id === e.breach);
   S.evidence = S.evidence.filter(x => x !== e);
-  if (b && b.status === 'unknown') { gotAway(S, b, now, []); if (b.denied) { Memory.add(S.memory, now, 'lieWorked', {}, 0.5); S.sub.resist.covert = r3(c01(S.sub.resist.covert + 0.01)); } }
+  if (b && b.status === 'unknown') gotAway(S, b, now, []);
   return { ok: true };
 }
 
@@ -1344,10 +1480,10 @@ function status(S) {
     pastime: S.pastime ? { what: S.pastime.what, at: S.pastime.at, until: S.pastime.until } : null,
     book: S.room.book ? { slot: S.room.book.slot, at: S.room.book.at, title: BOOKS[S.room.book.slot], read: S.room.book.read / S.room.book.of } : null,
     ill: !!S.ill, tuck: !!(S.flags.tuck && !S.flags.tuck.done && asleep(S) && S.clock.t <= S.flags.tuck.until),
-    wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null };
+    wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, dayTalk: canDayTalk(S, S.clock.t) };
 }
 
-const api = { V, MIN, HOUR, DAY, STEP, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, create, advance, tick, setAway, care, chore, choreState, wake, tuckIn, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+const api = { V, MIN, HOUR, DAY, STEP, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, create, advance, tick, setAway, care, chore, choreState, wake, tuckIn, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, status, ctx, pressure, severity, localMin, dayOf, nextAt, known };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;

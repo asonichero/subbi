@@ -226,7 +226,7 @@ function digest(evs, back, title, all) {
     if (all && e.type === 'madeBed') notes.push(['tidy', e.half ? `${name()} threw the duvet over the bed.` : `${name()} made the bed.`]);
     if (all && e.type === 'washedUp') notes.push(['tidy', `${name()} did the washing-up.`]);
     if (all && e.type === 'watered') notes.push(['tidy', `${name()} watered the plant.`]);
-    if (e.type === 'didAsked') notes.push(['tidy', `${name()} did ${CHORE_NAME[e.what]}, as you asked.`]);
+    if (e.type === 'didAsked') notes.push(['tidy', `${name()} ${choreDid(e.what)}, as you asked.`]);
     if (e.type === 'plantDied') notes.push(['e_cloud', 'The plant died.']);
     if (e.type === 'fellIll') notes.push(['e_sick', `${name()} woke up with a cold, and is staying in bed.`]);
     if (e.type === 'better') notes.push([e.cared ? 'e_sparkle' : 'e_cloud', `${name()}’s over the cold.`]);
@@ -304,7 +304,7 @@ function events(evs) {
       case 'madeBed': room.act('makeBed'); break;
       case 'watered': room.act('water'); break;
       case 'washedUp': room.act('washUp'); break;
-      case 'didAsked': Sound.play('done'); room.act(DONE_ACT[e.what]); toast(`${name()}’s doing ${CHORE_NAME[e.what]}, as you asked.`); break;
+      case 'didAsked': Sound.play('done'); room.act(DONE_ACT[e.what]); toast(`${name()}’s ${choreDoing(e.what)}, as you asked.`); break;
       case 'plantDied': toast('The plant’s died.', 3000); break;
       case 'dealBroken': room.emote('e_cloud', 2.4, 'You didn’t keep your end of the deal.'); toast(`You didn’t keep your end of the deal: ${e.what}. ${name()} noticed.`, 3200); break;
       case 'ended': return ending();
@@ -365,7 +365,7 @@ function chips() {
   for (const e of S.evidence.filter(x => !x.gone)) {
     const b = S.breaches.find(x => x.id === e.breach); if (!b || b.status !== 'unknown') continue;
     if (e.found) chip('search', `Ask about it: ${e.text.replace(/\.$/, '')}`, () => evidenceFlow(e.id, false));
-    else if (!RoomView.EVIDENCE_AT[e.kind]) chip(e.kind === 'dryTowel' ? 'bath' : 'pager', e.text, () => evidenceFlow(e.id, true));
+    else if (!RoomView.EVIDENCE_AT[e.kind]) chip(['dryTowel', 'toldShower'].includes(e.kind) ? 'bath' : 'pager', e.text, () => evidenceFlow(e.id, true));
   }
   const known = S.breaches.filter(b => b.status === 'known').length;
   if (known) chip('rule', known === 1 ? 'One thing to answer for' : `${known} things to answer for`, asSheet(correctSheet));
@@ -405,7 +405,54 @@ function poke() {
   if (P && !sulk && a === 'idle' && P.what === 'drawing') return flow(drawingFlow);
   // (up late at one, it's past bedtime: no asking you to join)
   if (P && !sulk && JOIN[P.what]) return a === 'idle' ? flow(joinFlow) : bubble(say('busy_' + P.what), 'happy');
+  if (World.status(S).dayTalk && !(P && P.at === 'inBed')) return flow(talkMenu);
   talkTo();
+}
+// Talking to them, free, a few hours since you last asked: how their day's been, or just a chat (talkTo).
+async function talkMenu() {
+  const D = talker(); let chat = false;
+  try {
+    const o = await D.choose([{ label: 'How’s your day been?', v: 'day' }, { label: 'Just a chat', v: 'chat' }]);
+    if (o.v === 'chat') { chat = true; return; }
+    await dayFlow(D);
+  } finally { D.close(); if (chat) talkTo(); }
+}
+// How's your day been: what they've done, anything they need to tell you, and what's still to do (do it now, or make sure they do).
+const NOW = { tidy: ['Tidy up now', 'Tidy up now, please.'], dishes: ['Wash up now', 'Do the washing-up now, please.'], shower: ['Shower now', 'Go and have your shower now, please.'],
+  bed: ['Make the bed now', 'Make the bed now, please.'] };
+async function dayFlow(D) {
+  await D.line({ who: 'you', text: 'How’s your day been?', react: 'soft' });
+  const r = World.dayTalk(S, Clock.now());
+  if (!r.ok) return refused(D, r);
+  const P = S.pastime; room.act('talk', 30, P ? { at: room.st.spot } : undefined);
+  const mood = World.status(S).mood, expr = mood > 0.6 ? 'happy' : mood < 0.35 ? 'sad' : 'neutral';
+  await D.line({ who: 'sub', text: `${r.opener} ${r.done[0]}`, expr });
+  for (const t of r.done.slice(1)) await D.line({ who: 'sub', text: t, expr });
+  // (anything they need to tell you: owned up, it's on the list, and counts in their favour)
+  await D.line({ who: 'you', text: 'Is there anything you need to tell me?', react: 'soft' });
+  const c = World.confide(S, Clock.now());
+  if (c.ok && c.owned.length) {
+    for (const x of c.owned) await D.line({ who: 'sub', text: x.text, expr: 'shy' });
+    await D.line({ who: 'you', text: 'Thank you for telling me.', react: 'soft' });
+    toast(`${c.owned.length === 1 ? 'Owned up' : `Owned up to ${c.owned.length} things`} when you asked: on the list to answer for, and it counts in ${pr().their} favour.`, 3600);
+  } else if (c.ok) await D.line({ who: 'sub', text: c.text, expr: 'neutral' });
+  // (still to do today)
+  if (!r.todo.length) return;
+  for (const [i, t] of r.todoText.entries()) await D.line({ who: 'sub', text: t, expr: 'neutral' }, i === r.todoText.length - 1 ? 'choices' : undefined);
+  const now = r.todo.filter(x => x.tell && NOW[x.tell]).slice(0, 3), rem = r.todo.filter(x => x.remind);
+  const opts = now.map(x => ({ label: NOW[x.tell][0], v: 'tell', what: x.tell }));
+  if (rem.length) opts.push({ label: 'Make sure you do', v: 'remind' });
+  const o = await D.choose(opts.concat([{ label: 'All right', v: 'ok' }]));
+  if (o.v === 'remind') {
+    await D.line({ who: 'you', text: rem.length > 1 ? 'Make sure you do them.' : 'Make sure you do.', react: 'soft' });
+    const m = World.remindDay(S, rem.map(x => x.remind), Clock.now());
+    if (!m.ok) return refused(D, m);
+    await D.line({ who: 'sub', text: m.text, expr: m.sass ? 'defiant' : 'shy' });
+    if (m.breach) toast('That’s the manners rule broken.', 3000);
+  } else if (o.v === 'tell') {
+    await D.line({ who: 'you', text: NOW[o.what][1], react: 'pout' });
+    keep(o.what); await answer(D, o.what, World.chore(S, o.what, 'tell', Clock.now()));
+  }
 }
 // (talking to them is care: attention, less if you've only just talked, and a sulk talked out. What they say: what's wrong, if something
 // is; what they're at; or what talking with you is to them)
@@ -431,9 +478,22 @@ async function tuckFlow() {
     await D.line({ who: 'you', text: reading ? 'Book down. Time to sleep.' : S.ill ? 'Let’s get you settled. Warm enough?' : 'Come on, let’s get you tucked in.', react: 'soft' });
     const r = World.tuckIn(S, Clock.now());
     if (!r.ok) return toast(`${name()}’s already asleep.`);
+    // (before they sleep: anything to tell you about today. Owned up, it's on the list for the morning.)
+    const o = await D.choose([{ label: 'Anything to tell me about today?', v: 'ask' }, { label: 'Goodnight', v: 'night' }]);
+    let owned = 0;
+    if (o.v === 'ask') {
+      await D.line({ who: 'you', text: 'Anything you want to tell me about today?', react: 'soft' });
+      const c = World.confide(S, Clock.now(), { bedtime: true });
+      if (c.ok && c.owned.length) {
+        for (const x of c.owned) await D.line({ who: 'sub', text: x.text, expr: 'shy' });
+        await D.line({ who: 'you', text: 'Thank you for telling me. We’ll talk about it in the morning.', react: 'soft' });
+        owned = c.owned.length;
+      } else if (c.ok) await D.line({ who: 'sub', text: c.text, expr: 'sleepy' });
+    }
     await D.line({ who: 'sub', text: r.text, expr: 'sleepy' });
     Sound.play('goodnight'); room.emote('e_heart', 1.6, 'Tucked in.');
-    toast(r.streak >= 3 ? `Tucked in, and the lamp off. ${r.streak} nights running.` : 'Tucked in, and the lamp off.');
+    toast((r.streak >= 3 ? `Tucked in, and the lamp off. ${r.streak} nights running.` : 'Tucked in, and the lamp off.')
+      + (owned ? ` ${owned === 1 ? 'Owned up' : `Owned up to ${owned} things`} before sleeping: on the list for the morning, and it counts in ${pr().their} favour.` : ''), owned ? 4200 : 2400);
   } finally { D.close(); }
 }
 // Waking them, from their usual time: groggy, or poorly, and they tell you.
@@ -504,7 +564,10 @@ async function evidenceFlow(id, finding) {
   let e = S.evidence.find(x => x.id === id); if (!e) return;
   if (finding) {
     const f = World.find(S, id, Clock.now()); if (!f) return;
-    if (f.known) { const r = S.rules.find(x => x.id === e.rule); toast(`${e.text} No doubt about it: ${r ? Rules.label(r) : 'a rule broken'}.`, 3600); return; }
+    if (f.known) {
+      const r = S.rules.find(x => x.id === e.rule) || Rules.BUILT_IN[e.rule];
+      toast(`${e.text} No doubt about it: ${r ? Rules.label(r) : 'a rule broken'}.` + (f.lie ? ` And when you asked, ${pr().they} said there was nothing: that’s a lie as well.` : ''), f.lie ? 5000 : 3600); return;
+    }
   }
   const D = talker();
   try {
@@ -537,7 +600,7 @@ async function answerBrat(D, p) {
   const o = await D.choose([{ label: 'Be firm with them', v: 'firm' }, { label: 'Give them your attention', v: 'attention' }, { label: 'Play along', v: 'play' }, { label: 'Ignore it', v: 'ignore' }]);
   if (p.chore) keep(p.chore);
   const r = World.handleBrat(S, p.id, o.v, Clock.now()); if (!r) { if (p.chore) keep(p.chore, false); return; }
-  const firm = p.chore ? `I asked you to do ${CHORE_NAME[p.chore]}. Do it. Now.` : p.act === 'mischief' ? 'Put it back. Now.' : 'That’s enough. You know better.';
+  const firm = p.chore ? `I asked you to ${choreTo(p.chore)}. Do it. Now.` : p.act === 'mischief' ? 'Put it back. Now.' : 'That’s enough. You know better.';
   const said = { firm, attention: 'Come here. What’s going on with you?', play: 'Oh, is that how it is?', ignore: null }[o.v];
   if (said) await D.line({ who: 'you', text: said, react: { firm: 'pout', attention: 'shy', play: 'smug' }[o.v] });
   await D.line({ who: 'sub', text: r.right ? { firm: 'Yes. Sorry.', attention: 'I just… wanted you to notice me.', play: 'Maybe it is.', ignore: '…' }[o.v] : { firm: 'Fine.', attention: 'Whatever.', play: 'Ha. Okay.', ignore: 'Hmph.' }[o.v], expr: r.right ? 'shy' : 'pout' });
@@ -549,8 +612,11 @@ async function answerBrat(D, p) {
 // What a chore's left behind is found as you look at it (proof settles it). Then a word with them, if they're up and about: the bed made
 // properly; the room tidied, with you or by them; the washing-up done, with you, or by them now, or the rule remembered. The plant: looked
 // at, then asked about, a reminder, or watered yourself.
-const CHORE_NAME = { tidy: 'the tidying', dishes: 'the washing-up', bed: 'the bed', plant: 'the plant' };
-const DONE_ACT = { tidy: 'tidy', dishes: 'washUp', bed: 'makeBed', plant: 'water' };
+const CHORE_NAME = { tidy: 'the tidying', dishes: 'the washing-up', bed: 'the bed', plant: 'the plant', shower: 'a shower' };
+const DONE_ACT = { tidy: 'tidy', dishes: 'washUp', bed: 'makeBed', plant: 'water', shower: 'wash' };
+// (a chore in a sentence: did the washing-up, had a shower; is doing, is having; to do, to have)
+const choreDid = w => (w === 'shower' ? 'had a shower' : 'did ' + CHORE_NAME[w]), choreDoing = w => (w === 'shower' ? 'having a shower' : 'doing ' + CHORE_NAME[w]),
+  choreTo = w => (w === 'shower' ? 'have a shower' : 'do ' + CHORE_NAME[w]);
 // (what the room shows of each: held as it was, from when you ask, till they've gone and done it; let go if they don't)
 const SHOWN = { tidy: 'mess', dishes: 'dishes', bed: 'bed' };
 const keep = (what, on) => { if (SHOWN[what]) room.keep(SHOWN[what], on); };
@@ -835,7 +901,7 @@ function correctSheet() {
         const r = ruleOf(b.rule);
         const row = el('div', 'li'), c = el('span', 'check' + (sel.has(b.id) ? ' on' : ''));
         c.addEventListener('click', () => { sel.has(b.id) ? sel.delete(b.id) : sel.add(b.id); sh.redraw(); });
-        const t = el('div', 'grow'); t.append(el('div', null, r ? Rules.label(r) : 'A rule'), el('small', null, [b.deliberate ? 'on purpose' : null, HOW[b.how] || b.how, Memory.ago(Clock.now() - (b.knownAt || b.t))].filter(Boolean).join(' · ')));
+        const t = el('div', 'grow'); t.append(el('div', null, r ? Rules.label(r) : 'A rule'), el('small', null, [b.deliberate ? 'on purpose' : null, b.ownedAsked ? 'owned up when you asked' : HOW[b.how] || b.how, Memory.ago(Clock.now() - (b.knownAt || b.t))].filter(Boolean).join(' · ')));
         row.append(c, t, btn('Let it go', 'quiet', () => flow(async () => { const x = World.letGo(S, b.id, Clock.now()); sh.close(); if (x) bubble(x.text, 'shy'); })));
         l.appendChild(row);
       }

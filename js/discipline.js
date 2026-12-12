@@ -48,6 +48,7 @@ function severity(b, rule, history) {
   if (b.deliberate) s += 0.6;
   s += Math.min(0.6, 0.2 * ((history && history.repeats) || 0));
   if (b.how === 'confessed') s -= 0.5;
+  else if (b.ownedAsked) s -= 0.3;      // (owned up when you asked if there was anything to tell you)
   return Math.max(0.5, s);
 }
 // Whether it fits: within 0.7 either way is fair.
@@ -67,7 +68,7 @@ function effects(verdict, sev, diff) {
   return { needs: {}, rel: {} };
 }
 // Letting a breach you know about go: less harm if they owned up to it.
-const excuse = b => (b.how === 'confessed' ? { needs: { structure: -0.03 }, rel: { comfort: 0.01 } } : { needs: { structure: -0.08 }, rel: { defiance: 0.03 } });
+const excuse = b => (b.how === 'confessed' || b.ownedAsked ? { needs: { structure: -0.03 }, rel: { comfort: 0.01 } } : { needs: { structure: -0.08 }, rel: { defiance: 0.03 } });
 // The chance they don't take it: walking out of the corner, refusing the lines. (A spanking's handled in the scene itself; a warning can't be refused.)
 const defyChance = (R, kind) => (kind === 'warning' || kind === 'spanking' ? 0 : clamp(0.45 * R.defiance + 0.4 * R.resentment - 0.4 * R.submission - 0.2 * R.comfort, 0, 0.6));
 // After a spanking, what was broken stays partly broken, and what was resented is carried.
