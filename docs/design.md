@@ -120,7 +120,8 @@ Thorn's `desire` track grows from care over time. How readily depends on persona
   - The seat: each cheek about as long as it's wide, rounder than the hips and thighs, and ending in a visible curve where the thighs begin. Lowered underwear sits on the thighs, well below that curve.
   - Your hand or the hairbrush hovering. Its shadow and size show the height as it rises and lands.
   - Clothes: up, lowered to the knees, or a skirt turned up.
-  - Marks: by area and side.
+  - Marks: by area and side, each a soft patch centred where the smacks land there. The patches blend, with no edge between areas, and the red deepens slowly, mottled so it never becomes one flat block.
+  - The legs: each its own shape, with a line between them; thighs tapering to the knees; the lower legs lying past the edge of the picture, bending up at the knee toward you when they kick.
 - **Faces** are 48×48 portraits in about twenty expressions, for conversations, the speech bubble and the spanking.
 - **Everything is drawn in code**, through one renderer (`js/ui/pix.js`): no image files.
 - **The UI** uses chunky pixel panels with notched corners and a pixel font. It's sized in whole UI pixels and laid out for one-thumb use.

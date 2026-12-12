@@ -243,15 +243,35 @@ function seat(P, a, B) {
     }
   }
 }
-// Marks: the upper cheek is their right, the lower their left; the main of each cheek, the sit spots where they meet the thighs, the thighs below.
+// Marks: the upper cheek is their right, the lower their left. Each area (each cheek, the sit spots where they meet the thighs, the backs of
+// the thighs) is a soft patch, centred where the smacks land there and as red as that area's been made. The patches overlap and fade into
+// one another, so there's no edge between areas. The red comes up slowly toward its deepest (never all the way), mottled, so even a
+// well-marked seat is never one flat block.
+const ZONES = { cheek: [-4, 12, 10], sitspot: [13, 9, 8.5], thighs: [31, 13, 8] };      // (each: across from SX, and its size along and across)
+const MARKABLE = [ID.skin, ID.hi, ID.shadeLine, ID.legR, ID.legL];
+// (smooth value noise, 0–1: random values on a grid, eased between)
+const hash = (i, j) => { const h = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return h - Math.floor(h); };
+function noise(x, y) {
+  const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
+  return lerp(lerp(hash(i, j), hash(i + 1, j), su), lerp(hash(i, j + 1), hash(i + 1, j + 1), su), sv);
+}
 function marks(P, a, mk) {
-  for (let y = a - 26; y <= a + 26; y++) for (let x = X0 - 24; x < X0 + 54; x++) {
-    const id = P.get(x, y); if (id !== ID.skin && id !== ID.hi && id !== ID.shadeLine && id !== ID.legR && id !== ID.legL) continue;
-    const side = y + 0.5 < a ? 'R' : 'L', area = x < SX + 6 ? 'cheek' : x < SX + 22 ? 'sitspot' : 'thighs';
-    const v = mk[area + side] || 0; if (!v) continue;
-    const cx = SX + (area === 'cheek' ? -4 : area === 'sitspot' ? 14 : 32), cy = a + (side === 'R' ? -10 : 10), rx = area === 'cheek' ? 14 : area === 'sitspot' ? 10 : 14, ry = 11;
-    const d2 = ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2, fall = clamp(1.1 - 0.55 * d2, 0, 1), dith = ((x * 7 + y * 13) % 5) / 12;
-    P.tint(x, y, clamp(v * 1.3 * fall + (v > 0.12 ? dith * v : 0), 0, 0.88));
+  const patches = [];
+  for (const area in ZONES) for (const side of ['R', 'L']) {
+    const v = mk[area + side] || 0; if (!(v > 0)) continue;
+    const [dx, rx, ry] = ZONES[area]; patches.push([SX + dx, a + (side === 'R' ? -10 : 10), rx, ry, v]);
+  }
+  if (!patches.length) return;
+  for (let y = a - 26; y <= a + 26; y++) for (let x = X0 - 26; x < X0 + 56; x++) {
+    if (!MARKABLE.includes(P.get(x, y))) continue;
+    let sum = 0;
+    for (const [cx, cy, rx, ry, v] of patches) sum += v * Math.exp(-1.2 * (((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2));
+    if (sum < 0.01) continue;
+    // (blotches a few pixels across, and a fine grain, both fixed to the body as it moves; stronger where it's redder)
+    const ry = y - a, blot = 0.72 + 0.4 * noise(x / 4.5, ry / 4.5), grain = (((x * 7 + ry * 13) % 5) + 5) % 5 / 5 - 0.4;
+    // (slow at first, deepening steadily, and closing on its deepest only when they've been well marked)
+    const amt = 0.88 * (1 - Math.exp(-1.6 * Math.pow(sum * blot, 1.25))) + grain * 0.06 * Math.min(1, sum * 1.5);
+    if (amt > 0.015) P.tint(x, y, amt);
   }
 }
 // Where your hand is, and how high: hovering over their seat; lifted (higher is bigger, and further from its shadow); waiting raised; coming
