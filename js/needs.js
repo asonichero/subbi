@@ -6,7 +6,11 @@
 //   structure: rules kept, and breaches dealt with consistently (js/rules.js, js/discipline.js). When it runs low, bratting starts.
 //   fun: play and new things. Boredom feeds mischief.
 //
-//   Needs.create() · Needs.drain(N, profile, hours, { asleep, present, grounded, amused }) · Needs.CARE · Needs.effect(action, sinceLast, opts)
+//   At something of their own (the telly, a game, a book), they get a little fun back, more at their favourite, though never all of it: only
+//   playing with you tops it right up. Grounded, with only books, it still runs down, if more slowly.
+//
+//   Needs.create() · Needs.drain(N, profile, hours, { asleep, present, grounded, amused: false | true | 'fav' }) · Needs.CARE
+//   · Needs.effect(action, sinceLast, opts)
 //   · Needs.apply(N, delta, k?) · Needs.low(N, below?) · Needs.mood(N)
 (function (root) {
 'use strict';
@@ -25,7 +29,8 @@ const DRAIN = {
 };
 const PRESENT = { attention: 0.3 };            // (with you there, attention drains at this share)
 const GROUNDED = { fun: 1.6 };                 // (privileges lost: no telly, no games; boredom comes faster)
-const AMUSED = { fun: 0.5 };                   // (at something of their own, the telly, a game, a book: boredom comes slower)
+const AMUSED = { fun: -0.4 }, FAVOURITE = { fun: -1 }, AMUSED_CAP = 0.65;   // (at something of their own: fun comes back, a little, up to so far)
+const AMUSED_GROUNDED = { fun: 0.5 };         // (grounded, at a book: boredom comes slower, but it comes)
 const clamp01 = x => Math.max(0, Math.min(1, x));
 const traitK = x => 0.6 + 0.8 * (x == null ? 0.5 : x);      // (a trait of 0 drains at 0.6 times the rate, 1 at 1.4 times)
 
@@ -37,8 +42,9 @@ function drain(N, p, hours, ctx) {
     if (r > 0 && D.trait) r *= traitK(tr[D.trait]);
     if (!c.asleep && c.present && PRESENT[k] != null) r *= PRESENT[k];
     if (c.grounded && GROUNDED[k]) r *= GROUNDED[k];
-    if (c.amused && AMUSED[k]) r *= AMUSED[k];
-    N[k] = clamp01(N[k] - r * hours);
+    if (c.amused && AMUSED[k] != null) r *= c.grounded ? AMUSED_GROUNDED[k] : c.amused === 'fav' ? FAVOURITE[k] : AMUSED[k];
+    const v = N[k] - r * hours;
+    N[k] = clamp01(c.amused && r < 0 && !c.asleep ? Math.max(N[k], Math.min(AMUSED_CAP, v)) : v);
   }
   return N;
 }
@@ -66,7 +72,7 @@ const low = (N, below) => NEEDS.filter(k => N[k] < (below == null ? 0.3 : below)
 // (how they are, overall, for the sprite's face: the lowest need counts most)
 const mood = N => { const v = NEEDS.map(k => N[k]); const lo = Math.min(...v), avg = v.reduce((a, b) => a + b, 0) / v.length; return 0.6 * lo + 0.4 * avg; };
 
-const api = { NEEDS, LABELS, DRAIN, CARE, create, drain, effect, apply, low, mood };
+const api = { NEEDS, LABELS, DRAIN, AMUSED_CAP, CARE, create, drain, effect, apply, low, mood };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Needs = api;
 })(typeof window !== 'undefined' ? window : globalThis);

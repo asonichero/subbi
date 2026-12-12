@@ -1,10 +1,12 @@
 // Subbi: the sub in the room, drawn the way Habbo's avatars are: hand-drawn parts (head, torso, arms, legs, shoes, hair, a skirt) laid over one
 // another and coloured from their look, each part outlined dark against what's behind it, with one shade on the side away from the light.
-// Three-quarter views only: facing you (and to the right) or facing away (and to the right), mirrored for the left. Habbo's big head and short
+// Three-quarter views: facing you (and to the right) or facing away (and to the right), mirrored for the left; and, sat sideways on a chair
+// or the sofa, the body side on, in profile (the face still three-quarters, turned the way they face). Habbo's big head and short
 // legs, for a face you can read and a figure that's compact, but an adult's all the same: about 3½ heads, eyes at the middle of the head, a
 // jaw (squarer for a man's), shoulders, a waist, and hips.
 //
-//   Avatar.draw(look, { body: 'f'|'m', facing: 'front'|'back', pose: 'stand'|'walk'|'sit'|'floor', frame, eyes: 'open'|'closed', blush, flip })
+//   Avatar.draw(look, { body: 'f'|'m', facing: 'front'|'back'|'side' (side: sitting only), pose: 'stand'|'walk'|'sit'|'floor', frame, eyes:
+//   'open'|'closed', blush, flip })
 //   → { w, h, data, ax, ay } (ax, ay: where their feet are, to stand them on a spot) · Avatar.W · Avatar.H · Avatar.HEAD (where the head is)
 (function (root) {
 'use strict';
@@ -167,6 +169,59 @@ const T = {
     'XXXXXXXXXXXXX',
   ],
   shin: ['xxxX', 'xxxX', 'xxxX', 'xxxX', '.xxX', '.xxX', '.xxX', '.xxX'],
+  // (sat side on, in profile, facing right: the back to the left, the chest to the right; then the hips, in the bottoms)
+  torsoSF: [
+    '..xxxxxx..',
+    '.xxxxxxxx.',
+    '.xxxxxxxxx',
+    '.xxxxxxxxx',
+    '.xxxxxxxxX',
+    '.xxxxxxxX.',
+    '..xxxxxxX.',
+    '..xxxxxxX.',
+    '..xxxxxxX.',
+    '..xxxxxxX.',
+    '.xxxxxxxX.',
+    '.xxxxxxxxX',
+    'xxxxxxxxxX',
+    'xxxxxxxxxX',
+    'xxxxxxxxxX',
+    'xxxxxxxxxX',
+  ],
+  torsoSM: [
+    '.xxxxxxx..',
+    'xxxxxxxxx.',
+    'xxxxxxxxxX',
+    'xxxxxxxxxX',
+    'xxxxxxxxxX',
+    '.xxxxxxxxX',
+    '.xxxxxxxX.',
+    '.xxxxxxxX.',
+    '.xxxxxxxX.',
+    '.xxxxxxxX.',
+    '.xxxxxxxX.',
+    '.xxxxxxxXX',
+    '.xxxxxxxxX',
+    '.xxxxxxxxX',
+    '.xxxxxxxxX',
+    '.xxxxxxxxX',
+  ],
+  // (the thigh, side on, from the hip to the knee; a skirt over it, from the waist; the foot, toes to the right)
+  thighS: [
+    'xxxxxxxxxxxxxx.',
+    'xxxxxxxxxxxxxxx',
+    'xxxxxxxxxxxxxxx',
+    'XXXXXXXXXXXXXXX',
+  ],
+  skirtS: [
+    'xxxxxxxxxxx...',
+    'xxxxxxxxxxxxx.',
+    'xxxxxxxxxxxxx.',
+    'xxxxxxxxxxxxx.',
+    'xxxxxxxxxxxxX.',
+    'XXXXXXXXXXXXX.',
+  ],
+  footS: ['xxx...', 'xxxxx.', 'xxxxxx', 'XXXXXX'],
   // (sitting on the floor, legs crossed)
   crossed: [
     '..xxxxxxxxxxxxx...',
@@ -397,16 +452,18 @@ function finish(C) {
 // ── A figure ──
 function draw(look, opts) {
   const o = opts || {}, L = lookOf(look), K = colours(L), m = o.body === 'm', back = o.facing === 'back', pose = o.pose || 'stand';
+  const side = o.facing === 'side' && pose === 'sit';
   const C = canvas(), f = (o.frame || 0) % 4;
   // (how far the top half's lowered: sitting on a chair, on the floor; and a bob as they walk)
   const sit = pose === 'sit', floor = pose === 'floor', walk = pose === 'walk' ? f : 0;
   const bob = pose === 'walk' && (f === 1 || f === 3) ? 1 : 0, dy = sit ? 7 : floor ? 14 : bob;
   // (what covers what: the top to the hem; sleeves to above the elbow, or the wrist; trousers to the ankle, shorts above the knee)
   const longSleeve = L.topStyle === 'long', bs = L.bottomsStyle;
-  const torso = m ? T.torsoM : T.torsoF, tx = 7, hem = 12;
+  const torso = side ? (m ? T.torsoSM : T.torsoSF) : m ? T.torsoM : T.torsoF, tx = side ? 9 : 7, hem = 12;
   const Z = { armFar: 1, legFar: 2, hairBack: 0.5, legNear: 3, neck: 3.6, torso: 4, skirt: 5, armNear: 6, head: 7, face: 7.2, hair: 8 };
   // legs
-  if (!sit && !floor) {
+  if (side) sideLegs(C, K, bs, TORSO + hem + dy, Z);
+  else if (!sit && !floor) {
     const step = walk === 1 ? 1 : walk === 3 ? -1 : 0;
     const top = near => near ? K.bottoms : K.bottomsFar, split = bs === 'trousers' ? null : bs === 'shorts' ? 4 : 0;
     for (const [near, lx, s] of [[false, 8, -step], [true, 14, step]]) {
@@ -436,12 +493,16 @@ function draw(look, opts) {
   const swing = pose === 'walk' ? (f === 1 ? 1 : f === 3 ? -1 : 0) : 0;
   const armOpt = near => ({ split: longSleeve ? 13 : 5, R2: near ? K.skin : K.skinFar });
   const armTop = near => near ? K.top : K.topFar;
-  stamp(C, T.arm, 4 - swing, TORSO + 1 + dy + (swing < 0 ? -1 : 0), Z.armFar, armTop(false), Object.assign(armOpt(false), { Z2: Z.armFar - 0.1 }));
-  stamp(C, T.arm, 19, TORSO + 1 + dy + (swing > 0 ? -1 : 0), Z.armNear, armTop(true), Object.assign(armOpt(true), { Z2: Z.armNear - 0.1 }));
+  if (side) sideArm(C, K, longSleeve, TORSO + dy, Z.armNear);
+  else {
+    stamp(C, T.arm, 4 - swing, TORSO + 1 + dy + (swing < 0 ? -1 : 0), Z.armFar, armTop(false), Object.assign(armOpt(false), { Z2: Z.armFar - 0.1 }));
+    stamp(C, T.arm, 19, TORSO + 1 + dy + (swing > 0 ? -1 : 0), Z.armNear, armTop(true), Object.assign(armOpt(true), { Z2: Z.armNear - 0.1 }));
+  }
   // torso, hips, skirt: the top to the hem, over the tops of the hips; below it the trousers' waist, on the legs' layer, so it joins them with
   // no line and meets the top with one (the hem)
   stamp(C, torso, tx, TORSO + dy, Z.torso, K.top, { split: hem, R2: K.bottoms, Z2: Z.legNear + 0.4 });
-  if (bs === 'skirt' && !floor) stamp(C, T.skirt, 7, TORSO + hem + dy, Z.skirt, K.bottoms);
+  if (bs === 'skirt' && side) stamp(C, T.skirtS, 8, TORSO + hem - 1 + dy, Z.skirt, K.bottoms);
+  else if (bs === 'skirt' && !floor) stamp(C, T.skirt, 7, TORSO + hem + dy, Z.skirt, K.bottoms);
   // neck, head, face
   stamp(C, T.neck, 12, NECK + dy, Z.neck, K.skin);
   const hx = HX, hy = HY + dy;
@@ -449,12 +510,43 @@ function draw(look, opts) {
   if (!back) face(C, K, hx, hy, o, m);
   // hair
   const Hs = HAIR[L.hairStyle] || HAIR.short;
-  if (!back && Hs.back) for (const [x, y, row] of Hs.back) stamp(C, [row], x, y + dy, Z.hairBack, K.hairBack);
-  if (!back && Hs.side) for (const [x, y, row] of Hs.side) stamp(C, [row], x, y + dy, Z.skirt + 0.5, K.hair);
+  // (side on, only what falls down their back, behind them; nothing over a shoulder you can't see)
+  if (!back && Hs.back) for (const [x, y, row] of Hs.back) if (!side || x < 12) stamp(C, [row], x, y + dy, Z.hairBack, K.hairBack);
+  if (!back && !side && Hs.side) for (const [x, y, row] of Hs.side) stamp(C, [row], x, y + dy, Z.skirt + 0.5, K.hair);
   stamp(C, back ? Hs.b : Hs.f, hx - 1, hy - 2, Z.hair, K.hair);
   let data = finish(C);
   if (o.flip) data = mirror(data);
   return { w: W, h: H, data, ax: o.flip ? W - AX : AX, ay: AY };
+}
+// Sat side on: the far leg just showing behind the near one (its thigh a row higher, its shin and foot two pixels further back), the near thigh out
+// to the knee, the shin down to the foot. Trousers to the ankle; shorts on the top of the thigh; a skirt's drawn over it, after the body.
+function sideLegs(C, K, bs, hy, Z) {
+  const leg = near => (near ? K.bottoms : K.bottomsFar), skin = near => (near ? K.skin : K.skinFar);
+  const thigh = near => (bs === 'trousers' ? leg(near) : skin(near)), shinR = near => (bs === 'trousers' ? leg(near) : skin(near));
+  const sy = hy + T.thighS.length;
+  for (const near of [false, true]) {
+    const Zl = near ? Z.legNear : Z.legFar, x = near ? 0 : -2, ty = near ? hy : hy - 1;
+    stamp(C, T.thighS.map(r => (near ? r : r.slice(0, r.length + x))), 9, ty, Zl, thigh(near));
+    if (bs === 'shorts') stamp(C, T.thighS.map(r => r.slice(0, 8)), 9, ty, Zl + 0.05, leg(near));
+    stamp(C, T.shin, 20 + x, sy, Zl + 0.1, shinR(near));
+    for (let y = sy + T.shin.length; y < FEET; y++) { C.put(21 + x, y, Zl + 0.1, shinR(near), 'b'); C.put(22 + x, y, Zl + 0.1, shinR(near), 'd'); }
+    stamp(C, T.footS, 20 + x, FEET, Zl + 0.2, near ? K.shoes : K.shoesFar);
+  }
+}
+// (the near arm, side on: from the shoulder down to the elbow, then the forearm forward, the hand resting in front of them; a sleeve to above
+// the elbow, or to the wrist)
+function sideArm(C, K, longSleeve, ty, Za) {
+  const R = (cover) => (cover ? K.top : K.skin);
+  for (let y = ty; y <= ty + 8; y++) for (let x = 12; x <= 14; x++) {
+    if (y === ty && x === 14) continue;
+    const sleeve = longSleeve || y <= ty + 3;
+    C.put(x, y, Za - (sleeve ? 0 : 0.1), R(sleeve), x === 14 ? 'd' : 'b');
+  }
+  for (let y = ty + 8; y <= ty + 10; y++) for (let x = 12; x <= 21; x++) {
+    if (y === ty + 10 && x < 14) continue;
+    const hand = x >= 19, sleeve = longSleeve && !hand;
+    C.put(x, y, Za - (sleeve ? 0 : 0.1), R(sleeve), y === ty + 10 ? 'd' : 'b');
+  }
 }
 // The face, turned to the right: eyes at the middle of the head (whites, and the iris looking right), brows, a nose, a mouth; lashes for a
 // woman's; blush; eyes shut asleep.

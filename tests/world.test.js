@@ -42,7 +42,7 @@ test('away mode stops the clock: nothing drains, nothing happens, and the day pi
 
 test('bedtime: they go, or stay up at something of their own (never a book in bed) and leave the signs of what', () => {
   let upLate = 0, bed = 0; const what = new Set();
-  const SIGN = { tv: 'lateTelly', games: 'lateGame', reading: 'lateBook' };
+  const SIGN = { tv: 'lateTelly', games: 'lateGame', reading: 'lateBook', cards: 'lateCards', drawing: 'lateDrawing', puzzle: 'latePuzzle' };
   for (let seed = 1; seed <= 60; seed++) {
     const S = make({}, seed), ev = World.advance(S, T0 + 15.5 * HOUR), up = ev.find(e => e.type === 'upLate');
     if (up) {
@@ -56,10 +56,10 @@ test('bedtime: they go, or stay up at something of their own (never a book in be
   }
   assert.ok(upLate > 0 && bed > 0, `${upLate} stayed up, ${bed} went to bed`);
   assert.ok(what.size >= 2, [...what].join());
-  // (grounded, and not naughty: up late, it's a book; at the sofa or the table, not in bed)
+  // (grounded, and not naughty: up late, it's a book, cards, a drawing or a puzzle; at the sofa or the table, not in bed)
   const G = make(); World.advance(G, T0 + HOUR, { present: true }); G.flags.groundedUntil = T0 + 2 * DAY;
   Object.assign(G.needs, { structure: 1, attention: 1, fun: 1, fed: 1, rest: 1 }); Object.assign(G.rel, { defiance: 0, resentment: 0, submission: 0.8 });
-  World.force(G, 'upLate', {}); assert.equal(G.pastime.what, 'reading'); assert.ok(['sofa', 'table'].includes(G.pastime.at), G.pastime.at);
+  World.force(G, 'upLate', {}); assert.ok(!World.PASTIMES[G.pastime.what].privilege, G.pastime.what); assert.ok(['sofa', 'table'].includes(G.pastime.at), G.pastime.at);
   assert.ok(!G.breaches.some(b => b.type === 'grounded'));
   // (made to stay up at a game while grounded, in front of you: their grounding broken too, and caught)
   World.force(G, 'wake', {}); World.force(G, 'upLate', { what: 'games' });
@@ -346,7 +346,9 @@ test('balance: steady, fair care keeps the arrangement, builds trust and brings 
   for (const style of ['repetition', 'overt', 'charm', 'control']) {
     const S = quiet(() => Sim.run('attentive', 21, style, 42));
     assert.equal(S.bond.status, 'together', style); assert.ok(S.rel.comfort > 0.6, `${style} trust ${S.rel.comfort}`);
-    assert.ok(World.pressure(S) < 0.5, `${style} pressure ${World.pressure(S)}`); assert.ok(S.rel.defiance < S.sub.meters.wilfulness, `${style} defiance`);
+    // (over the last week, not at the last midnight, which can catch them up late)
+    const week = S.daily.slice(-7).reduce((a, b) => a + b, 0) / 7;
+    assert.ok(week < 0.4, `${style} pressure ${week}`); assert.ok(S.rel.defiance < S.sub.meters.wilfulness, `${style} defiance`);
     assert.ok(S.rel.resentment < 0.2, `${style} resentment ${S.rel.resentment}`);
   }
 });
@@ -434,19 +436,22 @@ test('the sandbox keeps its own save, apart from the real one', () => {
   sbx.clear(); assert.equal(sbx.load(), null); assert.equal(real.load().sub.name, 'Robin');
 });
 
-test('their own time: left to themselves they watch TV, play a game or read; never the screens without their privileges; and it keeps boredom off', () => {
-  // (over a few days: each of the three, only ever at a loose end, and the same however the save's opened)
-  const S = make(), copy = clone(S), seen = new Set();
-  for (let t = T0; t < T0 + 3 * DAY; t += World.STEP) {
-    for (const e of World.advance(S, t + World.STEP, { present: false })) if (e.type === 'pastime') seen.add(e.what);
-    if (S.pastime) assert.ok(S.pastime.at === 'inBed' ? S.activity.kind === 'asleep' : S.pastime.late ? S.activity.kind === 'upLate' : S.activity.kind === 'idle' && !(S.flags.sulkUntil > S.clock.t), 'only at a loose end, or up late');
+test('their own time: left to themselves they watch TV, play a game, read, play patience, draw or do a puzzle; never the screens without their privileges; and it keeps boredom off', () => {
+  // (over a few days: each of them, only ever at a loose end, cards, drawing and puzzles at the table, and the same however the save's opened)
+  const seen = new Set(); let S, copy;
+  for (const seed of [5, 6, 7, 8]) {
+    S = make({}, seed); copy = clone(S);
+    for (let t = T0; t < T0 + 3 * DAY; t += World.STEP) {
+      for (const e of World.advance(S, t + World.STEP, { present: false })) if (e.type === 'pastime') { seen.add(e.what); if (['cards', 'drawing', 'puzzle'].includes(e.what)) assert.equal(e.at, 'table'); }
+      if (S.pastime) assert.ok(S.pastime.at === 'inBed' ? S.activity.kind === 'asleep' : S.pastime.late ? S.activity.kind === 'upLate' : S.activity.kind === 'idle' && !(S.flags.sulkUntil > S.clock.t), 'only at a loose end, or up late');
+    }
   }
-  assert.deepEqual([...seen].sort(), ['games', 'reading', 'tv']);
+  assert.deepEqual([...seen].sort(), ['cards', 'drawing', 'games', 'puzzle', 'reading', 'tv']);
   World.advance(copy, T0 + 3 * DAY, { present: false });
   assert.deepEqual(copy.pastime, S.pastime); assert.deepEqual(copy.room.book, S.room.book);
-  // (grounded: books only, unless they're really naughty (the grounding test))
+  // (grounded: no telly, no games, unless they're really naughty (the grounding test); the rest, yes)
   const G = make(); G.flags.groundedUntil = T0 + 5 * DAY;
-  assert.throws(() => World.force(G, 'pastime', { what: 'tv' }), /privileges/);
+  assert.throws(() => World.force(G, 'pastime', { what: 'tv' }), /privileges/); World.force(G, 'pastime', { what: 'cards' }); assert.equal(G.pastime.at, 'table');
   // (at something of their own, boredom comes slower)
   const A = make(), B = clone(A);
   World.force(A, 'pastime', { what: 'tv', mins: 60 }); B.flags.pastimeEnd = B.clock.t;
@@ -499,4 +504,78 @@ test('their own time gives way: a meal, a bath, a game with you or a consequence
   const until = A.pastime.until; World.setAway(A, true, A.clock.t); World.setAway(A, false, A.clock.t + 5 * HOUR);
   assert.equal(A.pastime.until, until + 5 * HOUR);
   assert.deepEqual(Save.fromJSON(Save.toJSON(A)).pastime, A.pastime);
+});
+
+test('getting by on their own: something scrappy when they’re hungry, a wash in the evening if they skipped the morning’s, a nap when they’re worn out, and a little fun from their own pastimes', () => {
+  const Brat = require('../js/brat.js'), Lines = require('../js/lines.js'), Needs = require('../js/needs.js');
+  // (hungry: they fend, earlier and for less than a meal of yours, and leave the dishes)
+  const F = make(); F.needs.fed = 0.29; F.room.dishes = false;
+  const fe = World.advance(F, T0 + World.STEP, { present: false }).find(e => e.type === 'fended');
+  assert.ok(fe && Lines.SUB.any.self_fed.includes(fe.text), 'they made themselves something');
+  assert.ok(F.needs.fed > 0.6 && F.needs.fed < 0.66, `fed ${F.needs.fed}`); assert.equal(F.room.dishes, true);
+  const G = make(); G.needs.fed = 0.36; assert.ok(!World.advance(G, T0 + World.STEP, { present: false }).some(e => e.type === 'fended'), 'not yet');
+  // (left grubby, it wears on them, a little)
+  const N = Needs.create({ fed: 0.8, rest: 0.8, clean: 0.6, attention: 0.6, structure: 0.6, fun: 0.6 }), M = make();
+  const p = c => Brat.pressure(Object.assign({}, N, { clean: c }), M.rel, M.sub);
+  assert.equal(p(0.6), p(0.25)); assert.ok(Math.abs(p(0) - p(0.25) - 0.12) < 1e-9);
+  // (skipped the morning's wash: most wash in the evening; never with a shower rule they're breaking, which is caught at its time)
+  let washed = 0;
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const W = make({ now: T0 + 9 * HOUR, rules: [{ type: 'bedtime', params: { time: '23:00' } }] }, seed);
+    W.sub.traits.tidy = 1; W.flags.willWash = false; W.flags.washedDay = -1; W.needs.clean = 0.3;
+    const ev = World.advance(W, T0 + 14.5 * HOUR, { present: false }), w = ev.find(e => e.type === 'washed');
+    if (w) { washed++; assert.ok(W.needs.clean > 0.6 && Lines.SUB.any.self_wash.includes(w.text), `clean ${W.needs.clean}`); assert.ok(World.localMin(w.t, 0) >= 17 * 60); }
+  }
+  assert.ok(washed >= 4, `${washed} of 6 washed`);
+  for (const seed of [1, 2, 3]) {
+    const W = make({ now: T0 + 9 * HOUR, rules: [{ type: 'shower', params: { time: '22:00' } }] }, seed);
+    W.sub.traits.tidy = 1; W.flags.willWash = false; W.flags.washedDay = -1; W.needs.clean = 0.3;
+    const ev = World.advance(W, T0 + 14.5 * HOUR, { present: false });
+    assert.ok(!ev.some(e => e.type === 'washed')); assert.ok(W.breaches.some(b => b.type === 'shower'));
+  }
+  // (worn out in the afternoon: an hour or so's nap, once a day, then up again; not near bedtime; time away doesn't count)
+  const Z = make({ now: T0 + 6 * HOUR }); Z.needs.rest = 0.2; Z.needs.fed = 0.9;
+  let nap = null, end = null;
+  for (let t = Z.clock.t; t < T0 + 9 * HOUR && !end; t += World.STEP) for (const e of World.advance(Z, t + World.STEP, { present: false })) { if (e.type === 'nap') nap = e; if (e.type === 'napEnd') end = e; }
+  assert.ok(nap && end, 'napped, and woke'); assert.ok(Lines.SUB.any.self_nap.includes(nap.text));
+  const mins = (end.t - nap.t) / 60e3; assert.ok(mins >= 45 && mins <= 80, `${mins} minutes`);
+  assert.equal(Z.activity.kind, 'idle'); assert.ok(Z.needs.rest > 0.25, `rest ${Z.needs.rest}`);
+  Z.needs.rest = 0.2; assert.ok(!World.advance(Z, Z.clock.t + 2 * HOUR, { present: false }).some(e => e.type === 'nap'), 'once a day');
+  const L = make({ now: T0 + 13 * HOUR + 30 * 60e3 }); L.needs.rest = 0.2;
+  assert.ok(!World.advance(L, L.clock.t + HOUR, { present: false }).some(e => e.type === 'nap'), 'not three hours from bed');
+  const Y = make({ now: T0 + 6 * HOUR }); World.force(Y, 'nap'); assert.equal(Y.activity.nap, true);
+  const at = Y.activity.wakeAt; World.setAway(Y, true, Y.clock.t); World.setAway(Y, false, Y.clock.t + DAY);
+  assert.equal(Y.activity.wakeAt, at + DAY, 'picks up where it left off');
+  assert.ok(World.force(Y, 'wake').some(e => e.type === 'napEnd')); assert.equal(Y.activity.kind, 'idle'); assert.equal(Y.flags.willWash, true, 'no second morning');
+  // (at a pastime of their own: a little fun back, more at their favourite, never all of it; grounded, at a book, it still runs down)
+  const fun = (what, fav, start, grounded) => {
+    const A = make(); A.sub.prefs.pastime = fav; A.needs.fun = start; A.needs.fed = 0.9;
+    if (grounded) A.flags.groundedUntil = T0 + DAY;
+    World.force(A, 'pastime', { what, mins: 120, at: what === 'reading' ? 'sofa' : undefined });
+    World.advance(A, T0 + HOUR, { present: false }); assert.equal(A.pastime.what, what); return A.needs.fun;
+  };
+  assert.ok(fun('tv', 'cards', 0.3) > 0.3); assert.ok(fun('tv', 'a film', 0.3) > fun('tv', 'cards', 0.3));
+  assert.ok(fun('games', 'video games', 0.3) > fun('games', 'cards', 0.3));
+  assert.ok(Math.abs(fun('tv', 'a film', 0.62) - Needs.AMUSED_CAP) < 1e-9, 'up to so far'); assert.equal(fun('tv', 'a film', 0.8), 0.8);
+  assert.ok(fun('reading', 'cards', 0.5, true) < 0.5, 'grounded, a book only slows it');
+});
+
+test('at the table: their drawing, shown you and praised, and they carry on with it; asked to join a game, the telly or a puzzle, you play it with them, in its place', () => {
+  const Lines = require('../js/lines.js');
+  const D = make(); World.force(D, 'pastime', { what: 'drawing', mins: 60 }); const before = clone(D);
+  const r = World.care(D, 'praise', D.clock.t, { work: true });
+  assert.ok(r.ok && r.work && Lines.SUB.any.care_praiseDrawing.includes(r.text)); assert.equal(D.pastime.what, 'drawing', 'still at it');
+  const plain = clone(before); World.care(plain, 'praise', plain.clock.t);
+  assert.ok(D.needs.attention > plain.needs.attention && D.needs.fun > plain.needs.fun, 'more than praise out of nowhere');
+  assert.ok(D.memory.log.some(e => e.type === 'drawingPraised'));
+  // (not drawing: work is only praise)
+  const N = make(); assert.ok(!World.care(N, 'praise', N.clock.t, { work: true }).work);
+  for (const [what, as] of Object.entries(World.AS_PLAYED)) {
+    if (what === 'drawing') continue;
+    const J = make(); World.force(J, 'pastime', { what, mins: 60 }); J.needs.fun = 0.3;
+    const j = World.care(J, 'play', J.clock.t, { pastime: as, joined: true });
+    assert.ok(j.ok); assert.equal(j.joined, what); assert.equal(j.pastime, as); assert.equal(J.pastime, null, 'their own time gives way to yours'); assert.ok(J.needs.fun > 0.6);
+  }
+  // (joining needs them to be at it)
+  const X = make(); assert.ok(!World.care(X, 'play', X.clock.t, { pastime: 'cards', joined: true }).joined);
 });

@@ -143,7 +143,10 @@ function enter(back) {
   const when = el('div', 'when'); when.append(el('b'), el('span'), el('small'));
   const away = SANDBOX ? btn('', 'ibtn', () => sandboxSheet()) : btn('', 'ibtn', () => awaySheet()); away.appendChild(img(SANDBOX ? 'sandbox' : 'away'));
   const menu = btn('', 'ibtn', () => menuSheet()); menu.appendChild(img('menu'));
-  top.append(them, when, away, menu);
+  const rules = btn('', 'ibtn', () => rulesSheet()); rules.appendChild(img('rule')); rules.dataset.a = 'Rules';
+  const look = btn('', 'ibtn', () => lookAround()); look.appendChild(img('search')); look.dataset.a = 'Look';
+  for (const [b, l] of [[them, 'About them'], [rules, 'Your rules'], [look, 'Look around'], [away, SANDBOX ? 'Sandbox' : 'Away'], [menu, 'Menu']]) { b.title = l; b.setAttribute('aria-label', l); }
+  top.append(them, when, rules, look, away, menu);
   const needs = el('div'); needs.id = 'needs';
   for (const k of Needs.NEEDS) { const n = el('div', 'need'); n.title = Needs.LABELS[k]; n.append(img(k), el('div', 'meter')); $('.meter', n).appendChild(el('i')); n.dataset.k = k; needs.appendChild(n); }
   const stage = el('div'); stage.id = 'stage';
@@ -155,7 +158,7 @@ function enter(back) {
   const awayV = el('div', 'panel awayv hide'); awayV.append(el('div', null, 'You’re away. Their time has stopped.'), btn('I’m back', 'go', () => setAway(false)));
   stage.appendChild(awayV);
   const actions = el('div'); actions.id = 'actions';
-  const A = [['meal', 'Care', careSheet], ['spanking', 'Correct', correctSheet], ['rule', 'Rules', rulesSheet], ['search', 'Look', lookAround]];
+  const A = [['meal', 'Feed', feedSheet], ['cuddle', 'Care', careSheet], ['play', 'Play', playSheet], ['spanking', 'Correct', correctSheet]];
   for (const [ic, label, fn] of A) { const b = btn('', '', () => fn()); b.append(img(ic), el('span', null, label)); b.dataset.a = label; actions.appendChild(b); }
   s.append(top, needs, stage, actions);
   fit();
@@ -190,8 +193,9 @@ function greet() {
 }
 // (what happened while you were away: the notable parts)
 function digest(evs, back, title, all) {
-  const notes = [];
+  const notes = [], n = {};
   for (const e of evs) {
+    n[e.type] = (n[e.type] || 0) + 1;
     if (all && e.type === 'breach' && e.how === 'caught') { const r = ruleOf(e.rule); notes.push(['rule', `Caught: ${r ? Rules.label(r) : 'a rule broken'}.`]); }
     if (all && e.type === 'bed') notes.push(['e_zzz', `${name()} went to bed.`]);
     if (all && e.type === 'wake') notes.push(['e_sparkle', `${name()} woke up.`]);
@@ -203,10 +207,16 @@ function digest(evs, back, title, all) {
     if (e.type === 'confess') notes.push(['e_sweat', `${name()} owned up: “${e.text}”`]);
     if (e.type === 'brat' && e.text) notes.push([e.act === 'sulk' ? 'e_cloud' : 'e_anger', `“${e.text}”`]);
     if (e.type === 'request') notes.push(['treat', `${name()} asked: “${e.text}”`]);
-    if (e.type === 'fended' && e.text) notes.push(['meal', `${name()} made ${pr().themself} something to eat.`]);
+    if (e.type === 'fended' && n.fended === 1) notes.push(['meal', `${name()} made ${pr().themself} something to eat.`]);
+    if (all && e.type === 'washed') notes.push(['bath', `${name()} had a wash.`]);
+    if (all && e.type === 'nap' && n.nap === 1) notes.push(['e_zzz', `${name()} had a nap.`]);
     if (e.type === 'served' && e.text) notes.push(['e_dots', e.text]);
     if (e.type === 'talk') notes.push(['e_exclaim', `${name()} wants to talk to you.`]);
   }
+  // (getting by on their own, more than once: said once, with how often)
+  const often = (icon, k, one, many) => { const i = notes.findIndex(x => x[0] === icon && x[1] === one); if (i >= 0 && n[k] > 1) notes[i] = [icon, many(n[k])]; };
+  often('meal', 'fended', `${name()} made ${pr().themself} something to eat.`, k => `${name()} made ${pr().themself} something to eat, ${k} times.`);
+  often('e_zzz', 'nap', `${name()} had a nap.`, k => `${name()} had ${k} naps.`);
   if (!back || !notes.length) return;
   setTimeout(() => sheet(title || 'While you were away', body => {
     const l = el('div', 'list'); for (const [ic, t] of notes.slice(-12)) { const r = el('div', 'li'); r.append(img(ic), el('span', 'grow', t)); l.appendChild(r); }
@@ -247,8 +257,11 @@ function events(evs) {
       case 'confess': bubble(e.text, 'teary'); room.emote('e_sweat', 2, 'Owning up to something.'); break;
       case 'breach': if (e.how === 'caught') { room.emote('e_exclaim', 2, 'Caught in the act.'); const r = ruleOf(e.rule); toast(`Caught: ${r ? Rules.label(r) : 'a rule broken'}.`); bubble(say('caught'), 'shy'); } break;
       case 'upLate': if (e.text) bubble(e.text, 'defiant'); break;
-      case 'fended': if (e.text) bubble(e.text, 'sad'); break;
-      case 'wake': room.emote('e_sparkle', 1.6, 'Awake, and up.'); setTimeout(() => bubble(say('greetMorning'), 'sleepy'), 1200); break;
+      case 'fended': room.act('fend'); if (e.text) bubble(e.text, 'neutral'); break;
+      case 'washed': room.act('wash'); toast(`${name()}’s gone for a wash.`); setTimeout(() => { if (e.text) bubble(e.text, 'happy'); }, 13000); break;
+      case 'nap': toast(`${name()}’s having a nap.`); if (e.text) bubble(e.text, 'sleepy'); break;
+      case 'napEnd': room.emote('e_sparkle', 1.6, 'Up from their nap.'); break;
+      case 'wake': room.emote('e_sparkle', 1.6, 'Awake, and up.'); if (e.washed) room.act('wash'); setTimeout(() => bubble(say('greetMorning'), 'sleepy'), 1200); break;
       case 'aftercareDue': toast(`${name()}’s up after the early night. Time for aftercare.`, 3200); break;
       case 'bed': toast(`${name()} has gone to bed.`); break;
       case 'dozed': toast(`${name()} has dozed off.`); break;
@@ -262,9 +275,13 @@ function events(evs) {
 // ── The display: the clock and what they're doing, their needs, what needs you ──
 const DOING = { idle: null, asleep: 'Asleep', upLate: 'Up late', corner: 'In the corner', lines: 'Writing lines', gone: 'Gone' };
 // (up past their bedtime, at something of their own)
-const UP_LATE = { tv: 'in front of the telly', games: 'playing a game', reading: 'reading' }, UP_LATE_ICON = { tv: 'telly', games: 'play', reading: 'fun' };
+const UP_LATE = { tv: 'in front of the telly', games: 'playing a game', reading: 'reading', cards: 'playing patience', drawing: 'drawing', puzzle: 'doing a jigsaw' };
+const UP_LATE_ICON = { tv: 'telly', games: 'play', reading: 'fun', cards: 'fun', drawing: 'fun', puzzle: 'fun' };
 // (their own time: what it says they're at)
-const PASTIME = { tv: () => 'Watching TV', games: () => 'Playing video games', reading: at => ({ sofa: 'Reading on the sofa', bed: 'Reading on the bed', table: 'Reading at the table', inBed: 'Reading in bed' }[at] || 'Reading') };
+const PASTIME = { tv: () => 'Watching TV', games: () => 'Playing video games', reading: at => ({ sofa: 'Reading on the sofa', bed: 'Reading on the bed', table: 'Reading at the table', inBed: 'Reading in bed' }[at] || 'Reading'),
+  cards: () => 'Playing patience', drawing: () => 'Drawing', puzzle: () => 'Doing a jigsaw' };
+// (out of sight, in the bathroom)
+const BATHROOM = { bath: 'In the bath', wash: 'Having a wash' };
 function refresh() {
   if (!roomEl || !roomEl.isConnected) return;
   const t = Clock.now(), m = World.localMin(t, S.clock.tz), hh = Math.floor(m / 60), mm = Math.floor(m % 60);
@@ -274,6 +291,8 @@ function refresh() {
   let doing = S.pastime && (S.activity.kind === 'idle' || S.pastime.at === 'inBed') ? PASTIME[S.pastime.what](S.pastime.at) : DOING[S.activity.kind] || null;
   if (doing && (S.activity.kind === 'corner' || S.activity.kind === 'lines')) doing += ` · ${left} min`;
   if (S.activity.kind === 'upLate' && UP_LATE[S.activity.what]) doing += ', ' + UP_LATE[S.activity.what];
+  if (S.activity.kind === 'asleep' && S.activity.nap) doing = 'Napping';
+  const ra = room && room.st.act; if (ra && BATHROOM[ra.kind] && S.activity.kind === 'idle') doing = BATHROOM[ra.kind];
   if (!doing && S.flags.sulkUntil > S.clock.t) doing = 'Sulking';
   if (!doing && S.flags.groundedUntil > S.clock.t) doing = 'Grounded';
   $('small', when).textContent = (SANDBOX ? 'Sandbox · ' : '') + (S.clock.away ? 'You’re away' : doing || moodWord());
@@ -302,7 +321,7 @@ function chips() {
   for (const e of S.evidence.filter(x => !x.gone)) {
     const b = S.breaches.find(x => x.id === e.breach); if (!b || b.status !== 'unknown') continue;
     if (e.found) chip('search', `Ask about it: ${e.text.replace(/\.$/, '')}`, () => evidenceFlow(e.id, false));
-    else if (!RoomView.EVIDENCE_AT[e.kind]) chip('pager', e.text, () => evidenceFlow(e.id, true));
+    else if (!RoomView.EVIDENCE_AT[e.kind]) chip(e.kind === 'dryTowel' ? 'bath' : 'pager', e.text, () => evidenceFlow(e.id, true));
   }
   const known = S.breaches.filter(b => b.status === 'known').length;
   if (known) chip('rule', known === 1 ? 'One thing to answer for' : `${known} things to answer for`, async () => correctSheet());
@@ -321,18 +340,61 @@ function showTip(h, ms) {
   if (ms) tipTimer = setTimeout(hideTip, ms);
 }
 function hideTip() { const tip = $('#tip'); clearTimeout(tipTimer); tipHover = false; if (tip) tip.classList.add('gone'); if (room) room.hold(false); }
-// Tapping them: how they are.
+// Tapping them: talking to them (their thought over their head is its own tap: what it means). Asleep, in the corner or at their lines,
+// they're left be. At a game, cards, a puzzle or the telly, they ask you to join them, and that's all it is: join, or don't. At a drawing,
+// they show you. At a book, they put it down where they are, talk, and go back to it.
 function poke() {
   if (S.bond.status !== 'together') return;
   const a = S.activity.kind;
   if (a === 'asleep' && S.pastime && S.pastime.at === 'inBed') return bubble(say('busy_readingBed'), 'soft');
-  if (a === 'asleep') { room.emote('e_zzz', 1.6, 'Asleep.'); return toast(`${name()}’s asleep.`); }
+  if (a === 'asleep') { room.emote('e_zzz', 1.6, S.activity.nap ? 'Napping.' : 'Asleep.'); return toast(S.activity.nap ? `${name()}’s having a nap.` : `${name()}’s asleep.`); }
   if (a === 'corner' || a === 'lines') { room.emote('e_dots', 1.4, a === 'corner' ? 'Facing the wall, waiting it out.' : 'Working through their lines.'); return; }
-  const low = Needs.NEEDS.filter(k => S.needs[k] < 0.35).sort((x, y) => S.needs[x] - S.needs[y])[0];
-  if (low) { bubble(say('need_' + low), 'sad'); room.emote('e_dots', 1.4, LOW_THOUGHT[low]); return; }
-  if (S.flags.sulkUntil > S.clock.t) { bubble(say('greetSulk'), 'sulk'); return; }
-  if (S.pastime) { bubble(say('busy_' + S.pastime.what), S.pastime.what === 'reading' ? 'soft' : 'happy'); return; }
-  bubble(say(S.rel.desire > 0.45 ? 'greetFond' : 'greetDay'), 'happy'); room.emote(S.rel.desire > 0.45 ? 'e_heart' : 'e_note', 1.4, S.rel.desire > 0.45 ? 'Fond of you.' : 'Glad to see you.');
+  const P = S.pastime, sulk = S.flags.sulkUntil > S.clock.t;
+  if (P && !sulk && a === 'idle' && P.what === 'drawing') return flow(drawingFlow);
+  // (up late at one, it's past bedtime: no asking you to join)
+  if (P && !sulk && JOIN[P.what]) return a === 'idle' ? flow(joinFlow) : bubble(say('busy_' + P.what), 'happy');
+  talkTo();
+}
+// (talking to them is care: attention, less if you've only just talked, and a sulk talked out. What they say: what's wrong, if something
+// is; what they're at; or what talking with you is to them)
+function talkTo() {
+  const low = Needs.NEEDS.filter(k => S.needs[k] < 0.35).sort((x, y) => S.needs[x] - S.needs[y])[0], sulk = S.flags.sulkUntil > S.clock.t;
+  const P = S.pastime, passive = !!P && P.at !== 'inBed' && !JOIN[P.what];
+  const r = World.care(S, 'talk', Clock.now());
+  if (!r.ok) { if (r.text) bubble(r.text, 'sulk'); else toast(REFUSED[r.reason] || 'Not now.'); save(); refresh(); return; }
+  if (low && low !== 'attention') { bubble(say('need_' + low), 'sad'); room.emote('e_dots', 1.4, LOW_THOUGHT[low]); }
+  else bubble(passive && !sulk ? say('care_talkReading') || r.text : r.text, sulk ? 'soft' : 'happy');
+  // (a book put down where they are, for a word, and picked up again after; free, they come over to you)
+  if (passive) room.act('talk', 6, { at: room.st.spot });
+  else if (S.activity.kind === 'idle' && !low) room.act('talk');
+  save(); refresh();
+}
+// Their drawing, shown you: praise it, and they glow, and carry on; or not now.
+async function drawingFlow() {
+  const D = talker();
+  try {
+    await D.line({ who: 'sub', text: say('show_drawing'), expr: 'shy' }, 'choices');
+    const o = await D.choose([{ label: 'Praise it', v: true }, { label: 'Not now', v: false }]);
+    if (!o.v) { await D.line({ who: 'sub', text: 'Oh. Okay.', expr: 'pout' }); return; }
+    const r = World.care(S, 'praise', Clock.now(), { work: true });
+    await D.line({ who: 'you', text: 'That’s really good. I mean it.', react: 'shy' });
+    if (r.ok) { await D.line({ who: 'sub', text: r.text, expr: 'happy' }); room.emote('e_heart', 2, 'Proud of their drawing.'); }
+    else if (r.text) await D.line({ who: 'sub', text: r.text, expr: 'sulk' });
+  } finally { D.close(); save(); refresh(); }
+}
+// Asked to join them: yes, and it's a game with you, of what they were at, where it is (their own time gives way to it); or not now.
+const JOIN = { cards: 'cards', games: 'video games', puzzle: 'a puzzle', tv: 'a film' };
+async function joinFlow() {
+  const what = S.pastime && JOIN[S.pastime.what]; if (!what) return;
+  const D = talker(); let r = null;
+  try {
+    await D.line({ who: 'sub', text: say('join_' + S.pastime.what), expr: 'happy' }, 'choices');
+    const o = await D.choose([{ label: 'Join them', v: true }, { label: 'Not now', v: false }], null, groundedNote(what));
+    if (!o.v) { await D.line({ who: 'sub', text: 'Suit yourself.', expr: 'pout' }); return; }
+    r = World.care(S, 'play', Clock.now(), { pastime: what, joined: true });
+    if (r.ok) { await D.line({ who: 'sub', text: r.text, expr: 'happy' }); room.act('play', null, PLAY_AT[what]); if (r.fav) toast(`${cap(what)}: a favourite.`); }
+    else if (r.text) await D.line({ who: 'sub', text: r.text, expr: 'sulk' });
+  } finally { D.close(); save(); refresh(); }
 }
 const LOW_THOUGHT = { fed: 'Hungry.', rest: 'Tired.', clean: 'Could do with a wash.', attention: 'Missing you.', structure: 'Things feel slack: they need you to hold them to something.', fun: 'Bored.' };
 async function lookAround() {
@@ -450,38 +512,55 @@ function endWhy(r) {
 }
 
 // ═══ Sheets ═══
-const CARE = [['meal', 'Meal'], ['snack', 'Snack'], ['treat', 'Treat'], ['bath', 'Bath'], ['talk', 'Talk'], ['praise', 'Praise'], ['cuddle', 'Cuddle'], ['play', 'Play'], ['tidy', 'Tidy up']];
+// Feeding them, looking after them, playing with them: a sheet each.
+// (talking to them is tapping them)
+const FEED = [['meal', 'Meal'], ['snack', 'Snack'], ['treat', 'Treat']], CARE = [['bath', 'Bath'], ['praise', 'Praise'], ['cuddle', 'Cuddle'], ['tidy', 'Tidy up']];
 const REFUSED = { asleep: 'They’re asleep.', corner: 'They’re in the corner.', lines: 'They’re doing their lines.', gone: 'They’ve gone.' };
-function careSheet() {
+// (playing with you happens where the game is)
+const PLAY_AT = { 'a film': { at: 'sofa', tv: true }, 'video games': { at: 'desk', pc: true }, cards: { at: 'table', prop: 'patience' }, drawing: { at: 'table', prop: 'drawing' },
+  'a puzzle': { at: 'table', prop: 'jigsaw' }, 'a board game': { at: 'rugSit' } };
+function lowNote(body) {
+  const n = Needs.NEEDS.filter(k => S.needs[k] < 0.35).map(k => Needs.LABELS[k].toLowerCase());
+  if (n.length) body.appendChild(el('p', 'small', 'Running low: ' + n.join(', ') + '.')).style.marginTop = 'calc(var(--u) * 6)';
+}
+// (grounded: a word first, before what they've lost; it's still yours to give)
+function remind(sh, what, back, go) {
+  const note = groundedNote(what); if (!note) return false;
+  sh.body.innerHTML = ''; sh.body.appendChild(el('p', null, note));
+  const row = el('div', 'row end'); row.style.marginTop = 'calc(var(--u) * 6)';
+  row.append(btn(what === 'treat' ? 'Not now' : 'Something else', '', back), btn(what === 'treat' ? 'Give it anyway' : what === 'a film' ? 'Watch it anyway' : 'Play anyway', 'go', () => { sh.close(); go(); }));
+  sh.body.appendChild(row);
+  return true;
+}
+function grid(body, items, pick) {
+  const g = el('div', 'grid3');
+  for (const [k, label] of items) { const b = btn('', '', () => pick(k)); b.append(img(k, 2), el('span', null, label)); b.dataset.k = k; g.appendChild(b); }
+  body.appendChild(g);
+}
+// (a list to choose from: what to make, what to play; their favourite starred, once you know it)
+function choices(sh, title, list, fav, pick) {
+  sh.body.innerHTML = ''; sh.body.appendChild(el('div', 'group', title));
+  const l = el('div', 'list');
+  for (const x of list) { const b = btn(cap(x) + (x === fav ? ' ★' : ''), 'wide', () => pick(x)); b.style.justifyContent = 'flex-start'; l.appendChild(b); }
+  sh.body.appendChild(l);
+}
+function feedSheet() {
   if (modal) return;
-  const sh = sheet('Look after them', body => {
-    const g = el('div', 'grid3');
-    for (const [k, label] of CARE) { const b = btn('', '', () => pick(k)); b.append(img(k, 2), el('span', null, label)); g.appendChild(b); }
-    body.appendChild(g);
-    const n = Needs.NEEDS.filter(k => S.needs[k] < 0.35).map(k => Needs.LABELS[k].toLowerCase());
-    if (n.length) body.appendChild(el('p', 'small', 'Running low: ' + n.join(', ') + '.')).style.marginTop = 'calc(var(--u) * 6)';
-  });
+  const sh = sheet('Feed them', body => { grid(body, FEED, pick); lowNote(body); });
   function pick(k) {
-    if (k === 'meal' || k === 'play') return choose(k);
-    if (remind(k, () => sh.redraw(), () => doCare(k))) return;
+    if (k === 'meal') return choices(sh, 'What to make', Sub.FOODS, S.memory.known.food, x => { sh.close(); doCare('meal', x); });
+    if (remind(sh, k, () => sh.redraw(), () => doCare(k))) return;
     sh.close(); doCare(k);
   }
-  // (grounded: a word first, before what they've lost; it's still yours to give)
-  function remind(what, back, go) {
-    const note = groundedNote(what); if (!note) return false;
-    sh.body.innerHTML = ''; sh.body.appendChild(el('p', null, note));
-    const row = el('div', 'row end'); row.style.marginTop = 'calc(var(--u) * 6)';
-    row.append(btn(what === 'treat' ? 'Not now' : 'Something else', '', back), btn(what === 'treat' ? 'Give it anyway' : what === 'a film' ? 'Watch it anyway' : 'Play anyway', 'go', () => { sh.close(); go(); }));
-    sh.body.appendChild(row);
-    return true;
-  }
-  function choose(k) {
-    const list = k === 'meal' ? Sub.FOODS : Sub.PASTIMES, fav = S.memory.known[k === 'meal' ? 'food' : 'pastime'];
-    sh.body.innerHTML = ''; sh.body.appendChild(el('div', 'group', k === 'meal' ? 'What to make' : 'What to play'));
-    const l = el('div', 'list');
-    for (const x of list) { const b = btn(cap(x) + (x === fav ? ' ★' : ''), 'wide', () => { if (remind(x, () => choose(k), () => doCare(k, x))) return; sh.close(); doCare(k, x); }); b.style.justifyContent = 'flex-start'; l.appendChild(b); }
-    sh.body.appendChild(l);
-  }
+}
+function careSheet() {
+  if (modal) return;
+  const sh = sheet('Look after them', body => { grid(body, CARE, k => { sh.close(); doCare(k); }); lowNote(body); });
+}
+function playSheet() {
+  if (modal) return;
+  sheet('Play with them', (body, sh) => list(sh));
+  function list(sh) { choices(sh, 'What to play', Sub.PASTIMES, S.memory.known.pastime, x => { if (remind(sh, x, () => list(sh), () => doCare('play', x))) return; sh.close(); doCare('play', x); }); lowNote(sh.body); }
 }
 // Grounded: what you'd give that's among the privileges they've lost (a treat; a film or a video game, played with you), said back to you
 // before you give it. Only a reminder: what they've lost is still yours to give.
@@ -497,7 +576,7 @@ function doCare(k, what) {
   const o = k === 'meal' ? { food: what } : k === 'play' ? { pastime: what } : {};
   const r = World.care(S, k, Clock.now(), o);
   if (!r.ok) { if (r.text) bubble(r.text, r.reason === 'sulking' ? 'sulk' : 'neutral'); else toast(r.reason === 'asleep' && S.pastime ? 'They’re in bed, reading. It’ll keep till morning.' : REFUSED[r.reason] || 'Not now.'); save(); refresh(); return; }
-  room.act(k, null, { tv: k === 'meal' && !!r.breach }); bubble(r.text, r.fav ? 'happy' : k === 'praise' ? 'shy' : k === 'cuddle' ? 'tender' : 'happy');
+  room.act(k, null, k === 'play' ? PLAY_AT[r.pastime] : { tv: k === 'meal' && !!r.breach }); bubble(r.text, r.fav ? 'happy' : k === 'praise' ? 'shy' : k === 'cuddle' ? 'tender' : 'happy');
   if (r.fav) toast(`${cap(what)}: a favourite.`);
   if (r.breach) toast('The telly’s on through dinner. That’s a rule broken.', 3000);
   save(); refresh();
@@ -800,16 +879,17 @@ function sandboxSheet() {
     body.appendChild(el('div', 'group', 'Bratting'));
     body.appendChild(segOf(Object.entries(BRAT), () => false, k => { sh.close(); force('brat', { act: k, present: SBX.here }); }));
     body.appendChild(el('div', 'group', 'Other things'));
-    const other = [['request', 'Ask for a treat', () => force('request')], ['sleep', 'Go to bed', () => force('sleep')], ['wake', 'Wake up', () => force('wake')],
+    const other = [['request', 'Ask for a treat', () => force('request')], ['sleep', 'Go to bed', () => force('sleep')], ['wake', 'Wake up', () => force('wake')], ['nap', 'Have a nap', () => force('nap')],
       ['upLate', 'Stay up late', () => force('upLate')], ['checkin', 'Page you', () => force('checkin')], ['mess', 'Make a mess', () => force('mess', { mess: 0.8 })], ['tidy', 'Tidy the room', () => force('mess', { mess: 0 })],
       ['marks', 'Fresh marks', () => force('marks', { cheekL: 0.7, cheekR: 0.7, sitspotL: 0.8, sitspotR: 0.8, thighsL: 0.3, thighsR: 0.3 })], ['clear', 'Clear the marks', () => force('marks', {})]];
     body.appendChild(segOf(other.map(([k, l]) => [k, l]), () => false, k => { sh.close(); other.find(x => x[0] === k)[2](); }));
     // (staying up at something in particular; and grounded, the telly or a game taken back: in the room with you, it's bratting)
     body.appendChild(el('div', 'group', 'Up late, or grounded'));
-    const late = [['tv', 'Up late: telly'], ['games', 'Up late: a game'], ['reading', 'Up late: a book'], ['sneakTv', 'Sneak the telly'], ['sneakGames', 'Sneak a game']];
+    const late = [['tv', 'Up late: telly'], ['games', 'Up late: a game'], ['reading', 'Up late: a book'], ['cards', 'Up late: cards'], ['drawing', 'Up late: drawing'],
+      ['puzzle', 'Up late: a jigsaw'], ['sneakTv', 'Sneak the telly'], ['sneakGames', 'Sneak a game']];
     body.appendChild(segOf(late, () => false, k => { sh.close(); if (k === 'sneakTv' || k === 'sneakGames') force('sneak', { what: k === 'sneakTv' ? 'tv' : 'games', present: SBX.here }); else force('upLate', { what: k }); }));
     body.appendChild(el('div', 'group', 'Their own time'));
-    const own = [['tv', 'Watch TV'], ['games', 'Play a game'], ['reading', 'Read a book'], ['', 'Stop']];
+    const own = [['tv', 'Watch TV'], ['games', 'Play a game'], ['reading', 'Read a book'], ['cards', 'Patience'], ['drawing', 'Draw'], ['puzzle', 'A jigsaw'], ['', 'Stop']];
     body.appendChild(segOf(own, k => (S.pastime ? S.pastime.what : '') === k && !!k, k => { sh.close(); force('pastime', { what: k }); }));
     body.appendChild(el('div', 'group', 'A serious talk'));
     if (S.bond.status === 'talk') body.appendChild(el('p', 'small', 'They’ve asked for one already. It’s waiting for you in the room.'));

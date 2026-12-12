@@ -17,10 +17,11 @@
 'use strict';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const KINDS = ['sass', 'deliberate', 'mischief', 'sulk'];
-const THRESHOLD = 0.5;
+const THRESHOLD = 0.5, GRUBBY = 0.25;
 function pressure(N, R, p) {
   const deficit = 0.45 * (1 - N.structure) + 0.3 * (1 - N.attention) + 0.25 * (1 - N.fun) + 0.15 * (1 - Math.min(N.fed, N.rest));
-  return clamp(deficit + 0.35 * R.defiance + 0.35 * R.resentment - 0.3 * R.submission - 0.2 * R.comfort + 0.15 * (p.meters.wilfulness - 0.4), 0, 1.2);
+  const grubby = 0.12 * Math.max(0, GRUBBY - N.clean) / GRUBBY;      // (left grubby: it wears on them, a little)
+  return clamp(deficit + grubby + 0.35 * R.defiance + 0.35 * R.resentment - 0.3 * R.submission - 0.2 * R.comfort + 0.15 * (p.meters.wilfulness - 0.4), 0, 1.2);
 }
 // (acts an hour: none below the threshold, then rising to about one an hour at the top)
 const rate = P => (P <= THRESHOLD ? 0 : 1.4 * (P - THRESHOLD) / (1.2 - THRESHOLD));

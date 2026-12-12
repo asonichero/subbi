@@ -26,7 +26,10 @@ const TYPES = {
     evidence: {
       tv: { kind: 'lateTelly', text: 'A blanket on the sofa, the telly on standby: they were up long after {time}.', proof: 0.95, hours: 18, hide: 0.1 },
       games: { kind: 'lateGame', text: 'The computer’s been left on, a game paused: they were up playing long after {time}.', proof: 0.9, hours: 18, hide: 0.2 },
-      reading: { kind: 'lateBook', text: 'A mug of cocoa gone cold on the table, and the bookmark well on: they were up reading long after {time}.', proof: 0.75, hours: 18, hide: 0.3 } },
+      reading: { kind: 'lateBook', text: 'A mug of cocoa gone cold on the table, and the bookmark well on: they were up reading long after {time}.', proof: 0.75, hours: 18, hide: 0.3 },
+      cards: { kind: 'lateCards', text: 'A game of patience laid out on the table, half done, and a cold mug by it: they were up long after {time}.', proof: 0.7, hours: 18, hide: 0.35 },
+      drawing: { kind: 'lateDrawing', text: 'Pencils all over the table, and a drawing that wasn’t there at {time}: they were up drawing long after.', proof: 0.75, hours: 18, hide: 0.3 },
+      puzzle: { kind: 'latePuzzle', text: 'The jigsaw on the table’s a good deal further on than it was at {time}: they were up doing it long after.', proof: 0.75, hours: 18, hide: 0.3 } },
     why: 'When you stay up, the whole next day goes wrong, and you know it. Sleep is part of looking after yourself. That’s what you asked me to hold you to.' },
   checkin: { label: 'Check in with me by {time}', params: { time: '09:00' }, when: 'daily', base: 0.1, forget: 0.7, severity: 1.5,
     temptation: c => 0.6 + 0.6 * (1 - c.needs.rest) + 0.3 * (1 - c.needs.attention),

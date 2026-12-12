@@ -64,25 +64,41 @@ The game state is plain JSON, saved to the device's local storage with an option
 
 ### Needs
 Each need runs from 0 to 1 and drains at its own rate, adjusted by personality:
-- **Hunger, energy, hygiene.** Restored through meals, sleep and bathing. Some of these are tied to rules (a bedtime, meal times).
+- **Hunger, energy, hygiene.** Restored through meals, sleep and bathing. Some of these are tied to rules (a bedtime, meal times). Left grubby (hygiene under a quarter), they feel it, and it adds a little to brat pressure.
 - **Attention.** Drains faster while you're away. Restored by talk, praise and closeness.
 - **Structure.** Restored when rules are kept and when breaches are caught and dealt with *consistently*. A breach you notice and let slide drains structure hard.
-- **Fun.** Restored by play, mini-games and new things. While they're at something of their own, it drains at half the rate.
+- **Fun.** Restored by play, mini-games and new things. At something of their own it rises instead: slowly, faster at their favourite, and only to about two-thirds (0.65). Past that takes you. Grounded at a book, it still falls, at half the rate.
 
 ### Their own time
 Left to themselves (awake, free, not sulking, and not waiting on you for aftercare or a talk), they find things to do. About half their free time goes on these:
 - **Watching TV**, from the sofa: the old CRT on its unit throws its flickering light toward them.
 - **Video games** at the desk: the cream monitor's light on their face. The desk is where working from home or coursework could go later.
+- **Cards, drawing or a jigsaw**, at the table: a game of patience laid out, a drawing and its pencils, or a jigsaw that takes a few sittings. Cards are likelier the more playful they are, a jigsaw the less.
 - **Reading** a book from the shelf by the door, on the sofa, on the bed, or at the table. A book takes three to seven hours, read a sitting at a time. Finished, it goes back on the shelf (and into the diary); not, it waits on the bedside table, and on most nights they read a few pages of it in bed before they sleep, by the lamp.
 
-They pick what they like more often: their favourite pastime if it's a film or video games, a book if they're less playful or have one on the go. Without their privileges it's books only, unless they're really naughty: brat pressure well past where they start acting up (0.8, where 0.5 is the start), and then the more defiant they are, the likelier they are to take the telly or a game back anyway. Out of your sight, that breaks a rule that's always in force, "No telly or games while grounded" (severity 2, like walking out of a consequence). It leaves its trace (the remote down the side of the sofa, the joystick moved on the desk) or they cover it up, and if you come back while it's still on, they're caught at it and it goes off. In front of you, it's bratting: they put it on to see what you'll do, and firmness turns it off.
+They pick what they like more often: their favourite pastime if it's a film, video games, cards, drawing or a puzzle; a book if they're less playful or have one on the go. Without their privileges it's books only, unless they're really naughty: brat pressure well past where they start acting up (0.8, where 0.5 is the start), and then the more defiant they are, the likelier they are to take the telly or a game back anyway. Out of your sight, that breaks a rule that's always in force, "No telly or games while grounded" (severity 2, like walking out of a consequence). It leaves its trace (the remote down the side of the sofa, the joystick moved on the desk) or they cover it up, and if you come back while it's still on, they're caught at it and it goes off. In front of you, it's bratting: they put it on to see what you'll do, and firmness turns it off.
 
-Staying up past bedtime is at something of their own too: what they were already at, or what they'd choose (a book on the sofa or at the table; the telly or a game only with their privileges, or if they're really naughty, which breaks their grounding as well). It leaves the signs of what: a blanket on the sofa and the telly on standby, the computer left on with a game paused, or a cold mug on the table and the bookmark well on. Only a book read in bed keeps the bedtime rule. Up late at the telly or a game, the room's lights are out and the screen's the only light; with a book, the lights are on.
+Staying up past bedtime is at something of their own too: what they were already at, or what they'd choose (a book on the sofa or at the table; the telly or a game only with their privileges, or if they're really naughty, which breaks their grounding as well). It leaves the signs of what: a blanket on the sofa and the telly on standby, the computer left on with a game paused, a cold mug on the table and the bookmark well on, a game of patience half done, pencils and a new drawing, or the jigsaw a good deal further on. Only a book read in bed keeps the bedtime rule. Up late at the telly or a game, the room's lights are out and the screen's the only light; with a book, the lights are on.
 
 While they're grounded, giving them a treat, or a film or video game to play with you, asks you first: a short reminder of when the grounding ends and what it took away, with no warning attached. It's still yours to give. When they ask you for a treat, the same reminder sits over yes and no. A meal, a bath, a game with you, tidying, or any consequence but a warning stops what they're at, and a book they were reading goes on the bedside table. These choices draw on a generator of their own, so the rest of the day plays out as it would have.
 
+Tapping them while they're at something:
+- **Cards, a video game, a jigsaw or the telly**: they ask you to join them. That's all it is: join (play, where the game is, and their own game ends there), or don't. It isn't talk, and it isn't care unless you join.
+- **A drawing**: they show it to you. Praise it and it's praise, and a little more (they remember it); they carry on drawing.
+- **A book**: they put it down where they are, without getting up, say a word to you (it's talk, and care), and pick it back up after.
+- **Nothing of their own**: they come over and talk, as any time.
+
+### Getting by on their own
+Without you, they look after themselves a little, never as well as you would:
+- **Something from the fridge** when they're hungry enough (fed under 0.3), which leaves the dishes.
+- **A wash** in the evening (from five) on a day they skipped it in the morning, if they need it (hygiene under half), likelier the tidier they are. Where there's a shower rule, they keep to that instead, or break it.
+- **A nap** some afternoons when they're tired enough (rest under a quarter), between noon and three hours before bedtime, at most once a day: three-quarters of an hour to an hour and a quarter, on the bed. Away mode holds the nap where it is.
+- **Fun** from their own pastimes, as above.
+
+Each draws on the pastimes' generator, so the rest of the day plays out as it would have. The morning wash, most days, shows on waking: they go off through the wall to have it before anything else.
+
 ### Brat pressure
-Brat pressure is a score built from the need deficits (mostly structure, attention and fun), plus defiance and resentment, minus submission and comfort. When it crosses a threshold, the sub starts bratting. Their personality weights which kind:
+Brat pressure is a score built from the need deficits (mostly structure, attention and fun), plus defiance and resentment, minus submission and comfort. Left grubby adds up to 0.12 more. When it crosses a threshold, the sub starts bratting. Their personality weights which kind:
 - **Sass** comes mostly from defiance.
 - **Deliberate rule-breaking** comes from low structure and attention together. It's testing whether you'll hold the line.
 - **Mischief** comes from low fun: mess, raiding the snacks, moving the furniture, hiding things.
@@ -131,11 +147,11 @@ Thorn's `desire` track grows from care over time. How readily depends on persona
 
 ## Look and art
 - **The room** is a 3/4 top-down studio, 192×208 art pixels. It's scaled to the screen in whole-number steps, so the pixels stay square and crisp.
-  - The layout: the bed and bedside table top left, the window (its curtains tied back, clear of the lamp), the shelf of books, the bathroom door and the kitchen along the back wall; the table, its middle level with the foot of the bed; the sofa on the left wall, with the rug close to it and level with its middle; the TV on a unit toward the rug's right side, facing the sofa, with rug behind it; the desk on the right wall, halfway down; the plant in the corner. They take the shortest way across: in front of the TV (the way from the sofa to the right of the room, and the spot where they stand for care), or behind it, between it and the table (from the rug to the desk). Each piece of furniture they can pass is drawn in depth order with them, by its front edge, and a screen that's off is drawn with its set, so whatever's nearer covers whatever's further. A test keeps every walking path out of the furniture and never level with the TV, beside it, where neither would be right.
+  - The layout: the bed and bedside table top left, the window (its curtains tied back, clear of the lamp), the shelf of books, the front door (its spyhole, letterbox and mat) and the kitchen along the back wall; the bathroom out of sight through the right-hand wall, between the desk and the kitchen, with no door drawn: they go off through the wall and come back the same way, and while they're in the bath or having a wash, steam drifts back into the room and the status says so; the table, its middle level with the foot of the bed; the sofa on the left wall, with the rug close to it and level with its middle; the TV on a unit toward the rug's right side, facing the sofa, with rug behind it; the desk on the right wall, halfway down; the plant in the corner. They take the shortest way across: in front of the TV (the way from the sofa to the right of the room, and the spot where they stand for care), or behind it, between it and the table (from the rug to the desk). Each piece of furniture they can pass is drawn in depth order with them, by its front edge, and a screen that's off is drawn with its set, so whatever's nearer covers whatever's further. A test keeps every walking path out of the furniture and never level with the TV, beside it, where neither would be right.
   - The setting is the nineties: the sub has no mobile phone. There's a push-button phone on the wall by the door, under the shelf, with its handset on a coiled cord; at check-in time they go to it and page you, the handset at their ear. A clock radio stands on the bedside table. Staying up past bedtime means the late film on the telly, a game at the desk, or a book on the sofa, and the evidence it leaves is what they were at. The rule at meals is no telly. The pager keeps their check-ins. A save from before (version 1) moves forward: its phone rule becomes the telly rule, and the phone's evidence becomes the telly's.
   - Thoughts: now and then what they're thinking shows over their head, in a speech bubble (a heart, a cloud, a question mark...). Each carries what it means in that moment: sulking, sore from a spanking, feeling low (with the need that's lowest), enjoying the telly or a book, pleased with a treat, cheeky and testing you, owning up. Tap the bubble, or point at it with a mouse, and a tooltip says so; the bubble holds while it's read.
   - The light: daylight through the window by day; the room's lights on after dark; in bed, lights out (only dimmer by day), moonlight through the window, and the bedside lamp's glow close round the bed while they're awake in it, reading; up late at the telly or a game, the lights out too, and the screen the only light; up late with a book, the lights on.
-- **The sub** is a Habbo-style avatar, 28×58 pixels. It's built from hand-drawn parts layered front and back, with skin, hair, eyes and clothes coloured from ramps. It has four poses: standing, walking, sitting and sitting on the floor.
+- **The sub** is a Habbo-style avatar, 28×58 pixels. It's built from hand-drawn parts layered front and back, with skin, hair, eyes and clothes coloured from ramps. It has four poses: standing, walking, sitting and sitting on the floor. Sitting sideways (on the sofa or at the table) it turns side on: a narrower torso, the near arm forward to the hands, and the thighs out in front, the far one just behind.
   - Proportions are Habbo's big head and short legs, kept adult: about 3½ heads, with eyes at the middle of the head, a jaw, shoulders wider than the head, and an adult's build. Never chibi. A test holds it there (`tests/art.test.js`).
 - **The discipline close-up** is 192×120 pixels, seen from above across your lap, cropped to the sofa's cushions.
   - The lap: your thighs and shoes; your hips are below the bottom edge.
@@ -149,6 +165,9 @@ Thorn's `desire` track grows from care over time. How readily depends on persona
 - **Faces** are 48×48 portraits in about twenty expressions, for conversations, the speech bubble and the spanking.
 - **Everything is drawn in code**, through one renderer (`js/ui/pix.js`): no image files.
 - **The UI** uses chunky pixel panels with notched corners and a pixel font. It's sized in whole UI pixels and laid out for one-thumb use.
+  - Along the top: who they are, the time, the rules, what you know of them, away and the menu.
+  - Along the bottom: Feed (a meal, a snack, a treat), Care (a bath, praise, a cuddle, tidying), Play (whatever they like, where it's played) and Correct.
+  - Talking to them is tapping them, not a button. Their thought bubble is its own tap, for what it means.
 
 ## Milestones
 1. **The engine.** *Done.* Port `pain`, `talk`, `grow` and the line structure. Take the correction logic out of `session.js`. Write the needs, rules, brat and memory systems, and the clock with catch-up. All of it tested headless with `node --test`, plus a balance harness (`tools/simulate.js`) that plays each way of looking after them over weeks.
@@ -180,6 +199,10 @@ Thorn's `desire` track grows from care over time. How readily depends on persona
   At a steady pace and firm strength, the hand over trousers is "flinching" at about 35 seconds, "struggling" at about a minute, and at the edge at about two. The hairbrush on bare skin reaches the edge in under a minute. A test holds both (`tests/correction.test.js`).
   - The hand back over their seat comes more often (`js/correction.js`: 0.25 a second at full defiance; Thorn: 0.1), so it still shows up in a shorter scene.
 - **The sandbox and the correction test** are for trying all this out (see the README). In the sandbox, `World.force` (`js/world.js`) makes anything happen through the engine's own paths: breaches, evidence, confessions, bratting, requests, talks, sleep and waking. So what you see there is what the game would do. The sandbox's save is its own (`Save.SANDBOX`) and never touches the real one.
+
+## Tuning: getting by on their own
+- **The balance test** used to check the brat pressure at the very end of a 28-day run. With pastimes keeping them up later, that moment can land at midnight while they're up late, when pressure is briefly at its highest. The test now checks the mean of the last week's daily readings (under 0.4) instead.
+- Across ten seeds and four styles under the attentive policy, breaches totalled 294, against 313 before they got by on their own. It isn't worse.
 
 ## Open questions
 - **Art.** By default I'll draw the sprites in code as palette-indexed data. The pipeline will also take PNG sprite sheets (for example, Aseprite exports) if you'd rather bring in an artist later.

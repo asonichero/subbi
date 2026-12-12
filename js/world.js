@@ -3,7 +3,9 @@
 //
 // Time runs in real time. When you open the app, World.advance() simulates from when it was last saved to now, in steps. The sub's needs
 // drain, and their day goes on: they wake, wash, eat if you've left them to fend for themselves, keep or break your rules as they come up,
-// act up if the pressure's high, and go to bed (or don't). What happened out of your sight leaves evidence, or doesn't. While you're there
+// act up if the pressure's high, and go to bed (or don't). They get by on their own, after a fashion: something scrappy from the fridge
+// when they're hungry (a meal of yours is bigger, comes with you, and is how you find their favourite); a wash in the evening, if they
+// skipped the morning's and no rule says they must; an hour's nap in the afternoon, if they're worn out. What happened out of your sight leaves evidence, or doesn't. While you're there
 // (World.tick, with present), breaking a rule is mostly caught in the act, bratting can be aimed at you, and guilt can bring a confession.
 // Away mode stops the clock.
 //
@@ -15,7 +17,7 @@
 // Left to themselves, they find things to do (World.PASTIMES): the telly, from the sofa; a game at the desk; a book from the shelf, read on
 // the sofa, the bed or at the table. A book they finish goes back on the shelf; one they don't waits on the bedside table, and they might
 // read a little of it in bed before they sleep. Without their privileges, it's only books, unless they're really naughty. While they're at
-// something, boredom comes slower. Staying up past bedtime is at one of these too; only a book read in bed keeps the bedtime rule.
+// something, they get a little fun back, more at their favourite (grounded, at a book, boredom only comes slower). Staying up past bedtime is at one of these too; only a book read in bed keeps the bedtime rule.
 //
 // The arrangement can be taken back. They ask for a serious talk if trust collapses, if they're punished unfairly or too harshly again and
 // again, if they need their word too often, if they're left alone too long, or if you never hold them to anything (they asked for this).
@@ -183,16 +185,24 @@ const PASTIMES = {
   tv: { at: ['sofa'], mins: [30, 90], privilege: true },
   games: { at: ['desk'], mins: [30, 120], privilege: true },
   reading: { at: ['sofa', 'bed', 'table'], mins: [20, 60] },
+  // (at the table: patience with a pack of cards, a drawing, a jigsaw)
+  cards: { at: ['table'], mins: [20, 50] },
+  drawing: { at: ['table'], mins: [30, 90] },
+  puzzle: { at: ['table'], mins: [40, 120] },
 };
+// (which of their pastimes is the favourite they told you, as you'd play it with them; and back)
+const AS_PLAYED = { tv: 'a film', games: 'video games', cards: 'cards', drawing: 'drawing', puzzle: 'a puzzle' };
 const BOOKS = ['a detective story', 'a book of sea stories', 'a fantasy novel', 'a book of ghost stories'];     // (the shelf's four, left to right)
 const BOOK_MINS = [180, 420], PASTIME_RATE = 1.2, PASTIME_GAP = 15 * MIN;
 function pastRng(S, fn) { const r = Rng.create(1); r.state = S.pastRng || (S.seed ^ 0x2545f491); try { return fn(r); } finally { S.pastRng = r.state; } }
 const NAUGHTY = 0.8, COMPLIANCE_FADE = 0.1;
+const FEND = 0.3, FENDED = 0.35, NAP = 0.25, NAP_MINS = [45, 75], WASH_FROM = 17 * 60;
 const sneaks = (S, rng) => { const P = pressure(S); return P > NAUGHTY && rng.chance(Math.min(0.7, 1.5 * (P - NAUGHTY) + 0.5 * S.rel.defiance)); };
 // (what they'd choose, and how likely each: with their privileges, or without; or, sneaking, only what's been taken away)
 function pastimeOptions(S, privileges, only) {
   const fav = S.sub.prefs.pastime, play = S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful;
-  const opts = [['reading', 1.2 - 0.6 * play + (S.room.book ? 0.8 : 0)]];
+  const opts = [['reading', 1.2 - 0.6 * play + (S.room.book ? 0.8 : 0)], ['cards', fav === 'cards' ? 1.8 : 0.3 + 0.4 * play],
+    ['drawing', fav === 'drawing' ? 1.8 : 0.4], ['puzzle', fav === 'a puzzle' ? 1.8 : 0.5 - 0.2 * play]];
   if (privileges) opts.push(['tv', fav === 'a film' ? 2.2 : 1], ['games', fav === 'video games' ? 2.2 : 0.4 + 0.8 * play]);
   return only ? opts.filter(([k]) => PASTIMES[k].privilege) : opts;
 }
@@ -296,11 +306,24 @@ function wakeUp(S, t, rng, ev) {
   // (whether they'll wash today: with a shower rule, as the rule decides; without, most days)
   S.flags.willWash = shower ? !rng.chance(Rules.chance(shower, ruleCtx(S))) : rng.chance(0.85);
   if (S.flags.willWash) { applyNeeds(S, { clean: 0.8 }); S.flags.washedDay = day; }
-  ev.push({ t, type: 'wake' });
+  ev.push({ t, type: 'wake', washed: S.flags.willWash });
   // (an early night's aftercare: the morning after it)
   for (const a of S.flags.afterWake || []) { a.t = t; a.morning = true; S.pending.push(a); ev.push({ t, type: 'aftercareDue', aftercare: a.id }); }
   S.flags.afterWake = null;
 }
+// (an afternoon nap, worn out: an hour or so in bed, and up again. Once a day, and not too near bedtime.)
+function napTime(S, t) {
+  if (S.needs.rest >= NAP || !atLooseEnd(S, t) || S.flags.napDay === dayOf(t, S.clock.tz)) return false;
+  const m = localMin(t, S.clock.tz), bed = intendedBed(S, t), bedM = bed < 6 * 60 ? bed + 1440 : bed;
+  return m >= 12 * 60 && m <= bedM - 180;
+}
+function nap(S, t, rng, ev) {
+  stopPastime(S, t, ev);
+  S.activity = { kind: 'asleep', since: t, wakeAt: t + rng.int(NAP_MINS[0], NAP_MINS[1]) * MIN, nap: true };
+  S.flags.napDay = dayOf(t, S.clock.tz);
+  ev.push({ t, type: 'nap', text: line(S, 'self_nap', rng) });
+}
+function napEnd(S, t, ev) { S.activity = { kind: 'idle', since: t }; ev.push({ t, type: 'napEnd' }); }
 function intendedBed(S, t) {
   const rule = ruleOfType(S, 'bedtime');
   const base = Rules.minutesOf(rule ? rule.params.time : S.schedule.bed) + (rule ? Rules.grace(rule) : 0);
@@ -311,23 +334,34 @@ function step(S, t0, t1, present, rng, ev) {
   S.clock.t = t1;
   // 1. their day: sleep and waking
   const A = S.activity;
-  if (A.kind === 'asleep') { if (t1 >= A.wakeAt) wakeUp(S, t1, rng, ev); }
+  if (A.kind === 'asleep') { if (t1 >= A.wakeAt) { if (A.nap) napEnd(S, t1, ev); else wakeUp(S, t1, rng, ev); } }
   else if (A.kind === 'upLate') { if (t1 >= A.until) goToSleep(S, t1, rng); }
   else if (busy(S)) { if (t1 >= A.until) finishConsequence(S, t1, rng, ev); }
   else {
     const bed = intendedBed(S, t1);
     if (crossed(m0, m1, bed)) bedtime(S, t1, present, rng, ev);
     else if (S.needs.rest < 0.05) { goToSleep(S, t1, rng); ev.push({ t: t1, type: 'dozed' }); }
+    else if (napTime(S, t1)) pastRng(S, r => { if (r.chance(1 - Math.exp(-1.5 * hours))) nap(S, t1, r, ev); });
   }
   // 1b. their own time
   pastimes(S, t0, t1, present, ev);
   // 2. needs
-  Needs.drain(S.needs, S.sub, hours, { asleep: asleep(S), present: present && !asleep(S), grounded: S.flags.groundedUntil > t1, amused: !!S.pastime && S.pastime.at !== 'inBed' });
+  { const P = S.pastime, at = P && P.at !== 'inBed';
+    Needs.drain(S.needs, S.sub, hours, { asleep: asleep(S), present: present && !asleep(S), grounded: S.flags.groundedUntil > t1 && !(P && P.sneak),
+      amused: at ? (AS_PLAYED[P.what] && AS_PLAYED[P.what] === S.sub.prefs.pastime ? 'fav' : true) : false }); }
   if (!asleep(S)) S.room.mess = c01(S.room.mess + 0.03 * hours * (1.2 - S.sub.traits.tidy));
-  // 3. fending for themselves, left hungry
-  if (!asleep(S) && !busy(S) && S.needs.fed < 0.15) {
-    applyNeeds(S, { fed: 0.45, attention: -0.03 }); S.room.dishes = true;
-    Memory.add(S.memory, t1, 'fended', {}, 0.35); ev.push({ t: t1, type: 'fended', text: line(S, 'need_fed', rng) });
+  // 3. fending for themselves, getting hungry: something scrappy, and the dishes left
+  if (!asleep(S) && !busy(S) && !S.scene && S.needs.fed < FEND) {
+    applyNeeds(S, { fed: FENDED, attention: -0.03 }); S.room.dishes = true;
+    Memory.add(S.memory, t1, 'fended', {}, 0.35); ev.push({ t: t1, type: 'fended', text: line(S, 'self_fed', rng) });
+  }
+  // 3b. a wash in the evening, if they skipped the morning's and feel it; not when they're skipping it against your rule
+  if (S.flags.washedDay !== day && !S.flags.willWash && !ruleOfType(S, 'shower') && S.needs.clean < 0.5 && m1 >= WASH_FROM && atLooseEnd(S, t1) && !S.pastime) {
+    pastRng(S, r => {
+      if (!r.chance(1 - Math.exp(-(0.3 + 0.6 * (S.sub.traits.tidy == null ? 0.5 : S.sub.traits.tidy)) * hours))) return;
+      applyNeeds(S, { clean: 0.8 }); S.flags.washedDay = day; S.flags.willWash = true;
+      ev.push({ t: t1, type: 'washed', text: line(S, 'self_wash', r) });
+    });
   }
   // 4. the rules, as they come up
   if (!['upLate'].includes(S.activity.kind)) dailyRules(S, m0, m1, t1, day, present, rng, ev);
@@ -547,7 +581,8 @@ function setAway(S, on, now) {
   if (!S.clock.away) return false;
   const since = S.clock.away.since, gap = now - since, days = gap / DAY; S.clock.away = null; S.clock.t = now;
   // (time away doesn't count against you: what was under way picks up where it left off, and asleep, they wake at the next morning)
-  if (S.activity.wakeAt && S.activity.wakeAt < now) S.activity.wakeAt = nextAt(now, S.clock.tz, Rules.minutesOf(S.schedule.wake));
+  if (S.activity.nap) S.activity.wakeAt += gap;
+  else if (S.activity.wakeAt && S.activity.wakeAt < now) S.activity.wakeAt = nextAt(now, S.clock.tz, Rules.minutesOf(S.schedule.wake));
   if (S.activity.until) S.activity.until += gap;
   if (S.pastime) { S.pastime.since += gap; S.pastime.until += gap; }
   for (const e of S.evidence) e.expires += gap;
@@ -573,13 +608,21 @@ function care(S, action, now, opts) {
       else if (action !== 'meal') { out.ok = false; out.reason = 'sulking'; out.text = line(S, 'care_refuse', rng); return out; }
     }
     if (action === 'meal' && S.needs.fed > 0.9) { out.ok = false; out.reason = 'full'; out.text = line(S, 'care_full', rng); return out; }
+    // (their drawing, shown you and praised: it means more than praise out of nowhere, and they carry on with it)
+    const work = action === 'praise' && o.work && S.pastime && S.pastime.what === 'drawing';
+    // (asked to join them, and you did: a game with you, of what they were at, in its place)
+    const joined = action === 'play' && o.joined && S.pastime && AS_PLAYED[S.pastime.what] === o.pastime ? S.pastime.what : null;
     // (a meal, a bath, a game with you, tidying: they leave what they were at)
     if (['meal', 'bath', 'play', 'tidy'].includes(action)) stopPastime(S, now);
     const since = S.last[action] != null ? (now - S.last[action]) / HOUR : Infinity;
     let k = Needs.effect(action, since), key = 'care_' + action;
     if (action === 'praise' && since < 0.5) key = 'care_praiseHollow';
+    if (work) { key = 'care_praiseDrawing'; out.work = true; }
+    if (joined) { key = 'care_playJoined'; out.joined = joined; }
     if (action === 'praise' && Memory.recent(S.memory, now, 2 * HOUR, ['served', 'kept']).length) k *= 1.5;
     applyNeeds(S, C.gives, k); S.last[action] = now;
+    if (work) { applyNeeds(S, { attention: 0.06, fun: 0.05 }); applyRel(S, { desire: 0.01 }); Memory.add(S.memory, now, 'drawingPraised', {}, 0.3); }
+    if (joined) applyNeeds(S, { attention: 0.06 });
     // (their favourite food, or pastime: found out, and better)
     const favKey = action === 'meal' ? 'food' : action === 'play' ? 'pastime' : null;
     if (favKey) {
@@ -884,7 +927,8 @@ function force(S, what, opts, now) {
         S.inbox.push({ t, kind: 'checkin', text: line(S, 'greetMorning', rng) }); ev.push({ t, type: 'checkin' }); break;
       }
       case 'sleep': if (!asleep(S)) { goToSleep(S, t, rng); ev.push({ t, type: 'bed' }); } break;
-      case 'wake': if (asleep(S) || S.activity.kind === 'upLate') wakeUp(S, t, rng, ev); break;
+      case 'wake': if (S.activity.nap) napEnd(S, t, ev); else if (asleep(S) || S.activity.kind === 'upLate') wakeUp(S, t, rng, ev); break;
+      case 'nap': if (S.activity.kind !== 'idle') throw new Error('They’re not free.'); nap(S, t, rng, ev); break;
       case 'upLate': {
         const rule = ruleOfType(S, 'bedtime');
         const what = stayUp(S, t, rng.int(40, 90), true, rng, ev, PASTIMES[o.what] ? o.what : null);
@@ -931,7 +975,7 @@ function status(S) {
     book: S.room.book ? { slot: S.room.book.slot, at: S.room.book.at, title: BOOKS[S.room.book.slot], read: S.room.book.read / S.room.book.of } : null };
 }
 
-const api = { V, MIN, HOUR, DAY, STEP, PASTIMES, BOOKS, create, advance, tick, setAway, care, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+const api = { V, MIN, HOUR, DAY, STEP, PASTIMES, AS_PLAYED, BOOKS, create, advance, tick, setAway, care, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, status, ctx, pressure, severity, localMin, dayOf, nextAt, known };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;

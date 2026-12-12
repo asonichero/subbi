@@ -84,7 +84,9 @@ function visit(S, now, P, rng, log) {
 }
 function run(policy, days, style, seed) {
   const S = world(style, seed), P = POLICY[policy], rng = Rng.create(seed + 7), start = S.clock.t;
-  const r2 = x => x.toFixed(2);
+  const r2 = x => x.toFixed(2), daily = [];
+  // (the brat pressure at the end of each day, for a look at how it's gone over a week, not only where it stands at the last midnight)
+  Object.defineProperty(S, 'daily', { value: daily, enumerable: false });
   console.log(`${policy}, ${days} days, ${style}`);
   console.log('day  fed  rest clean attn struc fun | press | sub  des  com  def  res | broken caught kept | bond');
   for (let d = 0; d < days; d++) {
@@ -92,6 +94,7 @@ function run(policy, days, style, seed) {
     const weekend = d % 7 >= 5, hours = P.weekendOnly ? (weekend ? P.visits.concat(P.weekendOnly).sort((a, b) => a - b) : P.visits) : P.visits;
     for (const h of hours) { const t = dayStart + h * HOUR; if (t > S.clock.t) visit(S, t, P, rng, log); }
     World.advance(S, dayStart + DAY);
+    daily.push(World.pressure(S));
     const N = S.needs, R = S.rel, b = S.breaches.filter(x => x.t >= dayStart && x.t < dayStart + DAY);
     const kept = S.memory.log.filter(e => e.type === 'kept' && e.t >= dayStart && e.t < dayStart + DAY).length;
     console.log(`${String(d + 1).padStart(3)}  ${[N.fed, N.rest, N.clean, N.attention, N.structure, N.fun].map(r2).join(' ')} | ${r2(World.pressure(S))} | ${[R.submission, R.desire, R.comfort, R.defiance, R.resentment].map(r2).join(' ')} | ${String(b.length).padStart(6)} ${String(b.filter(x => x.status !== 'missed' && x.status !== 'unknown').length).padStart(6)} ${String(kept).padStart(4)} | ${S.bond.status}${S.bond.reason ? ' (' + S.bond.reason + ')' : ''}${log.length ? '  ' + log.join('; ') : ''}`);
