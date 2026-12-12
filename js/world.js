@@ -949,6 +949,8 @@ function care(S, action, now, opts) {
     if (joined) { key = 'care_playJoined'; out.joined = joined; }
     if (action === 'praise' && Memory.recent(S.memory, now, 2 * HOUR, ['served', 'kept']).length) k *= 1.5;
     applyNeeds(S, C.gives, k); S.last[action] = now;
+    // (a bath you give them is their wash for the day: it keeps a shower rule as well as one they take themselves)
+    if (action === 'bath') S.flags.washedDay = dayOf(now, S.clock.tz);
     if (work) { applyNeeds(S, { attention: 0.06, fun: 0.05 }); applyRel(S, { desire: 0.01 }); Memory.add(S.memory, now, 'drawingPraised', {}, 0.3); }
     if (joined) applyNeeds(S, { attention: 0.06 });
     // (their favourite food, or pastime: found out, and better)

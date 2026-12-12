@@ -533,6 +533,16 @@ test('getting by on their own: something scrappy when they’re hungry, a wash i
     const ev = World.advance(W, T0 + 14.5 * HOUR, { present: false });
     assert.ok(!ev.some(e => e.type === 'washed')); assert.ok(W.breaches.some(b => b.type === 'shower'));
   }
+  // (a bath you give them counts: the shower rule's kept)
+  for (const seed of [1, 2, 3]) {
+    const W = make({ now: T0 + 9 * HOUR, rules: [{ type: 'shower', params: { time: '22:00' } }] }, seed);
+    W.flags.willWash = false; W.flags.washedDay = -1; W.needs.clean = 0.3;
+    const rule = W.rules[0], kept = rule.kept;
+    World.advance(W, T0 + 11 * HOUR, { present: true }); W.activity = { kind: 'idle', since: W.clock.t }; W.flags.sulkUntil = 0;
+    assert.ok(World.care(W, 'bath', T0 + 11 * HOUR).ok);
+    World.advance(W, T0 + 14.5 * HOUR, { present: false });
+    assert.ok(!W.breaches.some(b => b.type === 'shower'), 'bathed: kept'); assert.equal(rule.kept, kept + 1);
+  }
   // (worn out in the afternoon: an hour or so's nap, once a day, then up again; not near bedtime; time away doesn't count)
   const Z = make({ now: T0 + 6 * HOUR }); Z.needs.rest = 0.2; Z.needs.fed = 0.9;
   let nap = null, end = null;

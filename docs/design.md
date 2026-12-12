@@ -91,7 +91,7 @@ Tapping them while they're at something:
 ### Getting by on their own
 Without you, they look after themselves a little, never as well as you would:
 - **Something from the fridge** when they're hungry enough (fed under 0.3), which leaves a dish in the sink.
-- **A wash** in the evening (from five) on a day they skipped it in the morning, if they need it (hygiene under half), likelier the tidier they are. Where there's a shower rule, they keep to that instead, or break it.
+- **A wash** in the evening (from five) on a day they skipped it in the morning, if they need it (hygiene under half), likelier the tidier they are. Where there's a shower rule, they keep to that instead, or break it. A bath you give them counts as their wash for the day, so it keeps the shower rule too.
 - **A nap** some afternoons when they're tired enough (rest under a quarter), between noon and three hours before bedtime, at most once a day: three-quarters of an hour to an hour and a quarter, on the bed. Away mode holds the nap where it is.
 - **Fun** from their own pastimes, as above.
 
