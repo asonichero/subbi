@@ -27,7 +27,7 @@
 //   · World.consequence(S, breachIds, kind, opts, now) · World.spanked(S, result, now) · World.cancelScene(S) · World.letGo(S, breachId, now)
 //   · World.followUps(S, aftercareId, now) · World.followUp(S, aftercareId, kind, opts, now) (after a spanking, before its aftercare)
 //   · World.aftercare(S, { id, approaches }, now) · World.talk(S, response, now) · World.addRule / editRule / removeRule
-//   · World.editSub(S, { sub, title, schedule }, now) (who they are, changed after they're made; not their terms)
+//   · World.editSub(S, { sub, title, schedule }, now) (who they are, their terms included, changed after they're made)
 //   · World.status(S) · World.ctx(S, extra) (for js/lines.js) · World.pressure(S) · World.force(S, what, opts, now) (the sandbox)
 //   · S.pastime: { what, at, since, until } or null · S.room.book: { slot, at: 'reading' | 'bedside', read, of } or null (on the shelf)
 (function (root) {
@@ -94,11 +94,11 @@ function addRule(S, type, opts, now) {
   return r;
 }
 // ── Who they are, changed after they're made (js/ui/creator.js, to change them): their name and age, pronouns and body, how they look, how
-// they resist and what they're like, why they asked, what they call you, and their day. Checked as a new sub would be (an adult, with a name
-// that isn't their word). Not their terms (what they agreed to be given, and their word): you agreed those together, so they stay as they
-// were. What they've become since you met stays too: a change in how they resist moves them by the difference between the old way and
+// they resist and what they're like, why they asked, what they call you, their day, and their terms (what they agree to be given, and their
+// word). Checked as a new sub would be: an adult, with a word that isn't their name; a warning always allowed, and the hand with any
+// spanking. What they've become since you met stays: a change in how they resist moves them by the difference between the old way and
 // the new, and what you've found out about them is kept. Anything left out stays as it is.
-//   o: { sub: { name, age, pronouns, body, look, style, traits, tolerance, feelings, reasons }, title, schedule: { wake, bed } }
+//   o: { sub: { name, age, pronouns, body, look, style, traits, tolerance, feelings, reasons, limits, word }, title, schedule: { wake, bed } }
 function editSub(S, o, now) {
   if (now != null) advance(S, now, { present: true });
   const P = S.sub, I = (o && o.sub) || {};
@@ -106,7 +106,7 @@ function editSub(S, o, now) {
   const N = Sub.create({ name: pick('name'), age: pick('age'), pronouns: pick('pronouns'), body: pick('body'), style: pick('style'), reasons: pick('reasons'),
     look: I.look ? Object.assign({}, P.look, I.look) : P.look, traits: Object.assign({}, P.traits, I.traits || {}),
     pain: { tolerance: I.tolerance != null ? I.tolerance : P.pain.tolerance, resilience: P.pain.resilience },
-    feelings: I.feelings != null ? I.feelings : P.feelings.rate, word: P.word, limits: P.limits, prefs: P.prefs });
+    feelings: I.feelings != null ? I.feelings : P.feelings.rate, word: pick('word'), limits: pick('limits'), prefs: P.prefs });
   const title = o && o.title != null ? String(o.title).trim().slice(0, 24) : S.player.title;
   if (!title) throw new Error('What do they call you?');
   const sched = Object.assign({}, S.schedule);
@@ -120,7 +120,8 @@ function editSub(S, o, now) {
     for (const k in B.meters) P.meters[k] = r3(c01(P.meters[k] + B.meters[k] - A.meters[k]));
     P.resist.style = N.style;
   }
-  Object.assign(P, { name: N.name, age: N.age, pronouns: N.pronouns, body: N.body, style: N.style, reasons: N.reasons, look: N.look, traits: N.traits });
+  Object.assign(P, { name: N.name, age: N.age, pronouns: N.pronouns, body: N.body, style: N.style, reasons: N.reasons, look: N.look, traits: N.traits,
+    word: N.word, limits: N.limits });
   P.pain.tolerance = N.pain.tolerance; P.feelings.rate = N.feelings.rate;
   S.player.title = title;
   // (a new waking time, while they're asleep: they wake by it)

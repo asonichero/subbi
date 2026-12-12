@@ -222,20 +222,27 @@ test('the save: one from before the phone went (v1) opens, its phone rule the te
   World.advance(back, T0 + 2 * DAY); World.care(back, 'meal', T0 + 2 * DAY);
 });
 
-test('changing who they are: their day, their nature, what they call you; checked as a new sub; their terms and what they’ve become kept', () => {
+test('changing who they are: their day, their nature, what they call you, their terms; checked as a new sub; what they’ve become kept', () => {
   const S = make({ rules: [{ type: 'bedtime', params: { time: '23:00' } }] }); World.advance(S, T0 + 16 * HOUR);
   S.sub.resist.covert += 0.02;                                   // (what their lies getting past you taught them)
-  const limits = JSON.stringify(S.sub.limits), prefs = JSON.stringify(S.sub.prefs);
+  const prefs = JSON.stringify(S.sub.prefs);
   World.editSub(S, { sub: { name: 'Robyn', age: 30, pronouns: 'they', style: 'control', traits: { tidy: 0.9 }, tolerance: 0.7, feelings: 'easily', reasons: ['guilt'],
-    word: 'Other', limits: { consequences: ['warning'] } }, title: 'Ma’am', schedule: { wake: '06:15', bed: '22:00' } }, T0 + 16 * HOUR);
+    word: 'Harbour', limits: { consequences: ['lines', 'corner'], implements: ['hairbrush'] } }, title: 'Ma’am', schedule: { wake: '06:15', bed: '22:00' } }, T0 + 16 * HOUR);
   assert.equal(S.sub.name, 'Robyn'); assert.equal(S.sub.age, 30); assert.equal(S.sub.pronouns, 'they'); assert.equal(S.player.title, 'Ma’am');
   assert.deepEqual(S.schedule, { wake: '06:15', bed: '22:00' }); assert.deepEqual(S.sub.reasons, ['guilt']);
   assert.equal(S.sub.traits.tidy, 0.9); assert.equal(S.sub.traits.needy, 0.5); assert.equal(S.sub.pain.tolerance, 0.7); assert.equal(S.sub.feelings.rate, 1.3);
   // (argues → manages it: from where they'd got to, by the difference)
   assert.equal(S.sub.style, 'control'); assert.equal(S.sub.resist.style, 'control'); assert.ok(Math.abs(S.sub.resist.covert - (0.55 + 0.02)) < 1e-9, String(S.sub.resist.covert));
   assert.equal(S.sub.meters.mindfulness, 0.65);
-  assert.equal(S.sub.word, 'Lantern'); assert.equal(JSON.stringify(S.sub.limits), limits); assert.equal(JSON.stringify(S.sub.prefs), prefs);
-  assert.throws(() => World.editSub(S, { sub: { age: 17 } }), /adult/); assert.throws(() => World.editSub(S, { sub: { name: 'lantern' } }), /safeword/);
+  assert.equal(JSON.stringify(S.sub.prefs), prefs);
+  // (their terms: a warning's always allowed; no spanking, so nothing to give one with; and what isn't in them can't be given)
+  assert.equal(S.sub.word, 'Harbour'); assert.deepEqual(S.sub.limits, { consequences: ['warning', 'lines', 'corner'], implements: [] });
+  const b = S.breaches.find(x => x.status === 'known') || World.force(S, 'breach', { type: 'bedtime', how: 'caught' }) && S.breaches.find(x => x.status === 'known');
+  assert.throws(() => World.consequence(S, [b.id], 'spanking', {}, S.clock.t), /terms/);
+  World.editSub(S, { sub: { limits: { consequences: ['warning', 'spanking'], implements: ['hairbrush'] } } });
+  assert.deepEqual(S.sub.limits, { consequences: ['warning', 'spanking'], implements: ['hand', 'hairbrush'] });
+  assert.throws(() => World.editSub(S, { sub: { age: 17 } }), /adult/); assert.throws(() => World.editSub(S, { sub: { name: 'harbour' } }), /safeword/);
+  assert.throws(() => World.editSub(S, { sub: { word: ' ' } }), /safeword/); assert.equal(S.sub.word, 'Harbour');
   assert.throws(() => World.editSub(S, { schedule: { wake: 'soon' } }), /hh:mm/); assert.equal(S.sub.age, 30);
   // (asleep, a new waking time: they wake by it)
   World.advance(S, T0 + 18 * HOUR); assert.equal(S.activity.kind, 'asleep');

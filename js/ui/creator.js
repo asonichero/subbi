@@ -1,8 +1,8 @@
 // Subbi: the creator. You make the sub, every part of them: who they are (and that they're an adult), how they look, how they resist and
 // what they're like, why they asked you for this, the house rules, and their terms (what they agree to, and their word). At the end it
 // hands World.create what it needs; the terms conversation follows (js/ui/app.js). Opened again later, with the world (edit), it changes
-// who they are, all on one page: everything but the house rules, which have a sheet of their own, and their terms, which stay as you agreed
-// them. World.editSub takes what it gives back.
+// who they are, all on one page: everything, their terms and word included, but the house rules, which have a sheet of their own.
+// World.editSub takes what it gives back.
 //
 //   Creator.open(container, { done(input), cancel? }) · Creator.open(container, { edit: S, done(input), cancel })
 (function (root) {
@@ -30,7 +30,7 @@ function fromWorld(S) {
   const feel = Object.keys(Sub.FEELINGS).reduce((a, k) => (Math.abs(Sub.FEELINGS[k] - P.feelings.rate) < Math.abs(Sub.FEELINGS[a] - P.feelings.rate) ? k : a), 'usual');
   return { name: P.name, age: String(P.age), pronouns: P.pronouns, body: P.body, style: P.style, feelings: feel, tolerance: near(TOL, P.pain.tolerance),
     reasons: P.reasons.slice(), title: S.player.title, word: P.word, look: Object.assign({}, P.look), traits: Object.assign({}, P.traits), rules: [],
-    schedule: Object.assign({}, S.schedule), limits: P.limits };
+    schedule: Object.assign({}, S.schedule), limits: { consequences: P.limits.consequences.slice(), implements: P.limits.implements.slice() } };
 }
 function open(root_, o) {
   const E = o.edit || null;
@@ -43,7 +43,7 @@ function open(root_, o) {
     limits: { consequences: Sub.CONSEQUENCES.slice(), implements: ['hand', 'hairbrush'] },
   };
   let step = 0;
-  const STEPS = E ? [who, looks, nature, why, house] : [who, looks, nature, why, house, terms, review];
+  const STEPS = E ? [who, looks, nature, why, house, terms] : [who, looks, nature, why, house, terms, review];
   const page = el('div', 'screen'); root_.innerHTML = ''; root_.appendChild(page);
   const sc = el('div', 'page scroll'); page.appendChild(sc);
   const preview = () => {
@@ -55,7 +55,7 @@ function open(root_, o) {
   function drawAll() {
     const y = sc.scrollTop; sc.innerHTML = '';
     sc.appendChild(el('div', 'title', `Change ${E.sub.name}`));
-    const note = el('div', 'panel'); note.appendChild(el('small', null, 'Their terms, what they agreed to and their word, stay as you agreed them. The house rules are in the Rules sheet.')); sc.appendChild(note);
+    const note = el('div', 'panel'); note.appendChild(el('small', null, 'The house rules are in the Rules sheet.')); sc.appendChild(note);
     for (const f of STEPS) { const panel = el('div', 'panel'); f(panel); sc.appendChild(panel); }
     const err = el('div', 'err'); sc.appendChild(err);
     const foot = el('div', 'foot');
