@@ -9,10 +9,14 @@
 // rug), and so does their check-in: they page you from the wall phone. After dark the room's lights are on; in bed, they're out, and only
 // the bedside lamp is lit, close round it, while they're awake; up late, the telly's the only light.
 //
-//   const R = RoomView.create(canvas) · R.set({ look, body }) · R.update(dt, view) · R.draw() · R.hit(x, y) → { kind, id } | null
-//   · R.act(kind, secs, { tv }) (a bit of care, played, or 'call': paging you) · R.emote(name, secs) · R.SPOTS · R.NODES, R.EDGES, R.route (where they can walk)
+// What they're thinking shows over their head, in a bubble, now and then, and each thought carries what it means just then: tap it (or
+// point at it) and R.hit gives that back, for a tooltip; R.hold keeps the bubble up while it's read.
+//
+//   const R = RoomView.create(canvas) · R.set({ look, body }) · R.update(dt, view) · R.draw() · R.hit(x, y) → { kind, id } | { kind: 'emote',
+//   why, x, y } (the bubble's top middle) | null · R.act(kind, secs, { tv }) (a bit of care, played, or 'call': paging you)
+//   · R.emote(name, secs, why?) · R.hold(on) · R.SPOTS · R.NODES, R.EDGES, R.route (where they can walk)
 //   view: { activity, sulking, marks, mess, dishes, moved, evidence: [{ id, kind, found }], localMin, gone, scene,
-//           doing, doingAt, readingInBed, book: { slot, at } }
+//           doing, doingAt, readingInBed, book: { slot, at }, mood, low (their lowest need, if it's low), fond }
 (function (root) {
 'use strict';
 const Pix = root.Pix, Avatar = root.Avatar, Icons = root.Icons;
@@ -225,7 +229,16 @@ const MESS = [['shirt', 46, 128], ['book', 150, 180], ['mug', 80, 194], ['sock',
 const EVIDENCE_AT = { wrapper: [34, 198], dryTowel: [114, 26], lateTelly: [22, 177], chore: [136, 42], mess: [46, 128], noCheckin: null };
 // (where each pastime happens; a book's read on the sofa, the bed, or at the table) and how it shows, now and then, over their head
 const DO_AT = { tv: () => 'sofa', games: () => 'desk', reading: at => (at === 'bed' ? 'bedSit' : at === 'table' ? 'table' : 'sofa') };
-const DO_EMOTES = { tv: ['e_note', 'e_heart', 'e_dots', 'e_exclaim'], games: ['e_exclaim', 'e_sparkle', 'e_note', 'e_anger', 'e_sweat'], reading: ['e_dots', 'e_heart', 'e_question', 'e_sweat'] };
+const DO_EMOTES = {
+  tv: { e_note: 'Enjoying the telly.', e_heart: 'Loving this programme.', e_dots: 'Following the plot.', e_exclaim: 'Something’s happened on the telly!' },
+  games: { e_exclaim: 'A tricky bit of the game.', e_sparkle: 'Winning!', e_note: 'Getting into the game.', e_anger: 'Losing, and cross about it.', e_sweat: 'Nearly there…' },
+  reading: { e_dots: 'Lost in the book.', e_heart: 'A lovely bit of the book.', e_question: 'A twist they didn’t see coming.', e_sweat: 'A tense chapter.' },
+};
+// (what a thought means, when nothing more particular is known; and feeling low, by the need that's lowest)
+const MEANING = { e_heart: 'Happy with you.', e_anger: 'Cross.', e_dots: 'Thinking.', e_exclaim: 'Surprised.', e_question: 'Wondering about something.', e_zzz: 'Sleepy.',
+  e_note: 'Content.', e_sweat: 'Flustered.', e_tear: 'Upset.', e_sparkle: 'Pleased.', e_cloud: 'Gloomy.', e_ouch: 'Sore.', e_munch: 'Eating.' };
+const LOW = { fed: 'Feeling low: they’re hungry.', rest: 'Feeling low: they’re tired.', clean: 'Feeling low: they could do with a wash.',
+  attention: 'Feeling low: they’re missing you.', structure: 'Feeling low: things feel slack, and they need you to hold them to something.', fun: 'Feeling low: they’re bored.' };
 // (the book in their hands: where, from their feet, by where they're reading)
 const HOLD = { sofa: [3, -27], table: [3, -27], bedSit: [-3, -25] };
 // (what the screens show: the telly's colours, the game's)
@@ -241,7 +254,7 @@ function create(cv) {
   let built = null;
   const figs = new Map();
   const st = { look: null, body: 'f', x: 88, y: 152, dir: 'down', hx: 1, pose: 'stand', path: [], spot: 'rug', t: 0, walkT: 0, wait: 2, act: null, emote: null, blink: 0, sparkle: 0, view: {},
-    errand: null, lastBook: undefined };
+    errand: null, lastBook: undefined, emoteBox: null };
   // (their figure, Habbo's way: three-quarters on, facing you or away, and to the right or (mirrored) the left)
   function fig(facing, flip, pose, frame, eyes, blush) {
     const key = [facing, flip ? 1 : 0, pose, frame, eyes, blush ? 1 : 0].join();
@@ -304,26 +317,31 @@ function create(cv) {
     st.lastBook = bk; st.lastBookObj = V0.book ? { slot: V0.book.slot, at: V0.book.at } : null;
     behave(dt); move(dt);
     st.blink -= dt; if (st.blink < -4 - Math.random() * 3) st.blink = 0.14;
-    if (st.emote) { st.emote.t -= dt; if (st.emote.t <= 0) st.emote = null; }
+    if (st.emote && !st.emote.held) { st.emote.t -= dt; if (st.emote.t <= 0) st.emote = null; }
     // (now and then, how they feel shows)
     if (!st.emote && !st.path.length && Math.random() < dt / 9) {
-      const V = st.view;
-      if (V.sulking) emote('e_cloud', 2.2); else if (V.marks && st.pose === 'sit') emote('e_ouch', 1.2);
-      else if (V.activity === 'corner' || V.activity === 'lines') emote(Math.random() < 0.5 ? 'e_dots' : 'e_sweat', 1.8);
-      else if (V.mood != null && V.mood < 0.25) emote(Math.random() < 0.5 ? 'e_dots' : 'e_cloud', 1.8);
-      else if (V.doing && DO_EMOTES[V.doing] && !st.errand && Math.random() < 0.45) { const E = DO_EMOTES[V.doing]; emote(E[Math.floor(Math.random() * E.length)], 1.6); }
-      else if (V.fond && Math.random() < 0.3) emote('e_heart', 1.6);
+      const V = st.view, coin = Math.random() < 0.5;
+      if (V.sulking) emote('e_cloud', 2.2, 'Sulking: they want you to notice.');
+      else if (V.marks && st.pose === 'sit') emote('e_ouch', 1.2, 'Still sore from their spanking, sitting down.');
+      else if (V.activity === 'corner') emote(coin ? 'e_dots' : 'e_sweat', 1.8, coin ? 'Facing the wall, waiting it out.' : 'Fidgeting in the corner.');
+      else if (V.activity === 'lines') emote(coin ? 'e_dots' : 'e_sweat', 1.8, coin ? 'Working through their lines.' : 'Their hand’s getting tired.');
+      else if (V.mood != null && V.mood < 0.25) emote(coin ? 'e_dots' : 'e_cloud', 1.8, LOW[V.low] || 'Feeling low.');
+      else if (V.doing && DO_EMOTES[V.doing] && !st.errand && Math.random() < 0.45) { const E = Object.entries(DO_EMOTES[V.doing]), [n, why] = E[Math.floor(Math.random() * E.length)]; emote(n, 1.6, why); }
+      else if (V.fond && Math.random() < 0.3) emote('e_heart', 1.6, 'Fond of you.');
     }
   }
-  function emote(name, secs) { st.emote = { name, t: secs || 1.6, max: secs || 1.6 }; }
-  // (a bit of care, played out: where it happens and for how long)
-  const ACTS = { meal: ['table', 24, 'e_munch'], snack: ['front', 6, 'e_munch'], treat: ['front', 6, 'e_heart'], bath: ['door', 22, 'e_note'], talk: ['front', 8, 'e_dots'],
-    praise: ['front', 5, 'e_sparkle'], cuddle: ['front', 7, 'e_heart'], play: ['rugSit', 22, 'e_note'], tidy: ['rug', 12, 'e_sweat'],
-    call: ['phone', 9, 'e_dots'] };
+  function emote(name, secs, why) { st.emote = { name, t: secs || 1.6, max: secs || 1.6, why: why || MEANING[name] || '' }; }
+  // (held up while you read what it means; let go, it fades as it would have, but not before a moment more)
+  function hold(on) { if (st.emote) { st.emote.held = !!on; if (!on) st.emote.t = Math.max(st.emote.t, 0.6); } }
+  // (a bit of care, played out: where it happens, for how long, and what they think of it)
+  const ACTS = { meal: ['table', 24, 'e_munch', 'Eating.'], snack: ['front', 6, 'e_munch', 'Having a snack.'], treat: ['front', 6, 'e_heart', 'Pleased with the treat.'],
+    bath: ['door', 22, 'e_note', 'Enjoying the bath.'], talk: ['front', 8, 'e_dots', 'Talking with you.'], praise: ['front', 5, 'e_sparkle', 'Glowing from your praise.'],
+    cuddle: ['front', 7, 'e_heart', 'Happy in your arms.'], play: ['rugSit', 22, 'e_note', 'Having fun with you.'], tidy: ['rug', 12, 'e_sweat', 'Tidying up.'],
+    call: ['phone', 9, 'e_dots', 'Paging you.'] };
   // (o.tv: a meal with the telly on, against the rule)
   function act(kind, secs, o) {
     const a = ACTS[kind]; if (!a) return; st.act = { kind, spot: a[0], t: secs || a[1], tv: !!(o && o.tv) };
-    if (st.spot === a[0] && !st.path.length) emote(a[2], 2); else st.pendingEmote = a[2];
+    if (st.spot === a[0] && !st.path.length) emote(a[2], 2, a[3]); else st.pendingEmote = [a[2], a[3]];
   }
 
   // ── Drawing ──
@@ -377,11 +395,13 @@ function create(cv) {
     // a glint on what's been left behind, now and then, so it can be found
     const phase = st.sparkle % 3.2;
     if (phase < 0.5) for (const e of ev) { const at = EVIDENCE_AT[e.kind]; if (!at) continue; const I = Icons.canvas('e_sparkle'); g.globalAlpha = phase < 0.25 ? 1 : 0.5; g.drawImage(I, at[0] - 2, at[1] - 5); g.globalAlpha = 1; }
-    // the emote over their head
+    // the emote over their head (and where it is, to be tapped)
+    st.emoteBox = null;
     if (st.emote && !V.gone && !V.scene && st.spot !== 'bed') {
-      const I = Icons.canvas(st.emote.name); if (I) { const bob = Math.round(Math.sin(st.t * 6) * 0.6), x = Math.round(st.x - 5), y = Math.round(st.y - (st.pose === 'sit' ? 58 : st.pose === 'floor' ? 48 : 66) + bob);
+      const I = Icons.canvas(st.emote.name); if (I) { const bob = st.emote.held ? 0 : Math.round(Math.sin(st.t * 6) * 0.6), x = Math.round(st.x - 5), y = Math.round(st.y - (st.pose === 'sit' ? 58 : st.pose === 'floor' ? 48 : 66) + bob);
         g.fillStyle = '#fbf6ec'; g.fillRect(x - 1, y - 1, I.width + 4, I.height + 2); g.fillRect(x, y - 2, I.width + 2, I.height + 4); g.fillStyle = '#3a2228';
-        g.fillRect(x - 1, y - 2, 1, 1); g.drawImage(I, x + 1, y); }
+        g.fillRect(x - 1, y - 2, 1, 1); g.drawImage(I, x + 1, y);
+        st.emoteBox = [x - 1, y - 2, I.width + 4, I.height + 4]; }
     }
   }
   function sub() {
@@ -403,7 +423,7 @@ function create(cv) {
     // (in the bath: behind the door)
     if (st.act && st.act.kind === 'bath' && placed('door') && st.act.t > 3) { g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(118 + Math.round(Math.sin(st.t * 2) * 2), 12, 3, 3); return; }
     g.drawImage(c, x, y);
-    if (st.pendingEmote && !st.path.length) { emote(st.pendingEmote, 2); st.pendingEmote = null; }
+    if (st.pendingEmote && !st.path.length) { emote(st.pendingEmote[0], 2, st.pendingEmote[1]); st.pendingEmote = null; }
   }
   // (the handset at their ear, and its cord, coiled, down to the phone on the wall)
   function handset() {
@@ -467,6 +487,9 @@ function create(cv) {
   }
   // (what's under a tap: the evidence, or the sub)
   function hit(px, py) {
+    // (the thought over their head, with room round it for a finger)
+    const B = st.emoteBox, pad = 5;
+    if (B && st.emote && px > B[0] - pad && px < B[0] + B[2] + pad && py > B[1] - pad && py < B[1] + B[3] + pad) return { kind: 'emote', why: st.emote.why, x: B[0] + B[2] / 2, y: B[1] };
     for (const e of (st.view.evidence || []).filter(x => !x.found)) {
       const at = EVIDENCE_AT[e.kind]; if (!at) continue;
       const r = e.kind === 'mess' ? 999 : 10;
@@ -477,7 +500,7 @@ function create(cv) {
     if (Math.abs(px - st.x) < 11 && py > st.y - 56 && py < st.y + 2) return { kind: 'sub' };
     return null;
   }
-  return { set, update, draw, hit, act, emote, st, goTo, W, H };
+  return { set, update, draw, hit, act, emote, hold, st, goTo, W, H };
 }
 
 const api = { create, SPOTS, NODES, EDGES, route, W, H, EVIDENCE_AT, MESS };

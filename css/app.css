@@ -103,6 +103,9 @@ label.field { display: block; margin-bottom: calc(var(--u) * 7); } label.field >
 #bubble canvas { width: calc(var(--u) * 32); height: calc(var(--u) * 32); flex: none; background: #e8d0b0; box-shadow: 0 0 0 var(--u) var(--paper3); }
 #bubble .t { flex: 1; } #bubble .who { color: var(--coralD); display: block; }
 #bubble.gone { opacity: 0; pointer-events: none; }
+/* what a thought over their head means: a small tooltip above its bubble */
+#tip { position: absolute; z-index: 3; max-width: calc(var(--u) * 110); padding: calc(var(--u) * 3) calc(var(--u) * 4); font-size: var(--f); line-height: var(--lh); pointer-events: none; transition: opacity 0.2s; }
+#tip.gone { opacity: 0; }
 #actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--u) * 5); padding: calc(var(--u) * 6) calc(var(--u) * 6) calc(var(--u) * 6); }
 #actions .btn { flex-direction: column; gap: calc(var(--u) * 1); padding: calc(var(--u) * 3) calc(var(--u) * 1); min-height: calc(var(--u) * 28); }
 #actions .btn img { width: calc(var(--u) * 9); }

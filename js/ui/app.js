@@ -158,12 +158,18 @@ function enter(back) {
   s.append(top, needs, stage, actions);
   fit();
   room = RoomView.create(cv); room.set({ look: S.sub.look, body: S.sub.body });
+  const tip = el('div', 'panel gone'); tip.id = 'tip'; stage.appendChild(tip);
+  const at = e => { const r = cv.getBoundingClientRect(); return room.hit((e.clientX - r.left) / r.width * RoomView.W, (e.clientY - r.top) / r.height * RoomView.H); };
   cv.addEventListener('click', e => {
-    const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * RoomView.W, y = (e.clientY - r.top) / r.height * RoomView.H;
-    const h = room.hit(x, y); if (!h) return;
+    const h = at(e); if (!h) return hideTip();
+    if (h.kind === 'emote') return showTip(h, 2800);
+    hideTip();
     if (h.kind === 'evidence') flow(() => evidenceFlow(h.id, true));
     if (h.kind === 'sub') poke();
   });
+  // (with a mouse, pointing at a thought is enough)
+  cv.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const h = at(e); if (h && h.kind === 'emote') showTip(h); else if (tipHover) hideTip(); });
+  cv.addEventListener('pointerleave', () => { if (tipHover) hideTip(); });
   // catch up on the time away, then greet
   const evs = World.advance(S, Clock.now(), { present: false });
   digest(evs, back);
@@ -226,25 +232,27 @@ function view() {
   return { activity: S.activity.kind, sulking: st.sulking, marks: st.marks, mess: S.room.mess, dishes: S.room.dishes, moved: S.room.moved,
     doing: P ? P.what : null, doingAt: P ? P.at : null, readingInBed: !!(P && P.at === 'inBed'), book: B ? { slot: B.slot, at: B.at } : null,
     evidence: S.evidence.filter(e => !e.gone), localMin: World.localMin(Clock.now(), S.clock.tz), gone: S.bond.status === 'ended', scene: !!S.scene,
-    mood: st.mood, fond: S.rel.desire > 0.45, blush: false };
+    mood: st.mood, low: Needs.low(S.needs)[0] || null, fond: S.rel.desire > 0.45, blush: false };
 }
-// What happened just now, in front of you.
+// What happened just now, in front of you. (BRAT_THOUGHT: what their bratting means, in the bubble over their head.)
+const BRAT_THOUGHT = { sass: 'Cheeky, and testing you.', deliberate: 'Breaking a rule on purpose, to see what you’ll do.', mischief: 'Up to mischief: they’re bored.',
+  sulk: 'Sulking: they want you to notice.' };
 function events(evs) {
   for (const e of evs) {
     switch (e.type) {
-      case 'brat': bubble(e.text, e.act === 'sulk' ? 'sulk' : e.act === 'mischief' ? 'smug' : 'defiant'); room.emote(e.act === 'sulk' ? 'e_cloud' : e.act === 'mischief' ? 'e_note' : 'e_anger', 2.4); break;
-      case 'request': bubble(e.text, 'shy'); room.emote('e_question', 2.4); break;
-      case 'confess': bubble(e.text, 'teary'); room.emote('e_sweat', 2); break;
-      case 'breach': if (e.how === 'caught') { room.emote('e_exclaim', 2); const r = S.rules.find(x => x.id === e.rule); toast(`Caught: ${r ? Rules.label(r) : 'a rule broken'}.`); bubble(say('caught'), 'shy'); } break;
+      case 'brat': bubble(e.text, e.act === 'sulk' ? 'sulk' : e.act === 'mischief' ? 'smug' : 'defiant'); room.emote(e.act === 'sulk' ? 'e_cloud' : e.act === 'mischief' ? 'e_note' : 'e_anger', 2.4, BRAT_THOUGHT[e.act]); break;
+      case 'request': bubble(e.text, 'shy'); room.emote('e_question', 2.4, 'Asking you for a treat.'); break;
+      case 'confess': bubble(e.text, 'teary'); room.emote('e_sweat', 2, 'Owning up to something.'); break;
+      case 'breach': if (e.how === 'caught') { room.emote('e_exclaim', 2, 'Caught in the act.'); const r = S.rules.find(x => x.id === e.rule); toast(`Caught: ${r ? Rules.label(r) : 'a rule broken'}.`); bubble(say('caught'), 'shy'); } break;
       case 'upLate': if (e.text) bubble(e.text, 'defiant'); break;
       case 'fended': if (e.text) bubble(e.text, 'sad'); break;
-      case 'wake': room.emote('e_sparkle', 1.6); setTimeout(() => bubble(say('greetMorning'), 'sleepy'), 1200); break;
+      case 'wake': room.emote('e_sparkle', 1.6, 'Awake, and up.'); setTimeout(() => bubble(say('greetMorning'), 'sleepy'), 1200); break;
       case 'aftercareDue': toast(`${name()}’s up after the early night. Time for aftercare.`, 3200); break;
       case 'bed': toast(`${name()} has gone to bed.`); break;
       case 'dozed': toast(`${name()} has dozed off.`); break;
       case 'checkin': { const m = S.inbox[S.inbox.length - 1]; room.act('call'); toast(`${name()} paged you${m ? `: “${m.text}”` : '.'}`, 3200); break; }
-      case 'served': bubble(e.text, 'sad'); room.emote('e_dots', 2); break;
-      case 'talk': bubble(e.text, 'concerned'); room.emote('e_exclaim', 2.4); break;
+      case 'served': bubble(e.text, 'sad'); room.emote('e_dots', 2, 'Their consequence is done.'); break;
+      case 'talk': bubble(e.text, 'concerned'); room.emote('e_exclaim', 2.4, 'They need a serious talk with you.'); break;
       case 'ended': return ending();
     }
   }
@@ -293,21 +301,35 @@ function chips() {
   }
   const known = S.breaches.filter(b => b.status === 'known').length;
   if (known) chip('rule', known === 1 ? 'One thing to answer for' : `${known} things to answer for`, async () => correctSheet());
-  if (S.room.hidden && !S.pending.some(p => p.kind === 'brat' && p.act === 'mischief')) chip('e_question', `${cap(S.room.hidden)} ${/s$/.test(S.room.hidden) && !/charger/.test(S.room.hidden) ? 'have' : 'has'} gone missing`, async () => { toast(`No sign of ${S.room.hidden}. ${cap(pr().they)} might know.`); });
+  if (S.room.hidden && !S.pending.some(p => p.kind === 'brat' && p.act === 'mischief')) chip('e_question', `${cap(S.room.hidden)} ${/s$/.test(S.room.hidden) ? 'have' : 'has'} gone missing`, async () => { toast(`No sign of ${S.room.hidden}. ${cap(pr().they)} might know.`); });
 }
+// What a thought means: a tooltip over the bubble, held up while it's read (for ms, or while it's pointed at).
+let tipTimer = null, tipHover = false;
+function showTip(h, ms) {
+  const tip = $('#tip'), cv = $('#roomcv'); if (!tip || !cv || !h.why) return;
+  tip.textContent = h.why; tip.classList.remove('gone');
+  // (measured at the left edge, where it has all the room it needs; then placed, and its height taken as it now wraps)
+  tip.style.left = '0px'; tip.style.top = '0px';
+  const k = cv.clientWidth / RoomView.W, w = tip.offsetWidth;
+  tip.style.left = Math.max(4, Math.min(cv.clientWidth - w - 4, h.x * k - w / 2)) + 'px'; tip.style.top = Math.max(2, h.y * k - tip.offsetHeight - 6) + 'px';
+  room.hold(true); clearTimeout(tipTimer); tipHover = !ms;
+  if (ms) tipTimer = setTimeout(hideTip, ms);
+}
+function hideTip() { const tip = $('#tip'); clearTimeout(tipTimer); tipHover = false; if (tip) tip.classList.add('gone'); if (room) room.hold(false); }
 // Tapping them: how they are.
 function poke() {
   if (S.bond.status !== 'together') return;
   const a = S.activity.kind;
   if (a === 'asleep' && S.pastime && S.pastime.at === 'inBed') return bubble(say('busy_readingBed'), 'soft');
-  if (a === 'asleep') { room.emote('e_zzz', 1.6); return toast(`${name()}’s asleep.`); }
-  if (a === 'corner' || a === 'lines') { room.emote('e_dots', 1.4); return; }
+  if (a === 'asleep') { room.emote('e_zzz', 1.6, 'Asleep.'); return toast(`${name()}’s asleep.`); }
+  if (a === 'corner' || a === 'lines') { room.emote('e_dots', 1.4, a === 'corner' ? 'Facing the wall, waiting it out.' : 'Working through their lines.'); return; }
   const low = Needs.NEEDS.filter(k => S.needs[k] < 0.35).sort((x, y) => S.needs[x] - S.needs[y])[0];
-  if (low) { bubble(say('need_' + low), 'sad'); room.emote('e_dots', 1.4); return; }
+  if (low) { bubble(say('need_' + low), 'sad'); room.emote('e_dots', 1.4, LOW_THOUGHT[low]); return; }
   if (S.flags.sulkUntil > S.clock.t) { bubble(say('greetSulk'), 'sulk'); return; }
   if (S.pastime) { bubble(say('busy_' + S.pastime.what), S.pastime.what === 'reading' ? 'soft' : 'happy'); return; }
-  bubble(say(S.rel.desire > 0.45 ? 'greetFond' : 'greetDay'), 'happy'); room.emote(S.rel.desire > 0.45 ? 'e_heart' : 'e_note', 1.4);
+  bubble(say(S.rel.desire > 0.45 ? 'greetFond' : 'greetDay'), 'happy'); room.emote(S.rel.desire > 0.45 ? 'e_heart' : 'e_note', 1.4, S.rel.desire > 0.45 ? 'Fond of you.' : 'Glad to see you.');
 }
+const LOW_THOUGHT = { fed: 'Hungry.', rest: 'Tired.', clean: 'Could do with a wash.', attention: 'Missing you.', structure: 'Things feel slack: they need you to hold them to something.', fun: 'Bored.' };
 async function lookAround() {
   const ev = S.evidence.filter(e => !e.gone && !e.found);
   if (!ev.length) return toast('You look around. Nothing out of place.');
