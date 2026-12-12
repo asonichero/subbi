@@ -176,6 +176,7 @@ function enter(back) {
     if (h.kind === 'emote') return showTip(h, 2800);
     hideTip();
     if (h.kind === 'evidence') flow(() => evidenceFlow(h.id, true));
+    if (h.kind === 'thing') flow(() => thingFlow(h.id));
     if (h.kind === 'sub') poke();
   });
   // (with a mouse, pointing at a thought is enough)
@@ -218,6 +219,12 @@ function digest(evs, back, title, all) {
     if (all && e.type === 'nap' && n.nap === 1) notes.push(['e_zzz', `${name()} had a nap.`]);
     if (e.type === 'served' && e.text) notes.push(['e_dots', e.text]);
     if (e.type === 'talk') notes.push(['e_exclaim', `${name()} wants to talk to you.`]);
+    if (all && e.type === 'madeBed') notes.push(['tidy', e.half ? `${name()} threw the duvet over the bed.` : `${name()} made the bed.`]);
+    if (all && e.type === 'washedUp') notes.push(['tidy', `${name()} did the washing-up.`]);
+    if (all && e.type === 'watered') notes.push(['tidy', `${name()} watered the plant.`]);
+    if (e.type === 'didAsked') notes.push(['tidy', `${name()} did ${CHORE_NAME[e.what]}, as you asked.`]);
+    if (e.type === 'plantDied') notes.push(['e_cloud', 'The plant died.']);
+    if (e.type === 'dealBroken') notes.push(['e_cloud', `You didn’t keep your end of the deal (${e.what}). ${name()} noticed.`]);
   }
   // (getting by on their own, more than once: said once, with how often)
   const often = (icon, k, one, many) => { const i = notes.findIndex(x => x[0] === icon && x[1] === one); if (i >= 0 && n[k] > 1) notes[i] = [icon, many(n[k])]; };
@@ -255,7 +262,7 @@ function speedIcon(b) {
 function view() {
   const st = World.status(S);
   const P = S.pastime, B = S.room.book;
-  return { activity: S.activity.kind, sulking: st.sulking, marks: st.marks, mess: S.room.mess, dishes: S.room.dishes, moved: S.room.moved,
+  return { activity: S.activity.kind, sulking: st.sulking, marks: st.marks, mess: S.room.mess, dishes: S.room.dishes, moved: S.room.moved, bed: S.room.bed, plant: World.choreState(S).plant,
     doing: P ? P.what : null, doingAt: P ? P.at : null, readingInBed: !!(P && P.at === 'inBed'), book: B ? { slot: B.slot, at: B.at } : null,
     evidence: S.evidence.filter(e => !e.gone), localMin: World.localMin(Clock.now(), S.clock.tz), gone: S.bond.status === 'ended', scene: !!S.scene,
     mood: st.mood, low: Needs.low(S.needs)[0] || null, fond: S.rel.desire > 0.45, blush: false };
@@ -282,6 +289,13 @@ function events(evs) {
       case 'checkin': { const m = S.inbox[S.inbox.length - 1]; room.act('call'); toast(`${name()} paged you${m ? `: “${m.text}”` : '.'}`, 3200); break; }
       case 'served': bubble(e.text, 'sad'); room.emote('e_dots', 2, 'Their consequence is done.'); break;
       case 'talk': bubble(e.text, 'concerned'); room.emote('e_exclaim', 2.4, 'They need a serious talk with you.'); break;
+      // (the chores, done on their own, or as asked; the plant gone; a deal you didn't keep)
+      case 'madeBed': room.act('makeBed'); break;
+      case 'watered': room.act('water'); break;
+      case 'washedUp': room.act('washUp'); break;
+      case 'didAsked': room.act(DONE_ACT[e.what]); toast(`${name()}’s doing ${CHORE_NAME[e.what]}, as you asked.`); break;
+      case 'plantDied': toast('The plant’s died.', 3000); break;
+      case 'dealBroken': room.emote('e_cloud', 2.4, 'You didn’t keep your end of the deal.'); toast(`You didn’t keep your end of the deal: ${e.what}. ${name()} noticed.`, 3200); break;
       case 'ended': return ending();
     }
   }
@@ -450,12 +464,142 @@ async function bratFlow(id) {
   const D = talker();
   try {
     await D.line({ who: 'sub', text: p.text || '…', expr: p.act === 'sulk' ? 'sulk' : p.act === 'mischief' ? 'smug' : 'defiant' }, 'choices');
-    const o = await D.choose([{ label: 'Be firm with them', v: 'firm' }, { label: 'Give them your attention', v: 'attention' }, { label: 'Play along', v: 'play' }, { label: 'Ignore it', v: 'ignore' }]);
-    const r = World.handleBrat(S, id, o.v, Clock.now()); if (!r) return;
-    const said = { firm: p.act === 'mischief' ? 'Put it back. Now.' : 'That’s enough. You know better.', attention: 'Come here. What’s going on with you?', play: 'Oh, is that how it is?', ignore: null }[o.v];
-    if (said) await D.line({ who: 'you', text: said, react: { firm: 'pout', attention: 'shy', play: 'smug' }[o.v] });
-    await D.line({ who: 'sub', text: r.right ? { firm: 'Yes. Sorry.', attention: 'I just… wanted you to notice me.', play: 'Maybe it is.', ignore: '…' }[o.v] : { firm: 'Fine.', attention: 'Whatever.', play: 'Ha. Okay.', ignore: 'Hmph.' }[o.v], expr: r.right ? 'shy' : 'pout' });
-    if (r.breach) toast('That’s a rule broken. It’s on the list to answer for.', 3000);
+    await answerBrat(D, p);
+  } finally { D.close(); }
+}
+// (a chore refused to your face is bratting too: firm, and they do it)
+async function answerBrat(D, p) {
+  const o = await D.choose([{ label: 'Be firm with them', v: 'firm' }, { label: 'Give them your attention', v: 'attention' }, { label: 'Play along', v: 'play' }, { label: 'Ignore it', v: 'ignore' }]);
+  const r = World.handleBrat(S, p.id, o.v, Clock.now()); if (!r) return;
+  const firm = p.chore ? `I asked you to do ${CHORE_NAME[p.chore]}. Do it. Now.` : p.act === 'mischief' ? 'Put it back. Now.' : 'That’s enough. You know better.';
+  const said = { firm, attention: 'Come here. What’s going on with you?', play: 'Oh, is that how it is?', ignore: null }[o.v];
+  if (said) await D.line({ who: 'you', text: said, react: { firm: 'pout', attention: 'shy', play: 'smug' }[o.v] });
+  await D.line({ who: 'sub', text: r.right ? { firm: 'Yes. Sorry.', attention: 'I just… wanted you to notice me.', play: 'Maybe it is.', ignore: '…' }[o.v] : { firm: 'Fine.', attention: 'Whatever.', play: 'Ha. Okay.', ignore: 'Hmph.' }[o.v], expr: r.right ? 'shy' : 'pout' });
+  if (r.did) room.act(DONE_ACT[r.did]);
+  if (r.breach) toast('That’s a rule broken. It’s on the list to answer for.', 3000);
+}
+
+// ═══ The chores, tapped in the room ═══
+// What a chore's left behind is found as you look at it (proof settles it). Then a word with them, if they're up and about: the bed made
+// properly; the room tidied, with you or by them; the washing-up done, with you, or by them now, or the rule remembered. The plant: looked
+// at, then asked about, a reminder, or watered yourself.
+const CHORE_NAME = { tidy: 'the tidying', dishes: 'the washing-up', bed: 'the bed', plant: 'the plant' };
+const DONE_ACT = { tidy: 'tidy', dishes: 'washUp', bed: 'makeBed', plant: 'water' };
+const free = () => S.bond.status === 'together' && !S.clock.away && !['asleep', 'corner', 'lines'].includes(S.activity.kind);
+async function thingFlow(id) {
+  if (S.bond.status === 'ended') return;
+  // (its evidence, found)
+  let known = 0;
+  for (const e of S.evidence.filter(x => !x.gone && !x.found && RoomView.THING_OF[x.kind] === id)) { const f = World.find(S, e.id, Clock.now()); if (f && f.known) known++; }
+  if (known) toast(known === 1 ? 'That’s a rule broken. It’s on the list to answer for.' : `That’s ${known} rules broken. They’re on the list to answer for.`, 3200);
+  const C = World.choreState(S);
+  if (id === 'plant') return plantSheet();
+  const what = id === 'bed' ? (C.bed === 'made' ? null : C.bed === 'half' ? 'The duvet’s been thrown over the bed. That isn’t made.' : 'The bed’s not made.')
+    : id === 'mess' ? { tidy: null, some: 'A few things lying about.', cluttered: 'The room’s a mess.', tip: 'The room’s a tip.' }[C.mess]
+    : C.dishes ? `${C.dishes === 1 ? 'A meal’s' : `${C.dishes} meals’`} worth of washing-up in the sink${C.sink === 'overflowing' ? ', piled over the top' : ''}.` : null;
+  if (!what) { if (!known) toast({ bed: 'The bed’s made.', mess: 'The room’s tidy.', sink: 'The sink’s empty. The washing-up’s done.' }[id]); return; }
+  if (!free()) { if (!known) toast(what); return; }
+  const D = talker();
+  try {
+    if (id === 'bed') {
+      await D.line({ who: 'you', text: C.bed === 'half' ? 'You call that made?' : 'Your bed’s not made.', react: 'concerned' });
+      await D.line({ who: 'sub', text: say(C.bed === 'half' ? 'bed_half' : 'bed_unmade'), expr: 'pout' }, 'choices');
+      const o = await D.choose([{ label: 'Make it properly', v: 'tell' }, { label: 'Leave it', v: 'leave' }]);
+      if (o.v === 'leave') return;
+      await D.line({ who: 'you', text: 'Make it properly, please. Now.', react: 'pout' });
+      return await answer(D, 'bed', World.chore(S, 'bed', 'tell', Clock.now()));
+    }
+    const chore = id === 'mess' ? 'tidy' : 'dishes';
+    await D.line({ who: 'you', text: what, react: 'concerned' }, 'choices');
+    const opts = chore === 'tidy' ? [{ label: 'Tidy up together', v: 'help' }, { label: 'Ask them to tidy it', v: 'tell' }]
+      : [C.rule.dishes ? { label: 'Remind them of the rule', v: 'remind' } : null, { label: 'Ask them to wash up now', v: 'tell' }, { label: 'Help them wash up', v: 'help' }].filter(Boolean);
+    const o = await D.choose(opts.concat([{ label: 'Leave it', v: 'leave' }]));
+    if (o.v === 'leave') return;
+    if (o.v === 'help') {
+      await D.line({ who: 'you', text: chore === 'tidy' ? 'Come on. We’ll do it together.' : 'I’ll give you a hand with it.', react: 'soft' });
+      const r = World.chore(S, chore, 'help', Clock.now());
+      if (!r.ok) return await refused(D, r);
+      await D.line({ who: 'sub', text: r.text, expr: 'happy' }); room.act(DONE_ACT[chore]); return;
+    }
+    if (o.v === 'remind') {
+      const rule = S.rules.find(r => r.type === 'chores');
+      await D.line({ who: 'you', text: `The washing-up’s done by ${rule ? rule.params.time : 'tonight'}. Remember.`, react: 'soft' });
+      const r = World.chore(S, chore, 'remind', Clock.now());
+      if (!r.ok) return await refused(D, r);
+      await D.line({ who: 'sub', text: r.text, expr: r.sass ? 'defiant' : 'shy' });
+      if (r.breach) toast('That’s the manners rule broken.', 3000);
+      return;
+    }
+    await D.line({ who: 'you', text: chore === 'tidy' ? 'Tidy this up, please. Now.' : 'Do the washing-up, please. Now.', react: 'pout' });
+    await answer(D, chore, World.chore(S, chore, 'tell', Clock.now()));
+  } finally { D.close(); }
+}
+async function refused(D, r) { if (r.text) await D.line({ who: 'sub', text: r.text, expr: 'sulk' }); else toast(REFUSED[r.reason] || 'Not now.'); }
+// (told to do it now: they do it, with or without attitude; say later; do half and say it's done; bargain; or refuse, which is bratting)
+async function answer(D, what, r) {
+  if (!r.ok) return refused(D, r);
+  const act = () => room.act(DONE_ACT[what]);
+  if (r.answer === 'does' || r.answer === 'deal') {
+    await D.line({ who: 'sub', text: r.text, expr: r.answer === 'deal' ? 'happy' : 'shy' }); act();
+    if (r.answer === 'deal' && S.flags.owed) toast(`A deal: ${S.flags.owed.what} with them, within six hours.`, 3200);
+  } else if (r.answer === 'attitude') {
+    await D.line({ who: 'sub', text: r.text, expr: 'defiant' }); act();
+    toast(r.breach ? 'Done, with attitude. That’s the manners rule broken.' : 'Done, with attitude.', 3000);
+  } else if (r.answer === 'later') {
+    await D.line({ who: 'sub', text: r.text, expr: 'neutral' });
+    toast('They say they’ll do it. Give them half an hour.', 3000);
+  } else if (r.answer === 'half') {
+    await D.line({ who: 'sub', text: r.text, expr: 'smug' }); act();
+  } else if (r.answer === 'bargain') {
+    await D.line({ who: 'sub', text: r.text, expr: 'smug' }, 'choices');
+    const o = await D.choose([{ label: 'Deal', v: true }, { label: 'No deals', v: false }]);
+    await D.line({ who: 'you', text: o.v ? 'Deal.' : 'No deals. Just do it.', react: o.v ? 'happy' : 'pout' });
+    return answer(D, what, World.chore(S, what, 'tell', Clock.now(), { deal: o.v }));
+  } else if (r.answer === 'refuses') {
+    await D.line({ who: 'sub', text: r.text, expr: 'defiant' }, 'choices');
+    toast('That’s refusing to do as they’re asked: a rule broken.', 3000);
+    const p = S.pending.find(x => x.id === r.brat); if (p) await answerBrat(D, p);
+  }
+}
+// (the plant: how it looks, and what to do about it)
+const PLANT = { fine: 'The plant’s doing well. The soil’s damp.', dry: 'The soil’s dry. It could do with a drink.', drooping: 'It’s drooping. It hasn’t been watered for a few days.',
+  yellowing: 'Its leaves are going yellow. It’s been dry for days.', dying: 'It’s nearly dead. If it isn’t watered soon, it won’t come back.', dead: 'The plant’s dead.' };
+function plantSheet() {
+  const C = World.choreState(S), P = C.plant;
+  sheet('The plant', (body, sh) => {
+    body.appendChild(el('p', null, PLANT[P] + (P === 'dead' ? (C.replaceable ? ' You could get another.' : ' Give it a day, then you could get another.') : '')));
+    if (S.room.plant.reminded && P !== 'dead') body.appendChild(el('p', 'small', 'You’ve reminded them to keep it watered.'));
+    const l = el('div', 'list'), add = (label, fn) => l.appendChild(btn(label, 'wide', () => { sh.close(); flow(fn); }));
+    if (P !== 'fine' && free()) add('Ask them about it', plantAsk);
+    if (P !== 'fine' && P !== 'dead' && free()) add('Remind them to keep it watered', plantRemind);
+    if (P !== 'fine' && P !== 'dead') add('Water it yourself', async () => { World.chore(S, 'plant', 'water', Clock.now()); toast('You water the plant.'); });
+    if (C.replaceable) add('Get a new plant', async () => { World.chore(S, 'plant', 'replace', Clock.now()); toast('A new plant, in the corner by the desk.'); });
+    if (l.children.length) body.appendChild(l);
+  });
+}
+async function plantAsk() {
+  const D = talker();
+  try {
+    await D.line({ who: 'you', text: S.room.plant.dead ? 'The plant’s died.' : 'Have you been watering the plant?', react: 'concerned' });
+    const r = World.chore(S, 'plant', 'ask', Clock.now());
+    if (r.ok === false) return await refused(D, r);
+    if (r.dead || r.answer === 'owned') { await D.line({ who: 'sub', text: r.text, expr: 'shy' }); return; }
+    await D.line({ who: 'sub', text: r.text, expr: 'neutral' }, 'choices');
+    const o = await D.choose([{ label: 'Show them the soil', v: 'press' }, { label: 'Take their word for it', v: 'believe' }]);
+    if (o.v === 'believe') { World.chore(S, 'plant', 'believe', Clock.now()); await D.line({ who: 'you', text: 'All right.', react: 'soft' }); return; }
+    const p = World.chore(S, 'plant', 'press', Clock.now());
+    await D.line({ who: 'you', text: 'The soil’s bone dry. Try again.', react: 'wince' });
+    if (p.shown) { await D.line({ who: 'sub', text: p.text, expr: 'teary' }); toast('Caught in a lie. That’s a breach of its own.', 3200); }
+  } finally { D.close(); }
+}
+async function plantRemind() {
+  const D = talker();
+  try {
+    await D.line({ who: 'you', text: 'Keep the plant watered, please. Every few days.', react: 'soft' });
+    const r = World.chore(S, 'plant', 'remind', Clock.now());
+    if (!r.ok) return await refused(D, r);
+    await D.line({ who: 'sub', text: r.text, expr: r.sass ? 'defiant' : 'shy' });
+    if (r.breach) toast('That’s the manners rule broken.', 3000);
   } finally { D.close(); }
 }
 async function requestFlow(id) {
@@ -528,7 +672,7 @@ function endWhy(r) {
 // ═══ Sheets ═══
 // Feeding them, looking after them, playing with them: a sheet each.
 // (talking to them is tapping them)
-const FEED = [['meal', 'Meal'], ['snack', 'Snack'], ['treat', 'Treat']], CARE = [['bath', 'Bath'], ['praise', 'Praise'], ['cuddle', 'Cuddle'], ['tidy', 'Tidy up']];
+const FEED = [['meal', 'Meal'], ['snack', 'Snack'], ['treat', 'Treat']], CARE = [['bath', 'Bath'], ['praise', 'Praise'], ['cuddle', 'Cuddle']];
 const REFUSED = { asleep: 'They’re asleep.', corner: 'They’re in the corner.', lines: 'They’re doing their lines.', gone: 'They’ve gone.' };
 // (playing with you happens where the game is)
 const PLAY_AT = { 'a film': { at: 'sofa', tv: true }, 'video games': { at: 'desk', pc: true }, cards: { at: 'table', prop: 'patience' }, drawing: { at: 'table', prop: 'drawing' },
@@ -592,6 +736,7 @@ function doCare(k, what) {
   if (!r.ok) { if (r.text) bubble(r.text, r.reason === 'sulking' ? 'sulk' : 'neutral'); else toast(r.reason === 'asleep' && S.pastime ? 'They’re in bed, reading. It’ll keep till morning.' : REFUSED[r.reason] || 'Not now.'); save(); refresh(); return; }
   room.act(k, null, k === 'play' ? PLAY_AT[r.pastime] : { tv: k === 'meal' && !!r.breach }); bubble(r.text, r.fav ? 'happy' : k === 'praise' ? 'shy' : k === 'cuddle' ? 'tender' : 'happy');
   if (r.fav) toast(`${cap(what)}: a favourite.`);
+  if (r.owed) toast('You’ve kept your end of the deal.');
   if (r.breach) toast('The telly’s on through dinner. That’s a rule broken.', 3000);
   save(); refresh();
 }
@@ -897,6 +1042,15 @@ function sandboxSheet() {
       ['upLate', 'Stay up late', () => force('upLate')], ['checkin', 'Page you', () => force('checkin')], ['mess', 'Make a mess', () => force('mess', { mess: 0.8 })], ['tidy', 'Tidy the room', () => force('mess', { mess: 0 })],
       ['marks', 'Fresh marks', () => force('marks', { cheekL: 0.7, cheekR: 0.7, sitspotL: 0.8, sitspotR: 0.8, thighsL: 0.3, thighsR: 0.3 })], ['clear', 'Clear the marks', () => force('marks', {})]];
     body.appendChild(segOf(other.map(([k, l]) => [k, l]), () => false, k => { sh.close(); other.find(x => x[0] === k)[2](); }));
+    // (the chores as they stand; and how they'll answer the next time they're told to do one)
+    body.appendChild(el('div', 'group', 'Chores'));
+    const C = World.choreState(S), seg2 = (items, on, pick) => { const g = segOf(items, on, pick); g.style.marginTop = 'calc(var(--u) * 3)'; return g; };
+    body.appendChild(segOf([['made', 'Bed made'], ['half', 'Half made'], ['unmade', 'Unmade']], k => C.bed === k, k => { force('chores', { bed: k }); sh.redraw(); }));
+    body.appendChild(seg2([[0, 'Sink empty'], [2, '2 meals'], [5, '5 meals'], [9, '9 meals']], k => C.dishes === k, k => { force('chores', { dishes: k }); sh.redraw(); }));
+    body.appendChild(seg2([['fine', 'Plant fine'], ['dry', 'Dry'], ['drooping', 'Drooping'], ['yellowing', 'Yellowing'], ['dying', 'Dying'], ['dead', 'Dead']], k => C.plant === k, k => { force('chores', { plant: k }); sh.redraw(); }));
+    body.appendChild(el('p', 'small', 'Told to do a chore, next time they:'));
+    body.appendChild(segOf([['', 'As they would'], ['does', 'Do it'], ['attitude', 'Attitude'], ['later', 'Say later'], ['half', 'Do half'], ['bargain', 'Bargain'], ['refuses', 'Refuse']],
+      k => (S.flags.nextAnswer || '') === k, k => { force('answer', { next: k || null }); sh.redraw(); }));
     // (staying up at something in particular; and grounded, the telly or a game taken back: in the room with you, it's bratting)
     body.appendChild(el('div', 'group', 'Up late, or grounded'));
     const late = [['tv', 'Up late: telly'], ['games', 'Up late: a game'], ['reading', 'Up late: a book'], ['cards', 'Up late: cards'], ['drawing', 'Up late: drawing'],

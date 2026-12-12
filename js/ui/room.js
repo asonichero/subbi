@@ -4,7 +4,8 @@
 // its letterbox, its chain), a window that shows the sky as the day goes, a clock with the time on it, a clock radio by the bed, and a phone
 // on the wall by the door, under the shelf: no mobiles here, it's the nineties. The bathroom's off to the right, out of sight: they go
 // through the right wall, between the kitchen and the desk, for a bath or a wash, and the steam comes out after them. The room shows what's going on: the mess, the dishes, what's been moved, what's been left
-// behind (the evidence, which you can tap), and the sub, going about their day as the world has it (js/world.js): asleep, up late
+// behind (the evidence, which you can tap), the chores (the bed made, half made or not; the plant, watered or wilting, or dead; the
+// washing-up piling up in the sink, a meal at a time: each of them tapped), and the sub, going about their day as the world has it (js/world.js): asleep, up late
 // (at the telly, a game, a book, or something at the table), reading in bed, in the corner, writing lines, sulking, watching TV, at a game,
 // reading (the book taken from the shelf, or the bedside table, and put back), at the table with patience, a drawing or a jigsaw, napping, or pottering about: a wash in the morning, something from the fridge when they're
 // hungry. The care you give plays out here too (eating, a bath, playing on the rug), and so does their check-in: they page you from the wall phone. After dark the room's lights are on; in bed, they're out, and only
@@ -28,7 +29,8 @@
 //   the computer, or something on the table; or 'call': paging you; or 'wash', 'fend': their own)
 //   · R.emote(name, secs, why?) · R.hold(on) · R.SPOTS · R.NODES, R.EDGES, R.route (where they can walk) · RoomView.W, .H (the canvas),
 //   .TOP (how far above the room's 0 it reaches)
-//   view: { activity, sulking, marks, mess, dishes, moved, evidence: [{ id, kind, found }], localMin, gone, scene,
+//   R.hit also gives { kind: 'thing', id: 'bed'|'plant'|'sink'|'mess' }: a chore, tapped (with its evidence, if it's left any).
+//   view: { activity, sulking, marks, mess, dishes, bed, plant, moved, evidence: [{ id, kind, found }], localMin, gone, scene,
 //           doing, doingAt, readingInBed, book: { slot, at }, mood, low (their lowest need, if it's low), fond }
 (function (root) {
 'use strict';
@@ -57,6 +59,9 @@ def('sink', '#9aa4ae', { z: 7, shade: 0 }); def('stove', '#3a3a42', { z: 7, shad
 def('table', '#a8784e', { z: 5 }); def('tableTop', '#a8784e', { z: 6, tone: 'l' }); def('chair', '#8a5a3a', { z: 7 });
 def('sofa', '#6a8a5a', { z: 5 }); def('sofaTop', '#6a8a5a', { z: 6, tone: 'l' }); def('cushion', '#86a874', { z: 7, light: true });
 def('pot', '#b06a4a', { z: 5 }); def('leaves', '#5a9a5a', { z: 6, light: true }); def('leaves2', '#4a8250', { z: 7 });
+// (the plant, going: yellowing, browning, dead; its stalks; and the sheet's creases, the bed slept in)
+def('leavesYellow', '#b8b04a', { z: 6, light: true }); def('leavesBrown', '#9a7444', { z: 7 }); def('stalk', '#7a5a34', { flat: true });
+def('crease', '#d6cdc0', { flat: true });
 def('clockRim', '#5a3a2a', { z: 4 }); def('clockFace', '#fbf4e4', { z: 5, shade: 0 });
 def('shelf', '#8a5a3a', { z: 4 }); def('book1', '#c85a5a', { z: 5, shade: 0 }); def('book2', '#5a8ac8', { z: 5, shade: 0 }); def('book3', '#e8c85a', { z: 5, shade: 0 });
 def('bookFlat1', '#c85a5a', { z: 8, tone: 'l' }); def('bookFlat2', '#5a8ac8', { z: 8, tone: 'l' }); def('bookFlat3', '#e8c85a', { z: 8, tone: 'l' }); def('pages', '#f4ecd8', { flat: true });
@@ -85,7 +90,7 @@ const SPOTS = {
   desk: { x: 156, y: 154, view: 'right', pose: 'sit', node: 'desk' },
   rug: { x: 62, y: 152, view: 'down', pose: 'stand', node: 'rug' }, rugSit: { x: 64, y: 158, view: 'down', pose: 'floor', node: 'rug' },
   front: { x: 96, y: 190, view: 'down', pose: 'stand', node: 'fore' }, plant: { x: 160, y: 198, view: 'right', pose: 'stand', node: 'low' },
-  bathroom: { x: 210, y: 92, view: 'right', pose: 'stand', node: 'bath' },
+  bathroom: { x: 210, y: 92, view: 'right', pose: 'stand', node: 'bath' }, bedMake: { x: 47, y: 97, view: 'left', pose: 'stand', node: 'left' },
 };
 // (past the telly, they go in front of it or behind it, between it and the table; never level with it, beside it, where it's neither)
 const NODES = { bed: [36, 122], left: [50, 94], back: [98, 82], kitchen: [148, 98], mid: [142, 112], desk: [146, 168], rug: [60, 146], aisle: [120, 138], sofa: [42, 168],
@@ -118,7 +123,7 @@ const render = P => Pix.render(P.B, mats);
 // ── The room itself, drawn once (and again when the furniture's been moved) ──
 // (the shelf's four books, left to right: where each stands, and its colour)
 const SHELF = [[97, 1, 2, 7, 1], [99, 2, 2, 6, 2], [101, 0, 2, 8, 3], [103, 3, 2, 5, 1]];
-function build(moved, book, calling) {
+function build(moved, book, calling, bed, plant) {
   const P = buffer();
   // wall: stripes, the crown, the skirting
   P.rect(0, -TOP, W, 64 + TOP, M.wall); for (let x = 6; x < W; x += 8) P.rect(x, 3 - TOP, 1, 55 + TOP, M.stripe);
@@ -136,8 +141,7 @@ function build(moved, book, calling) {
   P.rect(8, 104, 34, 3, M.floorShade);
   P.rect(8, 28, 34, 22, M.bedFrame); P.rect(10, 31, 30, 2, M.wood);
   P.rect(8, 47, 34, 40, M.sheet); P.rect(8, 87, 34, 17, M.bedFrame);
-  P.rect(12, 48, 26, 9, M.pillow);
-  P.rect(8, 57, 34, 30, M.blanket); P.rect(8, 57, 34, 4, M.blanketFold); P.rect(8, 87, 34, 6, M.blanket);
+  bedding(P, bed);
   // the bedside table and its lamp
   P.rect(44, 72, 14, 2, M.floorShade);
   P.rect(44, 46, 14, 8, M.woodTop); P.rect(44, 54, 14, 18, M.wood); P.rect(46, 60, 10, 1, M.trim); P.px(51, 57, M.metal);
@@ -186,10 +190,52 @@ function build(moved, book, calling) {
   P.rect(146, 120, 5, 24, M.office); P.rect(146, 140, 15, 4, M.officeTop);
   // the plant
   P.rect(170, 202, 16, 2, M.floorShade); P.rect(171, 190, 14, 12, M.pot); P.rect(170, 190, 16, 3, M.pot);
-  P.ellipse(178, 180, 8, 9, M.leaves); P.ellipse(173, 184, 5, 6, M.leaves2); P.ellipse(183, 177, 5, 6, M.leaves2);
+  leaves(P, plant);
   // the room's edges
   P.rect(0, -TOP, 3, H, M.trim); P.rect(W - 3, -TOP, 3, H, M.trim); P.rect(0, BOT - 3, W, 3, M.trim);
   return render(P);
+}
+// (the bed: made, the pillow square and the duvet turned down; the duvet thrown over it, rucked, the pillow skewed; or left as they got up,
+// the duvet in a heap at the foot, the sheet creased)
+function bedding(P, bed) {
+  if (bed === 'unmade') {
+    P.poly([[11, 49], [34, 50], [33, 58], [10, 57]], M.pillow);
+    for (const [x, y, w] of [[14, 61, 9], [24, 64, 12], [11, 67, 8], [19, 70, 10]]) P.rect(x, y, w, 1, M.crease);
+    P.poly([[8, 75], [15, 71], [24, 73], [33, 69], [42, 71], [42, 87], [8, 87]], M.blanket);
+    P.rect(12, 77, 11, 2, M.blanketFold); P.rect(27, 75, 10, 2, M.blanketFold); P.rect(18, 81, 13, 2, M.blanketFold); P.rect(33, 82, 7, 1, M.blanketFold);
+    P.poly([[26, 87], [42, 87], [42, 100], [36, 98], [31, 93]], M.blanket);
+    return;
+  }
+  if (bed === 'half') {
+    P.poly([[12, 50], [36, 48], [38, 56], [13, 58]], M.pillow);
+    P.poly([[8, 59], [19, 56], [31, 60], [42, 57], [42, 87], [8, 87]], M.blanket);
+    P.rect(13, 66, 11, 2, M.blanketFold); P.rect(27, 72, 11, 2, M.blanketFold); P.rect(16, 79, 8, 1, M.blanketFold);
+    P.poly([[8, 87], [42, 87], [42, 95], [31, 92], [19, 96], [8, 92]], M.blanket);
+    return;
+  }
+  P.rect(12, 48, 26, 9, M.pillow);
+  P.rect(8, 57, 34, 30, M.blanket); P.rect(8, 57, 34, 4, M.blanketFold); P.rect(8, 87, 34, 6, M.blanket);
+}
+// (the plant: green and full; drooping over the pot; yellowing; nearly gone, a few brown leaves; dead, bare stalks and the leaves on the floor)
+function leaves(P, stage) {
+  if (stage === 'dead') {
+    P.line(178, 190, 177, 176, M.stalk); P.line(178, 190, 172, 180, M.stalk); P.line(178, 189, 184, 179, M.stalk); P.line(177, 182, 181, 177, M.stalk);
+    P.ellipse(167, 201, 2.5, 1.5, M.leavesBrown); P.ellipse(188, 203, 2.5, 1.5, M.leavesBrown); P.ellipse(173, 177, 2, 2, M.leavesBrown);
+    return;
+  }
+  if (stage === 'dying') {
+    P.line(178, 190, 176, 180, M.stalk); P.line(178, 190, 184, 182, M.stalk);
+    P.ellipse(175, 184, 5, 4, M.leavesBrown); P.ellipse(183, 186, 4, 3, M.leavesYellow); P.ellipse(171, 189, 3, 2, M.leavesBrown);
+    P.ellipse(168, 202, 2.5, 1.5, M.leavesBrown);
+    return;
+  }
+  if (stage === 'drooping' || stage === 'yellowing') {
+    const y = stage === 'yellowing';
+    P.ellipse(178, 184, 9, 6, y ? M.leavesYellow : M.leaves); P.ellipse(171, 189, 5, 4, M.leaves2); P.ellipse(185, 188, 5, 4, y ? M.leavesBrown : M.leaves2);
+    if (y) P.ellipse(176, 182, 4, 2.5, M.leaves);
+    return;
+  }
+  P.ellipse(178, 180, 8, 9, M.leaves); P.ellipse(173, 184, 5, 6, M.leaves2); P.ellipse(183, 177, 5, 6, M.leaves2);
 }
 // (the table and its far chair, the telly on its unit, the desk and the computer: each drawn apart, so the sub can be in front, or behind)
 function buildTable() {
@@ -254,6 +300,8 @@ const BITS = {
   crisps: ['.kkkk.', 'kyyyyk', 'kyrryk', 'kyyyyk', '.kkkk.'],
   wrapper: ['k.kkk.k', 'kkpppkk', 'k.kkk.k'],
   dishes: ['.kkkkk.', 'kwwwwwk', 'kWkkkWk', '.kwwwk.'], plate: ['.kkkkk.', 'kwooowk', '.kkkkk.'],
+  // (the washing-up: a plate on the pile, a mug, a pan left on the hob)
+  dish: ['.kkkkk.', 'kwWwWwk', '.kkkkk.'], pan: ['kkkkk....', 'kLlLkkkkk', 'kLLLk....', '.kkk.....'],
   // (a blanket left on the sofa's arm; the handset, at their ear)
   blanket: ['.kkkkkk.', 'kbBbBbbk', 'kbbbbBbk', 'kBbbbbbk', '.kbBbbk.', '..kkkk..'], handset: ['kkk', 'eek', 'kek', 'kek', 'kek', 'eek', 'kkk'],
   // (left behind: the remote down the side of the sofa, the joystick moved on the desk)
@@ -269,11 +317,19 @@ const BITS = {
 };
 const bit = {};
 const bitCanvas = name => bit[name] || (bit[name] = Pix.toCanvas(Pix.art(BITS[name], T).data, Pix.art(BITS[name], T).w, Pix.art(BITS[name], T).h));
+// (how many of them are lying about, by how messy it is)
+const messShown = m => clamp(Math.round(clamp(m || 0, 0, 1) * MESS_N * 1.1 - 1.2), 0, MESS_N);
+const MESS_N = 8;
 const MESS = [['shirt', 46, 128], ['book', 150, 180], ['mug', 80, 194], ['sock', 40, 142], ['paper', 156, 92], ['crisps', 100, 114], ['shirt', 66, 184], ['paper', 136, 192]];
 // (where evidence is found, and what you tap)
 const EVIDENCE_AT = { wrapper: [34, 198], dryTowel: null, lateTelly: [22, 171], lateGame: [170, 116], lateBook: [110, 83], remote: [20, 142], joystick: [177, 131],
   lateCards: [79, 85], lateDrawing: [80, 88], latePuzzle: [80, 85],
-  chore: [140, 36], mess: [46, 128], noCheckin: null };
+  chore: [140, 36], mess: [46, 128], noCheckin: null,
+  unmadeBed: [24, 70], halfBed: [24, 70], toldBed: [24, 70], toldPlant: [176, 180], toldDishes: [140, 36], toldTidy: [46, 128] };
+// (the evidence a chore leaves: found by tapping the chore itself)
+const THING_OF = { unmadeBed: 'bed', halfBed: 'bed', toldBed: 'bed', toldPlant: 'plant', chore: 'sink', toldDishes: 'sink', mess: 'mess', toldTidy: 'mess' };
+// (where the chores are, to be tapped: the bed, the plant, the sink and the worktop by it)
+const THINGS = { bed: [8, 28, 42, 104], plant: [166, 166, 189, 205], sink: [136, 22, 156, 48] };
 // (where each pastime happens; a book's read on the sofa, the bed, or at the table) and how it shows, now and then, over their head
 const DO_AT = { tv: () => 'sofa', games: () => 'desk', reading: at => (at === 'bed' ? 'bedSit' : at === 'table' ? 'table' : 'sofa'),
   cards: () => 'table', drawing: () => 'table', puzzle: () => 'table' };
@@ -339,8 +395,8 @@ function create(cv) {
     if (V.activity === 'corner') return goTo('corner');
     if (V.activity === 'lines') return goTo('table');
     if (A) {
-      // (their own errands, a wash or something from the fridge, give way to anything else they're about: a new pastime too)
-      const own = A.kind === 'wash' || A.kind === 'fend';
+      // (their own errands, a wash, something from the fridge, a chore, give way to anything else they're about: a new pastime too)
+      const own = ['wash', 'fend', 'makeBed', 'washUp', 'water'].includes(A.kind);
       A.t -= dt; if (A.t <= 0 || (own && (V.activity !== 'idle' || (V.doing && V.doing !== A.was)))) { st.act = null; st.wait = 3; return; }
       return goTo(A.spot);
     }
@@ -399,6 +455,7 @@ function create(cv) {
     bath: ['bathroom', 22, 'e_note', 'Enjoying the bath.'], wash: ['bathroom', 12, 'e_note', 'Having a wash.'],
     fend: ['fridge', 8, 'e_munch', 'Making themselves something to eat.'], talk: ['front', 8, 'e_dots', 'Talking with you.'], praise: ['front', 5, 'e_sparkle', 'Glowing from your praise.'],
     cuddle: ['front', 7, 'e_heart', 'Happy in your arms.'], play: ['rugSit', 22, 'e_note', 'Having fun with you.'], tidy: ['rug', 12, 'e_sweat', 'Tidying up.'],
+    makeBed: ['bedMake', 10, 'e_sweat', 'Making the bed.'], washUp: ['kitchen', 14, 'e_sweat', 'Washing up.'], water: ['plant', 5, 'e_note', 'Watering the plant.'],
     call: ['phone', 9, 'e_dots', 'Paging you.'] };
   // (o.tv: a meal with the telly on, against the rule)
   function act(kind, secs, o) {
@@ -420,8 +477,10 @@ function create(cv) {
   function draw() {
     const V = st.view;
     const shown = st.errand ? st.errand.show : V.book, calling = !!(st.act && st.act.kind === 'call' && placed('phone')) && !V.scene && !V.gone;
-    const key = (V.moved ? 'm' : '') + (shown ? shown.slot + shown.at : '') + (calling ? 'c' : '');
-    if (built !== key) { built = key; Pix.toCanvas(build(!!V.moved, shown, calling), W, H, bgCanvas); }
+    // (in bed, it's their bed as it is under them: made)
+    const bed = V.activity === 'asleep' ? 'made' : V.bed || 'made', plant = V.plant || 'fine';
+    const key = (V.moved ? 'm' : '') + (shown ? shown.slot + shown.at : '') + (calling ? 'c' : '') + bed + plant;
+    if (built !== key) { built = key; Pix.toCanvas(build(!!V.moved, shown, calling, bed, plant), W, H, bgCanvas); }
     // (the room drawn in its own coordinates, its 0 TOP pixels down the canvas; anything the canvas's size drawn from -TOP)
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.drawImage(bgCanvas, 0, 0); g.setTransform(1, 0, 0, 1, 0, TOP);
     // the sky in the window
@@ -433,12 +492,11 @@ function create(cv) {
     g.fillStyle = '#3a2228'; for (let r = 0; r <= 3; r += 0.5) g.fillRect(Math.round(30 + Math.cos(a1) * r - 0.5), Math.round(1 + Math.sin(a1) * r - 0.5), 1, 1);
     for (let r = 0; r <= 4.5; r += 0.5) g.fillRect(Math.round(30 + Math.cos(a2) * r - 0.5), Math.round(1 + Math.sin(a2) * r - 0.5), 1, 1);
     // what's lying about
-    const mess = Math.round(clamp(V.mess || 0, 0, 1) * MESS.length * 1.1 - 1.2);
-    for (let i = 0; i < Math.min(MESS.length, mess); i++) { const [k, x, y] = MESS[i]; g.drawImage(bitCanvas(k), x, y); }
+    for (let i = 0; i < messShown(V.mess); i++) { const [k, x, y] = MESS[i]; g.drawImage(bitCanvas(k), x, y); }
     const ev = (V.evidence || []).filter(e => !e.found);
     const has = k => ev.some(e => e.kind === k);
     st.lateTelly = has('lateTelly'); st.lateGame = has('lateGame');
-    if (V.dishes || has('chore')) g.drawImage(bitCanvas('dishes'), 140, 37);
+    sink(V.dishes || (has('chore') ? 1 : 0));
     // (a blanket on the sofa's arm: drawn with the arm)
     const onSofa = V.activity === 'upLate' && (!V.doing || (V.doing && DO_AT[V.doing] && DO_AT[V.doing](V.doingAt) === 'sofa'));
     const blanket = has('lateTelly') || onSofa;
@@ -527,6 +585,14 @@ function create(cv) {
     // (a coil, hanging in a curve)
     for (let i = 0; i <= n; i++) { const f = i / n, x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f + Math.sin(f * Math.PI) * 6; g.fillRect(Math.round(x + (i % 2 ? 0.6 : -0.6)), Math.round(y), 1, 1); }
   }
+  // (the washing-up, a meal's worth at a time: plates piling up in the sink, a mug; more than five, the pile over the top and a pan on the hob)
+  function sink(n) {
+    if (!n) return;
+    for (let i = 0; i < Math.min(n, 6); i++) g.drawImage(bitCanvas('dish'), 141 + (i % 2), 39 - 2 * i);
+    if (n >= 3) g.drawImage(bitCanvas('mug'), 146, 36);
+    if (n >= 6) g.drawImage(bitCanvas('pan'), 156, 34);
+    if (n >= 8) g.drawImage(bitCanvas('mug'), 150, 33);
+  }
   // (the telly's on: they're watching it, up late or not, or it's on through a meal; the computer, while they play)
   const free = V => V.activity === 'idle' || V.activity === 'upLate';
   function tvOn() {
@@ -585,20 +651,24 @@ function create(cv) {
     // (the thought over their head, with room round it for a finger)
     const B = st.emoteBox, pad = 5;
     if (B && st.emote && px > B[0] - pad && px < B[0] + B[2] + pad && py > B[1] - pad && py < B[1] + B[3] + pad) return { kind: 'emote', why: st.emote.why, x: B[0] + B[2] / 2, y: B[1] + TOP };
+    // (what's been left behind; a chore's own evidence is found by tapping the chore)
     for (const e of (st.view.evidence || []).filter(x => !x.found)) {
-      const at = EVIDENCE_AT[e.kind]; if (!at) continue;
-      const r = e.kind === 'mess' ? 999 : 10;
-      if (e.kind === 'mess') { for (const [, x, y] of MESS) if (Math.abs(px - x - 3) < 8 && Math.abs(py - y - 3) < 8) return { kind: 'evidence', id: e.id }; continue; }
-      if (Math.abs(px - at[0] - 3) < r && Math.abs(py - at[1] - 3) < r) return { kind: 'evidence', id: e.id };
+      const at = EVIDENCE_AT[e.kind]; if (!at || THING_OF[e.kind]) continue;
+      if (Math.abs(px - at[0] - 3) < 10 && Math.abs(py - at[1] - 3) < 10) return { kind: 'evidence', id: e.id };
     }
     if (st.spot === 'bed' && px > 8 && px < 44 && py > 36 && py < 96) return { kind: 'sub' };
     if (Math.abs(px - st.x) < 11 && py > st.y - 56 - lift() && py < st.y + 2) return { kind: 'sub' };
+    // (the chores: the mess where it's lying, the bed, the plant, the sink)
+    const shown = messShown(st.view.mess);
+    for (let i = 0; i < shown; i++) { const [, x, y] = MESS[i]; if (Math.abs(px - x - 3) < 8 && Math.abs(py - y - 3) < 8) return { kind: 'thing', id: 'mess' }; }
+    if ((st.view.evidence || []).some(e => !e.found && THING_OF[e.kind] === 'mess')) { const [x, y] = EVIDENCE_AT.mess; if (Math.abs(px - x - 3) < 10 && Math.abs(py - y - 3) < 10) return { kind: 'thing', id: 'mess' }; }
+    for (const [id, [x0, y0, x1, y1]] of Object.entries(THINGS)) if (px >= x0 && px < x1 && py >= y0 && py < y1) return { kind: 'thing', id };
     return null;
   }
   return { set, update, draw, hit, act, emote, hold, st, goTo, W, H, TOP };
 }
 
-const api = { create, SPOTS, NODES, EDGES, route, W, H, TOP, EVIDENCE_AT, MESS };
+const api = { create, SPOTS, NODES, EDGES, route, W, H, TOP, EVIDENCE_AT, THING_OF, MESS };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.RoomView = api;
 })(typeof window !== 'undefined' ? window : globalThis);

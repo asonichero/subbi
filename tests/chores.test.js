@@ -1,0 +1,223 @@
+// The chores (js/world.js): the bed, the plant, the washing-up and the mess; what they do left to themselves, and what they say when you
+// tell them to do it now.
+const test = require('node:test'), assert = require('node:assert/strict');
+globalThis.window = globalThis;
+const World = require('../js/world.js'), Save = require('../js/save.js'), Sim = require('../tools/simulate.js');
+const { HOUR, DAY, MIN } = World;
+const T0 = Date.UTC(2026, 0, 5, 8, 0);      // (a Monday, eight in the morning, in UTC: tz 0)
+const make = (o, seed) => {
+  o = o || {};
+  return World.create({
+    now: T0, tz: 0, seed: seed == null ? 5 : seed, title: 'Sir',
+    sub: Object.assign({ name: 'Robin', age: 27, pronouns: 'she', style: 'overt', word: 'Lantern', reasons: ['habits'] }, o.sub || {}),
+    rules: o.rules || [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'checkin' }, { type: 'manners' }],
+  });
+};
+const quiet = fn => { const log = console.log; console.log = () => {}; try { return fn(); } finally { console.log = log; } };
+const tidy = (n, style) => ({ sub: { style: style || 'overt', traits: { tidy: n } } });
+const runFor = (S, until) => { const ev = []; for (let t = S.clock.t + HOUR; t <= until; t += HOUR) ev.push(...World.advance(S, t)); return ev; };
+
+test('the bed: unmade when they get up; with a rule, made within the half hour or left for you to find; without one, the tidy sort make it', () => {
+  let made = 0, half = 0, left = 0, wakes = 0;
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const S = make({}, seed), rule = World.addRule(S, 'bed');
+    const ev = runFor(S, T0 + 6 * DAY);
+    const w = ev.filter(e => e.type === 'wake').length, m = ev.filter(e => e.type === 'madeBed' && !e.half).length;
+    const b = ev.filter(e => e.type === 'breach' && e.rule === rule.id);
+    assert.equal(m + b.length, w, 'every morning, made or not');
+    for (const x of b) {
+      const e = S.evidence.find(v => v.breach === x.breach) || S.breaches.find(v => v.id === x.breach);
+      assert.ok(e, 'the bed left unmade is evidence');
+    }
+    made += m; left += b.length; half += ev.filter(e => e.type === 'madeBed' && e.half).length; wakes += w;
+    assert.ok(S.evidence.every(e => e.rule !== rule.id || ['unmadeBed', 'halfBed'].includes(e.kind)));
+  }
+  assert.ok(made > 0 && left > 0 && half > 0, `made ${made}, half-made ${half}, left ${left} of ${wakes}`);
+  // (no rule: no breach, and how often it's made is how tidy they are)
+  const count = n => { let m = 0; for (const seed of [1, 2, 3, 4, 5, 6]) { const S = make(tidy(n), seed); m += runFor(S, T0 + 6 * DAY).filter(e => e.type === 'madeBed' && !e.half).length; } return m; };
+  const neat = count(0.95), slob = count(0.05);
+  assert.ok(neat > slob * 2, `tidy ${neat}, untidy ${slob}`);
+  // (the moment they're up: unmade)
+  const S = make(); World.force(S, 'sleep', {}, T0); World.force(S, 'wake', {}, T0 + MIN); assert.equal(World.choreState(S).bed, 'unmade');
+});
+
+test('the washing-up: a dish in the sink for every meal, up to twelve; with a rule, done by its time or not, and less often the fuller the sink', () => {
+  const S = make(); World.advance(S, T0 + HOUR); World.force(S, 'needs', { fed: 0.2 });
+  const n = World.choreState(S).dishes;
+  assert.ok(World.care(S, 'meal', T0 + HOUR).ok); assert.equal(World.choreState(S).dishes, n + 1);
+  World.force(S, 'chores', { dishes: 12 }); World.force(S, 'needs', { fed: 0.2 }); World.care(S, 'meal', T0 + HOUR); assert.equal(World.choreState(S).dishes, 12);
+  assert.equal(World.choreState(S).sink, 'overflowing');
+  World.force(S, 'chores', { dishes: 2 }); assert.equal(World.choreState(S).sink, 'some');
+  // (the rule at seven: with a sink full, more of them leave it)
+  const breaks = k => {
+    let b = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const W = make({}, seed), rule = World.addRule(W, 'chores', { params: { chore: 'washing-up', time: '19:00' } });
+      const t = T0 + 10 * HOUR; World.advance(W, t); World.force(W, 'chores', { dishes: k }, t);
+      const ev = World.advance(W, T0 + 14 * HOUR);
+      if (ev.some(e => e.type === 'breach' && e.rule === rule.id)) b++;
+      else assert.ok(ev.some(e => e.type === 'washedUp'), 'kept: washed up');
+    }
+    return b;
+  };
+  const light = breaks(1), full = breaks(11);
+  assert.ok(full > light, `one dish: ${light} of 40 left it; eleven: ${full}`);
+});
+
+test('the plant: dries out over three days and is watered as tidy as they are; left by someone who never does, it droops, yellows and dies, and can be replaced a day on', () => {
+  const S = make(); const P0 = World.choreState(S); assert.equal(P0.plant, 'fine');
+  // (left untended: the stages, in order)
+  World.force(S, 'chores', { plant: 'dry' });
+  const P = S.room.plant, seen = ['dry'];
+  P.water = 0;
+  let t = S.clock.t, died = null;
+  // (watered by no one: kept asleep the whole time, they're never at a loose end to do it)
+  World.force(S, 'sleep', {}, t);
+  for (let i = 0; i < 24 * 6 && !died; i++) {
+    t += HOUR; S.activity.kind = 'asleep'; S.activity.since = S.activity.since || t; S.flags.wakeAt = t + DAY;
+    const ev = World.advance(S, t);
+    const st = World.choreState(S).plant; if (st !== seen[seen.length - 1]) seen.push(st);
+    const d = ev.find(e => e.type === 'plantDied'); if (d) died = d.t;
+  }
+  assert.ok(died, 'it died');
+  assert.deepEqual(seen.filter(x => x !== 'fine' && x !== 'dry'), ['drooping', 'yellowing', 'dying', 'dead']);
+  assert.ok(S.memory.log.some(e => e.type === 'plantDied'));
+  assert.deepEqual(World.chore(S, 'plant', 'water', t), { ok: false, reason: 'dead' });
+  assert.deepEqual(World.chore(S, 'plant', 'replace', t + HOUR), { ok: false, reason: 'notYet' });
+  World.advance(S, t + DAY + HOUR); assert.ok(World.choreState(S).replaceable);
+  assert.ok(World.chore(S, 'plant', 'replace', t + DAY + HOUR).ok); assert.equal(World.choreState(S).plant, 'fine');
+  // (looked after for a fortnight, the plant left to them: the tidy keep it well, the untidy let it flag)
+  const health = n => { let h = 0; for (const seed of [1, 2, 3, 4]) { const W = quiet(() => Sim.run('attentive', 14, 'overt', seed, { tidy: n })); h += W.room.plant.dead ? 0 : W.room.plant.health; } return h; };
+  const neat = health(0.95), slob = health(0.05);
+  assert.ok(neat > slob, `tidy ${neat.toFixed(2)}, untidy ${slob.toFixed(2)}`);
+  assert.ok(neat > 3.6, `the tidy keep it well: ${neat.toFixed(2)} of 4`);
+});
+
+test('the plant, watered by you when it’s flagging; asked about, they own up or say they’ve watered it, and the soil says otherwise', () => {
+  const S = make(); World.advance(S, T0 + HOUR); World.force(S, 'chores', { plant: 'dying' });
+  assert.ok(World.chore(S, 'plant', 'water', T0 + HOUR).ok); assert.equal(S.room.plant.water, 1);
+  assert.ok(S.memory.log.some(e => e.type === 'wateredForThem'));
+  let lied = 0, owned = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const W = make({}, seed); World.advance(W, T0 + HOUR); World.force(W, 'rel', { comfort: 0.1, defiance: 0.6, resentment: 0.4 });
+    World.force(W, 'chores', { plant: 'drooping' });
+    const r = World.chore(W, 'plant', 'ask', T0 + HOUR);
+    assert.ok(r.text);
+    if (r.answer === 'owned') { owned++; assert.deepEqual(World.chore(W, 'plant', 'press', T0 + HOUR), { shown: false }); continue; }
+    lied++;
+    if (seed % 2) {
+      const n = W.breaches.length, p = World.chore(W, 'plant', 'press', T0 + HOUR);
+      assert.ok(p.shown); assert.equal(W.breaches.length, n + 1);
+      const b = W.breaches.find(x => x.id === p.lie); assert.equal(b.rule, 'honesty'); assert.equal(b.status, 'known');
+    } else {
+      const c = W.sub.resist.covert; World.chore(W, 'plant', 'believe', T0 + HOUR);
+      assert.ok(W.memory.log.some(e => e.type === 'lieWorked')); assert.ok(W.sub.resist.covert > c);
+    }
+  }
+  assert.ok(lied > 0 && owned > 0, `lied ${lied}, owned up ${owned}`);
+});
+
+test('the plant, reminded: they water it more; let go dry again a day on, it’s a thing you asked of them, not done', () => {
+  let found = 0, kept = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const S = make(tidy(0.1), seed); World.advance(S, T0 + HOUR);
+    const r = World.chore(S, 'plant', 'remind', T0 + HOUR); assert.ok(r.ok && r.text);
+    assert.equal(S.room.plant.reminded, T0 + HOUR);
+    S.room.plant.water = 0;
+    runFor(S, T0 + 2 * DAY);
+    const e = S.evidence.find(x => x.kind === 'toldPlant');
+    if (e) { found++; assert.equal(S.breaches.find(b => b.id === e.breach).rule, 'told'); assert.equal(S.room.plant.reminded, 0); }
+    else { kept++; assert.ok(S.memory.log.some(x => x.type === 'watered') || S.room.plant.water > 0 || S.room.plant.dead === 0); }
+  }
+  assert.ok(found > 0, `let go dry after a reminder: ${found} of 12`);
+});
+
+test('told to do it now: they do it, with attitude, in a minute, by half, for something in return, or not at all', () => {
+  const S = make(); World.advance(S, T0 + HOUR); let t = T0 + HOUR;
+  const tell = (what, next, o) => { World.force(S, 'answer', { next }); return World.chore(S, what, 'tell', t, o); };
+  // (does)
+  World.force(S, 'chores', { dishes: 4 }); let r = tell('dishes', 'does');
+  assert.equal(r.answer, 'does'); assert.ok(r.did); assert.equal(S.room.dishes, 0); assert.ok(r.text);
+  // (with attitude: done, and the back-talk breaks your rule on manners)
+  World.force(S, 'chores', { mess: 0.8 }); r = tell('tidy', 'attitude');
+  assert.ok(r.did); assert.ok(S.room.mess < 0.2);
+  assert.equal(S.breaches.find(b => b.id === r.breach).type, 'manners');
+  // (half: half the sink, and the rest is the evidence)
+  World.force(S, 'chores', { dishes: 6 }); r = tell('dishes', 'half');
+  assert.ok(r.half); assert.equal(S.room.dishes, 3);
+  const e = S.evidence.find(x => x.breach === r.breach); assert.equal(e.kind, 'toldDishes');
+  World.force(S, 'chores', { bed: 'unmade' }); r = tell('bed', 'half'); assert.equal(World.choreState(S).bed, 'half');
+  // (in a minute: on their list, done in the half hour, or left)
+  World.force(S, 'chores', { bed: 'unmade' }); r = tell('bed', 'later');
+  assert.deepEqual(World.choreState(S).told, ['bed']); assert.ok(r.text);
+  let did = 0, left = 0;
+  for (let seed = 1; seed <= 16; seed++) {
+    const W = make({}, seed); World.advance(W, T0 + HOUR); W.room.bed = 'unmade';
+    World.force(W, 'answer', { next: 'later' }); World.chore(W, 'bed', 'tell', T0 + HOUR);
+    const ev = World.advance(W, T0 + 2 * HOUR);
+    assert.deepEqual(World.choreState(W).told, [], 'done or not, it’s off the list');
+    if (ev.some(x => x.type === 'didAsked')) { did++; assert.equal(W.room.bed, 'made'); }
+    else { left++; assert.ok(W.evidence.some(x => x.kind === 'toldBed')); }
+  }
+  assert.ok(did > 0 && left > 0, `in a minute: did ${did}, left ${left}`);
+  // (not at all: to your face, which is bratting; firm, and they go and do it)
+  World.force(S, 'chores', { dishes: 5 }); r = tell('dishes', 'refuses');
+  assert.ok(r.brat); const p = S.pending.find(x => x.id === r.brat); assert.equal(p.chore, 'dishes');
+  assert.equal(S.breaches.find(b => b.id === p.breach).rule, 'told');
+  const h = World.handleBrat(S, r.brat, 'firm', t); assert.equal(h.did, 'dishes'); assert.equal(S.room.dishes, 0);
+  // (you can't tell them to see to the plant; the bed's theirs to make)
+  assert.throws(() => World.chore(S, 'plant', 'tell', t), /remind them/);
+  assert.throws(() => World.chore(S, 'bed', 'help', t), /theirs/);
+  World.force(S, 'chores', { mess: 0.8 }); r = World.chore(S, 'tidy', 'help', t); assert.ok(r.ok && S.room.mess < 0.2);
+  World.force(S, 'sleep', {}, t); assert.deepEqual(World.chore(S, 'dishes', 'tell', t), { ok: false, reason: 'asleep' });
+});
+
+test('a bargain: refused, they do it anyway; agreed, it’s owed them, kept by a game of what they wanted in time, or remembered as broken', () => {
+  const run = (keep, seed) => {
+    const S = make({ sub: { style: 'charm' } }, seed); World.advance(S, T0 + HOUR); const t = T0 + HOUR;
+    World.force(S, 'chores', { dishes: 5 }); World.force(S, 'answer', { next: 'bargain' });
+    const r = World.chore(S, 'dishes', 'tell', t);
+    assert.equal(r.answer, 'bargain'); assert.ok(r.want); assert.equal(S.room.dishes, 5, 'not yet');
+    if (keep == null) { const n = World.chore(S, 'dishes', 'tell', t, { deal: false }); assert.notEqual(n.answer, 'bargain'); assert.ok(n.text); return S; }
+    const d = World.chore(S, 'dishes', 'tell', t, { deal: true });
+    assert.equal(d.answer, 'deal'); assert.equal(S.room.dishes, 0); assert.equal(World.choreState(S).owed, r.want);
+    if (keep) {
+      const c = World.care(S, 'play', t + 2 * HOUR, { pastime: r.want });
+      assert.ok(c.owed); assert.equal(World.choreState(S).owed, null);
+      assert.ok(!runFor(S, t + 8 * HOUR).some(e => e.type === 'dealBroken'));
+    } else {
+      const res = S.rel.resentment, ev = World.advance(S, t + 6 * HOUR + 5 * MIN);
+      const b = ev.find(e => e.type === 'dealBroken'); assert.ok(b); assert.equal(b.what, r.want);
+      assert.equal(World.choreState(S).owed, null); assert.ok(S.memory.log.some(e => e.type === 'dealBroken'));
+      assert.ok(S.rel.resentment >= res, 'they hold it against you');
+    }
+    return S;
+  };
+  run(null, 1); run(true, 2); run(false, 3);
+  // (their own: a charmer bargains, sometimes, unasked)
+  let bargains = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    const S = make({ sub: { style: 'charm' } }, seed); World.advance(S, T0 + HOUR); World.force(S, 'chores', { dishes: 3 });
+    if (World.chore(S, 'dishes', 'tell', T0 + HOUR).answer === 'bargain') bargains++;
+  }
+  assert.ok(bargains > 0, `charm bargained ${bargains} of 30`);
+});
+
+test('the sandbox: a breach of the bed or washing-up rule, left as evidence, shows in the room', () => {
+  const S = make(); World.advance(S, T0 + HOUR);
+  World.addRule(S, 'bed'); World.addRule(S, 'chores', { params: { chore: 'washing-up', time: '19:00' } });
+  World.force(S, 'chores', { bed: 'made', dishes: 0 });
+  World.force(S, 'breach', { type: 'bed', how: 'evidence' }); assert.equal(S.room.bed, 'unmade');
+  assert.ok(S.evidence.some(e => e.kind === 'unmadeBed'));
+  World.force(S, 'breach', { type: 'chores', how: 'evidence' }); assert.ok(S.room.dishes >= 1);
+});
+
+test('the save: one from before the chores (v3) opens, the sink a count, the bed made, a plant on the shelf', () => {
+  const S = make(); World.advance(S, T0 + DAY);
+  const o = JSON.parse(Save.toJSON(S)), v3 = o.state;
+  v3.v = 3; v3.room.dishes = true; delete v3.room.bed; delete v3.room.plant; delete v3.told;
+  const back = Save.fromJSON(JSON.stringify(o));
+  assert.equal(back.v, World.V); assert.equal(back.room.dishes, 1); assert.equal(back.room.bed, 'made');
+  assert.deepEqual(back.room.plant, { water: 1, health: 1, dead: 0, reminded: 0 }); assert.deepEqual(back.told, []);
+  World.advance(back, T0 + 2 * DAY); assert.ok(World.choreState(back).plant);
+});

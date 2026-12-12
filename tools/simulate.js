@@ -1,15 +1,15 @@
 // Subbi: the balance harness. Plays a sub's life against a way of looking after them, for a number of days, and prints how it went day by
 // day: needs, brat pressure, the relationship, breaches, and whether the arrangement held. Spankings run headless through js/correction.js.
 //
-//   node tools/simulate.js [policy] [days] [style] [seed]
+//   node tools/simulate.js [policy] [days] [style] [seed]      (Sim.run(policy, days, style, seed, traits): traits, e.g. { tidy: 0.9 })
 //   policies: attentive (the default), neglect, lenient, harsh, unfair, absent-weekdays
 const World = require('../js/world.js'), Correction = require('../js/correction.js'), Lines = require('../js/lines.js'), Rng = require('../js/rng.js');
 const HOUR = World.HOUR, DAY = World.DAY;
 
-function world(style, seed) {
+function world(style, seed, traits) {
   return World.create({
     now: Date.UTC(2026, 0, 5, 8, 0), tz: 0, seed,
-    sub: { name: 'Robin', age: 27, pronouns: 'she', body: 'f', style, word: 'Lantern', reasons: ['habits', 'guilt'] },
+    sub: { name: 'Robin', age: 27, pronouns: 'she', body: 'f', style, word: 'Lantern', reasons: ['habits', 'guilt'], traits },
     title: 'Sir',
     rules: [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'checkin' }, { type: 'treats' }, { type: 'tidy' }, { type: 'manners' }, { type: 'chores' }],
   });
@@ -82,8 +82,8 @@ function visit(S, now, P, rng, log) {
     if (P.care) World.care(S, 'cuddle', S.clock.t + 60e3);
   }
 }
-function run(policy, days, style, seed) {
-  const S = world(style, seed), P = POLICY[policy], rng = Rng.create(seed + 7), start = S.clock.t;
+function run(policy, days, style, seed, traits) {
+  const S = world(style, seed, traits), P = POLICY[policy], rng = Rng.create(seed + 7), start = S.clock.t;
   const r2 = x => x.toFixed(2), daily = [];
   // (the brat pressure at the end of each day, for a look at how it's gone over a week, not only where it stands at the last midnight)
   Object.defineProperty(S, 'daily', { value: daily, enumerable: false });

@@ -639,7 +639,7 @@ function answerOf(S, rng, noBargain) {
 function tell(S, what, now, o) {
   if (what === 'plant') throw new Error('The plant: remind them, or water it yourself.');
   return withRng(S, rng => {
-    const out = { ok: true, what }, fills = { thing: THING[what], want: S.sub.prefs.pastime || 'a film' };
+    const out = { ok: true, what }, fills = { thing: THING[what], Thing: THING[what][0].toUpperCase() + THING[what].slice(1), want: S.sub.prefs.pastime || 'a film' };
     if (sulking(S)) { out.ok = false; out.reason = 'sulking'; out.text = line(S, 'care_refuse', rng); return out; }
     let a = o.deal === true ? 'deal' : ANSWERS.includes(S.flags.nextAnswer) ? S.flags.nextAnswer : answerOf(S, rng, o.deal === false);
     S.flags.nextAnswer = null; if (a === 'bargain' && o.deal === false) a = 'does';
@@ -685,7 +685,7 @@ function remind(S, what, now) {
   return withRng(S, rng => {
     if (what === 'dishes') S.flags.remindedDishes = dayOf(now, S.clock.tz); else S.room.plant.reminded = now;
     const sass = rng.chance(clamp(0.3 * S.rel.defiance + 0.4 * Math.max(0, pressure(S) - 0.45), 0, 0.5) * (S.sub.style === 'overt' ? 1.5 : 1));
-    const out = { ok: true, what, sass, text: line(S, sass ? 'remind_sass' : 'remind_' + what, rng) };
+    const out = { ok: true, what, sass, text: line(S, sass ? 'remind_sass' : 'remind_' + what, rng, { rule: what === 'dishes' ? ruleOfType(S, 'chores') : null }) };
     if (sass) { const m = ruleOfType(S, 'manners'); if (m) { const b = breach(S, rng, m, 'caught', now, { deliberate: true }); b.knownAt = now; out.breach = b.id; } }
     return out;
   });
@@ -1125,7 +1125,14 @@ function force(S, what, opts, now) {
         const rule = ruleOfType(S, o.type); if (!rule) throw new Error('No such rule in force: ' + o.type);
         const how = FORCE_HOW.includes(o.how) ? o.how : 'caught', extra = { deliberate: !!o.deliberate };
         if (how === 'caught') { const b = breach(S, rng, rule, 'caught', t, extra); b.knownAt = t; ev.push({ t, type: 'breach', rule: rule.id, how: 'caught', breach: b.id }); }
-        else if (how === 'evidence' && Rules.TYPES[rule.type].evidence) { const b = leaveEvidence(S, rng, rule, t, extra); ev.push({ t, type: 'breach', rule: rule.id, how: 'evidence', breach: b.id }); }
+        else if (how === 'evidence' && Rules.TYPES[rule.type].evidence) {
+          // (what it leaves shows in the room: the bed not made, the washing-up in the sink, the mess)
+          const R = S.room;
+          if (rule.type === 'bed') { if (R.bed === 'made') R.bed = 'unmade'; extra.what = R.bed; }
+          if (rule.type === 'chores') R.dishes = Math.max(1, R.dishes || 0);
+          if (rule.type === 'tidy') R.mess = Math.max(0.5, R.mess);
+          const b = leaveEvidence(S, rng, rule, t, extra); ev.push({ t, type: 'breach', rule: rule.id, how: 'evidence', breach: b.id });
+        }
         else {
           const b = breach(S, rng, rule, 'hidden', t, extra);
           if (how === 'confess') {

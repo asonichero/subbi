@@ -90,12 +90,29 @@ Tapping them while they're at something:
 
 ### Getting by on their own
 Without you, they look after themselves a little, never as well as you would:
-- **Something from the fridge** when they're hungry enough (fed under 0.3), which leaves the dishes.
+- **Something from the fridge** when they're hungry enough (fed under 0.3), which leaves a dish in the sink.
 - **A wash** in the evening (from five) on a day they skipped it in the morning, if they need it (hygiene under half), likelier the tidier they are. Where there's a shower rule, they keep to that instead, or break it.
 - **A nap** some afternoons when they're tired enough (rest under a quarter), between noon and three hours before bedtime, at most once a day: three-quarters of an hour to an hour and a quarter, on the bed. Away mode holds the nap where it is.
 - **Fun** from their own pastimes, as above.
 
 Each draws on the pastimes' generator, so the rest of the day plays out as it would have. The morning wash, most days, shows on waking: they go off through the wall to have it before anything else.
+
+### Chores
+There's no chores menu. You see to them by tapping things in the room, and what you find there can be a rule broken. Left to themselves, they keep up after a fashion, on a generator of their own (so the rest of the day plays out as it would have):
+- **The bed** is unmade when they get up. With the bed rule (on by default), it's made within half an hour, or it isn't: left, or the duvet thrown over it, which isn't made either, and either is evidence. Without the rule, they make it as tidy as they are. Tap an unmade bed once the half hour's up and, with the rule, you've found the breach (it goes on the tally); then a word with them, and you can tell them to make it properly. You don't make it for them.
+- **The washing-up** is a dish in the sink for every meal, yours or theirs, up to twelve. With the washing-up rule (off by default; its time is yours), it's done by then or it isn't, and the fuller the sink, the likelier it isn't. Without the rule, they wash up now and then, more when it's piled up. Tap the sink: how many, and remind them of the rule (it can't slip their mind today), tell them to wash up now, or help.
+- **The mess** builds up as it always has. Tap it: help them tidy (what tidying with them always was, care) or tell them to. The tidy rule is still there, off by default.
+- **The plant** isn't a rule. It dries out over three days, then droops, yellows and dies over about four more. They water it when the soil's dry, as tidy and as settled (structure) as they are, more as it flags, and more for a week after you've reminded them. Tap it for how it's doing; ask them about it (they own up, or say they watered it, and the soil says otherwise: press them, and it's a lie; let it go, and it worked), remind them to keep it watered, or water it yourself if it's near dying. A dead plant can be replaced a day on. A dead plant isn't a breach by itself, but it says things have gone slack; and if you reminded them and they let it go dry again a day or more after, that's a thing you asked of them, not done.
+
+Told to do one now, they answer by their style and mood:
+- **They do it.**
+- **With attitude**: done, with back-talk, which breaks the manners rule if there is one (mostly *Argues*).
+- **In a minute** (mostly *Drifts*; tired, bored): it's on their list, and done in the half hour, or not, and what's left is the evidence.
+- **Half of it**, said to be done (mostly *Manages it*): the mess shoved about, half the washing-up, the duvet thrown over. What's left is the evidence.
+- **For something** (*Bargains*): a game with you of what they like. Agree, and they do it, and it's owed: play that with them within six hours and it's kept; don't, and they remember it, and hold it against you a little. Refuse the deal, and they answer again, without one.
+- **Not at all**, to your face (mostly *Argues*; defiant, or past bratting): it's bratting, and it breaks the rule there and then. Firmness, and they go and do it.
+
+All of it answers to a rule always in force, like telling the truth: **When you're asked, you do it**. A save from before the chores (version 3) opens with the sink a count, the bed made, a fresh plant, and nothing asked of them.
 
 ### Brat pressure
 Brat pressure is a score built from the need deficits (mostly structure, attention and fun), plus defiance and resentment, minus submission and comfort. Left grubby adds up to 0.12 more. When it crosses a threshold, the sub starts bratting. Their personality weights which kind:
@@ -109,12 +126,13 @@ Bratting that's handled well, whether by firmness, attention or play depending o
 ### Rules
 Each rule in the library is a type the engine can simulate, with settings you choose:
 - Bedtime at a set time.
+- The bed made within half an hour of getting up.
 - Ask before treats.
-- Keep the room tidy.
+- Keep the room tidy (off by default).
 - Manners, so no back-talk.
 - A morning check-in. They page you from the phone on the wall by the door; it waits in your pager.
 - No telly at meals.
-- Chores.
+- The washing-up done by a set time (off by default).
 - Shower daily.
 - More to come.
 
@@ -167,8 +185,8 @@ Thorn's `desire` track grows from care over time. How readily depends on persona
 - **Everything is drawn in code**, through one renderer (`js/ui/pix.js`): no image files.
 - **The UI** uses chunky pixel panels with notched corners and a pixel font. It's sized in whole UI pixels and laid out for one-thumb use.
   - Along the top: who they are, the time, the rules, what you know of them, away and the menu.
-  - Along the bottom: Feed (a meal, a snack, a treat), Care (a bath, praise, a cuddle, tidying), Play (whatever they like, where it's played) and Correct.
-  - Talking to them is tapping them, not a button. Their thought bubble is its own tap, for what it means.
+  - Along the bottom: Feed (a meal, a snack, a treat), Care (a bath, praise, a cuddle), Play (whatever they like, where it's played) and Correct.
+  - Talking to them is tapping them, not a button. So are the chores: the bed, the sink, the mess and the plant. Their thought bubble is its own tap, for what it means.
 
 ## Milestones
 1. **The engine.** *Done.* Port `pain`, `talk`, `grow` and the line structure. Take the correction logic out of `session.js`. Write the needs, rules, brat and memory systems, and the clock with catch-up. All of it tested headless with `node --test`, plus a balance harness (`tools/simulate.js`) that plays each way of looking after them over weeks.
@@ -199,7 +217,7 @@ Thorn's `desire` track grows from care over time. How readily depends on persona
 
   At a steady pace and firm strength, the hand over trousers is "flinching" at about 35 seconds, "struggling" at about a minute, and at the edge at about two. The hairbrush on bare skin reaches the edge in under a minute. A test holds both (`tests/correction.test.js`).
   - The hand back over their seat comes more often (`js/correction.js`: 0.25 a second at full defiance; Thorn: 0.1), so it still shows up in a shorter scene.
-- **The sandbox and the correction test** are for trying all this out (see the README). In the sandbox, `World.force` (`js/world.js`) makes anything happen through the engine's own paths: breaches, evidence, confessions, bratting, requests, talks, sleep and waking. So what you see there is what the game would do. The sandbox's save is its own (`Save.SANDBOX`) and never touches the real one.
+- **The sandbox and the correction test** are for trying all this out (see the README). In the sandbox, `World.force` (`js/world.js`) makes anything happen through the engine's own paths: breaches, evidence, confessions, bratting, requests, talks, sleep and waking, the chores as they stand, and how they'll answer being told. So what you see there is what the game would do. A breach of the bed or washing-up rule left as evidence shows in the room: the bed unmade, a dish in the sink. Its clock is paused when it opens; the button by the time plays it in real time, at 5×, 10× or 20×. The sandbox's save is its own (`Save.SANDBOX`) and never touches the real one.
 
 ## Tuning: getting by on their own
 - **The balance test** used to check the brat pressure at the very end of a 28-day run. With pastimes keeping them up later, that moment can land at midnight while they're up late, when pressure is briefly at its highest. The test now checks the mean of the last week's daily readings (under 0.4) instead.
