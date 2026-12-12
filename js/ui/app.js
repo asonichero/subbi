@@ -16,7 +16,10 @@ const SANDBOX = /[?&]sandbox\b/.test(location.search), TEST = SANDBOX && /[?&]te
 const DEV = !SANDBOX && /[?&]dev=1/.test(location.search);
 
 // ── The clock (with an offset, for trying things out: ?dev=1). In the sandbox it stands still: it's the sub's own, moved only by skipping ──
-const Clock = { off: DEV ? +(localStorage.getItem('subbi.dev.off') || 0) : 0, now() { return SANDBOX && S ? S.clock.t : Date.now() + this.off; },
+// (the sandbox's own clock: it stands still, or runs at one, two or four times real time, from the button by the time; SBX.t is where
+// it's run to, ahead of the world until the next tick catches the world up)
+const SBX = { here: true, speed: 0, t: 0 }, SPEEDS = [0, 1, 2, 4], SPEED_ICON = { 0: 'tPause', 1: 'tPlay', 2: 't2x', 4: 't4x' };
+const Clock = { off: DEV ? +(localStorage.getItem('subbi.dev.off') || 0) : 0, now() { return SANDBOX && S ? Math.max(S.clock.t, SBX.t) : Date.now() + this.off; },
   skip(ms) { this.off += ms; localStorage.setItem('subbi.dev.off', String(this.off)); } };
 const tz = () => new Date(Clock.now()).getTimezoneOffset();
 
@@ -142,11 +145,14 @@ function enter(back) {
   const them = btn('', 'ibtn', () => themSheet()); them.appendChild(img('them'));
   const when = el('div', 'when'); when.append(el('b'), el('span'), el('small'));
   const away = SANDBOX ? btn('', 'ibtn', () => sandboxSheet()) : btn('', 'ibtn', () => awaySheet()); away.appendChild(img(SANDBOX ? 'sandbox' : 'away'));
-  const menu = btn('', 'ibtn', () => menuSheet()); menu.appendChild(img('menu'));
+  const menu = btn('', 'ibtn', () => menuSheet()); menu.appendChild(img('menu')); menu.dataset.a = 'Menu'; away.dataset.a = SANDBOX ? 'Sandbox' : 'Away';
+  // (the sandbox: its clock, paused, playing, 2× or 4×, a tap moving it on)
+  const speed = SANDBOX ? btn('', 'ibtn', () => { SBX.speed = SPEEDS[(SPEEDS.indexOf(SBX.speed) + 1) % SPEEDS.length]; speedIcon(speed); }) : null;
+  SBX.t = 0; if (speed) { speed.dataset.a = 'Speed'; speedIcon(speed); }
   const rules = btn('', 'ibtn', () => rulesSheet()); rules.appendChild(img('rule')); rules.dataset.a = 'Rules';
   const look = btn('', 'ibtn', () => lookAround()); look.appendChild(img('search')); look.dataset.a = 'Look';
   for (const [b, l] of [[them, 'About them'], [rules, 'Your rules'], [look, 'Look around'], [away, SANDBOX ? 'Sandbox' : 'Away'], [menu, 'Menu']]) { b.title = l; b.setAttribute('aria-label', l); }
-  top.append(them, when, rules, look, away, menu);
+  top.append(...[them, when, speed, rules, look, away, menu].filter(Boolean));
   const needs = el('div'); needs.id = 'needs';
   for (const k of Needs.NEEDS) { const n = el('div', 'need'); n.title = Needs.LABELS[k]; n.append(img(k), el('div', 'meter')); $('.meter', n).appendChild(el('i')); n.dataset.k = k; needs.appendChild(n); }
   const stage = el('div'); stage.id = 'stage';
@@ -229,7 +235,10 @@ function loop(now) {
   if (!room || !roomEl || !roomEl.isConnected) return;
   const dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now;
   room.update(dt, view()); room.draw();
-  if (!modal && !S.clock.away && document.visibilityState === 'visible' && now > tickAt) {
+  const live = !modal && !S.clock.away && document.visibilityState === 'visible';
+  // (the sandbox's clock, running: on by the frame, the world caught up to it at each tick)
+  if (SANDBOX && SBX.speed && live && S.bond.status !== 'ended') SBX.t = Math.max(SBX.t, S.clock.t) + dt * 1000 * SBX.speed;
+  if (live && now > tickAt) {
     tickAt = now + 2000;
     const evs = World.tick(S, Clock.now());
     if (evs.length) events(evs);
@@ -237,6 +246,10 @@ function loop(now) {
     if (Date.now() - lastSave > 10000) save();
   }
   requestAnimationFrame(loop);
+}
+function speedIcon(b) {
+  const what = SBX.speed ? (SBX.speed === 1 ? 'Time’s running' : `Time’s running at ${SBX.speed}×`) : 'Time’s paused';
+  b.innerHTML = ''; b.appendChild(img(SPEED_ICON[SBX.speed])); b.title = what + ' (tap to change)'; b.setAttribute('aria-label', b.title);
 }
 function view() {
   const st = World.status(S);
@@ -794,7 +807,6 @@ document.addEventListener('visibilitychange', () => {
 
 // ═══ The sandbox (?sandbox): a sub of its own, kept apart from the real one (its own save). Time stands still: it moves only when you
 // skip it, and the panel sets their needs and where things stand, and makes anything happen (js/world.js's World.force). ═══
-const SBX = { here: true };
 function leaveSandbox() { location.href = location.pathname; }
 function sandboxNew() {
   const s = screen(), c = el('div', 'center scroll'); s.appendChild(c);
@@ -850,7 +862,8 @@ function sandboxSheet() {
   sheet('Sandbox', (body, sh) => {
     const m = World.localMin(Clock.now(), S.clock.tz), day = Math.floor((S.clock.t - S.created) / World.DAY) + 1;
     const segOf = (items, on, pick) => { const g = el('div', 'seg'); for (const [k, l] of items) g.appendChild(btn(l, on(k) ? 'on' : '', () => pick(k))); return g; };
-    body.appendChild(el('p', 'small', `Time stands still at ${hhmm(m)}, day ${day}. It moves only when you skip it.`));
+    body.appendChild(el('p', 'small', `It’s ${hhmm(m)}, day ${day}. ${SBX.speed ? (SBX.speed === 1 ? 'Time’s running' : `Time’s running at ${SBX.speed}×`) : 'Time’s paused'}: ` +
+      'the button by the time plays it, at twice or four times the speed, or pauses it. Or skip it here.'));
     // time
     body.appendChild(el('div', 'group', 'Skip time'));
     body.appendChild(segOf([[true, 'You’re in the room'], [false, 'You’re out']], k => SBX.here === k, k => { SBX.here = k; sh.redraw(); }));
