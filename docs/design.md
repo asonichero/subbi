@@ -102,7 +102,9 @@ Each rule in the library is a type the engine can simulate, with settings you ch
 - Shower daily.
 - More to come.
 
-Each rule tracks its own **consistency**, meaning how reliably breaches have been dealt with. The chance of a breach rises with low needs, brat pressure, defiance and the rule's strictness, and falls with consistency, submission and comfort.
+Each rule tracks its own **consistency**, meaning how reliably breaches have been dealt with. The chance of a breach rises with low needs, brat pressure, defiance and the rule's strictness, and falls with consistency, submission, comfort and **doing as they're told** (compliance).
+
+Compliance is the short-term one. A sub starts at half the compliance in their nature (their style's), and correction that fits raises it: a fair consequence, and most of all a spanking that brings a defiant sub down. Without correction it fades, about a tenth a day, so a week left alone halves it. It counts for more than their nature in how often they break a rule, so a sub corrected fairly and lately keeps the rules better than one who hasn't been. Submission is the slow, deep one: built over weeks, mostly through aftercare. A save from before this (version 2) opens with compliance at least where a new sub's would start.
 
 ### Catching
 - **In the act.** The breach happens on screen while the app is open.

@@ -128,8 +128,9 @@ function grow(p, rel, r) {
   const out = Object.assign({}, rel); for (const k in delta) out[k] = r3(c01((rel[k] || 0) + delta[k]));
   return { rel: out, delta };
 }
-// (where they start with you: their wilfulness is their defiance; they asked for this, so there's some trust already, and no resentment)
-const startRel = p => ({ submission: 0.1, desire: 0.05, comfort: 0.3, defiance: p.meters.wilfulness, resentment: 0, compliance: 0 });
+// (where they start with you: their wilfulness is their defiance; they asked for this, so there's some trust already, no resentment, and
+// they come minded to do as they're told, half as much as is in their nature. That fades without correction (js/world.js).)
+const startRel = p => ({ submission: 0.1, desire: 0.05, comfort: 0.3, defiance: p.meters.wilfulness, resentment: 0, compliance: r3(0.5 * p.meters.compliance) });
 
 const api = { REASONS, STYLES, CONSEQUENCES, IMPLEMENTS, DEFAULT_LIMITS, FEELINGS, FOODS, PASTIMES, APPROACHES, PRONOUNS, LOOK, LOOK_STYLES, look,
   create, pronouns, allows, wriggle, grow, startRel };

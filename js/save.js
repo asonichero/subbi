@@ -20,6 +20,12 @@ const MIGRATE = {
     S.v = 2; return S;
   },
 };
+// (2 → 3: doing as they're told fades now, and counts toward keeping the rules; a sub from before starts where a new one would, at least)
+MIGRATE[2] = S => {
+  const p = S.sub || {}, m = p.meters && p.meters.compliance != null ? p.meters.compliance : 0.4;
+  if (S.rel) S.rel.compliance = Math.max(S.rel.compliance || 0, Math.round(500 * m) / 1000);
+  S.v = 3; return S;
+};
 function toJSON(S) { return JSON.stringify({ app: 'subbi', v: S.v, saved: S.clock.t, state: S }); }
 function fromJSON(text) {
   let o; try { o = JSON.parse(text); } catch (e) { throw new Error('That isn’t a Subbi save.'); }

@@ -38,7 +38,7 @@ const Rng = use('Rng', './rng.js'), Sub = use('Sub', './sub.js'), Needs = use('N
 const Memory = use('Memory', './memory.js'), Brat = use('Brat', './brat.js'), Discipline = use('Discipline', './discipline.js'), Lines = use('Lines', './lines.js');
 const MIN = 60e3, HOUR = 3600e3, DAY = 86400e3, STEP = 5 * MIN;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), c01 = x => clamp(x, 0, 1), r3 = x => Math.round(x * 1000) / 1000;
-const V = 2;
+const V = 3;
 
 // ── Time of day: the save keeps the device's offset (minutes, as Date.getTimezoneOffset gives it) ──
 const localMin = (t, tz) => ((((t / MIN - tz) % 1440) + 1440) % 1440);
@@ -187,7 +187,7 @@ const PASTIMES = {
 const BOOKS = ['a detective story', 'a book of sea stories', 'a fantasy novel', 'a book of ghost stories'];     // (the shelf's four, left to right)
 const BOOK_MINS = [180, 420], PASTIME_RATE = 1.2, PASTIME_GAP = 15 * MIN;
 function pastRng(S, fn) { const r = Rng.create(1); r.state = S.pastRng || (S.seed ^ 0x2545f491); try { return fn(r); } finally { S.pastRng = r.state; } }
-const NAUGHTY = 0.8;
+const NAUGHTY = 0.8, COMPLIANCE_FADE = 0.1;
 const sneaks = (S, rng) => { const P = pressure(S); return P > NAUGHTY && rng.chance(Math.min(0.7, 1.5 * (P - NAUGHTY) + 0.5 * S.rel.defiance)); };
 // (what they'd choose, and how likely each: with their privileges, or without; or, sneaking, only what's been taken away)
 function pastimeOptions(S, privileges, only) {
@@ -348,9 +348,11 @@ function step(S, t0, t1, present, rng, ev) {
   // (a brat act never answered, an hour after you've seen it: ignored. What they got up to while you were away waits for you.)
   if (present) for (const p of S.pending) if (p.seen == null) p.seen = t1;
   for (const p of S.pending.filter(x => x.kind === 'brat' && x.seen != null && t1 - x.seen > HOUR)) resolveBrat(S, p, 'ignore', t1);
-  // 8. marks fade over the day; resentment fades over days; defiance drifts toward what their needs and nature make it
+  // 8. marks fade over the day; resentment fades over days; so does doing as they're told, without correction (about a tenth a day: a
+  // week left alone, and it's halved); defiance drifts toward what their needs and nature make it
   const fade = Math.exp(-hours / 8); for (const k in S.marks) { S.marks[k] *= fade; if (S.marks[k] < 0.01) delete S.marks[k]; }      // (not rounded: a step's fade is smaller than the rounding)
   S.rel.resentment = c01(S.rel.resentment - 0.03 * hours / 24);
+  S.rel.compliance = c01((S.rel.compliance || 0) * Math.exp(-COMPLIANCE_FADE * hours / 24));
   // (trust follows everyday attention, slowly: kept up, it grows a little; left to run out, it wears away)
   if (!asleep(S)) S.rel.comfort = c01(S.rel.comfort + (S.needs.attention > 0.6 ? 0.012 : S.needs.attention < 0.2 ? -0.03 : 0) * hours / 16);
   const defTo = c01(S.sub.meters.wilfulness + 0.25 * (1 - S.needs.structure) - 0.3 * S.rel.submission);

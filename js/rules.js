@@ -97,11 +97,13 @@ function due(r, fromMin, toMin) {
 const temptation = (r, c) => { const T = TYPES[r.type]; return T && T.temptation ? clamp(T.temptation(c), 0.2, 2) : 1; };
 // The chance they break it, this time (or this hour, for a hazard). ctx: { sub, rel, needs, brat (pressure, 0–1) }.
 // Two ways: on purpose, which their will against their restraint decides; and simply forgetting, which their style and mindfulness decide.
+// Their restraint: how far they give way to you, how consistently this rule's been held, trust, and doing as they're told: a little of it
+// their nature (the style's compliance), most of it how lately and how fairly they've been corrected (rel.compliance, which fades).
 function chance(r, c) {
   const T = TYPES[r.type]; if (!T) return 0;
   const S = c.sub, R = c.rel;
   const will = 0.5 * S.meters.wilfulness + 0.6 * R.defiance + 0.4 * R.resentment + 0.8 * Math.max(0, (c.brat || 0) - 0.3);
-  const restraint = 0.6 * R.submission + 0.7 * (r.consistency - 0.5) + 0.25 * R.comfort + 0.4 * S.meters.compliance;
+  const restraint = 0.6 * R.submission + 0.7 * (r.consistency - 0.5) + 0.25 * R.comfort + 0.2 * S.meters.compliance + 0.6 * (R.compliance || 0);
   const f = 1 / (1 + Math.exp(-3.5 * (will - restraint)));
   const onPurpose = T.base * temptation(r, c) * 2 * f;
   const styleForget = (root.Sub || require('./sub.js')).STYLES[S.style].forget;

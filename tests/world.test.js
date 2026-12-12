@@ -278,6 +278,28 @@ test('the save: one from before the phone went (v1) opens, its phone rule the te
   World.advance(back, T0 + 2 * DAY); World.care(back, 'meal', T0 + 2 * DAY);
 });
 
+test('doing as they’re told: they start half as minded as their nature, it fades without correction, a fair one renews it, and it keeps them to the rules', () => {
+  const Rules = require('../js/rules.js');
+  const S = make(); const start = S.rel.compliance;
+  assert.equal(start, Math.round(500 * S.sub.meters.compliance) / 1000);
+  // (four days left alone, without a correction: down by a third (a week, and it'd be halved))
+  World.advance(S, T0 + 4 * DAY); assert.equal(S.bond.status !== 'ended', true);
+  assert.ok(Math.abs(S.rel.compliance / start - Math.exp(-0.4)) < 0.01, `${start} → ${S.rel.compliance}`);
+  // (a fair correction brings it back up)
+  const r = S.rules.find(x => x.type === 'manners'), before = S.rel.compliance;
+  S.breaches.push({ id: 'b-c', rule: r.id, type: r.type, t: S.clock.t, how: 'caught', deliberate: false, status: 'known', knownAt: S.clock.t });
+  S.rel.defiance = 0; S.rel.resentment = 0;
+  const c = World.consequence(S, ['b-c'], 'corner', { minutes: 10 }, S.clock.t);
+  assert.equal(c.verdict, 'fair'); assert.ok(S.rel.compliance > before);
+  // (and the more of it, the less they break a rule, all else the same)
+  const ctx = k => ({ sub: S.sub, rel: Object.assign({}, S.rel, { compliance: k }), needs: S.needs, brat: 0.4 }), rule = S.rules.find(x => x.type === 'bedtime');
+  assert.ok(Rules.chance(rule, ctx(0.6)) < Rules.chance(rule, ctx(0.2)) && Rules.chance(rule, ctx(0.2)) < Rules.chance(rule, ctx(0)));
+  // (a save from before (v2) starts where a new sub would, at least)
+  const o = JSON.parse(Save.toJSON(S)); o.state.v = 2; o.state.rel.compliance = 0;
+  const back = Save.fromJSON(JSON.stringify(o)); assert.equal(back.v, World.V); assert.equal(back.rel.compliance, start);
+  o.state.rel.compliance = 0.7; assert.equal(Save.fromJSON(JSON.stringify(o)).rel.compliance, 0.7);
+});
+
 test('changing who they are: their day, their nature, what they call you, their terms; checked as a new sub; what they’ve become kept', () => {
   const S = make({ rules: [{ type: 'bedtime', params: { time: '23:00' } }] }); World.advance(S, T0 + 16 * HOUR);
   S.sub.resist.covert += 0.02;                                   // (what their lies getting past you taught them)
