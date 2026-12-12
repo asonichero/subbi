@@ -117,7 +117,8 @@ Thorn's `desire` track grows from care over time. How readily depends on persona
 - **The discipline close-up** is 192×160 pixels, seen from above across your lap.
   - The lap: your thighs and shoes, and your shirt and belt at the bottom.
   - Them across your lap: their head off to one side, a long back, their seat over the middle of your lap, and short thighs.
-  - The seat: each cheek about as long as it's wide, rounder than the hips and thighs, and ending in a visible curve where the thighs begin. Lowered underwear sits on the thighs, well below that curve.
+  - The seat: each cheek about as long as it's wide, rounder than the hips and thighs, and ending in a visible curve where the thighs begin. Lowered underwear sits on the thighs, well below that curve. A man's is flatter and a little shorter.
+  - Their top comes down to just above the seat, untucked over the waistband, which sits just above the seat too.
   - Your hand or the hairbrush hovering. Its shadow and size show the height as it rises and lands.
   - Clothes: up, lowered to the knees, or a skirt turned up.
   - Marks: by area and side, each a soft patch centred where the smacks land there. The patches blend, with no edge between areas, and the red deepens slowly, mottled so it never becomes one flat block.
