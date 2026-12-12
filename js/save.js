@@ -16,7 +16,7 @@ const MIGRATE = {
     (S.rules || []).forEach(type); (S.breaches || []).forEach(type);
     if (S.memory && S.memory.log) S.memory.log.forEach(e => type(e.d));
     const R = use('Rules', './rules.js'), bed = (S.rules || []).find(r => r.type === 'bedtime');
-    for (const e of S.evidence || []) if (e.kind === 'phoneLog') { e.kind = 'lateTelly'; e.text = R.fill(R.TYPES.bedtime.evidence.text, bed ? bed.params : {}); }
+    for (const e of S.evidence || []) if (e.kind === 'phoneLog') { e.kind = 'lateTelly'; e.text = R.fill(R.evidence({ type: 'bedtime' }, 'tv').text, bed ? bed.params : {}); }
     S.v = 2; return S;
   },
 };

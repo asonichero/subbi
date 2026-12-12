@@ -6,12 +6,13 @@
 //   meal: at each meal (no telly through it).
 //   hazard: any time they're tempted, at a rate per hour (a treat without asking).
 //   speech: in what they say to you (no back-talk: js/brat.js's sass).
-// When it's broken out of your sight, it leaves evidence (or nothing, if they cover it up). `obvious`: the evidence is plain to see.
+// When it's broken out of your sight, it leaves evidence (or nothing, if they cover it up). `obvious`: the evidence is plain to see. Staying
+// up leaves what they stayed up at: the telly on standby, the computer left on, a cold mug by a book (`evidence` by pastime: Rules.evidence).
 // `defiable`: a rule they can break in front of you on purpose, to see what you'll do (js/brat.js).
 //
 //   Rules.TYPES · Rules.make(type, { params, strictness, label }, t) · Rules.label(rule) · Rules.severity(rule) · Rules.chance(rule, ctx)
 //   · Rules.due(rule, fromMin, toMin) · Rules.temptation(rule, ctx) · Rules.dealt(rule) · Rules.slid(rule) · Rules.missed(rule)
-//   · Rules.HONESTY · Rules.DEFIED
+//   · Rules.evidence(rule, what) · Rules.HONESTY · Rules.DEFIED · Rules.GROUNDED · Rules.BUILT_IN (by id)
 (function (root) {
 'use strict';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), c01 = x => clamp(x, 0, 1);
@@ -22,7 +23,10 @@ const STRICT = { relaxed: { k: 0.7, grace: 30 }, firm: { k: 1, grace: 15 }, stri
 const TYPES = {
   bedtime: { label: 'In bed by {time}', params: { time: '23:00' }, when: 'daily', base: 0.3, forget: 0.2, severity: 2, defiable: true,
     temptation: c => 0.4 + 0.7 * c.needs.rest + 0.4 * (1 - c.needs.fun),
-    evidence: { kind: 'lateTelly', text: 'A blanket on the sofa, the telly on standby: they were up long after {time}.', proof: 0.95, hours: 18, hide: 0.1 },
+    evidence: {
+      tv: { kind: 'lateTelly', text: 'A blanket on the sofa, the telly on standby: they were up long after {time}.', proof: 0.95, hours: 18, hide: 0.1 },
+      games: { kind: 'lateGame', text: 'The computer’s been left on, a game paused: they were up playing long after {time}.', proof: 0.9, hours: 18, hide: 0.2 },
+      reading: { kind: 'lateBook', text: 'A mug of cocoa gone cold on the table, and the bookmark well on: they were up reading long after {time}.', proof: 0.75, hours: 18, hide: 0.3 } },
     why: 'When you stay up, the whole next day goes wrong, and you know it. Sleep is part of looking after yourself. That’s what you asked me to hold you to.' },
   checkin: { label: 'Check in with me by {time}', params: { time: '09:00' }, when: 'daily', base: 0.1, forget: 0.7, severity: 1.5,
     temptation: c => 0.6 + 0.6 * (1 - c.needs.rest) + 0.3 * (1 - c.needs.attention),
@@ -56,6 +60,14 @@ const HONESTY = { id: 'honesty', type: 'honesty', label: 'Tell the truth', sever
   why: 'You lied to me. Whatever you’d done, that’s worse. I can’t look after you if I can’t believe you.' };
 const DEFIED = { id: 'defied', type: 'defied', label: 'Take a consequence once it’s given', severity: 2, builtIn: true,
   why: 'When I give you a consequence, you take it. If you could just walk away from it, none of this would mean anything.' };
+// (and while they're grounded: no telly, no games. Only a really naughty sub takes them back (js/world.js); out of your sight, it leaves
+// its trace, by what they had on)
+const GROUNDED = { id: 'grounded', type: 'grounded', label: 'No telly or games while grounded', severity: 2, builtIn: true,
+  evidence: {
+    tv: { kind: 'remote', text: 'The remote’s down the side of the sofa, and the telly’s still warm: they had it on, grounded or not.', proof: 0.85, hours: 12, hide: 0.5 },
+    games: { kind: 'joystick', text: 'The joystick’s been moved, and the computer’s still warm: they played, grounded or not.', proof: 0.85, hours: 12, hide: 0.5 } },
+  why: 'When I take something away, it stays away till I give it back. Sneaking it back is the same as walking out of the corner.' };
+const BUILT_IN = { honesty: HONESTY, defied: DEFIED, grounded: GROUNDED };
 
 let seq = 0;
 function make(type, opts, t) {
@@ -71,6 +83,8 @@ const label = r => (r.builtIn ? r.label : fill(r.label || TYPES[r.type].label, r
 const type = r => (r.builtIn ? r : TYPES[r.type]);
 const severity = r => (r.builtIn ? r.severity : TYPES[r.type].severity * STRICT[r.strictness].k);
 const grace = r => (r.builtIn ? 0 : STRICT[r.strictness].grace);
+// (what breaking it leaves behind, if anything: for a rule whose evidence depends on what they were doing, by that, or the first)
+const evidence = (r, what) => { const E = (r.builtIn ? r : TYPES[r.type] || {}).evidence; if (!E || E.kind) return E || null; return E[what] || E[Object.keys(E)[0]]; };
 const minutesOf = hhmm => { const [h, m] = String(hhmm).split(':').map(Number); return ((h * 60 + m) % 1440 + 1440) % 1440; };
 // (a daily rule comes up when the clock passes its time, plus the grace its strictness allows: between fromMin and toMin, local minutes of
 // the day, toMin after fromMin, wrapping past midnight)
@@ -99,7 +113,7 @@ const dealt = r => { r.consistency = c01(r.consistency + (1 - r.consistency) * 0
 const slid = r => { r.consistency = c01(r.consistency * 0.7); return r; };
 const missed = r => { r.consistency = c01(r.consistency * 0.88); return r; };
 
-const api = { TYPES, STRICT, HONESTY, DEFIED, make, label, type, severity, grace, minutesOf, due, temptation, chance, dealt, slid, missed, fill };
+const api = { TYPES, STRICT, HONESTY, DEFIED, GROUNDED, BUILT_IN, evidence, make, label, type, severity, grace, minutesOf, due, temptation, chance, dealt, slid, missed, fill };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Rules = api;
 })(typeof window !== 'undefined' ? window : globalThis);

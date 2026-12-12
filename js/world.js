@@ -14,7 +14,8 @@
 //
 // Left to themselves, they find things to do (World.PASTIMES): the telly, from the sofa; a game at the desk; a book from the shelf, read on
 // the sofa, the bed or at the table. A book they finish goes back on the shelf; one they don't waits on the bedside table, and they might
-// read a little of it in bed before they sleep. Without their privileges, it's only books. While they're at something, boredom comes slower.
+// read a little of it in bed before they sleep. Without their privileges, it's only books, unless they're really naughty. While they're at
+// something, boredom comes slower. Staying up past bedtime is at one of these too; only a book read in bed keeps the bedtime rule.
 //
 // The arrangement can be taken back. They ask for a serious talk if trust collapses, if they're punished unfairly or too harshly again and
 // again, if they need their word too often, if they're left alone too long, or if you never hold them to anything (they asked for this).
@@ -76,7 +77,7 @@ const ctx = (S, extra) => Object.assign({ profile: S.sub, title: S.player.title,
 // (what's said draws on an Rng of its own, so which line comes up never changes what happens: the packs it deals from aren't in the save)
 function lineRng(S) { const r = Rng.create(1); r.state = S.lineRng || (S.seed ^ 0x5bd1e995); return r; }
 function line(S, key, _rng, extra) { const r = lineRng(S); try { return Lines.say(key, ctx(S, Object.assign({}, extra, { rng: r }))); } finally { S.lineRng = r.state; } }
-const ruleById = (S, id) => S.rules.find(r => r.id === id) || (id === 'honesty' ? Rules.HONESTY : id === 'defied' ? Rules.DEFIED : null);
+const ruleById = (S, id) => S.rules.find(r => r.id === id) || Rules.BUILT_IN[id] || null;
 const ruleOfType = (S, type) => S.rules.find(r => r.type === type);
 const pressure = S => Brat.pressure(S.needs, S.rel, S.sub);
 const asleep = S => S.activity.kind === 'asleep';
@@ -147,8 +148,9 @@ function breach(S, rng, rule, how, t, extra) {
   return b;
 }
 // (out of your sight: they cover it up, or it leaves evidence. In front of you: mostly caught, unless they're sly about it.)
+// (extra.what: what they were doing, where what's left behind depends on it: staying up, at the telly, a game or a book)
 function outOfSight(S, rng, rule, t, present, extra) {
-  const T = Rules.TYPES[rule.type], E = T && T.evidence;
+  const E = Rules.evidence(rule, extra && extra.what);
   if (present && rng.chance(0.85 - 0.4 * S.sub.resist.covert)) return breach(S, rng, rule, 'caught', t, extra);
   if (!E) return breach(S, rng, rule, 'hidden', t, extra);
   if (rng.chance(Math.min(0.9, E.hide * 1.5 * S.sub.resist.covert))) return breach(S, rng, rule, 'hidden', t, extra);
@@ -156,7 +158,7 @@ function outOfSight(S, rng, rule, t, present, extra) {
 }
 // (broken, and it left something behind)
 function leaveEvidence(S, rng, rule, t, extra) {
-  const E = Rules.TYPES[rule.type].evidence, b = breach(S, rng, rule, 'evidence', t, extra);
+  const E = Rules.evidence(rule, extra && extra.what), b = breach(S, rng, rule, 'evidence', t, extra);
   const ev = { id: uid(S, 'e'), breach: b.id, rule: rule.id, kind: E.kind, text: Rules.fill(E.text, rule.params), proof: E.proof, t, expires: t + E.hours * HOUR, found: false };
   S.evidence.push(ev); b.evidence = ev.id;
   return b;
@@ -169,8 +171,14 @@ function kept(S, rule, t) {
 
 // ── Their own time: the telly, a game at the desk, a book from the shelf ──
 // Awake, at a loose end (not busy, not sulking), they start something now and then: what they like more often (their favourite pastime, if
-// it's a film or video games; a book, the less playful they are, or if they've one on the go), and never the telly or a game while they've
-// lost their privileges. It draws on an Rng of its own, like what's said, so the rest of their day plays out as it would have.
+// it's a film or video games; a book, the less playful they are, or if they've one on the go). It draws on an Rng of its own, like what's
+// said, so the rest of their day plays out as it would have.
+// Grounded, it's only books, unless they're really naughty: brat pressure well past where they start acting up (NAUGHTY), and the more
+// defiant, the likelier. Then, out of your sight, they take the telly or a game back anyway: a breach of their grounding (Rules.GROUNDED)
+// that leaves its trace, or doesn't, and if you come back while it's still on, they're caught at it. In front of you, it's bratting: they
+// put it on to see what you'll do (bratAct).
+// Staying up past their bedtime is at something of their own, too (stayUp): what they were at, or what they'd choose, the same way. Only a
+// book read in bed keeps the rule: that's in bed, as the rule asks.
 const PASTIMES = {
   tv: { at: ['sofa'], mins: [30, 90], privilege: true },
   games: { at: ['desk'], mins: [30, 120], privilege: true },
@@ -179,24 +187,71 @@ const PASTIMES = {
 const BOOKS = ['a detective story', 'a book of sea stories', 'a fantasy novel', 'a book of ghost stories'];     // (the shelf's four, left to right)
 const BOOK_MINS = [180, 420], PASTIME_RATE = 1.2, PASTIME_GAP = 15 * MIN;
 function pastRng(S, fn) { const r = Rng.create(1); r.state = S.pastRng || (S.seed ^ 0x2545f491); try { return fn(r); } finally { S.pastRng = r.state; } }
+const NAUGHTY = 0.8;
+const sneaks = (S, rng) => { const P = pressure(S); return P > NAUGHTY && rng.chance(Math.min(0.7, 1.5 * (P - NAUGHTY) + 0.5 * S.rel.defiance)); };
+// (what they'd choose, and how likely each: with their privileges, or without; or, sneaking, only what's been taken away)
+function pastimeOptions(S, privileges, only) {
+  const fav = S.sub.prefs.pastime, play = S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful;
+  const opts = [['reading', 1.2 - 0.6 * play + (S.room.book ? 0.8 : 0)]];
+  if (privileges) opts.push(['tv', fav === 'a film' ? 2.2 : 1], ['games', fav === 'video games' ? 2.2 : 0.4 + 0.8 * play]);
+  return only ? opts.filter(([k]) => PASTIMES[k].privilege) : opts;
+}
 // (at a loose end: up, free, not sulking, and not waiting on you for aftercare or a talk)
 const atLooseEnd = (S, t) => S.activity.kind === 'idle' && !(S.flags.sulkUntil > t) && !S.scene && S.bond.status === 'together' && !S.pending.some(p => p.kind === 'aftercare');
-function pastimes(S, t0, t1, ev) {
+function pastimes(S, t0, t1, present, ev) {
   const P = S.pastime;
   if (P) {
-    const over = P.at === 'inBed' ? S.activity.kind !== 'asleep' : !atLooseEnd(S, t1) || (PASTIMES[P.what].privilege && S.flags.groundedUntil > t1);
+    const late = P.late && S.activity.kind === 'upLate', grounded = S.flags.groundedUntil > t1;
+    // (back while they're at what they were grounded from, unbeknown to you: caught at it, and it goes off)
+    if (P.sneak && present && grounded) { const b = S.breaches.find(x => x.id === P.sneak); if (b && b.status === 'unknown') { caughtSneaking(S, b, t1, ev); stopPastime(S, t1, ev); return; } }
+    const over = P.at === 'inBed' ? S.activity.kind !== 'asleep' : late ? false : !atLooseEnd(S, t1) || (PASTIMES[P.what].privilege && grounded && !P.sneak);
     if (over || t1 >= P.until) stopPastime(S, t1, ev);
     return;
   }
   if (!atLooseEnd(S, t1) || t1 - (S.flags.pastimeEnd || 0) < PASTIME_GAP) return;
   pastRng(S, rng => {
     if (!rng.chance(1 - Math.exp(-PASTIME_RATE * (t1 - t0) / HOUR))) return;
-    const fav = S.sub.prefs.pastime, play = S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful;
-    const opts = [['reading', 1.2 - 0.6 * play + (S.room.book ? 0.8 : 0)]];
-    if (!(S.flags.groundedUntil > t1)) opts.push(['tv', fav === 'a film' ? 2.2 : 1], ['games', fav === 'video games' ? 2.2 : 0.4 + 0.8 * play]);
-    const what = rng.weighted(opts), D = PASTIMES[what];
+    const grounded = S.flags.groundedUntil > t1, sneak = grounded && !present && sneaks(S, rng);
+    const what = rng.weighted(pastimeOptions(S, !grounded || sneak, sneak)), D = PASTIMES[what];
     startPastime(S, what, rng.pick(D.at), t1, rng.int(D.mins[0], D.mins[1]), rng, ev);
+    if (sneak) brokeGrounding(S, what, t1, false, rng, ev);
   });
+}
+// (their grounding broken: in front of you, on purpose, and caught; out of your sight, it leaves its trace, or they cover it up. quiet: it's
+// bratting, which tells you itself)
+function brokeGrounding(S, what, t, present, rng, ev, quiet) {
+  const b = present ? breach(S, rng, Rules.GROUNDED, 'caught', t, { what, deliberate: true }) : outOfSight(S, rng, Rules.GROUNDED, t, false, { what });
+  if (b.status === 'known') b.knownAt = t;
+  if (S.pastime) S.pastime.sneak = b.id;
+  if (!quiet) ev.push({ t, type: 'breach', rule: Rules.GROUNDED.id, how: b.how, breach: b.id });
+  return b;
+}
+// (caught at it after all: what it left behind goes, and it's known)
+function caughtSneaking(S, b, t, ev) {
+  b.how = 'caught'; b.status = 'known'; b.knownAt = t;
+  S.evidence = S.evidence.filter(e => e.breach !== b.id); b.evidence = null;
+  ev.push({ t, type: 'breach', rule: b.rule, how: 'caught', breach: b.id });
+}
+// (staying up past their bedtime: at what they were at, if it wasn't a book in bed; or at what they'd choose. Grounded, only a book, unless
+// they're really naughty: then the telly or a game, and their grounding's broken too. A book, up late, is read on the sofa or at the table.)
+// (want: the sandbox's, what they stay up at, whatever the odds)
+function stayUp(S, t, mins, present, rng, ev, want) {
+  const P = S.pastime, grounded = S.flags.groundedUntil > t;
+  let what = null, at = null, sneak = false;
+  if (P && P.at !== 'inBed' && (!want || want === P.what) && !(PASTIMES[P.what].privilege && grounded && !P.sneak)) { what = P.what; at = P.at; }
+  else {
+    stopPastime(S, t, ev);
+    pastRng(S, r => {
+      sneak = want ? grounded && !!PASTIMES[want].privilege : grounded && sneaks(S, r);
+      what = want || r.weighted(pastimeOptions(S, !grounded || sneak, sneak));
+      at = r.pick(PASTIMES[what].at.filter(x => x !== 'bed'));
+    });
+  }
+  S.activity = { kind: 'upLate', since: t, until: t + mins * MIN, what };
+  if (P && S.pastime === P) Object.assign(P, { until: S.activity.until, late: true });
+  else { startPastime(S, what, at, t, mins, rng, ev); S.pastime.late = true; }
+  if (sneak) brokeGrounding(S, what, t, present, rng, ev);
+  return what;
 }
 function startPastime(S, what, at, t, mins, rng, ev) {
   if (what === 'reading') {
@@ -236,7 +291,7 @@ function goToSleep(S, t, rng) {
   S.flags.earlyBed = null;
 }
 function wakeUp(S, t, rng, ev) {
-  S.activity = { kind: 'idle', since: t };
+  S.activity = { kind: 'idle', since: t }; if (S.pastime) delete S.pastime.late;
   const day = dayOf(t, S.clock.tz), shower = ruleOfType(S, 'shower');
   // (whether they'll wash today: with a shower rule, as the rule decides; without, most days)
   S.flags.willWash = shower ? !rng.chance(Rules.chance(shower, ruleCtx(S))) : rng.chance(0.85);
@@ -265,7 +320,7 @@ function step(S, t0, t1, present, rng, ev) {
     else if (S.needs.rest < 0.05) { goToSleep(S, t1, rng); ev.push({ t: t1, type: 'dozed' }); }
   }
   // 1b. their own time
-  pastimes(S, t0, t1, ev);
+  pastimes(S, t0, t1, present, ev);
   // 2. needs
   Needs.drain(S.needs, S.sub, hours, { asleep: asleep(S), present: present && !asleep(S), grounded: S.flags.groundedUntil > t1, amused: !!S.pastime && S.pastime.at !== 'inBed' });
   if (!asleep(S)) S.room.mess = c01(S.room.mess + 0.03 * hours * (1.2 - S.sub.traits.tidy));
@@ -313,9 +368,9 @@ function tidyUp(S, t) {
 function bedtime(S, t, present, rng, ev) {
   const rule = ruleOfType(S, 'bedtime'), early = S.flags.earlyBed != null;
   if (rule && !early && rng.chance(Rules.chance(rule, ruleCtx(S)))) {
-    const b = outOfSight(S, rng, rule, t, present, { deliberate: present });
-    stopPastime(S, t, ev); S.activity = { kind: 'upLate', since: t, until: t + rng.int(40, 150) * MIN };
-    ev.push({ t, type: 'upLate', breach: b.id, text: present ? line(S, 'deliberate', rng, { rule }) : null });
+    const what = stayUp(S, t, rng.int(40, 150), present, rng, ev);
+    const b = outOfSight(S, rng, rule, t, present, { deliberate: present, what });
+    ev.push({ t, type: 'upLate', breach: b.id, what, text: present ? line(S, 'deliberate', rng, { rule }) : null });
     return;
   }
   if (rule && !early) kept(S, rule, t);
@@ -382,13 +437,20 @@ function bratAct(S, kind, t, present, rng, ev) {
   } else if (kind === 'deliberate') {
     const evening = localMin(t, S.clock.tz) > intendedBed(S, t) - 90 || localMin(t, S.clock.tz) < 180;
     const options = S.rules.filter(r => Rules.TYPES[r.type].defiable && (r.type !== 'bedtime' || evening) && r.type !== 'telly');
+    // (grounded, and really naughty: the telly or a game, put on in front of you)
+    if (S.flags.groundedUntil > t && present && atLooseEnd(S, t) && pressure(S) > NAUGHTY) options.push(Rules.GROUNDED);
     const r = options.length ? rng.pick(options) : null;
     if (!r) { act.act = 'sass'; act.text = line(S, 'sass', rng); }
-    else {
+    else if (r === Rules.GROUNDED) {
+      stopPastime(S, t, ev);
+      const what = pastRng(S, pr => pr.weighted(pastimeOptions(S, true, true))), D = PASTIMES[what];
+      startPastime(S, what, D.at[0], t, rng.int(D.mins[0], D.mins[1]), rng, ev);
+      act.breach = brokeGrounding(S, what, t, true, rng, ev, true).id; act.rule = r.id; act.text = line(S, 'deliberate', rng, { rule: r });
+    } else {
       act.breach = breach(S, rng, r, 'caught', t, { deliberate: true }).id; act.rule = r.id; act.text = line(S, 'deliberate', rng, { rule: r });
       if (r.type === 'treats') applyNeeds(S, { fed: 0.1, fun: 0.1 });
       if (r.type === 'tidy') S.room.mess = c01(S.room.mess + 0.3);
-      if (r.type === 'bedtime') { stopPastime(S, t, ev); S.activity = { kind: 'upLate', since: t, until: t + rng.int(30, 90) * MIN }; }
+      if (r.type === 'bedtime') { const b = S.breaches.find(x => x.id === act.breach); b.what = stayUp(S, t, rng.int(30, 90), true, rng, ev); }
     }
   } else if (kind === 'mischief') {
     const k = rng.weighted(Object.entries(Brat.MISCHIEF).map(([n, M]) => [n, M.weight]));
@@ -565,6 +627,8 @@ function handleBrat(S, id, response, now) {
   const H = resolveBrat(S, p, response, now);
   // (a mischief answered at all: what was hidden comes back and the furniture goes back; firmness has them clear up the mess too)
   if (response !== 'ignore' && p.act === 'mischief') { S.room.hidden = null; S.room.moved = false; if (response === 'firm' && p.mischief === 'mess') S.room.mess = c01(S.room.mess - 0.3); }
+  // (the telly or a game put on in front of you, grounded: firmness, and it goes off)
+  if (response === 'firm' && p.rule === Rules.GROUNDED.id && S.pastime && S.pastime.sneak === p.breach) stopPastime(S, now);
   return { right: H.right, breach: p.breach || null };
 }
 // (a request of theirs, answered: a treat, asked for properly)
@@ -769,7 +833,8 @@ function termsSteps(S) { const r = lineRng(S); try { return Lines.terms(ctx(S, {
 
 // ── The sandbox (js/ui/app.js, ?sandbox): make something happen now, whatever the odds, the way it would have happened ──
 //   World.force(S, what, opts, now) → events. what: 'breach' { type, how: 'caught' | 'evidence' | 'confess' | 'hidden', deliberate }
-//   · 'brat' { act: 'sass' | 'deliberate' | 'mischief' | 'sulk', present } · 'request' · 'talk' { reason } · 'sleep' · 'wake' · 'upLate'
+//   · 'brat' { act: 'sass' | 'deliberate' | 'mischief' | 'sulk', present } · 'request' · 'talk' { reason } · 'sleep' · 'wake'
+//   · 'upLate' { what: 'tv' | 'games' | 'reading' (or what they'd choose) } · 'sneak' { what: 'tv' | 'games', present } (grounded, taken back)
 //   · 'checkin' (they page you from the phone on the wall)
 //   · 'needs' { fed, … } · 'rel' { comfort, … } · 'marks' { cheekL, … } (or {} to clear) · 'mess' { mess }
 const FORCE_HOW = ['caught', 'evidence', 'confess', 'hidden'];
@@ -820,9 +885,19 @@ function force(S, what, opts, now) {
       case 'wake': if (asleep(S) || S.activity.kind === 'upLate') wakeUp(S, t, rng, ev); break;
       case 'upLate': {
         const rule = ruleOfType(S, 'bedtime');
-        const b = rule ? breach(S, rng, rule, 'caught', t, { deliberate: true }) : null; if (b) b.knownAt = t;
-        stopPastime(S, t, ev); S.activity = { kind: 'upLate', since: t, until: t + rng.int(40, 90) * MIN };
-        ev.push({ t, type: 'upLate', breach: b && b.id, text: rule ? line(S, 'deliberate', rng, { rule }) : null }); break;
+        const what = stayUp(S, t, rng.int(40, 90), true, rng, ev, PASTIMES[o.what] ? o.what : null);
+        const b = rule ? breach(S, rng, rule, 'caught', t, { deliberate: true, what }) : null; if (b) b.knownAt = t;
+        ev.push({ t, type: 'upLate', breach: b && b.id, what, text: rule ? line(S, 'deliberate', rng, { rule }) : null }); break;
+      }
+      // (grounded, and the telly or a game taken back: in front of you, on purpose; or out of your sight. Grounds them first, if they aren't.)
+      case 'sneak': {
+        const what = o.what === 'games' ? 'games' : 'tv', D = PASTIMES[what];
+        if (!(S.flags.groundedUntil > t)) S.flags.groundedUntil = t + DAY;
+        stopPastime(S, t, ev); S.activity = { kind: 'idle', since: t };
+        startPastime(S, what, D.at[0], t, rng.int(D.mins[0], D.mins[1]), rng, ev);
+        const b = brokeGrounding(S, what, t, !!o.present, rng, ev, !!o.present);
+        if (o.present) { const p = { id: uid(S, 'p'), kind: 'brat', act: 'deliberate', t, breach: b.id, rule: b.rule, text: line(S, 'deliberate', rng, { rule: Rules.GROUNDED }) }; S.pending.push(p); ev.push({ t, type: 'brat', act: 'deliberate', id: p.id, text: p.text }); }
+        break;
       }
       case 'needs': for (const k of Needs.NEEDS) if (typeof o[k] === 'number') S.needs[k] = r3(c01(o[k])); break;
       case 'rel': for (const k of Object.keys(S.rel)) if (typeof o[k] === 'number') S.rel[k] = r3(c01(o[k])); break;

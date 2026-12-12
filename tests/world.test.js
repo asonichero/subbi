@@ -40,14 +40,70 @@ test('away mode stops the clock: nothing drains, nothing happens, and the day pi
   World.advance(S, T0 + 5 * DAY + HOUR); assert.ok(S.needs.fed < before.fed);
 });
 
-test('bedtime: they go, or stay up in front of the telly and leave the signs of it', () => {
-  let upLate = 0, bed = 0;
-  for (let seed = 1; seed <= 30; seed++) {
-    const S = make({}, seed), ev = World.advance(S, T0 + 17 * HOUR);
-    if (ev.some(e => e.type === 'upLate')) { upLate++; const b = S.breaches.find(x => x.type === 'bedtime'); assert.ok(b); assert.ok(b.how === 'hidden' || S.evidence.some(e => e.kind === 'lateTelly'), b.how); }
-    else if (ev.some(e => e.type === 'bed')) bed++;
+test('bedtime: they go, or stay up at something of their own (never a book in bed) and leave the signs of what', () => {
+  let upLate = 0, bed = 0; const what = new Set();
+  const SIGN = { tv: 'lateTelly', games: 'lateGame', reading: 'lateBook' };
+  for (let seed = 1; seed <= 60; seed++) {
+    const S = make({}, seed), ev = World.advance(S, T0 + 15.5 * HOUR), up = ev.find(e => e.type === 'upLate');
+    if (up) {
+      upLate++; what.add(up.what);
+      const b = S.breaches.find(x => x.type === 'bedtime'); assert.ok(b); assert.equal(b.what, up.what);
+      assert.ok(b.how === 'hidden' || S.evidence.some(e => e.kind === SIGN[up.what]), b.how);
+      assert.equal(S.activity.kind, 'upLate'); assert.equal(S.activity.what, up.what);
+      assert.equal(S.pastime.what, up.what); assert.ok(S.pastime.late && S.pastime.at !== 'bed' && S.pastime.at !== 'inBed', S.pastime.at);
+      World.advance(S, T0 + 20 * HOUR); assert.equal(S.activity.kind, 'asleep'); assert.ok(!S.pastime || S.pastime.at === 'inBed');
+    } else if (ev.some(e => e.type === 'bed')) bed++;
   }
   assert.ok(upLate > 0 && bed > 0, `${upLate} stayed up, ${bed} went to bed`);
+  assert.ok(what.size >= 2, [...what].join());
+  // (grounded, and not naughty: up late, it's a book; at the sofa or the table, not in bed)
+  const G = make(); World.advance(G, T0 + HOUR, { present: true }); G.flags.groundedUntil = T0 + 2 * DAY;
+  Object.assign(G.needs, { structure: 1, attention: 1, fun: 1, fed: 1, rest: 1 }); Object.assign(G.rel, { defiance: 0, resentment: 0, submission: 0.8 });
+  World.force(G, 'upLate', {}); assert.equal(G.pastime.what, 'reading'); assert.ok(['sofa', 'table'].includes(G.pastime.at), G.pastime.at);
+  assert.ok(!G.breaches.some(b => b.type === 'grounded'));
+  // (made to stay up at a game while grounded, in front of you: their grounding broken too, and caught)
+  World.force(G, 'wake', {}); World.force(G, 'upLate', { what: 'games' });
+  assert.equal(G.pastime.what, 'games'); assert.equal(G.pastime.at, 'desk');
+  const gb = G.breaches.find(b => b.type === 'grounded'); assert.ok(gb); assert.equal(gb.how, 'caught'); assert.equal(gb.what, 'games');
+  assert.ok(World.severity(G, [gb.id]) >= 2);
+});
+
+test('grounded: only a really naughty sub takes the telly or a game back; out of sight it leaves its trace, and coming back catches them at it', () => {
+  // (well-behaved, grounded for days: books only)
+  const good = make(); good.flags.groundedUntil = T0 + 5 * DAY; const got = new Set();
+  for (let t = T0; t < T0 + 3 * DAY; t += 2 * HOUR) {
+    Object.assign(good.needs, { structure: 1, attention: 1, fun: 0.6, fed: 1 }); Object.assign(good.rel, { defiance: 0.1, resentment: 0, submission: 0.6 });
+    for (const e of World.advance(good, t + 2 * HOUR, { present: false })) if (e.type === 'pastime') got.add(e.what);
+  }
+  assert.ok(got.has('reading') && !got.has('tv') && !got.has('games'), [...got].join());
+  assert.ok(!good.breaches.some(b => b.type === 'grounded'));
+  // (really naughty, grounded, left alone: the screens come back on, and each time it's a breach of their grounding)
+  let sneaked = 0, traces = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const N = make({}, seed); N.flags.groundedUntil = T0 + 5 * DAY;
+    for (let t = T0; t < T0 + DAY; t += HOUR) {
+      Object.assign(N.needs, { structure: 0, attention: 0.1, fun: 0.1 }); Object.assign(N.rel, { defiance: 0.9, resentment: 0.6, submission: 0 });
+      for (const e of World.advance(N, t + HOUR, { present: false })) if (e.type === 'pastime' && (e.what === 'tv' || e.what === 'games')) {
+        sneaked++; assert.ok(N.breaches.some(b => b.type === 'grounded' && b.what === e.what && b.t === e.t), 'a screen, grounded, is a breach');
+      }
+    }
+    traces += N.evidence.filter(e => e.kind === 'remote' || e.kind === 'joystick').length;
+  }
+  assert.ok(sneaked > 0 && traces > 0, `${sneaked} sneaked, ${traces} traces`);
+  // (back while it's still on: caught at it, its trace gone, and it goes off)
+  const C = make(); World.advance(C, T0 + HOUR, { present: true });
+  World.force(C, 'sneak', { what: 'tv', present: false });
+  const cb = C.breaches.find(b => b.type === 'grounded'); assert.equal(cb.status, 'unknown'); assert.equal(C.pastime.what, 'tv');
+  const evs = World.tick(C, C.clock.t + 5 * 60e3);
+  assert.ok(evs.some(e => e.type === 'breach' && e.how === 'caught' && e.breach === cb.id));
+  assert.equal(cb.status, 'known'); assert.equal(cb.how, 'caught'); assert.equal(C.pastime, null); assert.ok(!C.evidence.some(e => e.breach === cb.id));
+  // (in front of you, on purpose: bratting; firmness, and it goes off)
+  const F = make(); World.advance(F, T0 + HOUR, { present: true });
+  World.force(F, 'sneak', { what: 'games', present: true });
+  const p = F.pending.find(x => x.kind === 'brat' && x.rule === 'grounded'); assert.ok(p); assert.equal(F.pastime.what, 'games');
+  World.tick(F, F.clock.t + 60e3); assert.equal(F.pastime && F.pastime.what, 'games', 'still on, in front of you');
+  const r = World.handleBrat(F, p.id, 'firm', F.clock.t); assert.ok(r.right); assert.equal(F.pastime, null);
+  assert.equal(F.breaches.find(b => b.id === p.breach).status, 'known');
 });
 
 test('evidence: found, asked about; owned up to, or denied, and a denial pressed shows the lie, which is a breach of its own', () => {
@@ -361,15 +417,13 @@ test('their own time: left to themselves they watch TV, play a game or read; nev
   const S = make(), copy = clone(S), seen = new Set();
   for (let t = T0; t < T0 + 3 * DAY; t += World.STEP) {
     for (const e of World.advance(S, t + World.STEP, { present: false })) if (e.type === 'pastime') seen.add(e.what);
-    if (S.pastime) assert.ok(S.pastime.at === 'inBed' ? S.activity.kind === 'asleep' : S.activity.kind === 'idle' && !(S.flags.sulkUntil > S.clock.t), 'only at a loose end');
+    if (S.pastime) assert.ok(S.pastime.at === 'inBed' ? S.activity.kind === 'asleep' : S.pastime.late ? S.activity.kind === 'upLate' : S.activity.kind === 'idle' && !(S.flags.sulkUntil > S.clock.t), 'only at a loose end, or up late');
   }
   assert.deepEqual([...seen].sort(), ['games', 'reading', 'tv']);
   World.advance(copy, T0 + 3 * DAY, { present: false });
   assert.deepEqual(copy.pastime, S.pastime); assert.deepEqual(copy.room.book, S.room.book);
-  // (grounded: books only)
-  const G = make(); G.flags.groundedUntil = T0 + 5 * DAY; const got = new Set();
-  for (const e of World.advance(G, T0 + 3 * DAY, { present: false })) if (e.type === 'pastime') got.add(e.what);
-  assert.ok(got.has('reading') && !got.has('tv') && !got.has('games'));
+  // (grounded: books only, unless they're really naughty (the grounding test))
+  const G = make(); G.flags.groundedUntil = T0 + 5 * DAY;
   assert.throws(() => World.force(G, 'pastime', { what: 'tv' }), /privileges/);
   // (at something of their own, boredom comes slower)
   const A = make(), B = clone(A);

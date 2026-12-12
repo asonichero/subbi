@@ -3,11 +3,13 @@
 // sofa, with rug behind it, a desk on the right wall with a cream monitor, keyboard and mouse, a shelf of books by the door, a window that
 // shows the sky as the day goes, a clock with the time on it, a clock radio by the bed, and a phone on the wall by the door, under the
 // shelf: no mobiles here, it's the nineties. The room shows what's going on: the mess, the dishes, what's been moved, what's been left
-// behind (the evidence, which you can tap), and the sub, going about their day as the world has it (js/world.js): asleep, up late in
-// front of the telly, reading in bed, in the corner, writing lines, sulking, watching TV, at a game, reading (the book taken from the
+// behind (the evidence, which you can tap), and the sub, going about their day as the world has it (js/world.js): asleep, up late
+// (at the telly, a game or a book), reading in bed, in the corner, writing lines, sulking, watching TV, at a game, reading (the book taken from the
 // shelf, or the bedside table, and put back), or pottering about. The care you give plays out here too (eating, a bath, playing on the
 // rug), and so does their check-in: they page you from the wall phone. After dark the room's lights are on; in bed, they're out, and only
-// the bedside lamp is lit, close round it, while they're awake; up late, the telly's the only light.
+// the bedside lamp is lit, close round it, while they're awake; up late at the telly or a game, the screen's the only light. What they stayed up
+// at, or took back while grounded, shows where it was left: the telly on standby, the computer left on with a game paused, a cold mug on
+// the table, the remote down the side of the sofa, the joystick moved.
 //
 // What they're thinking shows over their head, in a bubble, now and then, and each thought carries what it means just then: tap it (or
 // point at it) and R.hit gives that back, for a tooltip; R.hold keeps the bubble up while it's read.
@@ -217,6 +219,8 @@ const BITS = {
   dishes: ['.kkkkk.', 'kwwwwwk', 'kWkkkWk', '.kwwwk.'], plate: ['.kkkkk.', 'kwooowk', '.kkkkk.'],
   // (a blanket left on the sofa's arm; the handset, at their ear)
   blanket: ['.kkkkkk.', 'kbBbBbbk', 'kbbbbBbk', 'kBbbbbbk', '.kbBbbk.', '..kkkk..'], handset: ['kkk', 'eek', 'kek', 'kek', 'kek', 'eek', 'kkk'],
+  // (left behind: the remote down the side of the sofa, the joystick moved on the desk)
+  remote: ['kkkkkk', 'kLrLlk', 'kkkkkk'], joystick: ['.kk..', '.krk.', '..k..', 'kkkkk', 'kLlLk', 'kkkkk'],
   lines: ['kkkkkkk', 'kwWwWwk', 'kWwWwWk', 'kwWwWwk', 'kkkkkkk'], cards: ['kkk.kkk', 'kwk.krk', 'krk.kwk', 'kkk.kkk'], keys: ['.kk..', 'kyyk.', '.kkkk', '...kY'],
   // (a book, open in their hands, in each of the shelf's colours)
   open1: ['.kk.kk.', 'kwwkwwk', 'kWwkwWk', 'kwwkwwk', 'krrkrrk', '.kk.kk.'], open2: ['.kk.kk.', 'kwwkwwk', 'kWwkwWk', 'kwwkwwk', 'kbbkbbk', '.kk.kk.'],
@@ -226,7 +230,8 @@ const bit = {};
 const bitCanvas = name => bit[name] || (bit[name] = Pix.toCanvas(Pix.art(BITS[name], T).data, Pix.art(BITS[name], T).w, Pix.art(BITS[name], T).h));
 const MESS = [['shirt', 46, 128], ['book', 150, 180], ['mug', 80, 194], ['sock', 40, 142], ['paper', 156, 92], ['crisps', 100, 114], ['shirt', 66, 184], ['paper', 136, 192]];
 // (where evidence is found, and what you tap)
-const EVIDENCE_AT = { wrapper: [34, 198], dryTowel: [114, 26], lateTelly: [22, 177], chore: [136, 42], mess: [46, 128], noCheckin: null };
+const EVIDENCE_AT = { wrapper: [34, 198], dryTowel: [114, 26], lateTelly: [22, 177], lateGame: [170, 122], lateBook: [110, 88], remote: [20, 142], joystick: [177, 137],
+  chore: [136, 42], mess: [46, 128], noCheckin: null };
 // (where each pastime happens; a book's read on the sofa, the bed, or at the table) and how it shows, now and then, over their head
 const DO_AT = { tv: () => 'sofa', games: () => 'desk', reading: at => (at === 'bed' ? 'bedSit' : at === 'table' ? 'table' : 'sofa') };
 const DO_EMOTES = {
@@ -249,7 +254,9 @@ function create(cv) {
   const bgCanvas = Pix.canvas(W, H), coversLie = Pix.toCanvas(buildCovers(false), W, H), coversSit = Pix.toCanvas(buildCovers(true), W, H);
   // (the furniture the sub can be in front of or behind: by the line of its front edge)
   // (with each, its screen, while it's off: dark glass, in its place among the furniture)
-  const props = [[TABLE_AT, Pix.toCanvas(buildTable(), W, H)], [DESK_AT, Pix.toCanvas(buildDesk(), W, H), () => { if (!pcOn()) darkScreen(MONITOR, '#3a4038'); }],
+  // (the computer left on overnight, a game paused: its screen dim blue, the pause blinking)
+  const props = [[TABLE_AT, Pix.toCanvas(buildTable(), W, H)], [DESK_AT, Pix.toCanvas(buildDesk(), W, H), () => { if (!pcOn()) { darkScreen(MONITOR, st.lateGame ? '#34507e' : '#3a4038');
+      if (st.lateGame && Math.floor(st.t * 1.4) % 2) { g.fillStyle = '#a0c0f0'; g.fillRect(MONITOR.x, MONITOR.y + 6, 1, 3); } } }],
     [TV_AT, Pix.toCanvas(buildTV(), W, H), () => { if (!tvOn()) { darkScreen(TV, '#2a3436', '#4a5a5c'); if (st.lateTelly) { g.fillStyle = '#e84a3a'; g.fillRect(92, 154, 1, 1); } } }]];
   let built = null;
   const figs = new Map();
@@ -287,8 +294,8 @@ function create(cv) {
     // (a book to fetch, put back, or leave by the bed: that first)
     const E = st.errand;
     if (E) { goTo(E.spot); if (placed(E.spot)) { E.t -= dt; if (E.t <= 0) { st.errand = null; st.wait = 1; } } return; }
-    // (up past their bedtime: in front of the telly)
-    if (V.activity === 'upLate') return goTo('sofa');
+    // (up past their bedtime, at something of their own: the telly, a game, a book; in front of the telly, if it isn't known what)
+    if (V.activity === 'upLate') return goTo(V.doing && DO_AT[V.doing] ? DO_AT[V.doing](V.doingAt) : 'sofa');
     // (their own time: the telly, a game, a book)
     if (V.doing && DO_AT[V.doing]) return goTo(DO_AT[V.doing](V.doingAt));
     if (st.wait <= 0 && !st.path.length) {
@@ -372,11 +379,13 @@ function create(cv) {
     for (let i = 0; i < Math.min(MESS.length, mess); i++) { const [k, x, y] = MESS[i]; g.drawImage(bitCanvas(k), x, y); }
     const ev = (V.evidence || []).filter(e => !e.found);
     const has = k => ev.some(e => e.kind === k);
-    st.lateTelly = has('lateTelly');
+    st.lateTelly = has('lateTelly'); st.lateGame = has('lateGame');
     if (V.dishes || has('chore')) g.drawImage(bitCanvas('dishes'), 137, 43);
     g.drawImage(bitCanvas(has('dryTowel') ? 'towel' : 'towelDamp'), 113, 25);
-    if (has('lateTelly') || V.activity === 'upLate') g.drawImage(bitCanvas('blanket'), 22, 177);
+    const onSofa = V.activity === 'upLate' && (!V.doing || (V.doing && DO_AT[V.doing] && DO_AT[V.doing](V.doingAt) === 'sofa'));
+    if (has('lateTelly') || onSofa) g.drawImage(bitCanvas('blanket'), 22, 177);
     if (has('wrapper')) g.drawImage(bitCanvas('wrapper'), 32, 197);
+    if (has('remote')) g.drawImage(bitCanvas('remote'), 20, 142);
     // the sub, and the furniture, in depth order: behind whatever's in front of their feet (in a chair, that's the table, or the desk)
     let drawn = false;
     for (const [y, c, screen] of props) { if (!drawn && st.y < y) { sub(); drawn = true; } g.drawImage(c, 0, 0); if (screen) screen(); }
@@ -385,8 +394,11 @@ function create(cv) {
     if (V.activity === 'lines') g.drawImage(bitCanvas('lines'), 80, 90);
     if (st.act && st.act.kind === 'meal' && placed('table')) g.drawImage(bitCanvas('plate'), 80, 92);
     if (st.act && st.act.kind === 'play' && placed('rugSit')) g.drawImage(bitCanvas('cards'), 60, 160);
+    // (on the table and the desk, so over them: a cold mug, the joystick)
+    if (has('lateBook')) g.drawImage(bitCanvas('mug'), 110, 87);
+    if (has('joystick')) g.drawImage(bitCanvas('joystick'), 175, 135);
     // (a book, open in their hands)
-    if (V.doing === 'reading' && V.book && !st.errand && !st.act && !V.sulking && V.activity === 'idle') {
+    if (V.doing === 'reading' && V.book && !st.errand && !st.act && !V.sulking && (V.activity === 'idle' || V.activity === 'upLate')) {
       const at = DO_AT.reading(V.doingAt), o = HOLD[at];
       if (o && placed(at)) g.drawImage(bitCanvas('open' + SHELF[V.book.slot][4]), Math.round(st.x + o[0] * st.hx) - 3, Math.round(st.y + o[1]));
     }
@@ -434,18 +446,19 @@ function create(cv) {
     // (a coil, hanging in a curve)
     for (let i = 0; i <= n; i++) { const f = i / n, x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f + Math.sin(f * Math.PI) * 6; g.fillRect(Math.round(x + (i % 2 ? 0.6 : -0.6)), Math.round(y), 1, 1); }
   }
-  // (the telly's on: they're watching it, they're up late in front of it, or it's on through a meal; the computer, while they play)
+  // (the telly's on: they're watching it, up late or not, or it's on through a meal; the computer, while they play)
+  const free = V => V.activity === 'idle' || V.activity === 'upLate';
   function tvOn() {
     const V = st.view;
-    return placed('sofa') && ((V.doing === 'tv' && V.activity === 'idle') || V.activity === 'upLate') || !!(st.act && st.act.tv && placed(st.act.spot));
+    return placed('sofa') && ((V.doing === 'tv' && free(V)) || (V.activity === 'upLate' && !V.doing)) || !!(st.act && st.act.tv && placed(st.act.spot));
   }
-  function pcOn() { const V = st.view; return V.doing === 'games' && placed('desk') && V.activity === 'idle'; }
+  function pcOn() { const V = st.view; return V.doing === 'games' && placed('desk') && free(V); }
   function darkScreen(S, col, glint) { g.fillStyle = col; g.fillRect(S.x, S.y, S.w, S.h); if (glint) { g.fillStyle = glint; g.fillRect(S.x + 1, S.y + 2, 1, 6); } }
   // (the light in the room: daylight; the room's lights in the evening; and in bed, the lights out, with only the lamp, if they're awake;
-  // up late, the lights out too, and the telly the only light)
+  // up late at the telly or a game, the lights out too, and the screen the only light; up late with a book, the lights on)
   function light(m) {
     const V = st.view, h = m / 60, night = h < 6 || h >= 22.5, evening = h >= 18 && !night, day = !night && !evening;
-    const inBed = V.activity === 'asleep', awake = !!V.readingInBed, late = V.activity === 'upLate' && !day;
+    const inBed = V.activity === 'asleep', awake = !!V.readingInBed, late = V.activity === 'upLate' && !day && V.doing !== 'reading';
     if (inBed || late) {
       // (lights out: by day, only dimmer, the curtains drawn; after dark, dark, but for the moon through the window, and the lamp)
       g.globalCompositeOperation = 'multiply';
@@ -474,7 +487,7 @@ function create(cv) {
   // shines through the dark, so it's drawn after the light; it's only ever on while they're sat at it, never with them in front of it. Off,
   // it's dark glass, drawn with the set, in its place among the furniture.)
   function screens(m) {
-    const V = st.view, h = m / 60, dark = h < 6.5 || h >= 18, k = V.activity === 'upLate' && dark ? 1.9 : dark ? 1 : 0.5;
+    const V = st.view, h = m / 60, dark = h < 6.5 || h >= 18, k = V.activity === 'upLate' && dark && V.doing !== 'reading' ? 1.9 : dark ? 1 : 0.5;
     const glow = (S, col, y1, y2, x0, a) => {
       g.fillStyle = col; g.fillRect(S.x, S.y, S.w, S.h);
       g.globalCompositeOperation = 'lighter';

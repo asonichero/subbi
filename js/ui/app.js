@@ -24,6 +24,8 @@ const tz = () => new Date(Clock.now()).getTimezoneOffset();
 const store = Save.store(undefined, SANDBOX ? Save.SANDBOX : undefined);
 let S = null, room = null, modal = 0, lastSave = 0, tickAt = 0, roomEl = null;
 const pr = () => Sub.pronouns(S.sub);
+// (a rule by its id: one of yours, or one that's always in force: the truth, taking a consequence, keeping to being grounded)
+const ruleOf = id => S.rules.find(r => r.id === id) || Rules.BUILT_IN[id] || null;
 const name = () => S.sub.name;
 const uiRng = Rng.create((Date.now() ^ 0x9e3779b9) >>> 0);
 const say = (key, extra) => Lines.say(key, World.ctx(S, Object.assign({ rng: uiRng }, extra || {})));
@@ -190,11 +192,11 @@ function greet() {
 function digest(evs, back, title, all) {
   const notes = [];
   for (const e of evs) {
-    if (all && e.type === 'breach' && e.how === 'caught') { const r = S.rules.find(x => x.id === e.rule); notes.push(['rule', `Caught: ${r ? Rules.label(r) : 'a rule broken'}.`]); }
+    if (all && e.type === 'breach' && e.how === 'caught') { const r = ruleOf(e.rule); notes.push(['rule', `Caught: ${r ? Rules.label(r) : 'a rule broken'}.`]); }
     if (all && e.type === 'bed') notes.push(['e_zzz', `${name()} went to bed.`]);
     if (all && e.type === 'wake') notes.push(['e_sparkle', `${name()} woke up.`]);
     if (e.type === 'aftercareDue') notes.push(['cuddle', `${name()}’s up after the early night. Time for aftercare.`]);
-    if (all && e.type === 'upLate') notes.push(['telly', `${name()} stayed up late, in front of the telly.`]);
+    if (all && e.type === 'upLate') notes.push([UP_LATE_ICON[e.what] || 'telly', `${name()} stayed up late, ${UP_LATE[e.what] || UP_LATE.tv}.`]);
     if (all && e.type === 'dozed') notes.push(['e_zzz', `${name()} dozed off.`]);
     if (all && e.type === 'bookDone') notes.push(['fun', `${name()} finished ${e.title}, and put it back on the shelf.`]);
     if (e.type === 'checkin') { const m = S.inbox[S.inbox.length - 1]; notes.push(['pager', `${name()} paged you: “${m ? m.text : 'Morning.'}”`]); }
@@ -243,7 +245,7 @@ function events(evs) {
       case 'brat': bubble(e.text, e.act === 'sulk' ? 'sulk' : e.act === 'mischief' ? 'smug' : 'defiant'); room.emote(e.act === 'sulk' ? 'e_cloud' : e.act === 'mischief' ? 'e_note' : 'e_anger', 2.4, BRAT_THOUGHT[e.act]); break;
       case 'request': bubble(e.text, 'shy'); room.emote('e_question', 2.4, 'Asking you for a treat.'); break;
       case 'confess': bubble(e.text, 'teary'); room.emote('e_sweat', 2, 'Owning up to something.'); break;
-      case 'breach': if (e.how === 'caught') { room.emote('e_exclaim', 2, 'Caught in the act.'); const r = S.rules.find(x => x.id === e.rule); toast(`Caught: ${r ? Rules.label(r) : 'a rule broken'}.`); bubble(say('caught'), 'shy'); } break;
+      case 'breach': if (e.how === 'caught') { room.emote('e_exclaim', 2, 'Caught in the act.'); const r = ruleOf(e.rule); toast(`Caught: ${r ? Rules.label(r) : 'a rule broken'}.`); bubble(say('caught'), 'shy'); } break;
       case 'upLate': if (e.text) bubble(e.text, 'defiant'); break;
       case 'fended': if (e.text) bubble(e.text, 'sad'); break;
       case 'wake': room.emote('e_sparkle', 1.6, 'Awake, and up.'); setTimeout(() => bubble(say('greetMorning'), 'sleepy'), 1200); break;
@@ -258,7 +260,9 @@ function events(evs) {
   }
 }
 // ── The display: the clock and what they're doing, their needs, what needs you ──
-const DOING = { idle: null, asleep: 'Asleep', upLate: 'Up late, in front of the telly', corner: 'In the corner', lines: 'Writing lines', gone: 'Gone' };
+const DOING = { idle: null, asleep: 'Asleep', upLate: 'Up late', corner: 'In the corner', lines: 'Writing lines', gone: 'Gone' };
+// (up past their bedtime, at something of their own)
+const UP_LATE = { tv: 'in front of the telly', games: 'playing a game', reading: 'reading' }, UP_LATE_ICON = { tv: 'telly', games: 'play', reading: 'fun' };
 // (their own time: what it says they're at)
 const PASTIME = { tv: () => 'Watching TV', games: () => 'Playing video games', reading: at => ({ sofa: 'Reading on the sofa', bed: 'Reading on the bed', table: 'Reading at the table', inBed: 'Reading in bed' }[at] || 'Reading') };
 function refresh() {
@@ -269,6 +273,7 @@ function refresh() {
   const left = S.activity.until ? Math.max(0, Math.ceil((S.activity.until - t) / World.MIN)) : 0;
   let doing = S.pastime && (S.activity.kind === 'idle' || S.pastime.at === 'inBed') ? PASTIME[S.pastime.what](S.pastime.at) : DOING[S.activity.kind] || null;
   if (doing && (S.activity.kind === 'corner' || S.activity.kind === 'lines')) doing += ` · ${left} min`;
+  if (S.activity.kind === 'upLate' && UP_LATE[S.activity.what]) doing += ', ' + UP_LATE[S.activity.what];
   if (!doing && S.flags.sulkUntil > S.clock.t) doing = 'Sulking';
   if (!doing && S.flags.groundedUntil > S.clock.t) doing = 'Grounded';
   $('small', when).textContent = (SANDBOX ? 'Sandbox · ' : '') + (S.clock.away ? 'You’re away' : doing || moodWord());
@@ -512,7 +517,7 @@ function correctSheet() {
       body.appendChild(el('div', 'group', 'What for'));
       const l = el('div', 'list');
       for (const b of ks) {
-        const r = S.rules.find(x => x.id === b.rule) || (b.rule === 'honesty' ? Rules.HONESTY : b.rule === 'defied' ? Rules.DEFIED : null);
+        const r = ruleOf(b.rule);
         const row = el('div', 'li'), c = el('span', 'check' + (sel.has(b.id) ? ' on' : ''));
         c.addEventListener('click', () => { sel.has(b.id) ? sel.delete(b.id) : sel.add(b.id); sh.redraw(); });
         const t = el('div', 'grow'); t.append(el('div', null, r ? Rules.label(r) : 'A rule'), el('small', null, [b.deliberate ? 'on purpose' : null, HOW[b.how] || b.how, Memory.ago(Clock.now() - (b.knownAt || b.t))].filter(Boolean).join(' · ')));
@@ -631,7 +636,7 @@ function change() {
   });
 }
 function diary(e) {
-  const ago = Memory.ago(Clock.now() - e.t), rule = id => { const r = S.rules.find(x => x.id === id) || (id === 'honesty' ? Rules.HONESTY : id === 'defied' ? Rules.DEFIED : null); return r ? Rules.label(r) : 'a rule'; };
+  const ago = Memory.ago(Clock.now() - e.t), rule = id => { const r = ruleOf(id); return r ? Rules.label(r) : 'a rule'; };
   const t = {
     met: 'You met.', ruleAdded: null, breach: e.d.how === 'caught' ? `Broke a rule in front of you: ${rule(e.d.rule)}.` : null, confessed: `Owned up: ${rule(e.d.rule)}.`,
     care: e.d.action === 'praise' ? 'You praised them.' : e.d.action === 'cuddle' ? 'A cuddle.' : e.d.action === 'play' ? 'You played together.' : e.d.action === 'meal' ? 'You made them a meal.' : null,
@@ -799,6 +804,10 @@ function sandboxSheet() {
       ['upLate', 'Stay up late', () => force('upLate')], ['checkin', 'Page you', () => force('checkin')], ['mess', 'Make a mess', () => force('mess', { mess: 0.8 })], ['tidy', 'Tidy the room', () => force('mess', { mess: 0 })],
       ['marks', 'Fresh marks', () => force('marks', { cheekL: 0.7, cheekR: 0.7, sitspotL: 0.8, sitspotR: 0.8, thighsL: 0.3, thighsR: 0.3 })], ['clear', 'Clear the marks', () => force('marks', {})]];
     body.appendChild(segOf(other.map(([k, l]) => [k, l]), () => false, k => { sh.close(); other.find(x => x[0] === k)[2](); }));
+    // (staying up at something in particular; and grounded, the telly or a game taken back: in the room with you, it's bratting)
+    body.appendChild(el('div', 'group', 'Up late, or grounded'));
+    const late = [['tv', 'Up late: telly'], ['games', 'Up late: a game'], ['reading', 'Up late: a book'], ['sneakTv', 'Sneak the telly'], ['sneakGames', 'Sneak a game']];
+    body.appendChild(segOf(late, () => false, k => { sh.close(); if (k === 'sneakTv' || k === 'sneakGames') force('sneak', { what: k === 'sneakTv' ? 'tv' : 'games', present: SBX.here }); else force('upLate', { what: k }); }));
     body.appendChild(el('div', 'group', 'Their own time'));
     const own = [['tv', 'Watch TV'], ['games', 'Play a game'], ['reading', 'Read a book'], ['', 'Stop']];
     body.appendChild(segOf(own, k => (S.pastime ? S.pastime.what : '') === k && !!k, k => { sh.close(); force('pastime', { what: k }); }));
