@@ -57,10 +57,11 @@ const SPOTS = {
   table: { x: 68, y: 120, view: 'right', pose: 'sit', node: 'bed', via: [54, 122] }, sofa: { x: 22, y: 172, view: 'right', pose: 'sit', node: 'sofa', via: [40, 176] },
   desk: { x: 156, y: 154, view: 'right', pose: 'sit', node: 'desk' },
   rug: { x: 62, y: 152, view: 'down', pose: 'stand', node: 'rug' }, rugSit: { x: 64, y: 158, view: 'down', pose: 'floor', node: 'rug' },
-  front: { x: 96, y: 190, view: 'down', pose: 'stand', node: 'low' }, plant: { x: 160, y: 198, view: 'right', pose: 'stand', node: 'low' },
+  front: { x: 128, y: 190, view: 'down', pose: 'stand', node: 'low' }, plant: { x: 160, y: 198, view: 'right', pose: 'stand', node: 'low' },
 };
-const NODES = { bed: [36, 122], left: [50, 94], back: [98, 82], kitchen: [148, 98], mid: [142, 112], desk: [146, 168], rug: [62, 150], sofa: [42, 168], low: [110, 192] };
-const EDGES = [['bed', 'left'], ['left', 'back'], ['bed', 'rug'], ['bed', 'sofa'], ['sofa', 'rug'], ['sofa', 'low'], ['rug', 'low'], ['back', 'kitchen'], ['kitchen', 'mid'], ['mid', 'desk'], ['desk', 'low']];
+// (from the rug to the right of the room, the way is behind the telly, between it and the table: in front of it, they'd stand over it)
+const NODES = { bed: [36, 122], left: [50, 94], back: [98, 82], kitchen: [148, 98], mid: [142, 112], desk: [146, 168], rug: [60, 146], aisle: [120, 138], sofa: [42, 168], low: [132, 194] };
+const EDGES = [['bed', 'left'], ['left', 'back'], ['bed', 'rug'], ['bed', 'sofa'], ['sofa', 'rug'], ['rug', 'aisle'], ['aisle', 'low'], ['aisle', 'desk'], ['back', 'kitchen'], ['kitchen', 'mid'], ['mid', 'desk'], ['desk', 'low']];
 function route(from, to) {
   if (from === to) return [from];
   const prev = { [from]: null }, q = [from];

@@ -72,18 +72,22 @@ test('a look from outside is cleaned: unknown styles and colours that aren’t c
   assert.equal(L.bottoms, Sub.LOOK.bottoms); assert.ok(!('extra' in L));
 });
 
-test('the room: every spot can be reached, and no path walks through the furniture', () => {
+test('the room: every spot can be reached, no path walks through the furniture, and none passes in front of the telly', () => {
   require('../js/ui/icons.js'); const Room = require('../js/ui/room.js'), { SPOTS, NODES, EDGES, route } = Room;
   // (where the furniture stands on the floor: where feet can't go, unless it's where they're headed, the sofa or a chair)
   const SOLID = { bed: [8, 50, 42, 104], bedside: [44, 59, 58, 72], kitchen: [132, 42, 188, 76], table: [63, 102, 136, 122], tv: [84, 145, 104, 168],
     desk: [165, 130, 189, 164], deskChair: [146, 140, 162, 154], sofa: [4, 126, 32, 192], plant: [170, 188, 186, 202] };
   const inside = ([x, y], [x0, y0, x1, y1]) => x > x0 && x < x1 && y > y0 && y < y1;
+  // (in front of the telly, a figure would stand over it: its feet below the unit, any part of it across the set)
+  const TV = SOLID.tv, half = 14;
+  const overTV = ([x, y]) => y > TV[3] && x + half > TV[0] && x - half < TV[2];
   const walk = (pts, allowed) => {
     for (let i = 1; i < pts.length; i++) {
       const [a, b] = [pts[i - 1], pts[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]));
       for (let k = 0; k <= n; k++) {
         const p = [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n];
         for (const [name, r] of Object.entries(SOLID)) if (!allowed.includes(name)) assert.ok(!inside(p, r), `through the ${name} at ${p.map(Math.round)}`);
+        assert.ok(!overTV(p), `in front of the telly at ${p.map(Math.round)}`);
       }
     }
   };
