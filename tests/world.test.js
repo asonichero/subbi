@@ -40,11 +40,11 @@ test('away mode stops the clock: nothing drains, nothing happens, and the day pi
   World.advance(S, T0 + 5 * DAY + HOUR); assert.ok(S.needs.fed < before.fed);
 });
 
-test('bedtime: they go, or stay up and leave their phone’s record of it', () => {
+test('bedtime: they go, or stay up in front of the telly and leave the signs of it', () => {
   let upLate = 0, bed = 0;
   for (let seed = 1; seed <= 30; seed++) {
     const S = make({}, seed), ev = World.advance(S, T0 + 17 * HOUR);
-    if (ev.some(e => e.type === 'upLate')) { upLate++; const b = S.breaches.find(x => x.type === 'bedtime'); assert.ok(b); assert.ok(b.how === 'hidden' || S.evidence.some(e => e.kind === 'phoneLog'), b.how); }
+    if (ev.some(e => e.type === 'upLate')) { upLate++; const b = S.breaches.find(x => x.type === 'bedtime'); assert.ok(b); assert.ok(b.how === 'hidden' || S.evidence.some(e => e.kind === 'lateTelly'), b.how); }
     else if (ev.some(e => e.type === 'bed')) bed++;
   }
   assert.ok(upLate > 0 && bed > 0, `${upLate} stayed up, ${bed} went to bed`);
@@ -203,6 +203,35 @@ test('the save: round trip, and an import that isn’t an adult sub is refused',
   const bad = JSON.parse(Save.toJSON(S)); bad.state.sub.age = 17; assert.throws(() => Save.fromJSON(JSON.stringify(bad)), /adult/);
   assert.throws(() => Save.fromJSON('{"app":"other"}'), /isn’t a Subbi save/); assert.throws(() => Save.fromJSON('not json'), /isn’t a Subbi save/);
   const st = Save.store(); st.save(S); assert.equal(st.load().sub.name, 'Robin'); st.clear(); assert.equal(st.load(), null);
+});
+
+test('the save: one from before the phone went (v1) opens, its phone rule the telly’s now', () => {
+  const S = make({ rules: [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'telly' }] }); World.advance(S, T0 + DAY);
+  const o = JSON.parse(Save.toJSON(S)), v1 = o.state;
+  v1.v = 1; v1.rules.find(r => r.type === 'telly').type = 'phone';
+  v1.breaches.push({ id: 'bx', rule: v1.rules[1].id, type: 'phone', t: T0, how: 'caught', status: 'known' });
+  v1.memory.log.push({ t: T0, type: 'breach', d: { rule: v1.rules[1].id, type: 'phone' }, s: 0.4 });
+  v1.evidence.push({ id: 'ex', breach: 'by', rule: v1.rules[0].id, kind: 'phoneLog', text: 'Their phone was in use long after 23:00.', proof: 0.95, t: T0, expires: T0 + 2 * DAY, found: false });
+  const back = Save.fromJSON(JSON.stringify(o));
+  assert.equal(back.v, World.V);
+  assert.deepEqual(back.rules.map(r => r.type), ['bedtime', 'telly']);
+  assert.equal(back.breaches.find(b => b.id === 'bx').type, 'telly');
+  assert.equal(back.memory.log[back.memory.log.length - 1].d.type, 'telly');
+  const e = back.evidence.find(x => x.id === 'ex'); assert.equal(e.kind, 'lateTelly'); assert.match(e.text, /telly.*23:00/);
+  assert.ok(!JSON.stringify(back).includes('phone'), 'no phone left in it');
+  World.advance(back, T0 + 2 * DAY); World.care(back, 'meal', T0 + 2 * DAY);
+});
+
+test('the check-in: they page you, and it waits in the pager; the telly at meals is a rule', () => {
+  const S = make({ rules: [{ type: 'checkin', params: { time: '09:00' } }, { type: 'telly' }] }, 3);
+  let paged = 0;
+  for (let d = 0; d < 6; d++) { const ev = World.advance(S, T0 + d * DAY + 4 * HOUR); paged += ev.filter(e => e.type === 'checkin').length; }
+  assert.ok(paged > 0 && S.inbox.length === paged, `${paged} pages`);
+  const ev = World.force(S, 'checkin', {}, S.clock.t); assert.equal(ev[0].type, 'checkin'); assert.equal(S.inbox.length, paged + 1);
+  let broke = 0;
+  for (let i = 0; i < 40; i++) { const r = World.care(S, 'meal', S.clock.t + i * 3 * HOUR); if (r.breach) broke++; }
+  assert.ok(broke > 0, 'sometimes the telly goes on through dinner');
+  assert.ok(S.breaches.some(b => b.type === 'telly'));
 });
 
 // ── The balance: how each way of looking after them plays out over three weeks (tools/simulate.js) ──

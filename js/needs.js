@@ -24,7 +24,7 @@ const DRAIN = {
   fun: { awake: 0.06, asleep: 0, trait: 'playful' },
 };
 const PRESENT = { attention: 0.3 };            // (with you there, attention drains at this share)
-const GROUNDED = { fun: 1.6 };                 // (privileges lost: no phone, no telly; boredom comes faster)
+const GROUNDED = { fun: 1.6 };                 // (privileges lost: no telly, no games; boredom comes faster)
 const AMUSED = { fun: 0.5 };                   // (at something of their own, the telly, a game, a book: boredom comes slower)
 const clamp01 = x => Math.max(0, Math.min(1, x));
 const traitK = x => 0.6 + 0.8 * (x == null ? 0.5 : x);      // (a trait of 0 drains at 0.6 times the rate, 1 at 1.4 times)

@@ -27,7 +27,7 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 // ── What they did, in their own words (for {did}) ──
 const DID = {
   bedtime: 'I stayed up', checkin: 'I didn’t check in', treats: 'I took a treat without asking', tidy: 'I left the room in a state',
-  manners: 'I spoke to you like that', phone: 'I had my phone out at the table', chores: 'I didn’t do the {chore}', shower: 'I skipped my shower',
+  manners: 'I spoke to you like that', telly: 'I had the telly on through dinner', chores: 'I didn’t do the {chore}', shower: 'I skipped my shower',
   honesty: 'I lied to you', defied: 'I walked out of my consequence',
 };
 const did = (rule, ctx) => (rule ? fill(DID[rule.type] || 'I broke a rule', Object.assign({}, ctx, { rule: null, fills: Object.assign({}, rule.params || {}, ctx && ctx.fills) })) : null);
@@ -239,12 +239,12 @@ const YOU = {
   give_lines: ['Lines. “I will keep to the rules.” Twenty of them, neatly.', 'Paper and pen. You’ll write it out until you mean it.'],
   give_corner: ['Corner. Nose to the wall, hands by your sides.', 'Go and stand in the corner. I’ll tell you when.'],
   give_earlyBed: ['Early night for you. Bed, now.', 'You’re going to bed early tonight.'],
-  give_privileges: ['Phone. Hand it over. You’ll get it back when I say.', 'No phone, no telly, no treats. Until I say.'],
+  give_privileges: ['The remote. Hand it over. You’ll get it back when I say.', 'No telly, no games, no treats. Until I say.'],
   give_spanking: ['Come here.', 'You know what happens now.', 'Right. Come here, {name}.'],
   // (after a spanking, before its aftercare)
   follow_lines: ['Up you get. Table. Twenty lines, neatly, and then we’ll talk.', 'On your feet. Twenty lines, your best handwriting. Then we’re done.'],
   follow_corner: ['Up. Corner, nose to the wall, hands behind your back. Ten minutes.', 'On your feet. Into the corner, and stay there till I say.'],
-  follow_privileges: ['And no phone, no telly, no treats. Not till this time tomorrow.', 'You’re grounded, too. Till tomorrow. Phone on the side.'],
+  follow_privileges: ['And no telly, no games, no treats. Not till this time tomorrow.', 'You’re grounded, too. Till tomorrow. The remote stays with me.'],
   follow_bed: ['Straight to bed, {name}. We’ll talk in the morning.', 'Bed. Now. We’ll talk when you’ve slept.'],
 };
 // (aftercare: your three ways of answering them, Thorn's: you choose one)

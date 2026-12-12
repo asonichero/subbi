@@ -36,7 +36,7 @@ const Rng = use('Rng', './rng.js'), Sub = use('Sub', './sub.js'), Needs = use('N
 const Memory = use('Memory', './memory.js'), Brat = use('Brat', './brat.js'), Discipline = use('Discipline', './discipline.js'), Lines = use('Lines', './lines.js');
 const MIN = 60e3, HOUR = 3600e3, DAY = 86400e3, STEP = 5 * MIN;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), c01 = x => clamp(x, 0, 1), r3 = x => Math.round(x * 1000) / 1000;
-const V = 1;
+const V = 2;
 
 // ── Time of day: the save keeps the device's offset (minutes, as Date.getTimezoneOffset gives it) ──
 const localMin = (t, tz) => ((((t / MIN - tz) % 1440) + 1440) % 1440);
@@ -342,7 +342,7 @@ function bratAct(S, kind, t, present, rng, ev) {
     const m = ruleOfType(S, 'manners'); if (m) act.breach = breach(S, rng, m, 'caught', t, { deliberate: true }).id;
   } else if (kind === 'deliberate') {
     const evening = localMin(t, S.clock.tz) > intendedBed(S, t) - 90 || localMin(t, S.clock.tz) < 180;
-    const options = S.rules.filter(r => Rules.TYPES[r.type].defiable && (r.type !== 'bedtime' || evening) && r.type !== 'phone');
+    const options = S.rules.filter(r => Rules.TYPES[r.type].defiable && (r.type !== 'bedtime' || evening) && r.type !== 'telly');
     const r = options.length ? rng.pick(options) : null;
     if (!r) { act.act = 'sass'; act.text = line(S, 'sass', rng); }
     else {
@@ -355,7 +355,7 @@ function bratAct(S, kind, t, present, rng, ev) {
     const k = rng.weighted(Object.entries(Brat.MISCHIEF).map(([n, M]) => [n, M.weight]));
     const M = Brat.MISCHIEF[k]; act.mischief = k; applyNeeds(S, M.needs);
     if (M.mess) S.room.mess = c01(S.room.mess + M.mess);
-    if (M.hides) S.room.hidden = rng.pick(['your keys', 'your phone charger', 'the remote', 'your favourite mug']);
+    if (M.hides) S.room.hidden = rng.pick(['your keys', 'your Walkman', 'the remote', 'your favourite mug']);
     if (k === 'rearrange') S.room.moved = true;
     if (M.rule) { const r = ruleOfType(S, M.rule); if (r) act.breach = outOfSight(S, rng, r, t, present).id; }
     act.text = line(S, 'mischief_' + k, rng);
@@ -496,7 +496,7 @@ function care(S, action, now, opts) {
       if (key === 'care_' + action) key = action === 'meal' ? 'care_togetherMeal' : 'care_togetherCuddle';
       Memory.add(S.memory, now, 'together', { action }, 0.3);
     }
-    if (action === 'meal') { S.room.dishes = true; const ph = ruleOfType(S, 'phone'); if (ph) phoneAtMeal(S, ph, now, rng, out); }
+    if (action === 'meal') { S.room.dishes = true; const tv = ruleOfType(S, 'telly'); if (tv) tellyAtMeal(S, tv, now, rng, out); }
     if (action === 'tidy') S.room.mess = c01(S.room.mess - 0.6);
     // (answering bratting through care: play for mischief)
     if (action === 'play') { const m = S.pending.find(p => p.kind === 'brat' && p.act === 'mischief'); if (m) { resolveBrat(S, m, 'play', now); S.room.hidden = null; S.room.moved = false; } }
@@ -506,7 +506,7 @@ function care(S, action, now, opts) {
     return out;
   });
 }
-function phoneAtMeal(S, rule, t, rng, out) {
+function tellyAtMeal(S, rule, t, rng, out) {
   if (rng.chance(Rules.chance(rule, ruleCtx(S)))) { const b = breach(S, rng, rule, 'caught', t); b.knownAt = t; out.breach = b.id; }
   else kept(S, rule, t);
 }
@@ -731,6 +731,7 @@ function termsSteps(S) { const r = lineRng(S); try { return Lines.terms(ctx(S, {
 // ── The sandbox (js/ui/app.js, ?sandbox): make something happen now, whatever the odds, the way it would have happened ──
 //   World.force(S, what, opts, now) → events. what: 'breach' { type, how: 'caught' | 'evidence' | 'confess' | 'hidden', deliberate }
 //   · 'brat' { act: 'sass' | 'deliberate' | 'mischief' | 'sulk', present } · 'request' · 'talk' { reason } · 'sleep' · 'wake' · 'upLate'
+//   · 'checkin' (they page you from the phone on the wall)
 //   · 'needs' { fed, … } · 'rel' { comfort, … } · 'marks' { cheekL, … } (or {} to clear) · 'mess' { mess }
 const FORCE_HOW = ['caught', 'evidence', 'confess', 'hidden'];
 function force(S, what, opts, now) {
@@ -771,6 +772,10 @@ function force(S, what, opts, now) {
         const text = line(S, 'talk_' + why, rng);
         S.pending.push({ id: uid(S, 'p'), kind: 'talk', t, reason: why, text });
         Memory.add(S.memory, t, 'talkRaised', { reason: why }, 0.9); ev.push({ t, type: 'talk', reason: why, text }); break;
+      }
+      case 'checkin': {
+        if (S.activity.kind !== 'idle') throw new Error('They’re not free.');
+        S.inbox.push({ t, kind: 'checkin', text: line(S, 'greetMorning', rng) }); ev.push({ t, type: 'checkin' }); break;
       }
       case 'sleep': if (!asleep(S)) { goToSleep(S, t, rng); ev.push({ t, type: 'bed' }); } break;
       case 'wake': if (asleep(S) || S.activity.kind === 'upLate') wakeUp(S, t, rng, ev); break;

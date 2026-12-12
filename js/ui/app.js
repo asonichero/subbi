@@ -188,10 +188,10 @@ function digest(evs, back, title, all) {
     if (all && e.type === 'bed') notes.push(['e_zzz', `${name()} went to bed.`]);
     if (all && e.type === 'wake') notes.push(['e_sparkle', `${name()} woke up.`]);
     if (e.type === 'aftercareDue') notes.push(['cuddle', `${name()}’s up after the early night. Time for aftercare.`]);
-    if (all && e.type === 'upLate') notes.push(['phone', `${name()} stayed up late.`]);
+    if (all && e.type === 'upLate') notes.push(['telly', `${name()} stayed up late, in front of the telly.`]);
     if (all && e.type === 'dozed') notes.push(['e_zzz', `${name()} dozed off.`]);
     if (all && e.type === 'bookDone') notes.push(['fun', `${name()} finished ${e.title}, and put it back on the shelf.`]);
-    if (e.type === 'checkin') { const m = S.inbox[S.inbox.length - 1]; notes.push(['phone', `${name()} checked in: “${m ? m.text : 'Morning.'}”`]); }
+    if (e.type === 'checkin') { const m = S.inbox[S.inbox.length - 1]; notes.push(['pager', `${name()} paged you: “${m ? m.text : 'Morning.'}”`]); }
     if (e.type === 'confess') notes.push(['e_sweat', `${name()} owned up: “${e.text}”`]);
     if (e.type === 'brat' && e.text) notes.push([e.act === 'sulk' ? 'e_cloud' : 'e_anger', `“${e.text}”`]);
     if (e.type === 'request') notes.push(['treat', `${name()} asked: “${e.text}”`]);
@@ -242,7 +242,7 @@ function events(evs) {
       case 'aftercareDue': toast(`${name()}’s up after the early night. Time for aftercare.`, 3200); break;
       case 'bed': toast(`${name()} has gone to bed.`); break;
       case 'dozed': toast(`${name()} has dozed off.`); break;
-      case 'checkin': toast(`${name()} checked in.`); break;
+      case 'checkin': { const m = S.inbox[S.inbox.length - 1]; room.act('call'); toast(`${name()} paged you${m ? `: “${m.text}”` : '.'}`, 3200); break; }
       case 'served': bubble(e.text, 'sad'); room.emote('e_dots', 2); break;
       case 'talk': bubble(e.text, 'concerned'); room.emote('e_exclaim', 2.4); break;
       case 'ended': return ending();
@@ -250,7 +250,7 @@ function events(evs) {
   }
 }
 // ── The display: the clock and what they're doing, their needs, what needs you ──
-const DOING = { idle: null, asleep: 'Asleep', upLate: 'Up late, on their phone', corner: 'In the corner', lines: 'Writing lines', gone: 'Gone' };
+const DOING = { idle: null, asleep: 'Asleep', upLate: 'Up late, in front of the telly', corner: 'In the corner', lines: 'Writing lines', gone: 'Gone' };
 // (their own time: what it says they're at)
 const PASTIME = { tv: () => 'Watching TV', games: () => 'Playing video games', reading: at => ({ sofa: 'Reading on the sofa', bed: 'Reading on the bed', table: 'Reading at the table', inBed: 'Reading in bed' }[at] || 'Reading') };
 function refresh() {
@@ -289,7 +289,7 @@ function chips() {
   for (const e of S.evidence.filter(x => !x.gone)) {
     const b = S.breaches.find(x => x.id === e.breach); if (!b || b.status !== 'unknown') continue;
     if (e.found) chip('search', `Ask about it: ${e.text.replace(/\.$/, '')}`, () => evidenceFlow(e.id, false));
-    else if (!RoomView.EVIDENCE_AT[e.kind]) chip('phone', e.text, () => evidenceFlow(e.id, true));
+    else if (!RoomView.EVIDENCE_AT[e.kind]) chip('pager', e.text, () => evidenceFlow(e.id, true));
   }
   const known = S.breaches.filter(b => b.status === 'known').length;
   if (known) chip('rule', known === 1 ? 'One thing to answer for' : `${known} things to answer for`, async () => correctSheet());
@@ -450,9 +450,9 @@ function doCare(k, what) {
   const o = k === 'meal' ? { food: what } : k === 'play' ? { pastime: what } : {};
   const r = World.care(S, k, Clock.now(), o);
   if (!r.ok) { if (r.text) bubble(r.text, r.reason === 'sulking' ? 'sulk' : 'neutral'); else toast(r.reason === 'asleep' && S.pastime ? 'They’re in bed, reading. It’ll keep till morning.' : REFUSED[r.reason] || 'Not now.'); save(); refresh(); return; }
-  room.act(k); bubble(r.text, r.fav ? 'happy' : k === 'praise' ? 'shy' : k === 'cuddle' ? 'tender' : 'happy');
+  room.act(k, null, { tv: k === 'meal' && !!r.breach }); bubble(r.text, r.fav ? 'happy' : k === 'praise' ? 'shy' : k === 'cuddle' ? 'tender' : 'happy');
   if (r.fav) toast(`${cap(what)}: a favourite.`);
-  if (r.breach) toast('Phone out at the table. That’s a rule broken.', 3000);
+  if (r.breach) toast('The telly’s on through dinner. That’s a rule broken.', 3000);
   save(); refresh();
 }
 // Correcting them: what they're answering for, how serious it is together, and what you give.
@@ -573,7 +573,7 @@ function themSheet() {
       el('span', null, 'What helps afterwards'), el('span', null, K.approach ? { reassure: 'Being reassured', explain: 'Hearing why it mattered', ask: 'Being asked how they are' }[K.approach] : 'Not yet'));
     body.appendChild(kn);
     const inbox = S.inbox.slice(-3).reverse();
-    if (inbox.length) { body.appendChild(el('div', 'group', 'Check-ins')); const l = el('div', 'list'); for (const m of inbox) { const r = el('div', 'li'); r.append(img('phone'), el('span', 'grow', `“${m.text}”`), el('small', null, Memory.ago(Clock.now() - m.t))); l.appendChild(r); } body.appendChild(l); }
+    if (inbox.length) { body.appendChild(el('div', 'group', 'Pager')); const l = el('div', 'list'); for (const m of inbox) { const r = el('div', 'li'); r.append(img('pager'), el('span', 'grow', `“${m.text}”`), el('small', null, Memory.ago(Clock.now() - m.t))); l.appendChild(r); } body.appendChild(l); }
     body.appendChild(el('div', 'group', 'Lately'));
     const l = el('div', 'list'); for (const e of S.memory.log.slice().reverse().map(diary).filter(Boolean).slice(0, 14)) { const r = el('div', 'li'); r.append(el('span', 'grow', e[0]), el('small', null, e[1])); l.appendChild(r); }
     body.appendChild(l);
@@ -745,7 +745,7 @@ function sandboxSheet() {
     body.appendChild(segOf(Object.entries(BRAT), () => false, k => { sh.close(); force('brat', { act: k, present: SBX.here }); }));
     body.appendChild(el('div', 'group', 'Other things'));
     const other = [['request', 'Ask for a treat', () => force('request')], ['sleep', 'Go to bed', () => force('sleep')], ['wake', 'Wake up', () => force('wake')],
-      ['upLate', 'Stay up late', () => force('upLate')], ['mess', 'Make a mess', () => force('mess', { mess: 0.8 })], ['tidy', 'Tidy the room', () => force('mess', { mess: 0 })],
+      ['upLate', 'Stay up late', () => force('upLate')], ['checkin', 'Page you', () => force('checkin')], ['mess', 'Make a mess', () => force('mess', { mess: 0.8 })], ['tidy', 'Tidy the room', () => force('mess', { mess: 0 })],
       ['marks', 'Fresh marks', () => force('marks', { cheekL: 0.7, cheekR: 0.7, sitspotL: 0.8, sitspotR: 0.8, thighsL: 0.3, thighsR: 0.3 })], ['clear', 'Clear the marks', () => force('marks', {})]];
     body.appendChild(segOf(other.map(([k, l]) => [k, l]), () => false, k => { sh.close(); other.find(x => x[0] === k)[2](); }));
     body.appendChild(el('div', 'group', 'Their own time'));

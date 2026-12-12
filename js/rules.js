@@ -3,7 +3,7 @@
 //
 // How a rule comes up (`when`):
 //   daily: once a day, at its time (bedtime, the morning check-in, chores, a shower, the room tidy by evening).
-//   meal: at each meal (no phone at the table).
+//   meal: at each meal (no telly through it).
 //   hazard: any time they're tempted, at a rate per hour (a treat without asking).
 //   speech: in what they say to you (no back-talk: js/brat.js's sass).
 // When it's broken out of your sight, it leaves evidence (or nothing, if they cover it up). `obvious`: the evidence is plain to see.
@@ -22,12 +22,12 @@ const STRICT = { relaxed: { k: 0.7, grace: 30 }, firm: { k: 1, grace: 15 }, stri
 const TYPES = {
   bedtime: { label: 'In bed by {time}', params: { time: '23:00' }, when: 'daily', base: 0.3, forget: 0.2, severity: 2, defiable: true,
     temptation: c => 0.4 + 0.7 * c.needs.rest + 0.4 * (1 - c.needs.fun),
-    evidence: { kind: 'phoneLog', text: 'Their phone was in use long after {time}.', proof: 0.95, hours: 18, hide: 0.1 },
+    evidence: { kind: 'lateTelly', text: 'A blanket on the sofa, the telly on standby: they were up long after {time}.', proof: 0.95, hours: 18, hide: 0.1 },
     why: 'When you stay up, the whole next day goes wrong, and you know it. Sleep is part of looking after yourself. That’s what you asked me to hold you to.' },
   checkin: { label: 'Check in with me by {time}', params: { time: '09:00' }, when: 'daily', base: 0.1, forget: 0.7, severity: 1.5,
     temptation: c => 0.6 + 0.6 * (1 - c.needs.rest) + 0.3 * (1 - c.needs.attention),
-    evidence: { kind: 'noCheckin', text: 'No check-in this morning.', proof: 1, hours: 30, hide: 0 }, obvious: true,
-    why: 'A check-in takes ten seconds. It tells me you’re all right, and it tells you someone’s paying attention.' },
+    evidence: { kind: 'noCheckin', text: 'The pager’s been quiet all morning: no check-in.', proof: 1, hours: 30, hide: 0 }, obvious: true,
+    why: 'A page takes a minute. It tells me you’re all right, and it tells you someone’s paying attention.' },
   treats: { label: 'Ask before treats', params: {}, when: 'hazard', base: 0.06, forget: 0.2, severity: 1, defiable: true,
     tempted: c => c.needs.fed < 0.45 || c.needs.fun < 0.35,
     temptation: c => 0.5 + 0.8 * (1 - c.needs.fed) + 0.4 * (1 - c.needs.fun),
@@ -39,9 +39,9 @@ const TYPES = {
     why: 'A tidy room is ten minutes a day. Leave it, and it becomes something you avoid. Little things, done every day. That’s the whole of it.' },
   manners: { label: 'No back-talk', params: {}, when: 'speech', base: 0, forget: 0, severity: 1.5, defiable: true,
     why: 'You can disagree with me. You can tell me I’m wrong. You don’t speak to me like that, and you don’t speak to yourself like that either.' },
-  phone: { label: 'No phone at meals', params: {}, when: 'meal', base: 0.25, forget: 0.4, severity: 1, defiable: true,
+  telly: { label: 'No telly at meals', params: {}, when: 'meal', base: 0.25, forget: 0.4, severity: 1, defiable: true,
     temptation: c => 0.5 + 0.6 * (1 - c.needs.attention) + 0.4 * (1 - c.needs.fun),
-    why: 'When we eat, we’re together. The phone can wait twenty minutes. You can.' },
+    why: 'When we eat, we’re together. The telly can wait twenty minutes. You can.' },
   chores: { label: 'Do the {chore} by {time}', params: { chore: 'washing-up', time: '19:00' }, when: 'daily', base: 0.25, forget: 0.35, severity: 1.5, defiable: true,
     temptation: c => 0.5 + 0.7 * (1 - c.needs.rest) + 0.4 * (1 - c.needs.fun),
     evidence: { kind: 'chore', text: 'The {chore}’s still waiting.', proof: 1, hours: 24, hide: 0 }, obvious: true,

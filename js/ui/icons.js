@@ -36,7 +36,9 @@ const ART = {
   // what's to deal with
   rule: ['.kkkkkk..', 'kwwwwwwk.', '.kwkkwwk.', '.kwwwwwk.', '.kwkkkwk.', '.kwwwwwk.', 'kwwwwwwk.', '.kkkkkk..'],
   search: ['..kkk....', '.kcwck...', 'kcwcck...', 'kccccck..', '.kccck...', '..kkkkk..', '.....kk..', '......kk.'],
-  phone: ['..kkkkk..', '..kcccK..', '..kcccK..', '..kcccK..', '..kcccK..', '..kkkkk..', '..kkwkk..', '...kkk...'],
+  // (a pager, its screen lit; an old telly, its aerial up)
+  pager: ['.........', 'kkkkkkkk.', 'kSSSSSSkk', 'kSgggggSk', 'kSgGgGgSk', 'kSSSSSSSk', 'kSkSSkSSk', 'kkkkkkkkk'],
+  telly: ['..k...k..', '...k.k...', 'kkkkkkkkk', 'kcccccSSk', 'kcwcccSSk', 'kcccccSrk', 'kkkkkkkkk', '.k.....k.'],
   away: ['....kkk..', '...kwwwk.', '..kwkwkwk', '..kwkkkwk', '..kwwwwwk', '...kwwwk.', '....kkk..', '.........'],
   menu: ['.........', 'kkkkkkkkk', '.........', 'kkkkkkkkk', '.........', 'kkkkkkkkk', '.........', '.........'],
   sandbox: ['kkkkkkkkk', '.kwwwwwk.', '..kyyyk..', '...kyk...', '...kwk...', '..kwywk..', '.kyyyyyk.', 'kkkkkkkkk'],

@@ -8,8 +8,18 @@
 'use strict';
 const use = (name, file) => root[name] || require(file);
 const KEY = 'subbi.save', SANDBOX = 'subbi.sandbox';
-// (each step moves a save from one version to the next: none yet)
-const MIGRATE = {};
+// (each step moves a save from one version to the next)
+const MIGRATE = {
+  // 1 → 2: the sub's phone has gone. The rule at meals is the telly's now, and staying up leaves the telly's signs, not the phone's.
+  1: S => {
+    const type = x => (x && x.type === 'phone' ? Object.assign(x, { type: 'telly' }) : x);
+    (S.rules || []).forEach(type); (S.breaches || []).forEach(type);
+    if (S.memory && S.memory.log) S.memory.log.forEach(e => type(e.d));
+    const R = use('Rules', './rules.js'), bed = (S.rules || []).find(r => r.type === 'bedtime');
+    for (const e of S.evidence || []) if (e.kind === 'phoneLog') { e.kind = 'lateTelly'; e.text = R.fill(R.TYPES.bedtime.evidence.text, bed ? bed.params : {}); }
+    S.v = 2; return S;
+  },
+};
 function toJSON(S) { return JSON.stringify({ app: 'subbi', v: S.v, saved: S.clock.t, state: S }); }
 function fromJSON(text) {
   let o; try { o = JSON.parse(text); } catch (e) { throw new Error('That isn’t a Subbi save.'); }

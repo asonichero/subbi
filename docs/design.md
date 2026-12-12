@@ -92,8 +92,8 @@ Each rule in the library is a type the engine can simulate, with settings you ch
 - Ask before treats.
 - Keep the room tidy.
 - Manners, so no back-talk.
-- A morning check-in.
-- No phone at meals.
+- A morning check-in. They page you from the phone on the wall by the door; it waits in your pager.
+- No telly at meals.
 - Chores.
 - Shower daily.
 - More to come.
@@ -126,7 +126,8 @@ Thorn's `desire` track grows from care over time. How readily depends on persona
 ## Look and art
 - **The room** is a 3/4 top-down studio, 192×208 art pixels. It's scaled to the screen in whole-number steps, so the pixels stay square and crisp.
   - The layout: the bed and bedside table top left, the window (its curtains tied back, clear of the lamp), the shelf of books, the bathroom door and the kitchen along the back wall; the table, its middle level with the foot of the bed; the sofa on the left wall, with the rug close to it and level with its middle; the TV on a unit toward the rug's right side, facing the sofa, with rug behind it; the desk on the right wall, halfway down; the plant in the corner. They cross the room behind the TV, never in front of it, where they'd stand over it; a test keeps every walking path out of the furniture and from in front of the TV.
-  - The light: daylight through the window by day; the room's lights on after dark; in bed, lights out (only dimmer by day), moonlight through the window, and the bedside lamp's glow close round the bed while they're awake in it (up late, or reading).
+  - The setting is the nineties: the sub has no mobile phone. There's a push-button phone on the wall by the door, under the shelf, with its handset on a coiled cord; at check-in time they go to it and page you, the handset at their ear. A clock radio stands on the bedside table. Staying up past bedtime means the late film on the telly, from the sofa, and the evidence it leaves is a blanket on the sofa and the telly on standby. The rule at meals is no telly. The pager keeps their check-ins. A save from before (version 1) moves forward: its phone rule becomes the telly rule, and the phone's evidence becomes the telly's.
+  - The light: daylight through the window by day; the room's lights on after dark; in bed, lights out (only dimmer by day), moonlight through the window, and the bedside lamp's glow close round the bed while they're awake in it, reading; up late, the lights out too, and the telly the only light.
 - **The sub** is a Habbo-style avatar, 28×58 pixels. It's built from hand-drawn parts layered front and back, with skin, hair, eyes and clothes coloured from ramps. It has four poses: standing, walking, sitting and sitting on the floor.
   - Proportions are Habbo's big head and short legs, kept adult: about 3½ heads, with eyes at the middle of the head, a jaw, shoulders wider than the head, and an adult's build. Never chibi. A test holds it there (`tests/art.test.js`).
 - **The discipline close-up** is 192×120 pixels, seen from above across your lap, cropped to the sofa's cushions.
