@@ -5,7 +5,7 @@
 //   with the swing's own timing, so the hand waits raised (and dread builds) and dwells on contact;
 // - the pain model (js/pain.js), marks by implement, clothing that takes the edge off the sting;
 // - how they fight it: agitation rising through the bands, and the fight going out of them past the edge until they still;
-// - defiance, and what it does: pride holding back what they show, a look back over the shoulder, and (across the knee) a hand back over
+// - defiance, and what it does: pride holding back what they show, and (across the knee) a hand back over
 //   their seat. The first time you tell them to move it; the second time you hold the wrist at the small of their back. Each smack drains
 //   defiance into compliance, or into resentment where it's harsh. At the break it goes out of them all at once;
 // - their lines, as the bands are crossed (js/lines.js), and their word: past the too-harsh bar it's called and everything stops at once,
@@ -53,7 +53,7 @@ function create(opts) {
   const V = Object.assign({ react: () => null, you: () => null }, o.voice || {});
   const listeners = [], emit = (type, data) => listeners.forEach(f => f(type, data));
   const position = POSITIONS.includes(o.position) ? o.position : 'otk';
-  const st = { phase: 'turn', running: false, pace: 1, strength: 1, side: 'alt', nextSide: 'R', area: 'sitspot', soothe: false, position,
+  const st = { phase: 'turn', running: false, pace: 1, strength: 1, side: 'alt', nextSide: 'R', area: 'cheek', soothe: false, position,
     implement: 'hand', word: false, swing: null, ending: null, act: null, t: 0 };
   const coverWaits = o.coverWaits !== false;
 
@@ -64,7 +64,7 @@ function create(opts) {
   const wrig0 = Sub.wriggle(profile);
   const P = { pain: Pain.createPain(profile.pain), rel, hits: 0, peak: 0, said: {}, bandSeen: 0, blush: 0,
     wrig: wrig0 + (1 - wrig0) * 0.5 * rel.comfort, def0: clamp(rel.defiance + 0.5 * rel.resentment, 0, 1), def: 0, gain: { compliance: 0, resentment: 0 },
-    rx: { fight: 1, ff: 1, A: 0, pride: 0, cover: null, coverEnd: null, pinOn: false, glance: 0, cool: 0, broke: 0, afterStill: 0, flick: 0, n: { covers: 0, glances: 0 } } };
+    rx: { fight: 1, ff: 1, A: 0, pride: 0, cover: null, coverEnd: null, pinOn: false, cool: 0, broke: 0, afterStill: 0, flick: 0, n: { covers: 0 } } };
   P.def = P.def0;
   const clothes = Object.assign({ top: 'down', bottoms: 'up', under: 'up' }, o.clothes || {});
   const marks = {}; for (const k of SPOTS) marks[k] = c01(o.marks && o.marks[k]);
@@ -113,8 +113,6 @@ function create(opts) {
     const w = dfy * (1 - 0.6 * sub);
     // (Subbi; Thorn: 0.1 a second. The scene's quicker here, so the window for it is shorter, and they reach back sooner in it.)
     if (free && dfy > 0.25 && D > 0.3 && otk && !R.pinOn && coverReady() && rng.chance(dt * 0.25 * w)) startCover();
-    if (R.glance <= 0 && dfy > 0.2 && R.ff > 0.4 && !st.ending && rng.chance(dt * 0.18 * dfy)) { R.glance = 0.9 + 0.8 * rng.next(); R.n.glances++; }
-    if (R.glance > 0) R.glance -= dt;
     if (R.cover) {
       const c = R.cover; c.t += dt;
       if (!c.said && !c.held && c.t > 0.5) { c.said = true; sayYou(R.n.covers >= 2 ? 'pin' : 'hands'); }
@@ -210,14 +208,17 @@ function create(opts) {
   }
   function acting(dt) { const A = st.act; if (!A) return; A.t += dt; if (A.t >= A.dur) { Object.assign(clothes, A.to); st.act = null; emit('state'); } }
 
-  // ── The end: yours (you soothe them, then dress them), or their word (it stops at once) ──
+  // ── The end: yours (you put down whatever's in your hand, soothe them with it, then dress them), or their word (it stops at once) ──
   function end() {
     if (st.phase !== 'turn' || st.ending || st.word) return false;
-    st.running = false; st.ending = { t: 0, stage: 'soothe' }; st.soothe = true; emit('state'); return true;
+    const put = st.implement !== 'hand';
+    st.running = false; st.ending = { t: 0, stage: put ? 'put' : 'soothe' }; st.soothe = !put; emit('state'); return true;
   }
   function ending(dt) {
     const E = st.ending; E.t += dt;
-    if (E.stage === 'soothe' && E.t > 2.8 && !st.swing) {
+    if (E.stage === 'put' && E.t > 0.6 && !st.swing) {
+      st.implement = 'hand'; E.stage = 'soothe'; E.t = 0; st.soothe = true; emit('state');
+    } else if (E.stage === 'soothe' && E.t > 2.8 && !st.swing) {
       st.soothe = false; E.stage = 'dress';
       if (!dress({ top: 'down', bottoms: 'up', under: 'up' })) { st.ending = null; finish('done'); }
     } else if (E.stage === 'dress' && !st.act) { st.ending = null; finish('done'); }
@@ -266,7 +267,7 @@ function create(opts) {
     const R = P.rx;
     if (st.phase === 'done') return result && result.outcome === 'word' ? { key: 'word', label: `Stopped: ${profile.word}` } : { key: 'over', label: 'Over' };
     if (st.word) return { key: 'word', label: `Stopped: ${profile.word}` };
-    if (st.ending) return { key: 'ending', label: st.ending.stage === 'soothe' ? 'Ending: soothing' : 'Ending: dressing' };
+    if (st.ending) return { key: 'ending', label: st.ending.stage === 'put' ? `Ending: the ${st.implement} down` : st.ending.stage === 'soothe' ? 'Ending: soothing' : 'Ending: dressing' };
     if (st.act) return { key: 'dressing', label: 'Clothes' };
     if (!P.hits) return { key: 'placed', label: 'Placed' };
     if (R.cover && !R.cover.done) return { key: 'covering', label: 'Covering: a hand back over their seat' };
@@ -302,7 +303,7 @@ function create(opts) {
       emit('state');
     },
     distress: () => P.pain.distress(), band: () => BANDS[bandIndex()], harshAt: Pain.PAIN.TOO_HARSH, phase, face,
-    fight: () => P.rx.fight, agitation: () => P.rx.A, squirm: () => P.rx.A * P.wrig, defiance: () => P.def, glancing: () => P.rx.glance > 0,
+    fight: () => P.rx.fight, agitation: () => P.rx.A, squirm: () => P.rx.A * P.wrig, defiance: () => P.def,
     get receptive() { return P.def < 0.2; }, get covering() { return !!(P.rx.cover && !P.rx.cover.done); }, get pinned() { return P.rx.pinOn; },
     get swing() { return st.swing ? { phase: st.swing.phase, t: st.swing.t, side: st.swing.side } : null; },
     get clothes() { return Object.assign({}, clothes); }, get marks() { return Object.assign({}, marks); }, get blush() { return P.blush; },

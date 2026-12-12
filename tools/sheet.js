@@ -26,13 +26,13 @@ if (what === 'avatars') {
   const states = [
     { clothes: { top: 'down', bottoms: 'up', under: 'up' }, face: 'defiant', t: 0 },
     { clothes: { top: 'down', bottoms: 'down', under: 'up' }, face: 'wince', swing: { phase: 'hold', t: 0.1 }, t: 0.4, squirm: 0.3 },
-    { clothes: { top: 'up', bottoms: 'down', under: 'down' }, face: 'crying', marks: mk, swing: { phase: 'contact', t: 0.05 }, squirm: 0.9, fight: 0.8, t: 1.1, blush: 1 },
-    { clothes: { top: 'down', bottoms: 'down', under: 'down' }, face: 'teary', marks: mk, covering: true, glancing: true, t: 2, squirm: 0.5, implement: 'hairbrush', swing: { phase: 'strike', t: 0.05 } },
+    { clothes: { top: 'down', bottoms: 'down', under: 'down' }, face: 'crying', marks: mk, swing: { phase: 'contact', t: 0.05 }, squirm: 0.9, fight: 0.8, t: 1.1, blush: 1 },
+    { clothes: { top: 'down', bottoms: 'down', under: 'down' }, face: 'teary', marks: mk, covering: true, t: 2, squirm: 0.5, implement: 'hairbrush', swing: { phase: 'strike', t: 0.05 } },
     { clothes: { top: 'down', bottoms: 'down', under: 'down' }, face: 'gritted', marks: mk, pinned: true, t: 2.4, squirm: 0.7, fight: 1, implement: 'hairbrush', swing: { phase: 'lift', t: 0.3 } },
     { clothes: { top: 'down', bottoms: 'down', under: 'down' }, face: 'shy', marks: mk, soothe: true, t: 3, squirm: 0.05, fight: 0.1 },
   ];
   states.push({ clothes: { top: 'down', bottoms: 'up', under: 'up' }, face: 'calm', soothe: true, t: 1 });
-  states.push({ clothes: { top: 'up', bottoms: 'down', under: 'down' }, marks: { cheekR: 0.9, cheekL: 0.8, sitspotR: 0.95, sitspotL: 0.85, thighsR: 0.5, thighsL: 0.4 }, swing: { phase: 'hold', t: 0.1, side: 'L' }, area: 'cheek', squirm: 1, fight: 1, t: 0.3 });
+  states.push({ clothes: { top: 'down', bottoms: 'down', under: 'down' }, marks: { cheekR: 0.9, cheekL: 0.8, sitspotR: 0.95, sitspotL: 0.85, thighsR: 0.5, thighsL: 0.4 }, swing: { phase: 'hold', t: 0.1, side: 'L' }, area: 'cheek', squirm: 1, fight: 1, t: 0.3 });
   for (const [i, s] of states.entries()) { const L = looks[i % 4]; cells.push(Scene.frame(L.look, L.body, s)); }
   cols = 4; cw = 196; ch = 164; k = 2;
 } else {

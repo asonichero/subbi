@@ -55,11 +55,11 @@ function open(o) {
     const areaS = seg('Where', () => AREAS, () => c.st.area, v => c.set({ area: v }));
     const sideS = seg('Which side', () => SIDES, () => c.st.side, v => c.set({ side: v }));
     const implS = seg('With', () => c.implements().map(k => [k, IMPL[k]]), () => c.st.implement, v => c.implement(v));
-    // (clothes: each layer, as it is; the underwear can't come down with the bottoms still up)
+    // (clothes: the bottoms and the underwear, as they are; the underwear can't come down with the bottoms still up. The top stays down: it
+    // comes to just above their seat)
     const clothes = el('div'), cl = el('div', 'seg'); clothes.append(el('div', 'lab', 'Their clothes'), cl);
     const drawClothes = () => {
       const C = c.clothes; cl.innerHTML = '';
-      cl.appendChild(btn(C.top === 'down' ? 'Top up' : 'Top down', '', () => { c.dress({ top: C.top === 'down' ? 'up' : 'down' }); sync(); }));
       cl.appendChild(btn(C.bottoms === 'up' ? (skirt ? 'Lift skirt' : 'Lower bottoms') : (skirt ? 'Skirt down' : 'Pull bottoms up'), '', () => { c.dress({ bottoms: C.bottoms === 'up' ? 'down' : 'up' }); sync(); }));
       const u = btn(C.under === 'up' ? 'Lower underwear' : 'Underwear up', '', () => { c.dress({ under: C.under === 'up' ? 'down' : 'up' }); sync(); });
       if (C.under === 'up' && C.bottoms === 'up') u.disabled = true;
@@ -103,7 +103,7 @@ function open(o) {
       if (key !== faceKey) { faceKey = key; const P = Figure.portrait(o.look, { body: o.body, expr: f, blush: !!bl }); Pix.toCanvas(P.data, P.w, P.h, face); }
       if (saidT > 0) { saidT -= dt; if (saidT <= 0) said.classList.add('gone'); }
       V.draw({ t: T, swing: c.swing, area: c.st.area, implement: c.st.implement, soothe: c.st.soothe && !c.swing, clothes: c.clothes, marks: c.marks,
-        squirm: c.squirm(), fight: c.fight(), covering: c.covering, pinned: c.pinned, glancing: c.glancing(), hits: c.hits });
+        squirm: c.squirm(), fight: c.fight(), covering: c.covering, pinned: c.pinned, hits: c.hits });
       raf = requestAnimationFrame(frame);
     }
     function close() { cancelAnimationFrame(raf); wrap.remove(); resolve(result); }

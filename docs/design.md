@@ -114,14 +114,14 @@ Thorn's `desire` track grows from care over time. How readily depends on persona
 - **The room** is a 3/4 top-down studio, 192×208 art pixels. It's scaled to the screen in whole-number steps, so the pixels stay square and crisp.
 - **The sub** is a Habbo-style avatar, 28×58 pixels. It's built from hand-drawn parts layered front and back, with skin, hair, eyes and clothes coloured from ramps. It has four poses: standing, walking, sitting and sitting on the floor.
   - Proportions are Habbo's big head and short legs, kept adult: about 3½ heads, with eyes at the middle of the head, a jaw, shoulders wider than the head, and an adult's build. Never chibi. A test holds it there (`tests/art.test.js`).
-- **The discipline close-up** is 192×160 pixels, seen from above across your lap.
-  - The lap: your thighs and shoes, and your shirt and belt at the bottom.
+- **The discipline close-up** is 192×120 pixels, seen from above across your lap, cropped to the sofa's cushions.
+  - The lap: your thighs and shoes; your hips are below the bottom edge.
   - Them across your lap: their head off to one side, a long back, their seat over the middle of your lap, and short thighs.
   - The seat: each cheek about as long as it's wide, rounder than the hips and thighs, and ending in a visible curve where the thighs begin. Lowered underwear sits on the thighs, well below that curve. A man's is flatter and a little shorter.
   - Their top comes down to just above the seat, untucked over the waistband, which sits just above the seat too.
   - Your hand or the hairbrush hovering. Its shadow and size show the height as it rises and lands.
-  - Clothes: up, lowered to the knees, or a skirt turned up.
-  - Marks: by area and side, each a soft patch centred where the smacks land there. The patches blend, with no edge between areas, and the red deepens slowly, mottled so it never becomes one flat block.
+  - Clothes: up, or lowered to the knees; a skirt is lifted and rolled into a band at the waist. The top stays down, ending just above the seat.
+  - Marks: by area and side, each a soft patch centred where the smacks land there; a cheek's fills the cheek, edge to edge. The patches blend, with no edge between areas, and the red deepens slowly, mottled so it never becomes one flat block.
   - The legs: each its own shape, with a line between them; thighs tapering to the knees; the lower legs lying past the edge of the picture, bending up at the knee toward you when they kick.
 - **Faces** are 48×48 portraits in about twenty expressions, for conversations, the speech bubble and the spanking.
 - **Everything is drawn in code**, through one renderer (`js/ui/pix.js`): no image files.

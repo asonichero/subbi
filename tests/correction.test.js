@@ -46,6 +46,15 @@ test('the end: soothing, then dressing, then the result Thorn’s summary reads'
   assert.deepEqual(r.implements, ['hand']); assert.ok(said.some(s => s.key === 'soothe'));
 });
 
+test('(Subbi) the end with the hairbrush: it goes down first, and they’re soothed with your hand', () => {
+  const { c } = scene({ clothes: { bottoms: 'down', under: 'down' }, implement: 'hairbrush' });
+  c.run(true); run(c, 6, x => x.covering && x.takeHand());
+  assert.ok(c.end()); assert.equal(c.st.soothe, false, 'not soothed with the brush'); assert.equal(c.st.implement, 'hairbrush');
+  let seen = null; run(c, 10, x => { if (seen === null && x.st.soothe) seen = x.st.implement; });
+  assert.equal(seen, 'hand', 'the hand, by the time the soothing starts'); assert.equal(c.result.outcome, 'done');
+  assert.ok(c.result.implements.includes('hairbrush'));
+});
+
 test('a hand back over their seat waits for you: told once, then the wrist held for the rest of it', () => {
   const p = profile({ style: 'overt' }), rel = Object.assign(Sub.startRel(p), { defiance: 0.9, submission: 0 });
   const { c, events } = scene({ profile: p, rel, clothes: { bottoms: 'down', under: 'down' }, rng: Rng.create(2) });
