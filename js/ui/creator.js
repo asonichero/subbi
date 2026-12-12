@@ -18,7 +18,7 @@ function seg(options, value, set) {
 }
 function check(on, fixed) { const c = el('span', 'check' + (on ? ' on' : '') + (fixed ? ' fixed' : '')); return c; }
 const pick = a => a[Math.floor(Math.random() * a.length)];
-const DEFAULT_RULES = { bedtime: '23:00', checkin: '09:00', treats: null, tidy: '21:00', manners: null };
+const DEFAULT_RULES = { bedtime: '23:00', checkin: '09:00', treats: null, bed: null, manners: null };
 const TITLES = ['Sir', 'Ma’am', 'Miss', 'Boss'];
 const FEEL = [['slowly', 'Slowly'], ['usual', 'In time'], ['easily', 'Easily']];
 const TOL = [[0.3, 'Low'], [0.5, 'Middling'], [0.7, 'High']];

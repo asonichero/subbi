@@ -26,6 +26,16 @@ MIGRATE[2] = S => {
   if (S.rel) S.rel.compliance = Math.max(S.rel.compliance || 0, Math.round(500 * m) / 1000);
   S.v = 3; return S;
 };
+// (3 → 4: the chores. The sink holds a count of meals now, not just dirty or clean; the bed's made or not; there's a plant to keep; and
+// what you've asked of them is kept)
+MIGRATE[3] = S => {
+  const R = S.room || (S.room = {});
+  R.dishes = R.dishes === true ? 1 : typeof R.dishes === 'number' ? R.dishes : 0;
+  if (!R.bed) R.bed = 'made';
+  if (!R.plant) R.plant = { water: 1, health: 1, dead: 0, reminded: 0 };
+  if (!Array.isArray(S.told)) S.told = [];
+  S.v = 4; return S;
+};
 function toJSON(S) { return JSON.stringify({ app: 'subbi', v: S.v, saved: S.clock.t, state: S }); }
 function fromJSON(text) {
   let o; try { o = JSON.parse(text); } catch (e) { throw new Error('That isn’t a Subbi save.'); }

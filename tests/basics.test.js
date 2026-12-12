@@ -87,7 +87,7 @@ test('memory: events fade by salience, pruning keeps counts and firsts, and what
 test('rules: labels, times and strictness; a daily rule comes up as its time passes, past midnight too', () => {
   const r = Rules.make('bedtime', { params: { time: '23:30' }, strictness: 'strict' }, 0);
   assert.equal(Rules.label(r), 'In bed by 23:30'); assert.equal(Rules.severity(r), 2 * 1.3); assert.equal(Rules.grace(r), 0);
-  assert.equal(Rules.label(Rules.make('chores', { params: { chore: 'hoovering' } })), 'Do the hoovering by 19:00');
+  assert.equal(Rules.label(Rules.make('chores')), 'Washing-up done by 19:00');
   assert.throws(() => Rules.make('bedtime', { params: { time: 'late' } }), /hh:mm/); assert.throws(() => Rules.make('nope'), /No such rule/);
   const c = Rules.make('checkin', { params: { time: '00:10' }, strictness: 'relaxed' });      // (comes up at 00:40, with its grace)
   assert.ok(Rules.due(c, 1430, 50)); assert.ok(!Rules.due(c, 41, 60)); assert.ok(Rules.due(c, 39, 41));

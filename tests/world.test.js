@@ -509,10 +509,10 @@ test('their own time gives way: a meal, a bath, a game with you or a consequence
 test('getting by on their own: something scrappy when they’re hungry, a wash in the evening if they skipped the morning’s, a nap when they’re worn out, and a little fun from their own pastimes', () => {
   const Brat = require('../js/brat.js'), Lines = require('../js/lines.js'), Needs = require('../js/needs.js');
   // (hungry: they fend, earlier and for less than a meal of yours, and leave the dishes)
-  const F = make(); F.needs.fed = 0.29; F.room.dishes = false;
+  const F = make(); F.needs.fed = 0.29; F.room.dishes = 0;
   const fe = World.advance(F, T0 + World.STEP, { present: false }).find(e => e.type === 'fended');
   assert.ok(fe && Lines.SUB.any.self_fed.includes(fe.text), 'they made themselves something');
-  assert.ok(F.needs.fed > 0.6 && F.needs.fed < 0.66, `fed ${F.needs.fed}`); assert.equal(F.room.dishes, true);
+  assert.ok(F.needs.fed > 0.6 && F.needs.fed < 0.66, `fed ${F.needs.fed}`); assert.equal(F.room.dishes, 1);
   const G = make(); G.needs.fed = 0.36; assert.ok(!World.advance(G, T0 + World.STEP, { present: false }).some(e => e.type === 'fended'), 'not yet');
   // (left grubby, it wears on them, a little)
   const N = Needs.create({ fed: 0.8, rest: 0.8, clean: 0.6, attention: 0.6, structure: 0.6, fun: 0.6 }), M = make();

@@ -6,13 +6,15 @@
 //   meal: at each meal (no telly through it).
 //   hazard: any time they're tempted, at a rate per hour (a treat without asking).
 //   speech: in what they say to you (no back-talk: js/brat.js's sass).
+//   wake: once they're up, within half an hour (the bed made; js/world.js keeps the time).
 // When it's broken out of your sight, it leaves evidence (or nothing, if they cover it up). `obvious`: the evidence is plain to see. Staying
 // up leaves what they stayed up at: the telly on standby, the computer left on, a cold mug by a book (`evidence` by pastime: Rules.evidence).
 // `defiable`: a rule they can break in front of you on purpose, to see what you'll do (js/brat.js).
 //
 //   Rules.TYPES · Rules.make(type, { params, strictness, label }, t) · Rules.label(rule) · Rules.severity(rule) · Rules.chance(rule, ctx)
 //   · Rules.due(rule, fromMin, toMin) · Rules.temptation(rule, ctx) · Rules.dealt(rule) · Rules.slid(rule) · Rules.missed(rule)
-//   · Rules.evidence(rule, what) · Rules.HONESTY · Rules.DEFIED · Rules.GROUNDED · Rules.BUILT_IN (by id)
+//   · Rules.evidence(rule, what) · Rules.HONESTY · Rules.DEFIED · Rules.GROUNDED · Rules.TOLD · Rules.BUILT_IN (by id)
+// Rules.chance(rule, ctx, { reminded }): reminded of it today, they can't forget it, only choose not to.
 (function (root) {
 'use strict';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), c01 = x => clamp(x, 0, 1);
@@ -44,14 +46,22 @@ const TYPES = {
     temptation: c => 0.5 + 0.8 * (1 - c.needs.rest) + 0.4 * (1 - c.needs.fun),
     evidence: { kind: 'mess', text: 'The room’s a mess.', proof: 1, hours: 36, hide: 0 }, obvious: true,
     why: 'A tidy room is ten minutes a day. Leave it, and it becomes something you avoid. Little things, done every day. That’s the whole of it.' },
+  // (the bed: unmade when they get up, made within half an hour, or not. Made badly, the duvet thrown over, it isn't made.)
+  bed: { label: 'Bed made within half an hour of getting up', params: {}, when: 'wake', base: 0.22, forget: 0.45, severity: 1,
+    temptation: c => 0.5 + 0.8 * (1 - c.needs.rest) + 0.4 * (1 - c.needs.fun),
+    evidence: {
+      unmade: { kind: 'unmadeBed', text: 'The bed’s not made, and they’ve been up a while.', proof: 1, hours: 14, hide: 0 },
+      half: { kind: 'halfBed', text: 'The duvet’s been thrown over the bed and left. That isn’t made.', proof: 1, hours: 14, hide: 0 } }, obvious: true,
+    why: 'It takes two minutes, and it starts the day right. If the first thing you do is let something slide, the rest of the day follows it.' },
   manners: { label: 'No back-talk', params: {}, when: 'speech', base: 0, forget: 0, severity: 1.5, defiable: true,
     why: 'You can disagree with me. You can tell me I’m wrong. You don’t speak to me like that, and you don’t speak to yourself like that either.' },
   telly: { label: 'No telly at meals', params: {}, when: 'meal', base: 0.25, forget: 0.4, severity: 1, defiable: true,
     temptation: c => 0.5 + 0.6 * (1 - c.needs.attention) + 0.4 * (1 - c.needs.fun),
     why: 'When we eat, we’re together. The telly can wait twenty minutes. You can.' },
-  chores: { label: 'Do the {chore} by {time}', params: { chore: 'washing-up', time: '19:00' }, when: 'daily', base: 0.25, forget: 0.35, severity: 1.5, defiable: true,
+  // (the washing-up: the more that's piled up in the sink, the less they want to start it)
+  chores: { label: 'Washing-up done by {time}', params: { chore: 'washing-up', time: '19:00' }, when: 'daily', base: 0.25, forget: 0.35, severity: 1.5, defiable: true,
     temptation: c => 0.5 + 0.7 * (1 - c.needs.rest) + 0.4 * (1 - c.needs.fun),
-    evidence: { kind: 'chore', text: 'The {chore}’s still waiting.', proof: 1, hours: 24, hide: 0 }, obvious: true,
+    evidence: { kind: 'chore', text: 'The {chore}’s still in the sink.', proof: 1, hours: 24, hide: 0 }, obvious: true,
     why: 'You said you’d do it, so you do it. That’s how you start trusting yourself again.' },
   shower: { label: 'Shower every day by {time}', params: { time: '22:00' }, when: 'daily', base: 0.15, forget: 0.35, severity: 1,
     temptation: c => 0.5 + 0.8 * (1 - c.needs.rest) + 0.3 * (1 - c.needs.fun),
@@ -70,7 +80,16 @@ const GROUNDED = { id: 'grounded', type: 'grounded', label: 'No telly or games w
     tv: { kind: 'remote', text: 'The remote’s down the side of the sofa, and the telly’s still warm: they had it on, grounded or not.', proof: 0.85, hours: 12, hide: 0.5 },
     games: { kind: 'joystick', text: 'The joystick’s been moved, and the computer’s still warm: they played, grounded or not.', proof: 0.85, hours: 12, hide: 0.5 } },
   why: 'When I take something away, it stays away till I give it back. Sneaking it back is the same as walking out of the corner.' };
-const BUILT_IN = { honesty: HONESTY, defied: DEFIED, grounded: GROUNDED };
+// (and doing what you've asked: the bed made, the mess tidied, the washing-up done, now, as asked; the plant kept watered, once you've
+// reminded them. Said they would and didn't, or did half of it, and what's left undone is the evidence.)
+const TOLD = { id: 'told', type: 'told', label: 'When you’re asked, you do it', severity: 1, builtIn: true,
+  evidence: {
+    tidy: { kind: 'toldTidy', text: 'The mess is still there, and you asked them to tidy it.', proof: 1, hours: 24, hide: 0 },
+    dishes: { kind: 'toldDishes', text: 'The washing-up’s still in the sink, and you asked them to do it.', proof: 1, hours: 24, hide: 0 },
+    bed: { kind: 'toldBed', text: 'The bed’s still not made properly, and you asked them to make it.', proof: 1, hours: 24, hide: 0 },
+    plant: { kind: 'toldPlant', text: 'The plant’s dry again, after you reminded them to keep it watered.', proof: 1, hours: 72, hide: 0 } },
+  why: 'When I ask you to do something, you do it. Not later, not half of it. If I have to ask twice, it isn’t yours any more.' };
+const BUILT_IN = { honesty: HONESTY, defied: DEFIED, grounded: GROUNDED, told: TOLD };
 
 let seq = 0;
 function make(type, opts, t) {
@@ -102,7 +121,7 @@ const temptation = (r, c) => { const T = TYPES[r.type]; return T && T.temptation
 // Two ways: on purpose, which their will against their restraint decides; and simply forgetting, which their style and mindfulness decide.
 // Their restraint: how far they give way to you, how consistently this rule's been held, trust, and doing as they're told: a little of it
 // their nature (the style's compliance), most of it how lately and how fairly they've been corrected (rel.compliance, which fades).
-function chance(r, c) {
+function chance(r, c, o) {
   const T = TYPES[r.type]; if (!T) return 0;
   const S = c.sub, R = c.rel;
   const will = 0.5 * S.meters.wilfulness + 0.6 * R.defiance + 0.4 * R.resentment + 0.8 * Math.max(0, (c.brat || 0) - 0.3);
@@ -110,7 +129,7 @@ function chance(r, c) {
   const f = 1 / (1 + Math.exp(-3.5 * (will - restraint)));
   const onPurpose = T.base * temptation(r, c) * 2 * f;
   const styleForget = (root.Sub || require('./sub.js')).STYLES[S.style].forget;
-  const forget = T.when === 'hazard' ? 0 : styleForget * T.forget * (1 - S.meters.mindfulness) * (1.3 - c.needs.rest);
+  const forget = T.when === 'hazard' || (o && o.reminded) ? 0 : styleForget * T.forget * (1 - S.meters.mindfulness) * (1.3 - c.needs.rest);
   return clamp(1 - (1 - onPurpose) * (1 - forget), 0, 0.9);
 }
 // (and after: dealt with, it holds better; let slide, or never found out, it holds worse)
@@ -118,7 +137,7 @@ const dealt = r => { r.consistency = c01(r.consistency + (1 - r.consistency) * 0
 const slid = r => { r.consistency = c01(r.consistency * 0.7); return r; };
 const missed = r => { r.consistency = c01(r.consistency * 0.88); return r; };
 
-const api = { TYPES, STRICT, HONESTY, DEFIED, GROUNDED, BUILT_IN, evidence, make, label, type, severity, grace, minutesOf, due, temptation, chance, dealt, slid, missed, fill };
+const api = { TYPES, STRICT, HONESTY, DEFIED, GROUNDED, TOLD, BUILT_IN, evidence, make, label, type, severity, grace, minutesOf, due, temptation, chance, dealt, slid, missed, fill };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Rules = api;
 })(typeof window !== 'undefined' ? window : globalThis);
