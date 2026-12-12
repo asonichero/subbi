@@ -153,6 +153,7 @@ label.field { display: block; margin-bottom: calc(var(--u) * 7); } label.field >
 #talk .choices { display: flex; flex-direction: column; gap: calc(var(--u) * 5); }
 #talk .choices:empty { display: none; }
 #talk .choices .btn { justify-content: flex-start; text-align: left; }
+#talk .choices .note { padding: calc(var(--u) * 4) calc(var(--u) * 6); cursor: default; }
 #talk .next { position: absolute; right: calc(var(--u) * 5); bottom: calc(var(--u) * 3); color: var(--coral); animation: nudge 1.1s infinite; visibility: hidden; }
 
 /* ── Toasts ── */

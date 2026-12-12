@@ -382,7 +382,7 @@ async function requestFlow(id) {
   const D = talker();
   try {
     await D.line({ who: 'sub', text: p.text, expr: 'shy' }, 'choices');
-    const o = await D.choose([{ label: 'Yes, go on', v: true }, { label: 'Not now', v: false }]);
+    const o = await D.choose([{ label: 'Yes, go on', v: true }, { label: 'Not now', v: false }], null, groundedNote('treat'));
     World.answer(S, id, o.v, Clock.now());
     await D.line({ who: 'sub', text: o.v ? 'Thank you!' : 'Okay.', expr: o.v ? 'happy' : 'pout' });
     if (o.v) room.act('treat');
@@ -458,15 +458,35 @@ function careSheet() {
   });
   function pick(k) {
     if (k === 'meal' || k === 'play') return choose(k);
+    if (remind(k, () => sh.redraw(), () => doCare(k))) return;
     sh.close(); doCare(k);
+  }
+  // (grounded: a word first, before what they've lost; it's still yours to give)
+  function remind(what, back, go) {
+    const note = groundedNote(what); if (!note) return false;
+    sh.body.innerHTML = ''; sh.body.appendChild(el('p', null, note));
+    const row = el('div', 'row end'); row.style.marginTop = 'calc(var(--u) * 6)';
+    row.append(btn(what === 'treat' ? 'Not now' : 'Something else', '', back), btn(what === 'treat' ? 'Give it anyway' : what === 'a film' ? 'Watch it anyway' : 'Play anyway', 'go', () => { sh.close(); go(); }));
+    sh.body.appendChild(row);
+    return true;
   }
   function choose(k) {
     const list = k === 'meal' ? Sub.FOODS : Sub.PASTIMES, fav = S.memory.known[k === 'meal' ? 'food' : 'pastime'];
     sh.body.innerHTML = ''; sh.body.appendChild(el('div', 'group', k === 'meal' ? 'What to make' : 'What to play'));
     const l = el('div', 'list');
-    for (const x of list) { const b = btn(cap(x) + (x === fav ? ' ★' : ''), 'wide', () => { sh.close(); doCare(k, x); }); b.style.justifyContent = 'flex-start'; l.appendChild(b); }
+    for (const x of list) { const b = btn(cap(x) + (x === fav ? ' ★' : ''), 'wide', () => { if (remind(x, () => choose(k), () => doCare(k, x))) return; sh.close(); doCare(k, x); }); b.style.justifyContent = 'flex-start'; l.appendChild(b); }
     sh.body.appendChild(l);
   }
+}
+// Grounded: what you'd give that's among the privileges they've lost (a treat; a film or a video game, played with you), said back to you
+// before you give it. Only a reminder: what they've lost is still yours to give.
+const PRIVILEGE = { treat: 'Treats are', 'a film': 'The telly is', 'video games': 'Games are' };
+function groundedNote(what) {
+  const until = S.flags.groundedUntil, t = S.clock.t, tz = S.clock.tz;
+  if (!PRIVILEGE[what] || !(until > t)) return null;
+  const d = World.dayOf(until, tz) - World.dayOf(t, tz), P = pr();
+  return `${name()}’s grounded till ${hhmm(World.localMin(until, tz))}${d <= 0 ? '' : d === 1 ? ' tomorrow' : ' the day after tomorrow'}. ` +
+    `${PRIVILEGE[what]} one of the privileges ${P.they}’${P.has === 'have' ? 've' : 's'} lost.`;
 }
 function doCare(k, what) {
   const o = k === 'meal' ? { food: what } : k === 'play' ? { pastime: what } : {};
