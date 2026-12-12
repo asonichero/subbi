@@ -4,7 +4,8 @@
 // for nothing, and it's unfair: resented more, and trust drops. Letting a breach you know about slide teaches the rule doesn't matter.
 //
 // The terms set which consequences (and which implements) the sub has agreed to (js/sub.js). Nothing outside them can be given.
-// Aftercare always follows. Its gains are Thorn's (Sub.grow), scaled by how much there was to come back from.
+// Aftercare follows every consequence but a warning (which needs none). Its gains are Thorn's (Sub.grow), scaled by how much there was to
+// come back from.
 //
 //   Discipline.WEIGHT · Discipline.weight(kind, opts) · Discipline.severity(breach, rule, history) · Discipline.fit(weight, severity)
 //   · Discipline.effects(verdict, severity, diff) · Discipline.excuse(breach) · Discipline.spanking(result) · Discipline.aftercare(profile, rel, info)
@@ -71,23 +72,39 @@ const excuse = b => (b.how === 'confessed' ? { needs: { structure: -0.03 }, rel:
 const defyChance = (R, kind) => (kind === 'warning' || kind === 'spanking' ? 0 : clamp(0.45 * R.defiance + 0.4 * R.resentment - 0.4 * R.submission - 0.2 * R.comfort, 0, 0.6));
 // After a spanking, what was broken stays partly broken, and what was resented is carried.
 const afterSpanking = res => ({ rel: { defiance: r3(-0.25 * Math.max(0, res.defiance.from - res.defiance.to)), resentment: r3(0.5 * (res.resentment || 0)), compliance: r3(0.5 * (res.compliance || 0)) } });
-// Aftercare: Thorn's gains (Sub.grow), scaled by how much there was to come back from, squared (a warning's aftercare is a moment; lines,
-// a little; a spanking's the whole of it). Answering them the way they most need (their hidden `approach`) adds a little, and you find it out. What happens next
-// (order) gives its own: an early night, supper together, the sofa, or carrying on.
-const ORDERS = { rest: { needs: { rest: 0.05, attention: 0.05 } }, supper: { needs: { fed: 0.4, attention: 0.08 } }, sofa: { needs: { attention: 0.15, fun: 0.1 } }, carryOn: { needs: {} } };
+// Aftercare: Thorn's gains (Sub.grow), scaled by how much there was to come back from, squared (lines, a little; a spanking's the whole of
+// it). You answer them one way (Subbi: Thorn lets you try all three). The way they most need (their hidden `approach`) counts as fully as all
+// three did in Thorn, adds a little more, and you find it out; any other counts as one. So it can take a few times to learn what works.
+// Afterwards, for a few minutes, a meal together or a cuddle (js/world.js care) gives more than it would: eating with you, sitting with you.
+const TOGETHER = { minutes: 5, meal: { fed: 0.4, attention: 0.08 }, cuddle: { attention: 0.15, fun: 0.1 } };
+// After a spanking, before its aftercare, you can add to it (Subbi; the effects are fairy-shoe's, github.com/asonichero/fairy-shoe, js/rules.js
+// AFTERCARE_EFFECT, in Subbi's terms: its Composure, whether a lesson lands and lasts, is compliance and structure; Valued, trust that a
+// correction comes from care, is comfort). Lines: careful, attentive work; the lesson settles, no downside. Corner time: quiet minutes facing
+// the wall; it settles too, but if they don't feel cared for (comfort 0.35 or less) it stings, and they resent it. Privileges lost, the same.
+// Straight to bed, near their bedtime: a little. None of it changes whether the spanking fitted what they did.
+const FOLLOW = {
+  lines: { rel: { compliance: 0.04 }, needs: { structure: 0.06 } },
+  corner: { rel: { compliance: 0.04 }, needs: { structure: 0.03 }, stings: { resentment: 0.04 } },
+  privileges: { rel: { compliance: 0.03 }, needs: { structure: 0.04 }, stings: { resentment: 0.03 } },
+  bed: { rel: { compliance: 0.02 }, needs: { structure: 0.03 } },
+};
+const follow = (kind, rel) => {
+  const F = FOLLOW[kind]; if (!F) return { rel: {}, needs: {} };
+  return { rel: Object.assign({}, F.rel, F.stings && (rel.comfort || 0) <= 0.35 ? F.stings : {}), needs: Object.assign({}, F.needs), stings: !!(F.stings && (rel.comfort || 0) <= 0.35) };
+};
 function aftercare(p, rel, info) {
   const S = root.Sub || require('./sub.js');
   const k = clamp(Math.pow((info.weight || WEIGHT.spanking) / WEIGHT.spanking, 2), 0.1, 1);
-  const g = S.grow(p, rel, { outcome: info.outcome, compliance: info.compliance || 0, approaches: info.approaches || [] });
+  const met = (info.approaches || []).includes(p.prefs.approach);
+  const g = S.grow(p, rel, { outcome: info.outcome, compliance: info.compliance || 0, approaches: met ? S.APPROACHES : (info.approaches || []).slice(0, 1) });
   // (and harder to add to the more there is: trust and feelings build over weeks, not days)
   const out = Object.assign({}, rel), delta = {};
   for (const key in g.delta) { delta[key] = r3(g.delta[key] * k * (1 - 0.7 * (rel[key] || 0))); out[key] = r3(clamp((rel[key] || 0) + delta[key], 0, 1)); }
-  const met = (info.approaches || []).includes(p.prefs.approach);
   if (met) { delta.comfort = r3(delta.comfort + 0.02 * k); out.comfort = r3(clamp(out.comfort + 0.02 * k, 0, 1)); }
-  return { rel: out, delta, needs: (ORDERS[info.order] || ORDERS.carryOn).needs, learned: met ? { approach: p.prefs.approach } : null };
+  return { rel: out, delta, learned: met ? { approach: p.prefs.approach } : null };
 }
 
-const api = { LABELS, DETAILS, WEIGHT, IMPL, ORDERS, weight, spanking, severity, fit, effects, excuse, defyChance, afterSpanking, aftercare };
+const api = { LABELS, DETAILS, WEIGHT, IMPL, TOGETHER, FOLLOW, follow, weight, spanking, severity, fit, effects, excuse, defyChance, afterSpanking, aftercare };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Discipline = api;
 })(typeof window !== 'undefined' ? window : globalThis);

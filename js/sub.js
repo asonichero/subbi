@@ -4,7 +4,7 @@
 // and tidy; the limits they agreed to in the terms; and a few likes, hidden until you find them out.
 //
 // The premise is Thorn's (docs/lore.md there): the sub asked for this arrangement and agreed its terms first; they have a word that stops
-// anything at once; aftercare always follows; and they can take the agreement back. Every sub is an adult: create() refuses anyone under 18.
+// anything at once; aftercare follows (all but a warning, which needs none); and they can take the agreement back. Every sub is an adult: create() refuses anyone under 18.
 //
 //   Sub.create(input, rng?) → a profile (throws on what can't be made) · Sub.STYLES · Sub.REASONS · Sub.CONSEQUENCES · Sub.IMPLEMENTS
 //   · Sub.pronouns(profile) · Sub.grow(profile, rel, result) · Sub.wriggle(profile) · Sub.allows(profile, consequence, implement?)

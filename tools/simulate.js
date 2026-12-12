@@ -73,7 +73,14 @@ function visit(S, now, P, rng, log) {
     }
   }
   if (P.unfair && rng.chance(0.3)) { const r = World.consequence(S, [], 'corner', {}, now); log.push(`unfair corner (${r.verdict || 'refused'})`); if (r.until) World.tick(S, r.until + 1000); }
-  for (const p of S.pending.filter(x => x.kind === 'aftercare')) World.aftercare(S, { id: p.id, approaches: P.aftercare || [], order: 'sofa' }, S.clock.t);
+  // (aftercare: one answer. An attentive player gives the one they've learned helps, or tries each in turn till they find it; then, with
+  // care, a cuddle while it still counts as sitting with you)
+  for (const p of S.pending.filter(x => x.kind === 'aftercare')) {
+    const A = P.aftercare || [], tried = S.memory.log.filter(e => e.type === 'aftercare').length;
+    const answer = A.length > 1 ? (S.memory.known.approach || A[tried % A.length]) : A[0];
+    World.aftercare(S, { id: p.id, approaches: answer ? [answer] : [] }, S.clock.t);
+    if (P.care) World.care(S, 'cuddle', S.clock.t + 60e3);
+  }
 }
 function run(policy, days, style, seed) {
   const S = world(style, seed), P = POLICY[policy], rng = Rng.create(seed + 7), start = S.clock.t;

@@ -66,7 +66,7 @@ async function flow(fn) {
 function talker() { return Dialogue.create({ name: name(), look: S.sub.look, body: S.sub.body }); }
 function sheet(title, build, opts) {
   const veil = el('div'); veil.id = 'veil';
-  const sh = el('div', 'sheet panel'), head = el('div', 'head'), body = el('div', 'body');
+  const sh = el('div', 'sheet panel' + (opts && opts.centred ? ' centred' : '')), head = el('div', 'head'), body = el('div', 'body');
   head.append(el('h2', null, title), btn('Close', 'quiet', close)); sh.append(head, body);
   veil.addEventListener('click', close); document.body.append(veil, sh);
   let closed = false, onClose = opts && opts.onClose;
@@ -187,6 +187,7 @@ function digest(evs, back, title, all) {
     if (all && e.type === 'breach' && e.how === 'caught') { const r = S.rules.find(x => x.id === e.rule); notes.push(['rule', `Caught: ${r ? Rules.label(r) : 'a rule broken'}.`]); }
     if (all && e.type === 'bed') notes.push(['e_zzz', `${name()} went to bed.`]);
     if (all && e.type === 'wake') notes.push(['e_sparkle', `${name()} woke up.`]);
+    if (e.type === 'aftercareDue') notes.push(['cuddle', `${name()}’s up after the early night. Time for aftercare.`]);
     if (all && e.type === 'upLate') notes.push(['phone', `${name()} stayed up late.`]);
     if (all && e.type === 'dozed') notes.push(['e_zzz', `${name()} dozed off.`]);
     if (e.type === 'checkin') { const m = S.inbox[S.inbox.length - 1]; notes.push(['phone', `${name()} checked in: “${m ? m.text : 'Morning.'}”`]); }
@@ -235,6 +236,7 @@ function events(evs) {
       case 'upLate': if (e.text) bubble(e.text, 'defiant'); break;
       case 'fended': if (e.text) bubble(e.text, 'sad'); break;
       case 'wake': room.emote('e_sparkle', 1.6); setTimeout(() => bubble(say('greetMorning'), 'sleepy'), 1200); break;
+      case 'aftercareDue': toast(`${name()}’s up after the early night. Time for aftercare.`, 3200); break;
       case 'bed': toast(`${name()} has gone to bed.`); break;
       case 'dozed': toast(`${name()} has dozed off.`); break;
       case 'checkin': toast(`${name()} checked in.`); break;
@@ -317,17 +319,17 @@ async function evidenceFlow(id, finding) {
   }
   const D = talker();
   try {
-    await D.line({ who: 'you', text: e.text }, 'choices');
+    await D.line({ who: 'you', text: e.text, react: 'concerned' }, 'choices');
     const o = await D.choose([{ label: 'Ask them about it', v: 'ask' }, { label: 'Leave it for now', v: 'leave' }]);
     if (o.v === 'leave') return;
     const a = World.ask(S, id, Clock.now());
-    await D.line({ who: 'you', text: 'Is there something you want to tell me?' });
+    await D.line({ who: 'you', text: 'Is there something you want to tell me?', react: 'shy' });
     if (a.answer === 'owned') { await D.line({ who: 'sub', text: a.text, expr: 'shy' }); toast('They owned up.'); return; }
     await D.line({ who: 'sub', text: a.text, expr: 'defiant' }, 'choices');
     const o2 = await D.choose([{ label: 'Show them what you found', v: 'press' }, { label: 'Take their word for it', v: 'believe' }]);
-    if (o2.v === 'believe') { World.believe(S, id, Clock.now()); await D.line({ who: 'you', text: 'All right. I believe you.' }); return; }
+    if (o2.v === 'believe') { World.believe(S, id, Clock.now()); await D.line({ who: 'you', text: 'All right. I believe you.', react: 'soft' }); return; }
     const p = World.press(S, id, Clock.now());
-    await D.line({ who: 'you', text: 'Then explain this.' });
+    await D.line({ who: 'you', text: 'Then explain this.', react: 'wince' });
     if (p.shown) { await D.line({ who: 'sub', text: p.text, expr: 'teary' }); toast('Caught in a lie. That’s a breach of its own.', 3200); }
     else { await D.line({ who: 'sub', text: p.text || 'That doesn’t prove anything.', expr: 'defiant' }); toast('It isn’t proof enough. You’ll have to take their word, or wait.'); }
   } finally { D.close(); }
@@ -341,7 +343,7 @@ async function bratFlow(id) {
     const o = await D.choose([{ label: 'Be firm with them', v: 'firm' }, { label: 'Give them your attention', v: 'attention' }, { label: 'Play along', v: 'play' }, { label: 'Ignore it', v: 'ignore' }]);
     const r = World.handleBrat(S, id, o.v, Clock.now()); if (!r) return;
     const said = { firm: p.act === 'mischief' ? 'Put it back. Now.' : 'That’s enough. You know better.', attention: 'Come here. What’s going on with you?', play: 'Oh, is that how it is?', ignore: null }[o.v];
-    if (said) await D.line({ who: 'you', text: said });
+    if (said) await D.line({ who: 'you', text: said, react: { firm: 'pout', attention: 'shy', play: 'smug' }[o.v] });
     await D.line({ who: 'sub', text: r.right ? { firm: 'Yes. Sorry.', attention: 'I just… wanted you to notice me.', play: 'Maybe it is.', ignore: '…' }[o.v] : { firm: 'Fine.', attention: 'Whatever.', play: 'Ha. Okay.', ignore: 'Hmph.' }[o.v], expr: r.right ? 'shy' : 'pout' });
     if (r.breach) toast('That’s a rule broken. It’s on the list to answer for.', 3000);
   } finally { D.close(); }
@@ -357,15 +359,34 @@ async function requestFlow(id) {
     if (o.v) room.act('treat');
   } finally { D.close(); }
 }
-// Aftercare: their opening; your ways of answering, as many as you like; what's next; their last word.
+// After a spanking, before its aftercare: up from your lap, waiting; you add lines or corner time (aftercare when they're done), take their
+// privileges, send them straight to bed near their bedtime (aftercare in the morning), or end it there. → whether aftercare comes now.
+const FOLLOW = { lines: 'Lines, then aftercare', corner: 'Corner time, then aftercare', privileges: 'No privileges till tomorrow', bed: 'Straight to bed (aftercare in the morning)', end: 'End it there' };
+async function followFlow(id) {
+  const ks = World.followUps(S, id, Clock.now()); if (ks.length < 2) return true;
+  const D = talker();
+  try {
+    await D.line({ who: 'sub', text: say('follow_wait') || '…', expr: 'teary' }, 'choices');
+    const o = await D.choose(ks.map(k => ({ label: FOLLOW[k], v: k })));
+    const r = World.followUp(S, id, o.v, {}, Clock.now()); save(); refresh();
+    if (o.v === 'end') return true;
+    await D.line({ who: 'you', text: you('follow_' + o.v), react: o.v === 'bed' ? 'sad' : 'wistful' });
+    await D.line({ who: 'sub', text: say('follow_' + o.v) || 'Yes.', expr: r && r.stings ? 'hurt' : 'sad' });
+    if (o.v === 'lines' || o.v === 'corner') { toast('Aftercare when they’re done.', 2800); return false; }
+    if (o.v === 'bed') { toast('Aftercare in the morning, when they wake.', 3000); return false; }
+    return true;
+  } finally { D.close(); }
+}
+// Aftercare: their opening; your answer, one of three; their last word. Then they're free; for a few minutes, a meal or a cuddle is eating
+// with you, sitting with you.
 async function aftercareFlow(id) {
   const steps = World.aftercareSteps(S, id); if (!steps) return;
-  const D = talker(), approaches = []; let order = null;
-  try { await Talk.play(steps, D.io({ took: o => { if (o.approach) approaches.push(o.approach); if (o.order) order = o.order; } })); }
+  const D = talker(), approaches = [];
+  try { await Talk.play(steps, D.io({ took: o => { if (o.approach) approaches.push(o.approach); } })); }
   finally { D.close(); }
-  const r = World.aftercare(S, { id, approaches, order }, Clock.now());
-  if (r && r.learned) toast(`You’ve learned what helps ${pr().them} most afterwards.`, 3200);
-  if (order === 'supper') room.act('meal'); else if (order === 'sofa') room.act('cuddle');
+  const r = World.aftercare(S, { id, approaches }, Clock.now()); save(); refresh();
+  if (r && r.learned) toast(`That’s what helps ${pr().them} most afterwards. You’ll remember.`, 3400);
+  else if (r) toast(`A meal or a cuddle, in the next few minutes, would mean more now.`, 3400);
 }
 // The serious talk: listen and put it right, or don't.
 async function seriousTalk() {
@@ -375,7 +396,7 @@ async function seriousTalk() {
     const o = await D.choose([{ label: 'Listen, and put it right', v: 'listen' }, { label: 'Not now', v: 'later' }, { label: 'Dismiss it', v: 'dismiss' }]);
     if (o.v === 'later') return;
     const r = World.talk(S, o.v, Clock.now());
-    if (o.v === 'listen') await D.line({ who: 'you', text: 'I’m listening. Tell me all of it.' });
+    if (o.v === 'listen') await D.line({ who: 'you', text: 'I’m listening. Tell me all of it.', react: 'teary' });
     await D.line({ who: 'sub', text: r.text, expr: r.ended ? 'sad' : 'teary' });
     if (r.ended) { D.close(); return ending(); }
   } finally { D.close(); }
@@ -476,7 +497,7 @@ function correctSheet() {
     }
     const go = btn(C.kind ? `Give ${Discipline.LABELS[C.kind].toLowerCase().replace(/^an? /, m => m)}` : 'Choose a consequence', 'go big wide', () => { const k = C.kind, o = optsOf(), ids = [...sel]; sh.close(); flow(() => give(k, ids, o)); });
     go.disabled = !C.kind; body.appendChild(go);
-  });
+  }, { centred: true });
   function optsOf() { const k = C.kind; return k === 'lines' ? { count: C.count } : k === 'corner' ? { minutes: C.minutes } : k === 'privileges' ? { hours: C.hours } : k === 'earlyBed' ? { hours: C.bedHours } : k === 'spanking' ? { implement: C.implement, position: 'otk' } : {}; }
 }
 async function give(kind, ids, opts) {
@@ -485,7 +506,7 @@ async function give(kind, ids, opts) {
   const r = World.consequence(S, ids, kind, opts, Clock.now()); save();
   const D = talker();
   try {
-    await D.line({ who: 'you', text: you(kind === 'warning' ? 'warn' : 'give_' + kind) || 'Come here.' });
+    await D.line({ who: 'you', text: you(kind === 'warning' ? 'warn' : 'give_' + kind) || 'Come here.', react: kind === 'spanking' ? 'shy' : kind === 'warning' ? 'pout' : 'sad' });
     if (r.refused) { await D.line({ who: 'sub', text: r.text, expr: 'defiant' }); toast('They refused. That’s a breach of its own.', 3200); return; }
     if (r.scene) {
       await D.line({ who: 'sub', text: say(S.rel.defiance > 0.5 ? 'plead' : 'first') || '…', expr: 'shy' });
@@ -495,10 +516,13 @@ async function give(kind, ids, opts) {
       const out = World.spanked(S, res, Clock.now()); save(); refresh();
       if (res.outcome === 'word') toast(`They used their word. It stopped, as it always will.`, 3600);
       else if (out.verdict === 'harsh') toast('That was harsh for what they’d done.', 3000);
+      // (before aftercare, unless their word ended it: lines, corner time, privileges, bed, or end it there)
+      if (res.outcome !== 'word' && !(await followFlow(out.aftercare))) return;
       await aftercareFlow(out.aftercare);
       return;
     }
     await D.line({ who: 'sub', text: r.text || 'Yes.', expr: r.verdict === 'harsh' || r.verdict === 'unwarranted' ? 'hurt' : 'sad' });
+    if (r.aftercareMorning) toast('Aftercare in the morning, when they wake.', 3000);
     if (r.aftercare) { D.close(); await aftercareFlow(r.aftercare); }
   } finally { D.close(); }
 }
@@ -555,6 +579,8 @@ function diary(e) {
     care: e.d.action === 'praise' ? 'You praised them.' : e.d.action === 'cuddle' ? 'A cuddle.' : e.d.action === 'play' ? 'You played together.' : e.d.action === 'meal' ? 'You made them a meal.' : null,
     consequence: `${Discipline.LABELS[e.d.kind] || 'A consequence'}${e.d.verdict === 'harsh' ? ' (harsh)' : e.d.verdict === 'unwarranted' ? ' (unfair)' : ''}.`,
     spanking: `A spanking: ${e.d.hits} smacks${e.d.outcome === 'word' ? ', stopped by their word' : ''}.`, aftercare: 'Aftercare.', word: 'They used their word.',
+    together: e.d.action === 'meal' ? 'You ate together, after.' : 'You sat together, after.',
+    followUp: { lines: 'Lines, after a spanking.', corner: 'Corner time, after a spanking.', privileges: 'Privileges lost, after a spanking.', bed: 'Sent to bed, after a spanking.' }[e.d.kind],
     excused: `You let it go: ${rule(e.d.rule)}.`, refused: 'They refused a consequence.', brat: { sass: 'Answered back.', deliberate: 'Broke a rule on purpose.', mischief: 'Mischief.', sulk: 'Sulked.' }[e.d.act],
     talk: 'A serious talk. You listened.', talkRaised: 'They asked for a serious talk.', awayStart: 'You went away.', awayEnd: null, ended: 'They left.', lieWorked: null, unfair: null, harsh: null, kept: null, served: null, bratHandled: null, gotAway: null, slid: null, fended: 'Fended for themselves.',
   }[e.type];

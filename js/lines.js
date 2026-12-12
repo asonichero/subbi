@@ -101,6 +101,8 @@ const SUB = {
     care_praise: ['…Thank you.', 'Really? You mean it?', 'Oh. That’s nice to hear.'],
     care_praiseHollow: ['You said that already.', 'Mm. Thanks.'],
     care_cuddle: ['…mm. Stay.', 'This is nice.', 'Don’t let go yet.'],
+    care_togetherMeal: ['…Thank you. I didn’t know how hungry I was.', 'Warm food, and you across the table. That’s exactly right.', '…This helps. Thank you, {you}.'],
+    care_togetherCuddle: ['…This. This is what I needed.', '…Can we stay like this a bit?', 'Mm. Don’t go anywhere yet.'],
     care_play: ['Yes! Let’s.', 'Finally. I’m bored stiff.', { t: '{pastime}? Yes!', if: c => c.fav }],
     care_playFav: ['Oh— {pastime}. That’s my favourite.', 'I love {pastime}. How did you know?'],
     care_tidy: ['Okay. Together, though.', 'Fine. It is a mess.'],
@@ -127,6 +129,12 @@ const SUB = {
     take_privileges: ['All of it? Fine.', '…Okay.'],
     refuse: ['No. I’m not doing it.', 'You can’t make me.', 'I’m done with this.'],
     corner_done: ['Can I come out now?', '…Am I done?'],
+    // (after a spanking, before its aftercare: up from your lap, waiting to hear if there's more; then told)
+    follow_wait: ['…Is that it?', '…Can I get up?', '…', '…Are we done?'],
+    follow_lines: ['…Yes, {you}.', '…Okay. Pen and paper.'],
+    follow_corner: ['…Yes, {you}.', '…Okay.'],
+    follow_privileges: ['…That’s fair.', '…Okay. I know.'],
+    follow_bed: ['…Yes, {you}. Goodnight.', '…Okay. Night.'],
     lines_done: ['Done. Every single one.', 'There. Happy?'],
     // (when it's not right between you: js/world.js)
     talk_unfair: ['Can we talk? Properly? Some of what’s been happening hasn’t been fair.', 'I need to say something. You’ve been punishing me for things that aren’t things.'],
@@ -228,26 +236,25 @@ const YOU = {
   give_earlyBed: ['Early night for you. Bed, now.', 'You’re going to bed early tonight.'],
   give_privileges: ['Phone. Hand it over. You’ll get it back when I say.', 'No phone, no telly, no treats. Until I say.'],
   give_spanking: ['Come here.', 'You know what happens now.', 'Right. Come here, {name}.'],
+  // (after a spanking, before its aftercare)
+  follow_lines: ['Up you get. Table. Twenty lines, neatly, and then we’ll talk.', 'On your feet. Twenty lines, your best handwriting. Then we’re done.'],
+  follow_corner: ['Up. Corner, nose to the wall, hands behind your back. Ten minutes.', 'On your feet. Into the corner, and stay there till I say.'],
+  follow_privileges: ['And no phone, no telly, no treats. Not till this time tomorrow.', 'You’re grounded, too. Till tomorrow. Phone on the side.'],
+  follow_bed: ['Straight to bed, {name}. We’ll talk in the morning.', 'Bed. Now. We’ll talk when you’ve slept.'],
 };
-// (aftercare: your three ways of answering them, Thorn's; and what happens next)
+// (aftercare: your three ways of answering them, Thorn's: you choose one)
 const APPROACH = [
   { id: 'reassure', label: 'Reassure them', you: ['It’s done. It stays done. You’re all right, and so are we.', 'Come here. It’s over, and nobody’s going anywhere.'] },
   { id: 'explain', label: 'Say why it mattered' },
   { id: 'ask', label: 'Ask how they are', you: ['Talk to me. How are you, really?', 'Breathe first. Then tell me where you are.'] },
 ];
-const ORDERS = [
-  { id: 'rest', label: 'Early night', you: 'You’re done for today. A bath, some water, and bed. I’ll bring you tea.' },
-  { id: 'supper', label: 'Eat with me', you: 'Kitchen. You’ll eat something warm in front of me, and we won’t talk about it.' },
-  { id: 'sofa', label: 'Sit with me', you: 'Sofa. Blanket. Something daft on the telly. Nothing’s needed of you for an hour.' },
-  { id: 'carryOn', label: 'Carry on', you: 'Back to whatever you were doing when you’re ready. Not before.' },
-];
 const AFTER = {
   any: {
     open: { done: ['…I’m all right. I’m all right.', '…It’s over.'], word: ['I’m sorry. I had to say it. It was too much.'], unbroken: ['Are we finished?', 'Fine. I heard you.'],
-      fond: ['…Stay a minute? Just like this.', '…I like it when you’re like this, after. Steady.', '…Don’t go anywhere yet.'], light: ['Okay.', '…Okay. I know.'] },
+      fond: ['…Stay a minute? Just like this.', '…I like it when you’re like this, after. Steady.', '…Don’t go anywhere yet.'], light: ['Okay.', '…Okay. I know.'],
+      morning: ['…Morning. I slept like a stone.', '…Morning. I think I needed that early night more than I knew.', '…Morning. About yesterday— I’m sorry.'] },
     reply: { reassure: '…Thank you. I needed to hear you say it.', explain: '…I know. I do know.', ask: 'Sore. Shaky. Better than I was.' },
     replyLight: { reassure: '…Thanks.', explain: 'I know.', ask: 'I’m fine. Honestly.' },
-    order: { rest: 'Yes, {you}.', supper: 'I’d like that.', sofa: 'I’d like that a lot.', carryOn: 'Okay. I will.' },
     close: '…Thank you, {you}.', closeFond: '…Thank you. For all of it. Not just— you know. All of it.',
   },
   repetition: { reply: { explain: 'I know. It’s just— I don’t mean to. I just drift.', ask: 'Shaky. Warm. Like after a long walk home.' } },
@@ -283,36 +290,39 @@ function terms(ctx) {
   const Rules = use('Rules', './rules.js'), p = ctx.profile, rules = (ctx.rules || []).map(r => Rules.label(r));
   const asks = p.reasons.map(k => ASK[k] ? from(ASK[k], ctx) : null).filter(Boolean);
   const cons = p.limits.consequences.filter(k => k !== 'spanking').map(k => NAMES[k]);
-  const S = (k, t) => ({ who: k, text: fill(t, ctx) });
+  const S = (k, t, react) => ({ who: k, text: fill(t, ctx), react });
   const steps = asks.map(t => ({ who: 'sub', text: t }));
-  steps.push(S('you', rules.length ? `Then this is how it works. These are the rules: ${rules.join('; ')}.` : 'Then this is how it works. We’ll agree the rules as we go.'));
-  steps.push(S('you', `When you break one, I deal with it. It might be ${list(cons)}.` + (p.limits.consequences.includes('spanking') ? ' Or you go across my knee.' : '') + ' And then it’s done, and it stays done.'));
+  steps.push(S('you', rules.length ? `Then this is how it works. These are the rules: ${rules.join('; ')}.` : 'Then this is how it works. We’ll agree the rules as we go.', 'concerned'));
+  steps.push(S('you', `When you break one, I deal with it. It might be ${list(cons)}.` + (p.limits.consequences.includes('spanking') ? ' Or you go across my knee.' : '') + ' And then it’s done, and it stays done.', 'shy'));
   steps.push(S('sub', CHANGE[p.style] || CHANGE.charm));
-  steps.push(S('you', 'Then you say so, and it stops, and nothing else changes between us. You don’t owe me this. Not now, not ever.'));
+  steps.push(S('you', 'Then you say so, and it stops, and nothing else changes between us. You don’t owe me this. Not now, not ever.', 'tender'));
   steps.push(S('sub', AGREE[p.style] || AGREE.charm));
-  steps.push({ who: 'you', text: WORD_ASK });
+  steps.push({ who: 'you', text: WORD_ASK, react: 'concerned' });
   steps.push(S('sub', 'My word’s {word}.'));
-  steps.push(S('you', '{word}, then. Say it and I stop.'));
+  steps.push(S('you', '{word}, then. Say it and I stop.', 'soft'));
   return steps;
 }
-// Aftercare, as steps for js/talk.js: their opening (by outcome, or mood: unbroken, fond, or light for a lighter consequence); then your
-// three ways of answering, explored (any or all); then what happens next; then their last word. ctx.rule gives what you say when you say why.
+// Aftercare, as steps for js/talk.js: their opening (by outcome, or mood: unbroken, fond, light for a lighter consequence, or the morning
+// after an early night); then your three ways of answering, of which you choose one; then their last word. ctx.rule gives what you say when
+// you say why. Then they're free to get on.
 function after(ctx, outcome, mood) {
   const Rules = use('Rules', './rules.js');
   const A = AFTER[style(ctx)] || {}, B = AFTER.any, get = (k, sub) => (A[k] && A[k][sub] != null ? A[k][sub] : B[k][sub]);
-  const k = outcome === 'word' ? 'word' : ['unbroken', 'fond', 'light'].includes(mood) ? mood : 'done', light = mood === 'light';
+  const k = outcome === 'word' ? 'word' : ['unbroken', 'fond', 'light', 'morning'].includes(mood) ? mood : 'done', light = mood === 'light';
   const why = ctx.rule ? Rules.type(ctx.rule).why : 'It mattered, so I dealt with it. Now it’s done, and it stays done.';
   const said = a => (a.id === 'explain' ? why : deal(a.you, ctx.rng));
   return [
-    { who: 'sub', text: from(get('open', k), ctx), expr: k === 'word' ? 'sad' : k === 'unbroken' ? 'defiant' : k === 'fond' ? 'tender' : 'teary' },
-    { explore: true, choose: APPROACH.map(a => ({ label: a.label, approach: a.id, then: [{ who: 'you', text: fill(said(a), ctx) }, { who: 'sub', text: fill(light ? B.replyLight[a.id] : get('reply', a.id), ctx), expr: a.id === 'reassure' ? 'teary' : a.id === 'explain' ? 'concerned' : 'wistful' }] }))
-      .concat([{ label: 'Tell them what’s next', end: true, then: [] }]) },
-    { choose: ORDERS.map(o => ({ label: o.label, order: o.id, then: [{ who: 'you', text: fill(o.you, ctx) }, { who: 'sub', text: fill(get('order', o.id), ctx), expr: 'soft' }] })) },
+    { who: 'sub', text: from(get('open', k), ctx), expr: k === 'word' ? 'sad' : k === 'unbroken' ? 'defiant' : k === 'fond' ? 'tender' : k === 'morning' ? 'soft' : 'teary' },
+    { choose: APPROACH.map(a => {
+      const reply = a.id === 'reassure' ? 'teary' : a.id === 'explain' ? 'concerned' : 'wistful';
+      // (react: their face while you speak, before they answer)
+      return { label: a.label, approach: a.id, then: [{ who: 'you', text: fill(said(a), ctx), react: reply }, { who: 'sub', text: fill(light ? B.replyLight[a.id] : get('reply', a.id), ctx), expr: reply }] };
+    }) },
     { who: 'sub', text: fill(k === 'fond' ? (A.closeFond || B.closeFond) : (A.close || B.close), ctx), expr: k === 'fond' ? 'tender' : 'soft' },
   ];
 }
 
-const api = { SUB, YOU, APPROACH, ORDERS, AFTER, ASK, DID, say, you, voice, terms, after, fill, did, deal };
+const api = { SUB, YOU, APPROACH, AFTER, ASK, DID, say, you, voice, terms, after, fill, did, deal };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Lines = api;
 })(typeof window !== 'undefined' ? window : globalThis);

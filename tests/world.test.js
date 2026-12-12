@@ -77,7 +77,7 @@ test('consequences: only within the terms; given for nothing, it’s unfair; a f
   if (!r.refused) {
     assert.equal(r.verdict, 'fair'); assert.equal(b.status, 'dealt'); assert.ok(rule.consistency > 0.5);
     World.tick(T, r.until + 1000); const p = T.pending.find(x => x.kind === 'aftercare'); assert.ok(p, 'aftercare after the lines');
-    const before = T.rel.comfort; World.aftercare(T, { id: p.id, approaches: ['reassure', 'explain', 'ask'], order: 'sofa' }, T.clock.t); assert.ok(T.rel.comfort > before);
+    const before = T.rel.comfort; World.aftercare(T, { id: p.id, approaches: ['reassure'] }, T.clock.t); assert.ok(T.rel.comfort > before);
   }
 });
 
@@ -91,10 +91,71 @@ test('a spanking: from the menu to the scene to the result, and its aftercare', 
   const out = World.spanked(S, res, S.clock.t);
   assert.equal(out.verdict, 'fair', `${out.weight} for ${out.severity}`); assert.equal(S.breaches.find(b => b.id === 'b1').status, 'dealt');
   assert.ok(Object.keys(S.marks).length, 'marks, fading over the day');
-  const steps = World.aftercareSteps(S); assert.ok(steps[1].explore);
-  const r = World.aftercare(S, { approaches: ['reassure', 'explain'], order: 'rest' }, S.clock.t); assert.ok(r.delta.comfort > 0);
+  const steps = World.aftercareSteps(S); assert.equal(steps.length, 3); assert.ok(steps[1].choose && !steps[1].explore, 'one answer, of three');
+  const r = World.aftercare(S, { approaches: ['reassure'] }, S.clock.t); assert.ok(r.delta.comfort > 0); assert.equal(S.activity.kind, 'idle', 'then they’re free');
   World.advance(S, S.clock.t + DAY); assert.ok(Object.values(S.marks).every(m => m < 0.1), 'faint by the next day');
   World.advance(S, S.clock.t + DAY); assert.deepEqual(S.marks, {}, 'gone in two');
+});
+
+test('after a spanking, before aftercare: lines or corner time (aftercare when done), privileges, bed near bedtime (aftercare in the morning), or end it', () => {
+  const spankAt = (t, seed, outcome) => {
+    const S = make({}, seed); World.advance(S, t); World.tick(S, t + 1);
+    const rule = S.rules.find(r => r.type === 'bedtime'); S.breaches.push({ id: 'b1', rule: rule.id, type: 'bedtime', t: S.clock.t, how: 'caught', status: 'known' });
+    const { scene } = World.consequence(S, ['b1'], 'spanking', { implement: 'hand' }, S.clock.t);
+    const res = Sim.spank(S, scene, 0.9, 1, Rng.create(seed)); if (outcome) res.outcome = outcome;
+    return { S, out: World.spanked(S, res, S.clock.t) };
+  };
+  // (midday: no bed; the rest, as their terms allow)
+  const { S, out } = spankAt(T0 + 4 * HOUR, 3);
+  assert.deepEqual(World.followUps(S, out.aftercare, S.clock.t), ['lines', 'corner', 'privileges', 'end']);
+  assert.throws(() => World.followUp(S, out.aftercare, 'bed', {}, S.clock.t), /Not on offer/);
+  S.rel.comfort = 0.3; const before = { c: S.rel.compliance, r: S.rel.resentment };
+  const c = World.followUp(S, out.aftercare, 'corner', { minutes: 10 }, S.clock.t);
+  assert.equal(S.activity.kind, 'corner'); assert.ok(!S.pending.some(p => p.kind === 'aftercare'), 'aftercare waits'); assert.ok(c.stings);
+  World.tick(S, c.until + 1000);
+  assert.ok(S.pending.some(p => p.id === out.aftercare), 'and comes when it’s done');
+  assert.ok(S.rel.compliance > before.c && S.rel.resentment > before.r, 'the lesson settles; not feeling cared for, it stings');
+  // (lines: no downside)
+  const L = spankAt(T0 + 4 * HOUR, 4); L.S.rel.comfort = 0.3; const r0 = L.S.rel.resentment;
+  const l = World.followUp(L.S, L.out.aftercare, 'lines', {}, L.S.clock.t); World.tick(L.S, l.until + 1000);
+  assert.equal(L.S.rel.resentment, r0); assert.ok(L.S.pending.some(p => p.id === L.out.aftercare));
+  // (privileges: grounded, and aftercare now)
+  const P = spankAt(T0 + 4 * HOUR, 5); World.followUp(P.S, P.out.aftercare, 'privileges', {}, P.S.clock.t);
+  assert.ok(P.S.flags.groundedUntil > P.S.clock.t + 20 * HOUR); assert.ok(P.S.pending.some(p => p.id === P.out.aftercare));
+  // (within two hours of their bedtime: straight to bed, and aftercare in the morning)
+  const B = spankAt(T0 + 13.5 * HOUR, 6);
+  assert.ok(World.followUps(B.S, B.out.aftercare, B.S.clock.t).includes('bed'));
+  World.followUp(B.S, B.out.aftercare, 'bed', {}, B.S.clock.t);
+  assert.equal(B.S.activity.kind, 'asleep'); assert.ok(!B.S.pending.some(p => p.kind === 'aftercare'));
+  World.advance(B.S, B.S.clock.t + 14 * HOUR);
+  const mp = B.S.pending.find(p => p.id === B.out.aftercare); assert.ok(mp && mp.morning, 'the morning after');
+  // (after their word: nothing more, straight to aftercare)
+  const W = spankAt(T0 + 4 * HOUR, 7, 'word'); assert.deepEqual(World.followUps(W.S, W.out.aftercare, W.S.clock.t), ['end']);
+});
+
+test('aftercare: none after a warning; after an early night, the next morning; then a meal or a cuddle within five minutes is eating or sitting with you', () => {
+  const S = make({ sub: { name: 'Robin', age: 27, style: 'overt', word: 'Lantern', limits: { consequences: ['warning', 'earlyBed', 'lines'] } } });
+  World.tick(S, T0 + 2 * HOUR); Object.assign(S.rel, { defiance: 0, resentment: 0 });
+  const w = World.consequence(S, [], 'warning', {}, S.clock.t);
+  assert.equal(w.aftercare, undefined); assert.ok(!S.pending.some(p => p.kind === 'aftercare'), 'a warning needs no aftercare');
+  const e = World.consequence(S, [], 'earlyBed', { hours: 1 }, S.clock.t);
+  assert.ok(e.aftercareMorning); assert.ok(!S.pending.some(p => p.kind === 'aftercare'), 'not tonight');
+  const ev = World.advance(S, T0 + DAY + 2 * HOUR, { present: true });
+  const bed = ev.find(x => x.type === 'bed'), up = ev.find(x => x.type === 'aftercareDue');
+  assert.ok(bed && up && up.t > bed.t, 'it comes up when they wake, the morning after');
+  const p = S.pending.find(x => x.kind === 'aftercare'); assert.ok(p && p.morning);
+  assert.match(World.aftercareSteps(S, p.id)[0].text, /Morning/);
+  // (then they're free; for five minutes, a meal is eating with you and a cuddle sitting with you, once each)
+  const now = S.clock.t; World.aftercare(S, { id: p.id, approaches: ['ask'] }, now);
+  S.needs.fed = 0; S.needs.attention = 0.2;
+  const meal = World.care(S, 'meal', now + 2 * 60e3); assert.ok(meal.together); const fed = S.needs.fed;
+  assert.ok(fed > 0.55 + 0.3, `a meal together gives more than a meal: ${fed}`);
+  const hug = World.care(S, 'cuddle', now + 3 * 60e3); assert.ok(hug.together);
+  assert.ok(S.memory.log.filter(x => x.type === 'together').length === 2);
+  const T = make({ sub: { name: 'Robin', age: 27, style: 'overt', word: 'Lantern', limits: { consequences: ['warning', 'lines'] } } }); World.tick(T, T0 + 2 * HOUR);
+  T.pending.push({ id: 'pa', kind: 'aftercare', t: T.clock.t, consequence: 'lines', weight: 1, outcome: 'done', compliance: 0 });
+  World.aftercare(T, { id: 'pa', approaches: ['reassure'] }, T.clock.t);
+  assert.ok(!World.care(T, 'cuddle', T.clock.t + 6 * 60e3).together, 'not after five minutes');
 });
 
 test('care: diminishing returns, refused when full, their favourite found out; sulking answered with attention', () => {

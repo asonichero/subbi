@@ -47,15 +47,18 @@ test('the terms: they ask, you set out the rules and what you’ll do, it can be
   assert.equal(said.length, steps.length);
 });
 
-test('aftercare plays through the talk engine: their opening by outcome, your three answers, what’s next, their last word', async () => {
+test('aftercare plays through the talk engine: their opening by outcome, one of your three answers, their last word', async () => {
   const p = profile({ style: 'control' }), rule = Rules.make('bedtime', {}), ctx = { profile: p, title: 'Sir', rng: Rng.create(1), rule };
-  const steps = Lines.after(ctx, 'done'), said = [], took = [];
-  const picks = ['Say why it mattered', 'Reassure them', 'Ask how they are', 'Sit with me'];
-  await Talk.play(steps, { line: async s => said.push(s.text), choose: async opts => { const want = picks.shift(); return opts.find(o => o.label === want); }, took: o => took.push(o.approach || o.order || 'end') });
-  assert.deepEqual(took, ['explain', 'reassure', 'ask', 'end', 'sofa'], 'all three asked, so it moves on by itself');
+  const steps = Lines.after(ctx, 'done'), said = [], took = [], offered = [];
+  await Talk.play(steps, { line: async s => said.push(s.text), choose: async opts => { offered.push(opts.map(o => o.label)); return opts.find(o => o.label === 'Say why it mattered'); }, took: o => took.push(o.approach || 'end') });
+  assert.deepEqual(offered, [['Reassure them', 'Say why it mattered', 'Ask how they are']], 'one choice of three, and nothing after it');
+  assert.deepEqual(took, ['explain']);
   assert.ok(said.some(t => /whole next day goes wrong/.test(t)), 'why it mattered: the rule’s own reason');
   assert.ok(said.some(t => /Nobody’s ever offered to take it off me/.test(t)), 'their reply, in their style');
+  assert.match(said[said.length - 1], /Thank you/, 'their last word');
+  assert.ok(steps[1].choose.every(o => o.then[0].who === 'you' && o.then[0].react), 'their face reacts while you speak');
   assert.match(Lines.after(ctx, 'word')[0].text, /had to say it/);
+  assert.match(Lines.after(ctx, 'done', 'morning')[0].text, /Morning/, 'after an early night, the next morning');
 });
 
 test('brat pressure: low when they’re looked after, high when they’re not; sass and testing only aimed at you', () => {
@@ -93,12 +96,13 @@ test('consequences: weights in order; severity up when it’s on purpose or keep
 
 test('aftercare: Thorn’s gains, more for a heavier consequence, slower near the top; what helps them most is found out', () => {
   const p = profile({ prefs: { approach: 'explain' } }), rel = Sub.startRel(p);
-  const big = Discipline.aftercare(p, rel, { weight: 2.6, outcome: 'done', approaches: ['reassure', 'ask'] });
-  const small = Discipline.aftercare(p, rel, { weight: 1, outcome: 'done', approaches: ['reassure', 'ask'] });
+  const big = Discipline.aftercare(p, rel, { weight: 2.6, outcome: 'done', approaches: ['reassure'] });
+  const small = Discipline.aftercare(p, rel, { weight: 1, outcome: 'done', approaches: ['reassure'] });
   assert.ok(big.delta.comfort > 3 * small.delta.comfort); assert.equal(big.learned, null);
   const met = Discipline.aftercare(p, rel, { weight: 2.6, outcome: 'done', approaches: ['explain'] });
   assert.deepEqual(met.learned, { approach: 'explain' });
-  const high = Discipline.aftercare(p, Object.assign({}, rel, { comfort: 0.9 }), { weight: 2.6, outcome: 'done', approaches: ['reassure', 'ask'] });
+  assert.ok(met.delta.comfort > big.delta.comfort * 1.3 && met.delta.desire > big.delta.desire, 'the way they need counts for more than another');
+  const high = Discipline.aftercare(p, Object.assign({}, rel, { comfort: 0.9 }), { weight: 2.6, outcome: 'done', approaches: ['reassure'] });
   assert.ok(high.delta.comfort < big.delta.comfort / 2);
-  assert.ok(Discipline.aftercare(p, rel, { weight: 2.6, order: 'supper', approaches: [] }).needs.fed > 0);
+  assert.equal(Discipline.TOGETHER.minutes, 5); assert.ok(Discipline.TOGETHER.meal.fed > 0 && Discipline.TOGETHER.cuddle.attention > 0);
 });

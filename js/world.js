@@ -9,7 +9,8 @@
 //
 // You answer it with care (World.care), with how you handle their bratting (World.handleBrat), by finding the evidence and asking about it
 // (World.find, World.ask, World.press, World.believe), and with consequences that fit (World.consequence, World.spanked, World.letGo). Aftercare
-// always follows a consequence (World.aftercare).
+// follows every consequence but a warning, which needs none (World.aftercare): straight after, or after an early night, the next morning. In
+// it you answer them one way; then they're free, and for a few minutes a meal or a cuddle is eating with you, sitting with you (World.care).
 //
 // The arrangement can be taken back. They ask for a serious talk if trust collapses, if they're punished unfairly or too harshly again and
 // again, if they need their word too often, if they're left alone too long, or if you never hold them to anything (they asked for this).
@@ -20,7 +21,8 @@
 //   · World.setAway(S, on, now) · World.care(S, action, now, opts?) · World.handleBrat(S, id, response, now) · World.answer(S, id, yes, now)
 //   · World.find(S, evidenceId, now) · World.ask(S, evidenceId, now) · World.press(S, evidenceId, now) · World.believe(S, evidenceId, now)
 //   · World.consequence(S, breachIds, kind, opts, now) · World.spanked(S, result, now) · World.cancelScene(S) · World.letGo(S, breachId, now)
-//   · World.aftercare(S, { approaches, order }, now) · World.talk(S, response, now) · World.addRule / editRule / removeRule
+//   · World.followUps(S, aftercareId, now) · World.followUp(S, aftercareId, kind, opts, now) (after a spanking, before its aftercare)
+//   · World.aftercare(S, { id, approaches }, now) · World.talk(S, response, now) · World.addRule / editRule / removeRule
 //   · World.status(S) · World.ctx(S, extra) (for js/lines.js) · World.pressure(S) · World.force(S, what, opts, now) (the sandbox)
 (function (root) {
 'use strict';
@@ -140,6 +142,9 @@ function wakeUp(S, t, rng, ev) {
   S.flags.willWash = shower ? !rng.chance(Rules.chance(shower, ruleCtx(S))) : rng.chance(0.85);
   if (S.flags.willWash) { applyNeeds(S, { clean: 0.8 }); S.flags.washedDay = day; }
   ev.push({ t, type: 'wake' });
+  // (an early night's aftercare: the morning after it)
+  for (const a of S.flags.afterWake || []) { a.t = t; a.morning = true; S.pending.push(a); ev.push({ t, type: 'aftercareDue', aftercare: a.id }); }
+  S.flags.afterWake = null;
 }
 function intendedBed(S, t) {
   const rule = ruleOfType(S, 'bedtime');
@@ -417,6 +422,13 @@ function care(S, action, now, opts) {
         out.fav = true;
       }
     }
+    // (just after aftercare: a meal is eating with you, a cuddle sitting with you; once each)
+    const tg = S.flags.together;
+    if (tg && now <= tg.until && tg.left.includes(action)) {
+      applyNeeds(S, Discipline.TOGETHER[action]); tg.left = tg.left.filter(x => x !== action); out.together = true;
+      if (key === 'care_' + action) key = action === 'meal' ? 'care_togetherMeal' : 'care_togetherCuddle';
+      Memory.add(S.memory, now, 'together', { action }, 0.3);
+    }
     if (action === 'meal') { S.room.dishes = true; const ph = ruleOfType(S, 'phone'); if (ph) phoneAtMeal(S, ph, now, rng, out); }
     if (action === 'tidy') S.room.mess = c01(S.room.mess - 0.6);
     // (answering bratting through care: play for mischief)
@@ -536,14 +548,16 @@ function consequence(S, ids, kind, opts, now) {
     const out = { verdict: F.verdict, diff: F.diff, weight: r3(w), severity: r3(sev), text: line(S, 'take_' + kind, rng) || line(S, 'warned', rng) };
     const after = { id: uid(S, 'p'), kind: 'aftercare', t: now, consequence: kind, weight: w, rule: mainRule ? mainRule.id : null, outcome: 'done', compliance: E.rel.compliance || 0 };
     switch (kind) {
-      case 'warning': case 'privileges': case 'earlyBed':
-        if (kind === 'privileges') S.flags.groundedUntil = now + (o.hours || 24) * HOUR;
-        if (kind === 'earlyBed') {
-          const bed = Rules.minutesOf(ruleOfType(S, 'bedtime') ? ruleOfType(S, 'bedtime').params.time : S.schedule.bed);
-          S.flags.earlyBed = (bed - 60 * (o.hours || 1) + 1440) % 1440; S.flags.earlyBedDay = dayOf(now - 6 * HOUR, S.clock.tz);
-          const m = localMin(now, S.clock.tz); if (m >= S.flags.earlyBed && m > 18 * 60) goToSleep(S, now, rng);
-        }
-        S.pending.push(after); out.aftercare = after.id; break;
+      case 'warning': break;      // (said, and left there: no aftercare, and none needed)
+      case 'privileges': S.flags.groundedUntil = now + (o.hours || 24) * HOUR; S.pending.push(after); out.aftercare = after.id; break;
+      case 'earlyBed': {
+        // (and its aftercare the morning after, when they wake)
+        const bed = Rules.minutesOf(ruleOfType(S, 'bedtime') ? ruleOfType(S, 'bedtime').params.time : S.schedule.bed);
+        S.flags.earlyBed = (bed - 60 * (o.hours || 1) + 1440) % 1440; S.flags.earlyBedDay = dayOf(now - 6 * HOUR, S.clock.tz);
+        S.flags.afterWake = (S.flags.afterWake || []).concat([after]); out.aftercareMorning = true;
+        const m = localMin(now, S.clock.tz); if (m >= S.flags.earlyBed && m > 18 * 60) goToSleep(S, now, rng);
+        break;
+      }
       case 'corner': case 'lines': {
         const mins = kind === 'corner' ? (o.minutes || 10) : Math.ceil((o.count || 20) * 0.5);
         S.activity = { kind, since: now, until: now + mins * MIN, after }; out.until = S.activity.until; break;
@@ -558,6 +572,8 @@ function settle(S, bs, now) {
 }
 function finishConsequence(S, t, rng, ev) {
   const A = S.activity; S.activity = { kind: 'idle', since: t };
+  // (lines or corner time after a spanking: what it does, once it's done)
+  if (A.follow) { const E = Discipline.follow(A.follow, S.rel); applyNeeds(S, E.needs); applyRel(S, E.rel); }
   S.pending.push(A.after);
   Memory.add(S.memory, t, 'served', { kind: A.kind }, 0.3);
   ev.push({ t, type: 'served', kind: A.kind, text: line(S, A.kind === 'corner' ? 'corner_done' : 'lines_done', rng), aftercare: A.after.id });
@@ -582,6 +598,38 @@ function spanked(S, result, now) {
   S.pending.push(after);
   return { verdict: F.verdict, diff: F.diff, weight: r3(w), severity: r3(sc.sev), aftercare: after.id };
 }
+// After a spanking, before its aftercare: lines or corner time (aftercare when they're done), privileges lost, straight to bed if it's within
+// two hours of their bedtime (aftercare in the morning), or end it there. Only what their terms allow, and nothing more after their word.
+function bedtimeOf(S) { const rule = ruleOfType(S, 'bedtime'); return Rules.minutesOf(rule ? rule.params.time : S.schedule.bed); }
+function nearBedtime(S, now) { const d = Math.abs(localMin(now, S.clock.tz) - bedtimeOf(S)); return Math.min(d, 1440 - d) <= 120; }
+function followUps(S, id, now) {
+  const p = S.pending.find(x => x.kind === 'aftercare' && x.id === id);
+  if (!p || p.consequence !== 'spanking' || p.outcome === 'word') return ['end'];
+  const L = S.sub.limits.consequences, out = ['lines', 'corner', 'privileges'].filter(k => L.includes(k));
+  if (L.includes('earlyBed') && nearBedtime(S, now)) out.push('bed');
+  return out.concat('end');
+}
+function followUp(S, id, kind, opts, now) {
+  const p = S.pending.find(x => x.kind === 'aftercare' && x.id === id); if (!p) return null;
+  if (!followUps(S, id, now).includes(kind)) throw new Error('Not on offer now: ' + kind);
+  const o = opts || {}, out = { kind };
+  if (kind === 'end') return out;
+  Memory.add(S.memory, now, 'followUp', { kind }, 0.4);
+  const E = Discipline.follow(kind, S.rel); out.stings = E.stings;
+  switch (kind) {
+    case 'lines': case 'corner': {
+      // (its aftercare waits till it's done; what it does comes then)
+      S.pending = S.pending.filter(x => x !== p);
+      const mins = kind === 'corner' ? (o.minutes || 10) : Math.ceil((o.count || 20) * 0.5);
+      S.activity = { kind, since: now, until: now + mins * MIN, after: p, follow: kind }; out.until = S.activity.until; break;
+    }
+    case 'privileges': S.flags.groundedUntil = Math.max(S.flags.groundedUntil || 0, now + (o.hours || 24) * HOUR); applyNeeds(S, E.needs); applyRel(S, E.rel); out.aftercare = p.id; break;
+    case 'bed':
+      S.pending = S.pending.filter(x => x !== p); S.flags.afterWake = (S.flags.afterWake || []).concat([p]);
+      applyNeeds(S, E.needs); applyRel(S, E.rel); withRng(S, rng => goToSleep(S, now, rng)); out.morning = true; break;
+  }
+  return out;
+}
 // (a spanking that never finished: the app closed mid-scene. Nothing's settled, and the breaches stay to be answered)
 function cancelScene(S) { if (!S.scene) return false; S.scene = null; return true; }
 function letGo(S, id, now) {
@@ -591,21 +639,23 @@ function letGo(S, id, now) {
   Memory.add(S.memory, now, 'excused', { rule: b.rule }, 0.3);
   return withRng(S, rng => ({ ok: true, text: line(S, 'excused', rng) }));
 }
-// ── Aftercare: always, after a consequence ──
+// ── Aftercare: after a consequence (not a warning) ──
+// You answer them one way; then they're free, and for a few minutes after, a meal or a cuddle is eating with you, sitting with you (care).
 function aftercare(S, info, now) {
   const p = S.pending.find(x => x.kind === 'aftercare' && (!info.id || x.id === info.id)); if (!p) return null;
   S.pending = S.pending.filter(x => x !== p);
-  const A = Discipline.aftercare(S.sub, S.rel, { weight: p.weight, outcome: p.outcome, compliance: p.compliance, approaches: info.approaches || [], order: info.order });
-  S.rel = Object.assign(S.rel, A.rel); applyNeeds(S, A.needs);
+  const approaches = (info.approaches || []).slice(0, 1);
+  const A = Discipline.aftercare(S.sub, S.rel, { weight: p.weight, outcome: p.outcome, compliance: p.compliance, approaches });
+  S.rel = Object.assign(S.rel, A.rel);
   if (A.learned) Memory.learn(S.memory, 'approach', A.learned.approach, now);
-  if (info.order === 'rest') { const m = localMin(now, S.clock.tz); if (m > 19 * 60 || m < 180) withRng(S, rng => goToSleep(S, now, rng)); }
-  Memory.add(S.memory, now, 'aftercare', { approaches: info.approaches || [], order: info.order }, 0.5);
-  return { delta: A.delta, learned: A.learned };
+  S.flags.together = { until: now + Discipline.TOGETHER.minutes * MIN, left: ['meal', 'cuddle'] };
+  Memory.add(S.memory, now, 'aftercare', { approaches }, 0.5);
+  return { delta: A.delta, learned: A.learned, together: S.flags.together.until };
 }
 // (the conversation for it: js/lines.js after(), with what you'd say about the rule)
 function aftercareSteps(S, id) {
   const p = S.pending.find(x => x.kind === 'aftercare' && (!id || x.id === id)); if (!p) return null;
-  const mood = p.mood || (p.weight < 1.5 ? 'light' : gentle(S));
+  const mood = p.mood || (p.morning ? 'morning' : p.weight < 1.5 ? 'light' : gentle(S));
   const r = lineRng(S); try { return Lines.after(ctx(S, { rng: r, rule: p.rule ? ruleById(S, p.rule) : null }), p.outcome, mood); } finally { S.lineRng = r.state; }
 }
 function termsSteps(S) { const r = lineRng(S); try { return Lines.terms(ctx(S, { rng: r, rules: S.rules })); } finally { S.lineRng = r.state; } }
@@ -682,7 +732,7 @@ function status(S) {
 }
 
 const api = { V, MIN, HOUR, DAY, STEP, create, advance, tick, setAway, care, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
-  aftercare, aftercareSteps, termsSteps, talk, addRule, editRule, removeRule, status, ctx, pressure, severity, localMin, dayOf, nextAt, known };
+  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, status, ctx, pressure, severity, localMin, dayOf, nextAt, known };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;
 })(typeof window !== 'undefined' ? window : globalThis);

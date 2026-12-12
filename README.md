@@ -59,14 +59,14 @@ All the art is drawn in code at a low resolution and scaled up in whole-number s
 | File | What it is |
 |---|---|
 | `index.html`, `manifest.webmanifest`, `sw.js` | The page, the install manifest, and the offline cache. |
-| `js/ui/app.js` | The app:<br>• the gate, the creator and the terms;<br>• the room screen: their needs, what they're doing, what needs you (as chips) and what you can do;<br>• the flows for evidence, bratting, requests, consequences, the spanking, aftercare and the serious talk;<br>• the sheets for care, rules, what you know of them, away, and save/export;<br>• catching up when you come back;<br>• the sandbox (a sub outside time, with its own save and a panel that makes anything happen) and the correction test. |
+| `js/ui/app.js` | The app:<br>• the gate, the creator and the terms;<br>• the room screen: their needs, what they're doing, what needs you (as chips) and what you can do;<br>• the flows for evidence, bratting, requests, consequences, the spanking, what follows it (lines, corner time, privileges, bed, or end it there), aftercare (one answer of three; none after a warning; after an early night, the next morning) and the serious talk;<br>• the sheets for care, rules, what you know of them, away, and save/export;<br>• catching up when you come back;<br>• the sandbox (a sub outside time, with its own save and a panel that makes anything happen) and the correction test. |
 | `js/ui/pix.js` | The pixel renderer. Shapes are drawn into a buffer of materials, then rendered with outlines, shading, light and cast shadows from each colour's ramp. |
 | `js/ui/avatar.js` | The sub in the room, Habbo-style:<br>• hand-drawn parts layered front and back;<br>• standing, walking, sitting and sitting on the floor;<br>• four hairstyles, tops, trousers, shorts or a skirt;<br>• Habbo's big head and short legs, kept to an adult's proportions (about 3½ heads, with a jaw), never chibi. |
 | `js/ui/room.js` | The studio:<br>• bed, kitchen, table, sofa and rug;<br>• the sky and the clock;<br>• where they go and what they do there;<br>• evidence lying about, mess, emotes and care played out. |
 | `js/ui/scene.js` | The close-up across your knee, seen from above:<br>• your lap and shoes;<br>• them across it;<br>• your hand or the hairbrush hovering, rising and landing;<br>• clothes up or lowered (a skirt lifted and rolled at the waist), and marks by area and side;<br>• squirming, kicking, a hand back over their seat, the wrist held. |
 | `js/ui/spank.js` | The spanking, played:<br>• the close-up and their face;<br>• what's said and a distress bar;<br>• controls for running and stopping, soothing, pace, how hard, where, which side, with what, their clothes, and ending it;<br>• a cover prompt;<br>• their word, which always stops it. |
 | `js/ui/figure.js` | The portraits: their face in every expression, for conversations and the speech bubble. |
-| `js/ui/creator.js`, `js/ui/dialogue.js`, `js/ui/icons.js` | The creator (who they are, how they look, the rules, their terms and word); the conversation box; the small icons. |
+| `js/ui/creator.js`, `js/ui/dialogue.js`, `js/ui/icons.js` | The creator (who they are, how they look, the rules, their terms and word); the conversation box, centred over the room (their card on top, reacting while you speak; yours or the choices under it); the small icons. |
 | `css/app.css`, `fonts/subbi-pixel.otf` | The look: pixel panels with notched corners, sized in whole UI pixels, and a pixel font built by `tools/font.js`. |
 | `tools/sheet.js`, `tools/icons.js`, `tools/png.js`, `tools/font.js` | Tools for the art:<br>• `sheet.js` renders it headless to look at;<br>• `icons.js` makes the app icons;<br>• `png.js` is a small PNG writer;<br>• `font.js` builds the font. |
 
@@ -76,7 +76,7 @@ From the harness, over 28 days, across the four styles and twenty seeds each:
 
 | Way of looking after them | Outcome |
 |---|---|
-| Attentive: four visits a day, fair consequences, full aftercare | Together in every run; bratting low; trust near its top by the end of the month. |
+| Attentive: four visits a day, fair consequences, aftercare that learns what helps them | Together in every run; bratting low; trust near its top by the end of the month. |
 | Busy on weekdays: two visits, four at weekends | Together in every run. |
 | Neglect: never there | A talk by about day 3; they end it by about day 6. |
 | Lenient: there, but never holds them to anything | Structure gone; a talk (*you said you'd hold me to it*), and they end it. |

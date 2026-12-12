@@ -1,55 +1,69 @@
 // Subbi: the conversation box. It plays js/talk.js's conversations (the terms, aftercare, a serious talk) and single exchanges (asking
-// about something you've found): their lines with their portrait, in the expression the line names; yours without; and the choices under
-// them. Lines type out; a tap finishes the line, the next tap goes on.
+// about something you've found), centred over the room: their card on top, with their portrait in the expression the line names; and under
+// it, in the same place, your card when you speak or the choices when you choose. Their card stays while you speak, their last line dimmed,
+// their face reacting to what you're saying (the line's `react`, or attentive). Lines type out; a tap finishes the line, the next goes on.
 //
-//   const D = Dialogue.create({ name, look, body }) · await D.line({ who, text, expr }, hold) · await D.choose(options, prompt) → option
+//   const D = Dialogue.create({ name, look, body }) · await D.line({ who, text, expr, react }, hold) · await D.choose(options, prompt) → option
 //   · D.io({ took }) (for Talk.play) · D.close() · await D.say(text, expr, who?) (a single line, then a tap)
 (function (root) {
 'use strict';
 const Pix = root.Pix, Figure = root.Figure;
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+// (a card: who's speaking, what they say, and the arrow to go on)
+function card(cls, who) {
+  const box = el('div', 'box panel ' + cls), left = el('div'), name = el('div', 'who' + (cls === 'you' ? ' you' : ''), who), txt = el('div', 'txt'), next = el('div', 'next', '▸');
+  left.append(name, txt); box.append(left, next);
+  return { box, txt, next };
+}
 function create(who) {
   const wrap = el('div'); wrap.id = 'talk';
-  const box = el('div', 'box panel'), left = el('div'), name = el('div', 'who'), txt = el('div', 'txt'), next = el('div', 'next', '▸');
-  const cv = el('canvas'); cv.width = 48; cv.height = 48;
-  left.append(name, txt); box.append(left, cv, next);
-  const choices = el('div', 'choices');
-  wrap.append(choices, box); document.body.appendChild(wrap);
-  let typing = null, onTap = null;
-  box.addEventListener('click', () => { if (typing) { typing.finish(); return; } if (onTap) { const f = onTap; onTap = null; f(); } });
-  function face(expr) { const P = Figure.portrait(who.look, { body: who.body, expr: expr || 'neutral' }); Pix.toCanvas(P.data, P.w, P.h, cv); }
-  function type(text) {
+  const stack = el('div', 'stack'), them = card('sub', who.name), me = card('you', 'You'), choices = el('div', 'choices'), lower = el('div', 'lower');
+  const cv = el('canvas'); cv.width = 48; cv.height = 48; them.box.insertBefore(cv, them.next);
+  them.txt.textContent = '…'; them.box.classList.add('listening');
+  me.box.style.display = 'none';
+  // (under their card, a place kept for your card or the choices, so their card doesn't move as they come and go)
+  lower.append(me.box, choices); stack.append(them.box, lower); wrap.appendChild(stack); document.body.appendChild(wrap);
+  let typing = null, onTap = null, faceNow = null, reactT = null;
+  // (a tap anywhere finishes the line, or goes on)
+  wrap.addEventListener('click', () => { if (typing) { typing.finish(); return; } if (onTap) { const f = onTap; onTap = null; f(); } });
+  function face(expr) { const e = expr || 'neutral'; if (e === faceNow) return; faceNow = e; const P = Figure.portrait(who.look, { body: who.body, expr: e }); Pix.toCanvas(P.data, P.w, P.h, cv); }
+  face(who.expr);
+  function type(c, text) {
     return new Promise(res => {
-      let i = 0, done = false; txt.textContent = ''; next.style.visibility = 'hidden';
-      const finish = () => { if (done) return; done = true; clearInterval(iv); txt.textContent = text; typing = null; res(); };
-      const iv = setInterval(() => { i += 2; txt.textContent = text.slice(0, i); if (i >= text.length) finish(); }, 22);
+      let i = 0, done = false; c.txt.textContent = ''; c.next.style.visibility = 'hidden';
+      const finish = () => { if (done) return; done = true; clearInterval(iv); c.txt.textContent = text; typing = null; res(); };
+      const iv = setInterval(() => { i += 2; c.txt.textContent = text.slice(0, i); if (i >= text.length) finish(); }, 22);
       typing = { finish };
     });
   }
   async function line(step, hold) {
-    const you = step.who === 'you';
-    box.classList.toggle('you', you); name.className = 'who' + (you ? ' you' : ''); name.textContent = you ? 'You' : who.name;
-    if (!you) face(step.expr || who.expr);
-    box.style.display = ''; choices.innerHTML = '';
-    await type(step.text || '…');
+    const you = step.who === 'you', c = you ? me : them;
+    clearTimeout(reactT); choices.innerHTML = '';
+    if (you) {
+      // (their card stays: their last line dimmed, their face reacting as you go)
+      them.box.classList.add('listening'); me.box.style.display = '';
+      reactT = setTimeout(() => face(step.react || 'concerned'), Math.min(700, 12 * (step.text || '').length));
+    } else { them.box.classList.remove('listening'); me.box.style.display = 'none'; face(step.expr || who.expr); }
+    await type(c, step.text || '…');
+    if (you) { clearTimeout(reactT); face(step.react || 'concerned'); }
     if (hold === 'choices') return;
-    next.style.visibility = 'visible';
+    c.next.style.visibility = 'visible';
     await new Promise(r => { onTap = r; });
-    next.style.visibility = 'hidden';
+    c.next.style.visibility = 'hidden';
   }
   function choose(options, prompt) {
-    if (prompt && prompt.trim()) { box.style.display = ''; txt.textContent = prompt; }
+    if (prompt && prompt.trim()) { them.box.classList.remove('listening'); them.txt.textContent = prompt; }
     return new Promise(res => {
       choices.innerHTML = '';
       for (const o of options) {
-        const b = el('button', 'btn' + (o.end ? '' : ''), o.label); b.addEventListener('click', e => { e.stopPropagation(); choices.innerHTML = ''; res(o); });
+        const b = el('button', 'btn', o.label); b.addEventListener('click', e => { e.stopPropagation(); choices.innerHTML = ''; res(o); });
         choices.appendChild(b);
       }
     });
   }
   const say = (text, expr, w) => line({ who: w || 'sub', text, expr }, 'click');
   const io = o => ({ line, choose, took: x => o && o.took && o.took(x) });
-  const close = () => { if (typing) typing.finish(); wrap.remove(); };
+  const close = () => { if (typing) typing.finish(); clearTimeout(reactT); wrap.remove(); };
   return { line, choose, say, io, close, face, el: wrap };
 }
 const api = { create };
