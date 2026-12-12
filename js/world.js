@@ -27,6 +27,7 @@
 //   · World.consequence(S, breachIds, kind, opts, now) · World.spanked(S, result, now) · World.cancelScene(S) · World.letGo(S, breachId, now)
 //   · World.followUps(S, aftercareId, now) · World.followUp(S, aftercareId, kind, opts, now) (after a spanking, before its aftercare)
 //   · World.aftercare(S, { id, approaches }, now) · World.talk(S, response, now) · World.addRule / editRule / removeRule
+//   · World.editSub(S, { sub, title, schedule }, now) (who they are, changed after they're made; not their terms)
 //   · World.status(S) · World.ctx(S, extra) (for js/lines.js) · World.pressure(S) · World.force(S, what, opts, now) (the sandbox)
 //   · S.pastime: { what, at, since, until } or null · S.room.book: { slot, at: 'reading' | 'bedside', read, of } or null (on the shelf)
 (function (root) {
@@ -91,6 +92,41 @@ function addRule(S, type, opts, now) {
   const r = Rules.make(type, opts, now == null ? S.clock.t : now); S.rules.push(r);
   Memory.add(S.memory, r.made, 'ruleAdded', { rule: r.id, type }, 0.4);
   return r;
+}
+// ── Who they are, changed after they're made (js/ui/creator.js, to change them): their name and age, pronouns and body, how they look, how
+// they resist and what they're like, why they asked, what they call you, and their day. Checked as a new sub would be (an adult, with a name
+// that isn't their word). Not their terms (what they agreed to be given, and their word): you agreed those together, so they stay as they
+// were. What they've become since you met stays too: a change in how they resist moves them by the difference between the old way and
+// the new, and what you've found out about them is kept. Anything left out stays as it is.
+//   o: { sub: { name, age, pronouns, body, look, style, traits, tolerance, feelings, reasons }, title, schedule: { wake, bed } }
+function editSub(S, o, now) {
+  if (now != null) advance(S, now, { present: true });
+  const P = S.sub, I = (o && o.sub) || {};
+  const pick = k => (k in I ? I[k] : P[k]);
+  const N = Sub.create({ name: pick('name'), age: pick('age'), pronouns: pick('pronouns'), body: pick('body'), style: pick('style'), reasons: pick('reasons'),
+    look: I.look ? Object.assign({}, P.look, I.look) : P.look, traits: Object.assign({}, P.traits, I.traits || {}),
+    pain: { tolerance: I.tolerance != null ? I.tolerance : P.pain.tolerance, resilience: P.pain.resilience },
+    feelings: I.feelings != null ? I.feelings : P.feelings.rate, word: P.word, limits: P.limits, prefs: P.prefs });
+  const title = o && o.title != null ? String(o.title).trim().slice(0, 24) : S.player.title;
+  if (!title) throw new Error('What do they call you?');
+  const sched = Object.assign({}, S.schedule);
+  for (const k of ['wake', 'bed']) if (o && o.schedule && o.schedule[k] != null) {
+    if (!/^\d{1,2}:\d{2}$/.test(o.schedule[k])) throw new Error('A time is hh:mm.'); sched[k] = o.schedule[k];
+  }
+  // (a new way of resisting: from where they are now, by the difference between the two ways)
+  if (N.style !== P.style) {
+    const A = Sub.STYLES[P.style], B = Sub.STYLES[N.style];
+    for (const k of ['overt', 'covert']) P.resist[k] = r3(c01(P.resist[k] + B.resist[k] - A.resist[k]));
+    for (const k in B.meters) P.meters[k] = r3(c01(P.meters[k] + B.meters[k] - A.meters[k]));
+    P.resist.style = N.style;
+  }
+  Object.assign(P, { name: N.name, age: N.age, pronouns: N.pronouns, body: N.body, style: N.style, reasons: N.reasons, look: N.look, traits: N.traits });
+  P.pain.tolerance = N.pain.tolerance; P.feelings.rate = N.feelings.rate;
+  S.player.title = title;
+  // (a new waking time, while they're asleep: they wake by it)
+  const wakeWas = S.schedule.wake; S.schedule = sched;
+  if (S.activity.kind === 'asleep' && sched.wake !== wakeWas) S.activity.wakeAt = nextAt(S.clock.t, S.clock.tz, wakeMin(S));
+  return P;
 }
 function editRule(S, id, opts) {
   const r = S.rules.find(x => x.id === id); if (!r) return null;
@@ -187,13 +223,15 @@ function readInBed(S, t) {
 
 // ── A step of the day ──
 function ruleCtx(S) { return { sub: S.sub, rel: S.rel, needs: S.needs, brat: pressure(S) }; }
+// (up by their usual time, or in time for a morning check-in, if that's earlier: the minute of the day)
+function wakeMin(S) {
+  const ci = ruleOfType(S, 'checkin'), ciAt = ci ? Rules.minutesOf(ci.params.time) + Rules.grace(ci) - 20 : Infinity;
+  return Math.min(Rules.minutesOf(S.schedule.wake), ciAt >= 4 * 60 ? ciAt : Infinity);
+}
 function goToSleep(S, t, rng) {
   stopPastime(S, t);
-  // (up by their usual time, or in time for a morning check-in, if that's earlier)
-  const ci = ruleOfType(S, 'checkin'), ciAt = ci ? Rules.minutesOf(ci.params.time) + Rules.grace(ci) - 20 : Infinity;
-  const wake = Math.min(Rules.minutesOf(S.schedule.wake), ciAt >= 4 * 60 ? ciAt : Infinity);
   const over = S.needs.rest < 0.4 ? rng.int(0, 60) : 0;
-  S.activity = { kind: 'asleep', since: t, wakeAt: nextAt(t, S.clock.tz, wake) + over * MIN };
+  S.activity = { kind: 'asleep', since: t, wakeAt: nextAt(t, S.clock.tz, wakeMin(S)) + over * MIN };
   S.flags.earlyBed = null;
 }
 function wakeUp(S, t, rng, ev) {
@@ -816,7 +854,7 @@ function status(S) {
 }
 
 const api = { V, MIN, HOUR, DAY, STEP, PASTIMES, BOOKS, create, advance, tick, setAway, care, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
-  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, status, ctx, pressure, severity, localMin, dayOf, nextAt, known };
+  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, status, ctx, pressure, severity, localMin, dayOf, nextAt, known };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;
 })(typeof window !== 'undefined' ? window : globalThis);

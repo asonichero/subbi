@@ -1,8 +1,10 @@
 // Subbi: the creator. You make the sub, every part of them: who they are (and that they're an adult), how they look, how they resist and
 // what they're like, why they asked you for this, the house rules, and their terms (what they agree to, and their word). At the end it
-// hands World.create what it needs; the terms conversation follows (js/ui/app.js).
+// hands World.create what it needs; the terms conversation follows (js/ui/app.js). Opened again later, with the world (edit), it changes
+// who they are, all on one page: everything but the house rules, which have a sheet of their own, and their terms, which stay as you agreed
+// them. World.editSub takes what it gives back.
 //
-//   Creator.open(container, { done(input), cancel? })
+//   Creator.open(container, { done(input), cancel? }) · Creator.open(container, { edit: S, done(input), cancel })
 (function (root) {
 'use strict';
 const Sub = root.Sub, Rules = root.Rules, Figure = root.Figure, Pix = root.Pix, Lines = root.Lines, Icons = root.Icons;
@@ -22,8 +24,17 @@ const FEEL = [['slowly', 'Slowly'], ['usual', 'In time'], ['easily', 'Easily']];
 const TOL = [[0.3, 'Low'], [0.5, 'Middling'], [0.7, 'High']];
 const TRAITS = [['needy', 'Needs you', 'How much they need your attention'], ['playful', 'Playful', 'How quickly they get bored'], ['appetite', 'Appetite', 'How often they’re hungry'], ['tidy', 'Tidy', 'How tidy they keep things']];
 
+// (who they are now, to change: from the world)
+function fromWorld(S) {
+  const P = S.sub, near = (list, v) => list.reduce((a, b) => (Math.abs(b[0] - v) < Math.abs(a[0] - v) ? b : a))[0];
+  const feel = Object.keys(Sub.FEELINGS).reduce((a, k) => (Math.abs(Sub.FEELINGS[k] - P.feelings.rate) < Math.abs(Sub.FEELINGS[a] - P.feelings.rate) ? k : a), 'usual');
+  return { name: P.name, age: String(P.age), pronouns: P.pronouns, body: P.body, style: P.style, feelings: feel, tolerance: near(TOL, P.pain.tolerance),
+    reasons: P.reasons.slice(), title: S.player.title, word: P.word, look: Object.assign({}, P.look), traits: Object.assign({}, P.traits), rules: [],
+    schedule: Object.assign({}, S.schedule), limits: P.limits };
+}
 function open(root_, o) {
-  const C = {
+  const E = o.edit || null;
+  const C = E ? fromWorld(E) : {
     name: '', age: '', pronouns: 'she', body: 'f', style: 'charm', feelings: 'usual', tolerance: 0.5, reasons: ['habits'], title: 'Sir', word: '',
     look: Object.assign({}, Figure.LOOK, { skin: pick(Figure.SKIN), hair: pick(Figure.HAIRS.slice(0, 7)), eyes: pick(Figure.EYES), top: pick(Figure.CLOTH.slice(2, 11)) }),
     traits: { needy: 0.5, playful: 0.5, appetite: 0.5, tidy: 0.5 },
@@ -32,7 +43,7 @@ function open(root_, o) {
     limits: { consequences: Sub.CONSEQUENCES.slice(), implements: ['hand', 'hairbrush'] },
   };
   let step = 0;
-  const STEPS = [who, looks, nature, why, house, terms, review];
+  const STEPS = E ? [who, looks, nature, why, house] : [who, looks, nature, why, house, terms, review];
   const page = el('div', 'screen'); root_.innerHTML = ''; root_.appendChild(page);
   const sc = el('div', 'page scroll'); page.appendChild(sc);
   const preview = () => {
@@ -40,7 +51,22 @@ function open(root_, o) {
     const P = Figure.portrait(C.look, { body: C.body, expr: 'happy' }), R = root.Avatar.draw(C.look, { body: C.body });
     Pix.toCanvas(P.data, P.w, P.h, a); Pix.toCanvas(R.data, R.w, R.h, b); p.append(a, b); return p;
   };
+  // (changing them: every part on one page, kept where you'd scrolled to as it redraws)
+  function drawAll() {
+    const y = sc.scrollTop; sc.innerHTML = '';
+    sc.appendChild(el('div', 'title', `Change ${E.sub.name}`));
+    const note = el('div', 'panel'); note.appendChild(el('small', null, 'Their terms, what they agreed to and their word, stay as you agreed them. The house rules are in the Rules sheet.')); sc.appendChild(note);
+    for (const f of STEPS) { const panel = el('div', 'panel'); f(panel); sc.appendChild(panel); }
+    const err = el('div', 'err'); sc.appendChild(err);
+    const foot = el('div', 'foot');
+    foot.append(btn('Cancel', '', o.cancel), btn('Save ▸', 'go', () => {
+      for (let i = 0; i < STEPS.length; i++) { const bad = check_(i); if (bad) { err.textContent = bad; return; } }
+      finish(err);
+    }));
+    sc.appendChild(foot); sc.scrollTop = y;
+  }
   function draw() {
+    if (E) return drawAll();
     sc.innerHTML = '';
     sc.appendChild(el('div', 'title', 'A new sub'));
     const st = el('div', 'steps'); STEPS.forEach((_, i) => st.appendChild(el('i', i <= step ? 'on' : ''))); sc.appendChild(st);
@@ -126,7 +152,7 @@ function open(root_, o) {
     const t = el('input'); t.type = 'text'; t.maxLength = 24; t.value = C.title; t.oninput = () => { C.title = t.value; };
     const q = el('div', 'seg'); for (const x of TITLES) q.appendChild(btn(x, '', () => { C.title = x; t.value = x; }));
     p.append(field('What they call you', t), q);
-    p.appendChild(el('h2', null, 'House rules')).style.marginTop = 'calc(var(--u) * 10)';
+    if (!E) p.appendChild(el('h2', null, 'House rules')).style.marginTop = 'calc(var(--u) * 10)';
     for (const r of C.rules) {
       const T = Rules.TYPES[r.type], row = el('div', 'rulepick'), c = check(r.on);
       c.onclick = () => { r.on = !r.on; c.classList.toggle('on', r.on); };
@@ -135,7 +161,7 @@ function open(root_, o) {
       if (r.time) { const tm = el('input'); tm.type = 'time'; tm.value = r.time; tm.onchange = () => { if (/^\d\d:\d\d$/.test(tm.value)) { r.time = tm.value; label.textContent = Rules.label({ type: r.type, params: Object.assign({}, T.params, { time: r.time }) }); } }; row.appendChild(tm); } else row.appendChild(el('span'));
       p.appendChild(row);
     }
-    p.appendChild(el('small', null, 'Each rule can be made more or less strict once they’re settled in. Telling the truth, and taking a consequence once it’s given, always apply.'));
+    if (!E) p.appendChild(el('small', null, 'Each rule can be made more or less strict once they’re settled in. Telling the truth, and taking a consequence once it’s given, always apply.'));
     p.appendChild(el('h2', null, 'Their day')).style.marginTop = 'calc(var(--u) * 10)';
     const w = el('input'); w.type = 'time'; w.value = C.schedule.wake; w.onchange = () => { C.schedule.wake = w.value || '07:30'; };
     const b = el('input'); b.type = 'time'; b.value = C.schedule.bed; b.onchange = () => { C.schedule.bed = b.value || '23:30'; };

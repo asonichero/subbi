@@ -559,7 +559,7 @@ function rulesSheet() {
 const REL = [['submission', 'Gives way to you'], ['comfort', 'Trusts you'], ['desire', 'Feelings for you'], ['compliance', 'Does as they’re told'], ['defiance', 'Defiance'], ['resentment', 'Resentment']];
 function themSheet() {
   if (modal) return;
-  sheet(name(), body => {
+  sheet(name(), (body, sh) => {
     const head = el('div', 'li'), cv = el('canvas'); cv.style.width = cv.style.height = 'calc(var(--u) * 64)';
     const P = Figure.portrait(S.sub.look, { body: S.sub.body, expr: Needs.mood(S.needs) > 0.5 ? 'happy' : 'neutral' }); Pix.toCanvas(P.data, P.w, P.h, cv);
     const who = el('div', 'grow'); who.append(el('div', null, `${name()}, ${S.sub.age}`), el('small', null, `${Sub.STYLES[S.sub.style].label}. Calls you ${S.player.title}.`), el('small', null, ` Asked you ${S.sub.reasons.map(k => Sub.REASONS[k]).join('; ')}.`));
@@ -577,6 +577,15 @@ function themSheet() {
     body.appendChild(el('div', 'group', 'Lately'));
     const l = el('div', 'list'); for (const e of S.memory.log.slice().reverse().map(diary).filter(Boolean).slice(0, 14)) { const r = el('div', 'li'); r.append(el('span', 'grow', e[0]), el('small', null, e[1])); l.appendChild(r); }
     body.appendChild(l);
+    if (S.bond.status !== 'ended') { const ch = btn(`Change ${name()}`, 'wide', () => { sh.close(); change(); }); ch.style.marginTop = 'calc(var(--u) * 6)'; body.appendChild(ch); }
+  });
+}
+// Changing who they are: the creator again, all on one page (js/ui/creator.js); their terms stay as agreed.
+function change() {
+  Creator.open($('#app'), {
+    edit: S,
+    done(input) { World.editSub(S, input, Clock.now()); save(); enter(true); toast(`${name()}: changed.`); },
+    cancel() { enter(true); },
   });
 }
 function diary(e) {

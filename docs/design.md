@@ -8,7 +8,7 @@ This brief records the decisions made so far. The open questions are at the end.
 
 | Area | Decision |
 |---|---|
-| The sub | Made only in the creator (no presets). Any gender: separate base bodies for women and men, with pronouns chosen. |
+| The sub | Made only in the creator (no presets). Any gender: separate base bodies for women and men, with pronouns chosen. Who they are can be changed later from their sheet (*Change …*), the creator again on one page: name and age (still 18 or over), pronouns and body, looks, how they resist and what they're like, why they asked, what they call you, and their usual waking and bed times. Their terms (what they agreed to, and their word) stay as agreed. A new way of resisting moves them by the difference between the old style and the new, so what they've learned since stays. A new waking time takes effect that night, or straight away if they're asleep. |
 | You | Unseen, as on a Tamagotchi. Your taps are your hands. The sub addresses you by the name or title you choose. |
 | Memory | Scripted and offline. An event log and traits that change over time feed written line packs. Built so a Claude layer could be added later. |
 | Platform | An installable web app (PWA), mobile first, with no build step (as in Thorn). |
