@@ -91,6 +91,18 @@ test('the plant: dries out over three days and is watered as tidy as they are; l
   const neat = health(0.95), slob = health(0.05);
   assert.ok(neat > slob, `tidy ${neat.toFixed(2)}, untidy ${slob.toFixed(2)}`);
   assert.ok(neat > 3.6, `the tidy keep it well: ${neat.toFixed(2)} of 4`);
+  // (and settled: a day with the soil dry, kept to the rules or not)
+  const watered = st => {
+    let n = 0;
+    for (let seed = 1; seed <= 16; seed++) {
+      const W = make(tidy(0.5), seed); World.advance(W, T0 + HOUR); W.room.plant.water = 0.1;
+      for (let x = T0 + 2 * HOUR; x <= T0 + 25 * HOUR; x += HOUR) { W.needs.structure = st; World.advance(W, x); }
+      if (W.room.plant.water > 0.5) n++;
+    }
+    return n;
+  };
+  const settled = watered(0.9), slack = watered(0.15);
+  assert.ok(settled > slack * 2, `watered in a day: settled ${settled} of 16, slack ${slack}`);
 });
 
 test('the plant, watered by you when it’s flagging; asked about, they own up or say they’ve watered it, and the soil says otherwise', () => {
@@ -118,18 +130,25 @@ test('the plant, watered by you when it’s flagging; asked about, they own up o
 });
 
 test('the plant, reminded: they water it more; let go dry again a day on, it’s a thing you asked of them, not done', () => {
-  let found = 0, kept = 0;
-  for (let seed = 1; seed <= 12; seed++) {
-    const S = make(tidy(0.1), seed); World.advance(S, T0 + HOUR);
-    const r = World.chore(S, 'plant', 'remind', T0 + HOUR); assert.ok(r.ok && r.text);
-    assert.equal(S.room.plant.reminded, T0 + HOUR);
-    S.room.plant.water = 0;
-    runFor(S, T0 + 2 * DAY);
-    const e = S.evidence.find(x => x.kind === 'toldPlant');
-    if (e) { found++; assert.equal(S.breaches.find(b => b.id === e.breach).rule, 'told'); assert.equal(S.room.plant.reminded, 0); }
-    else { kept++; assert.ok(S.memory.log.some(x => x.type === 'watered') || S.room.plant.water > 0 || S.room.plant.dead === 0); }
-  }
-  assert.ok(found > 0, `let go dry after a reminder: ${found} of 12`);
+  // (settled, reminded: watered; slack, reminded or not: some let it go, and reminded, that's evidence)
+  const run = (st, remind) => {
+    let found = 0, watered = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const S = make(tidy(0.1), seed); World.advance(S, T0 + HOUR);
+      if (remind) { const r = World.chore(S, 'plant', 'remind', T0 + HOUR); assert.ok(r.ok && r.text); assert.equal(S.room.plant.reminded, T0 + HOUR); }
+      S.room.plant.water = 0;
+      for (let x = T0 + 2 * HOUR; x <= T0 + 2 * DAY; x += HOUR) { S.needs.structure = st; World.advance(S, x); }
+      const e = S.evidence.find(x => x.kind === 'toldPlant');
+      if (e) { found++; assert.ok(remind); assert.equal(S.breaches.find(b => b.id === e.breach).rule, 'told'); assert.equal(S.room.plant.reminded, 0); }
+      if (S.room.plant.water > 0) watered++;
+    }
+    return { found, watered };
+  };
+  const settled = run(0.8, true), slack = run(0.15, true), unreminded = run(0.15, false);
+  assert.equal(settled.watered, 12, 'settled and reminded, they water it');
+  assert.ok(slack.found > 0, `let go dry after a reminder: ${slack.found} of 12`);
+  assert.equal(unreminded.found, 0, 'not reminded, it isn’t a thing you asked');
+  assert.ok(slack.watered > unreminded.watered, `reminded, they water it more: ${slack.watered} against ${unreminded.watered}`);
 });
 
 test('told to do it now: they do it, with attitude, in a minute, by half, for something in return, or not at all', () => {

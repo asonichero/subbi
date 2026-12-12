@@ -540,8 +540,9 @@ function gotAway(S, b, t, ev) {
 // ── Chores: the bed, the plant, the washing-up, the mess; and what you've asked of them ──
 // Left to themselves they keep up, after a fashion. The bed: made within half an hour of getting up, if there's a rule for it, as the rule
 // decides (made badly, the duvet thrown over, it isn't made); without one, as tidy as they are. The plant: three days to dry out, then
-// it droops, yellows and dies over four more; they water it when the soil's dry, as tidy and as settled as they are (a plant let die says
-// things have gone slack), more as it droops, and more for a week after you've reminded them. The washing-up: a meal's worth in the sink
+// it droops, yellows and dies over four more; they water it as the soil dries (the tidy before it's dry), as tidy as they are and
+// far more as settled (structure, squared: a plant let die says things have gone slack), more as it droops, and more for a week after
+// you've reminded them. The washing-up: a meal's worth in the sink
 // for every meal, yours or theirs; with a rule, done by its time, or not; without, now and then, more when it's piled up. These draw on an
 // Rng of their own, so the rest of the day plays out as it would have.
 const BED_MINS = 30, TOLD_MINS = 30, REMIND_DAYS = 7, OWED_HOURS = 6, DISHES_MAX = 12;
@@ -580,8 +581,8 @@ function plantStep(S, t, hours, awake, rng, ev) {
   P.water = c01(P.water - hours / 72);
   P.health = c01(P.health + (P.water > 0 ? 0.15 : -0.25) * hours / 24);
   const reminded = !!P.reminded && t - P.reminded < REMIND_DAYS * DAY;
-  if (awake && atLooseEnd(S, t) && P.water < 0.34) {
-    const rate = (0.02 + 0.08 * tidyOf(S)) * (0.3 + 0.7 * S.needs.structure) * (1 + 2 * (1 - P.health)) * (reminded ? 2.5 : 1);
+  if (awake && atLooseEnd(S, t) && P.water < 0.2 + 0.3 * tidyOf(S)) {
+    const st = S.needs.structure, rate = (0.05 + 0.1 * tidyOf(S)) * (0.1 + 0.9 * st ** 1.5) * (1 + 3 * (1 - P.health)) * (reminded ? 2.5 : 1);
     if (rng.chance(1 - Math.exp(-rate * hours))) { P.water = 1; ev.push({ t, type: 'watered' }); return; }
   }
   // (reminded to keep it watered, and they let it go dry again, a day or more after: they were asked)
