@@ -41,11 +41,12 @@ const ART = {
   telly: ['..k...k..', '...k.k...', 'kkkkkkkkk', 'kcccccSSk', 'kcwcccSSk', 'kcccccSrk', 'kkkkkkkkk', '.k.....k.'],
   away: ['....kkk..', '...kwwwk.', '..kwkwkwk', '..kwkkkwk', '..kwwwwwk', '...kwwwk.', '....kkk..', '.........'],
   menu: ['.........', 'kkkkkkkkk', '.........', 'kkkkkkkkk', '.........', 'kkkkkkkkk', '.........', '.........'],
-  // the sandbox's clock: paused, playing, twice and four times as fast (what it's doing now)
+  // the sandbox's clock: paused, playing, five, ten and twenty times as fast (what it's doing now; the two-digit ones are wider)
   tPause: ['.........', '.kkk.kkk.', '.kwk.kwk.', '.kwk.kwk.', '.kwk.kwk.', '.kwk.kwk.', '.kkk.kkk.', '.........'],
   tPlay: ['.kk......', '.kgkk....', '.kgggkk..', '.kgggggk.', '.kgggggk.', '.kgggkk..', '.kgkk....', '.kk......'],
-  t2x: ['.........', '.kkkk....', '....k....', '.kkkk.k.k', '.k.....k.', '.kkkk.k.k', '.........', '.........'],
-  t4x: ['.........', '.k..k....', '.k..k....', '.kkkk.k.k', '....k..k.', '....k.k.k', '.........', '.........'],
+  t5x: ['.........', '.kkkk....', '.k.......', '.kkkk.k.k', '....k..k.', '.kkkk.k.k', '.........', '.........'],
+  t10x: ['...........', '.kk.kkk....', '..k.k.k....', '..k.k.k.k.k', '..k.k.k..k.', '..k.kkk.k.k', '...........', '...........'],
+  t20x: ['...........', 'kkk.kkk....', '..k.k.k....', 'kkk.k.k.k.k', 'k...k.k..k.', 'kkk.kkk.k.k', '...........', '...........'],
   sandbox: ['kkkkkkkkk', '.kwwwwwk.', '..kyyyk..', '...kyk...', '...kwk...', '..kwywk..', '.kyyyyyk.', 'kkkkkkkkk'],
   them: ['...kkk...', '..knnnk..', '..kttnk..', '..kttk...', '...kk....', '.kkbbkk..', 'kbbbbbbk.', 'kbbbbbbk.'],
   // emotes

@@ -16,9 +16,9 @@ const SANDBOX = /[?&]sandbox\b/.test(location.search), TEST = SANDBOX && /[?&]te
 const DEV = !SANDBOX && /[?&]dev=1/.test(location.search);
 
 // ── The clock (with an offset, for trying things out: ?dev=1). In the sandbox it stands still: it's the sub's own, moved only by skipping ──
-// (the sandbox's own clock: it stands still, or runs at one, two or four times real time, from the button by the time; SBX.t is where
-// it's run to, ahead of the world until the next tick catches the world up)
-const SBX = { here: true, speed: 0, t: 0 }, SPEEDS = [0, 1, 2, 4], SPEED_ICON = { 0: 'tPause', 1: 'tPlay', 2: 't2x', 4: 't4x' };
+// (the sandbox's own clock: it stands still, or runs at one, five, ten or twenty times real time, from the button by the time; SBX.t is
+// where it's run to, ahead of the world until the next tick catches the world up)
+const SBX = { here: true, speed: 0, t: 0 }, SPEEDS = [0, 1, 5, 10, 20], SPEED_ICON = { 0: 'tPause', 1: 'tPlay', 5: 't5x', 10: 't10x', 20: 't20x' };
 const Clock = { off: DEV ? +(localStorage.getItem('subbi.dev.off') || 0) : 0, now() { return SANDBOX && S ? Math.max(S.clock.t, SBX.t) : Date.now() + this.off; },
   skip(ms) { this.off += ms; localStorage.setItem('subbi.dev.off', String(this.off)); } };
 const tz = () => new Date(Clock.now()).getTimezoneOffset();
@@ -146,7 +146,7 @@ function enter(back) {
   const when = el('div', 'when'); when.append(el('b'), el('span'), el('small'));
   const away = SANDBOX ? btn('', 'ibtn', () => sandboxSheet()) : btn('', 'ibtn', () => awaySheet()); away.appendChild(img(SANDBOX ? 'sandbox' : 'away'));
   const menu = btn('', 'ibtn', () => menuSheet()); menu.appendChild(img('menu')); menu.dataset.a = 'Menu'; away.dataset.a = SANDBOX ? 'Sandbox' : 'Away';
-  // (the sandbox: its clock, paused, playing, 2× or 4×, a tap moving it on)
+  // (the sandbox: its clock, paused, playing, 5×, 10× or 20×, a tap moving it on)
   const speed = SANDBOX ? btn('', 'ibtn', () => { SBX.speed = SPEEDS[(SPEEDS.indexOf(SBX.speed) + 1) % SPEEDS.length]; speedIcon(speed); }) : null;
   SBX.t = 0; if (speed) { speed.dataset.a = 'Speed'; speedIcon(speed); }
   const rules = btn('', 'ibtn', () => rulesSheet()); rules.appendChild(img('rule')); rules.dataset.a = 'Rules';
@@ -249,7 +249,8 @@ function loop(now) {
 }
 function speedIcon(b) {
   const what = SBX.speed ? (SBX.speed === 1 ? 'Time’s running' : `Time’s running at ${SBX.speed}×`) : 'Time’s paused';
-  b.innerHTML = ''; b.appendChild(img(SPEED_ICON[SBX.speed])); b.title = what + ' (tap to change)'; b.setAttribute('aria-label', b.title);
+  const name = SPEED_ICON[SBX.speed], i = img(name); i.style.width = `calc(var(--u) * ${Icons.get(name).w})`;
+  b.innerHTML = ''; b.appendChild(i); b.title = what + ' (tap to change)'; b.setAttribute('aria-label', b.title);
 }
 function view() {
   const st = World.status(S);
@@ -863,7 +864,7 @@ function sandboxSheet() {
     const m = World.localMin(Clock.now(), S.clock.tz), day = Math.floor((S.clock.t - S.created) / World.DAY) + 1;
     const segOf = (items, on, pick) => { const g = el('div', 'seg'); for (const [k, l] of items) g.appendChild(btn(l, on(k) ? 'on' : '', () => pick(k))); return g; };
     body.appendChild(el('p', 'small', `It’s ${hhmm(m)}, day ${day}. ${SBX.speed ? (SBX.speed === 1 ? 'Time’s running' : `Time’s running at ${SBX.speed}×`) : 'Time’s paused'}: ` +
-      'the button by the time plays it, at twice or four times the speed, or pauses it. Or skip it here.'));
+      'the button by the time plays it, at five, ten or twenty times the speed, or pauses it. Or skip it here.'));
     // time
     body.appendChild(el('div', 'group', 'Skip time'));
     body.appendChild(segOf([[true, 'You’re in the room'], [false, 'You’re out']], k => SBX.here === k, k => { SBX.here = k; sh.redraw(); }));
