@@ -127,6 +127,9 @@ label.field { display: block; margin-bottom: calc(var(--u) * 7); } label.field >
 .grid3 .btn img { width: calc(var(--u) * 9 * 2); }
 .list > * { padding: calc(var(--u) * 4) 0; border-bottom: var(--u) solid var(--paper3); }
 .list > *:last-child { border-bottom: 0; }
+/* (buttons in a list keep their own padding, so the label isn't flush to the edge, and a little air between them) */
+.list > .btn { padding: calc(var(--u) * 3) calc(var(--u) * 6) calc(var(--u) * 4); border-bottom: 0; }
+.list > .btn + .btn { margin-top: calc(var(--u) * 3); }
 .li { display: flex; align-items: center; gap: calc(var(--u) * 5); }
 .li .grow { flex: 1; min-width: 0; }
 .kv { display: grid; grid-template-columns: auto 1fr; gap: calc(var(--u) * 3) calc(var(--u) * 6); align-items: center; }
