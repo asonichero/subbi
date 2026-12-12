@@ -69,7 +69,7 @@ label.field { display: block; margin-bottom: calc(var(--u) * 7); } label.field >
 .swatch { width: calc(var(--u) * 14); height: calc(var(--u) * 14); border: 0; cursor: pointer; box-shadow: 0 0 0 var(--u) var(--ink); }
 .swatch.on { box-shadow: 0 0 0 var(--u) var(--ink), 0 0 0 calc(var(--u) * 3) var(--gold); }
 .preview { display: flex; gap: calc(var(--u) * 8); align-items: flex-end; justify-content: center; padding: calc(var(--u) * 4); background: #e8d0b0; box-shadow: inset 0 0 0 var(--u) var(--paper3); margin-bottom: calc(var(--u) * 8); }
-.preview canvas.p { width: calc(var(--u) * 48 * 2); height: calc(var(--u) * 48 * 2); } .preview canvas.r { width: calc(var(--u) * 28 * 2); height: calc(var(--u) * 58 * 2); }
+.preview canvas.p { width: calc(var(--u) * 48 * 2); height: calc(var(--u) * 48 * 2); } .preview canvas.r { width: calc(var(--u) * 28 * 2); height: auto; }
 .card { display: block; width: 100%; text-align: left; margin-bottom: calc(var(--u) * 5); }
 .card b { font-weight: normal; color: var(--coralD); display: block; }
 .btn.card { display: block; padding: calc(var(--u) * 5) calc(var(--u) * 6); }

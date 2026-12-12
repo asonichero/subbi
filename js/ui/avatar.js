@@ -8,6 +8,11 @@
 //   Avatar.draw(look, { body: 'f'|'m', facing: 'front'|'back'|'side' (side: sitting only), pose: 'stand'|'walk'|'sit'|'floor', frame, eyes:
 //   'open'|'closed', blush, flip })
 //   → { w, h, data, ax, ay } (ax, ay: where their feet are, to stand them on a spot) · Avatar.W · Avatar.H · Avatar.HEAD (where the head is)
+//   · Avatar.tall(body, pose): how many rows taller than Avatar.H the figure is (a man's: drawn as a woman's is, then lengthened)
+//
+// To scale with the room (3 cm a pixel, the door 1.9 m): a woman stands 53 pixels, about 1.6 m; a man 59, about 1.77 m. His figure's drawn
+// on the same frame as hers, then rows are repeated, between the shoulders and the waist and down the legs, where nothing crosses them;
+// sat down, only his body's longer, so a chair's seat meets him where it meets her.
 (function (root) {
 'use strict';
 const Pix = root.Pix || require('./pix.js');
@@ -15,6 +20,12 @@ const W = 28, H = 58, AX = 14, AY = 55;
 // (where things go, standing: the head's top-left, the neck, the torso's top, the legs' top, the feet)
 const HX = 6, HY = 5, NECK = 19, TORSO = 21, LEGS = 37, FEET = 52;
 const HEAD = { x: HX - 1, y: HY - 2, w: 17, h: 17 };
+// (a man's extra rows, by pose: which rows of the frame are drawn twice. Standing or walking, two in the body, below the sleeve's seam and
+// above the hem, four in the legs, clear of a skirt's hem and shorts' cuffs; sat on a chair, two in the body, the legs as they are; on the
+// floor, two in the body)
+const LONGER = { stand: [25, 30, 39, 44, 47, 49], walk: [25, 30, 39, 44, 47, 49], sit: [31, 35], floor: [38, 42] };
+const LONGER_SIDE = [30, 33];
+const tall = (body, pose) => (body === 'm' ? (LONGER[pose] || LONGER.stand).length : 0);
 
 // ── The parts: '.' nothing, 'x' the part's colour, 'X' its shade, 'l' its light, 'o' its outline ──
 const T = {
@@ -516,7 +527,16 @@ function draw(look, opts) {
   stamp(C, back ? Hs.b : Hs.f, hx - 1, hy - 2, Z.hair, K.hair);
   let data = finish(C);
   if (o.flip) data = mirror(data);
-  return { w: W, h: H, data, ax: o.flip ? W - AX : AX, ay: AY };
+  if (!m) return { w: W, h: H, data, ax: o.flip ? W - AX : AX, ay: AY };
+  const rows = side ? LONGER_SIDE : LONGER[pose] || LONGER.stand;
+  return { w: W, h: H + rows.length, data: longer(data, rows), ax: o.flip ? W - AX : AX, ay: AY + rows.length };
+}
+// (the frame with some of its rows drawn twice)
+function longer(d, rows) {
+  const out = new Uint8ClampedArray(d.length + rows.length * W * 4), row = W * 4;
+  let k = 0;
+  for (let y = 0; y < H; y++) for (let n = 0, times = 1 + rows.filter(r => r === y).length; n < times; n++, k++) out.set(d.subarray(y * row, (y + 1) * row), k * row);
+  return out;
 }
 // Sat side on: the far leg just showing behind the near one (its thigh a row higher, its shin and foot two pixels further back), the near thigh out
 // to the knee, the shin down to the foot. Trousers to the ankle; shorts on the top of the thigh; a skirt's drawn over it, after the body.
@@ -571,7 +591,7 @@ function mirror(d) {
 const LOOK = { skin: '#eec1a0', hair: '#6e4a30', hairStyle: 'long', eyes: '#4a3020', top: '#5a8ac8', bottoms: '#3d4a73', shoes: '#5a4a42', topStyle: 'tee', bottomsStyle: 'trousers' };
 const lookOf = l => Object.assign({}, LOOK, l || {});
 
-const api = { draw, W, H, AX, AY, HEAD, T, HAIR };
+const api = { draw, tall, W, H, AX, AY, HEAD, T, HAIR };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Avatar = api;
 })(typeof window !== 'undefined' ? window : globalThis);

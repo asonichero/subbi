@@ -1,4 +1,4 @@
-// Subbi: the room, drawn. A studio flat in a 3/4 top-down view, 192×208: the bed and its lamp, the kitchen, the table (level with the foot
+// Subbi: the room, drawn. A studio flat in a 3/4 top-down view, 192×220: the bed and its lamp, the kitchen, the table (level with the foot
 // of the bed), the sofa against the left wall, the rug close to it and level with it, an old CRT telly on a low unit on the rug, facing the
 // sofa, with rug behind it, a desk on the right wall with a cream monitor, keyboard and mouse, a shelf of books by the front door (its mat,
 // its letterbox, its chain), a window that shows the sky as the day goes, a clock with the time on it, a clock radio by the bed, and a phone
@@ -14,19 +14,27 @@
 // Playing with you happens where the game is: a film on the sofa, the computer at the desk, cards, drawing or a jigsaw at the table, a
 // board game on the rug.
 //
+// The scale: 3 cm a pixel, upright, and the door's 1.9 m (63 pixels). The worktop's 90 cm, the fridge 1.65 m, the table 75 cm, its chairs'
+// seats 45, the desk 72, the bed and the sofa's seat about 50, the sofa's arm and the bedside table about 55; the sub's a woman of about
+// 1.6 m or a man of about 1.77 (js/ui/avatar.js). Up and down the picture, a pixel's further across the floor than it is up a wall: depth
+// is foreshortened, heights aren't. The room's own coordinates have the top of the wall as it was at 0 and the floor's line at 64; the
+// canvas reaches TOP pixels higher than that, for the wall above the door, and R.hit takes the canvas's own pixels.
+//
 // What they're thinking shows over their head, in a bubble, now and then, and each thought carries what it means just then: tap it (or
 // point at it) and R.hit gives that back, for a tooltip; R.hold keeps the bubble up while it's read.
 //
-//   const R = RoomView.create(canvas) · R.set({ look, body }) · R.update(dt, view) · R.draw() · R.hit(x, y) → { kind, id } | { kind: 'emote',
-//   why, x, y } (the bubble's top middle) | null · R.act(kind, secs, { at, tv, pc, prop }) (a bit of care, played: where, with the telly on,
+//   const R = RoomView.create(canvas) · R.set({ look, body }) · R.update(dt, view) · R.draw() · R.hit(x, y) (the canvas's pixels) → { kind, id }
+//   | { kind: 'emote', why, x, y } (the bubble's top middle, in the canvas's pixels) | null · R.act(kind, secs, { at, tv, pc, prop }) (a bit of care, played: where, with the telly on,
 //   the computer, or something on the table; or 'call': paging you; or 'wash', 'fend': their own)
-//   · R.emote(name, secs, why?) · R.hold(on) · R.SPOTS · R.NODES, R.EDGES, R.route (where they can walk)
+//   · R.emote(name, secs, why?) · R.hold(on) · R.SPOTS · R.NODES, R.EDGES, R.route (where they can walk) · RoomView.W, .H (the canvas),
+//   .TOP (how far above the room's 0 it reaches)
 //   view: { activity, sulking, marks, mess, dishes, moved, evidence: [{ id, kind, found }], localMin, gone, scene,
 //           doing, doingAt, readingInBed, book: { slot, at }, mood, low (their lowest need, if it's low), fond }
 (function (root) {
 'use strict';
 const Pix = root.Pix, Avatar = root.Avatar, Icons = root.Icons;
-const W = 192, H = 208;
+// (the canvas, W by H; the room's own 0 is TOP pixels down it, and its floor reaches BOT)
+const W = 192, TOP = 12, BOT = 208, H = BOT + TOP;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const hexA = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${Math.max(0, a).toFixed(3)})`;
 
@@ -70,9 +78,9 @@ const BATH = { x: W - 3, y0: 80, y1: 101 };
 const SPOTS = {
   bedSit: { x: 25, y: 112, view: 'down', pose: 'sit', node: 'bed' }, bedside: { x: 50, y: 80, view: 'up', pose: 'stand', node: 'left' },
   window: { x: 76, y: 80, view: 'up', pose: 'stand', node: 'back' }, shelf: { x: 100, y: 70, view: 'up', pose: 'stand', node: 'back' },
-  corner: { x: 102, y: 69, view: 'up', pose: 'stand', node: 'back' }, door: { x: 120, y: 72, view: 'up', pose: 'stand', node: 'back' },
+  corner: { x: 102, y: 69, view: 'up', pose: 'stand', node: 'back' }, door: { x: 122, y: 68, view: 'up', pose: 'stand', node: 'back' },
   phone: { x: 88, y: 70, view: 'down', pose: 'stand', node: 'back' },
-  kitchen: { x: 148, y: 90, view: 'up', pose: 'stand', node: 'kitchen' }, fridge: { x: 178, y: 92, view: 'up', pose: 'stand', node: 'kitchen' },
+  kitchen: { x: 150, y: 90, view: 'up', pose: 'stand', node: 'kitchen' }, fridge: { x: 179, y: 92, view: 'up', pose: 'stand', node: 'kitchen' },
   table: { x: 68, y: 120, view: 'right', pose: 'sit', node: 'bed', via: [54, 122] }, sofa: { x: 22, y: 172, view: 'right', pose: 'sit', node: 'sofa', via: [40, 176] },
   desk: { x: 156, y: 154, view: 'right', pose: 'sit', node: 'desk' },
   rug: { x: 62, y: 152, view: 'down', pose: 'stand', node: 'rug' }, rugSit: { x: 64, y: 158, view: 'down', pose: 'floor', node: 'rug' },
@@ -98,127 +106,144 @@ function route(from, to) {
 }
 const nearestNode = (x, y) => Object.keys(NODES).reduce((a, k) => (Math.hypot(NODES[k][0] - x, NODES[k][1] - y) < Math.hypot(NODES[a][0] - x, NODES[a][1] - y) ? k : a), 'rug');
 
+// (a buffer the whole canvas tall, drawn on in the room's own coordinates; and it, rendered)
+function buffer() {
+  const B = Pix.buffer(W, H), d = y => y + TOP;
+  return { B, px: (x, y, id, o) => B.px(x, d(y), id, o), rect: (x, y, w, h, id, o) => B.rect(x, d(y), w, h, id, o),
+    ellipse: (x, y, rx, ry, id, o) => B.ellipse(x, d(y), rx, ry, id, o), line: (x0, y0, x1, y1, id, o) => B.line(x0, d(y0), x1, d(y1), id, o),
+    poly: (pts, id, o) => B.poly(pts.map(([x, y]) => [x, d(y)]), id, o) };
+}
+const render = P => Pix.render(P.B, mats);
+
 // ── The room itself, drawn once (and again when the furniture's been moved) ──
 // (the shelf's four books, left to right: where each stands, and its colour)
-const SHELF = [[97, 17, 2, 7, 1], [99, 18, 2, 6, 2], [101, 16, 2, 8, 3], [103, 19, 2, 5, 1]];
+const SHELF = [[97, 1, 2, 7, 1], [99, 2, 2, 6, 2], [101, 0, 2, 8, 3], [103, 3, 2, 5, 1]];
 function build(moved, book, calling) {
-  const P = Pix.buffer(W, H);
+  const P = buffer();
   // wall: stripes, the crown, the skirting
-  P.rect(0, 0, W, 64, M.wall); for (let x = 6; x < W; x += 8) P.rect(x, 3, 1, 55, M.stripe);
-  P.rect(0, 0, W, 3, M.trim); P.rect(0, 58, W, 6, M.skirting);
+  P.rect(0, -TOP, W, 64 + TOP, M.wall); for (let x = 6; x < W; x += 8) P.rect(x, 3 - TOP, 1, 55 + TOP, M.stripe);
+  P.rect(0, -TOP, W, 3, M.trim); P.rect(0, 58, W, 6, M.skirting);
   // floor: planks, staggered
-  P.rect(0, 64, W, H - 64, M.floor);
-  for (let r = 0, y = 64; y < H; r++, y += 8) { P.rect(0, y, W, 1, M.plank); for (let x = (r * 29) % 52; x < W; x += 52) P.rect(x, y, 1, 8, M.plank); }
+  P.rect(0, 64, W, BOT - 64, M.floor);
+  for (let r = 0, y = 64; y < BOT; r++, y += 8) { P.rect(0, y, W, 1, M.plank); for (let x = (r * 29) % 52; x < W; x += 52) P.rect(x, y, 1, 8, M.plank); }
   // the rug
   const rx = moved ? 50 : 42, ry = moved ? 129 : 135;
   P.rect(rx, ry, 70, 44, M.rug); P.rect(rx + 3, ry + 3, 64, 2, M.rugBorder); P.rect(rx + 3, ry + 39, 64, 2, M.rugBorder); P.rect(rx + 3, ry + 3, 2, 38, M.rugBorder); P.rect(rx + 65, ry + 3, 2, 38, M.rugBorder);
   for (let x = rx + 10; x < rx + 62; x += 8) for (let y = ry + 10; y < ry + 36; y += 8) P.px(x + ((y / 8) % 2) * 4, y, M.rugDot);
   // the clock
-  P.ellipse(30, 19, 7, 7, M.clockRim); P.ellipse(30, 19, 5.4, 5.4, M.clockFace);
+  P.ellipse(30, 1, 7, 7, M.clockRim); P.ellipse(30, 1, 5.4, 5.4, M.clockFace);
   // bed, against the wall: headboard, mattress, pillow, blanket
   P.rect(8, 104, 34, 3, M.floorShade);
-  P.rect(8, 32, 34, 22, M.bedFrame); P.rect(10, 35, 30, 2, M.wood);
-  P.rect(8, 51, 34, 40, M.sheet); P.rect(8, 91, 34, 13, M.bedFrame);
-  P.rect(12, 52, 26, 9, M.pillow);
-  P.rect(8, 61, 34, 30, M.blanket); P.rect(8, 61, 34, 4, M.blanketFold); P.rect(8, 91, 34, 6, M.blanket);
+  P.rect(8, 28, 34, 22, M.bedFrame); P.rect(10, 31, 30, 2, M.wood);
+  P.rect(8, 47, 34, 40, M.sheet); P.rect(8, 87, 34, 17, M.bedFrame);
+  P.rect(12, 48, 26, 9, M.pillow);
+  P.rect(8, 57, 34, 30, M.blanket); P.rect(8, 57, 34, 4, M.blanketFold); P.rect(8, 87, 34, 6, M.blanket);
   // the bedside table and its lamp
   P.rect(44, 72, 14, 2, M.floorShade);
-  P.rect(44, 51, 14, 8, M.woodTop); P.rect(44, 59, 14, 13, M.wood); P.rect(46, 64, 10, 1, M.trim); P.px(51, 62, M.metal);
-  P.rect(46, 45, 5, 6, M.lampBase); P.poly([[43, 46], [54, 46], [52, 37], [45, 37]], M.lampShade);
-  P.rect(52, 47, 6, 2, M.radioTop); P.rect(52, 49, 6, 4, M.radio); P.rect(53, 50, 4, 1, M.digits);
+  P.rect(44, 46, 14, 8, M.woodTop); P.rect(44, 54, 14, 18, M.wood); P.rect(46, 60, 10, 1, M.trim); P.px(51, 57, M.metal);
+  P.rect(46, 40, 5, 6, M.lampBase); P.poly([[43, 41], [54, 41], [52, 32], [45, 32]], M.lampShade);
+  P.rect(52, 42, 6, 2, M.radioTop); P.rect(52, 44, 6, 4, M.radio); P.rect(53, 45, 4, 1, M.digits);
   // (the book they're reading, waiting on it)
-  if (book && book.at === 'bedside') { const c = SHELF[book.slot][4]; P.rect(45, 53, 9, 4, M['bookFlat' + c]); P.rect(45, 57, 9, 1, M.pages); }
+  if (book && book.at === 'bedside') { const c = SHELF[book.slot][4]; P.rect(45, 48, 9, 4, M['bookFlat' + c]); P.rect(45, 52, 9, 1, M.pages); }
   // the window, its curtains
-  P.rect(58, 12, 34, 34, M.frame); P.rect(61, 15, 28, 28, M.glass); P.rect(74, 15, 2, 28, M.frame); P.rect(61, 28, 28, 2, M.frame);
-  P.rect(56, 45, 38, 3, M.frame);
-  P.line(50, 9, 100, 9, M.rod);
+  P.rect(58, -4, 34, 34, M.frame); P.rect(61, -1, 28, 28, M.glass); P.rect(74, -1, 2, 28, M.frame); P.rect(61, 12, 28, 2, M.frame);
+  P.rect(56, 29, 38, 3, M.frame);
+  P.line(50, -7, 100, -7, M.rod);
   // (tied back, clear of the lamp)
-  P.poly([[51, 10], [60, 10], [60, 50], [56, 50], [58, 31], [55, 28]], M.curtain); P.poly([[90, 10], [99, 10], [95, 28], [92, 31], [94, 50], [90, 50]], M.curtain);
-  P.rect(56, 29, 4, 2, M.rod); P.rect(90, 29, 4, 2, M.rod);
+  P.poly([[51, -6], [60, -6], [60, 34], [56, 34], [58, 15], [55, 12]], M.curtain); P.poly([[90, -6], [99, -6], [95, 12], [92, 15], [94, 34], [90, 34]], M.curtain);
+  P.rect(56, 13, 4, 2, M.rod); P.rect(90, 13, 4, 2, M.rod);
   // the front door: its spyhole, letterbox and chain, and the mat in front of it
-  P.rect(108, 16, 24, 48, M.doorFrame); P.rect(110, 18, 20, 46, M.door); P.rect(113, 22, 14, 16, M.wood); P.rect(113, 42, 14, 18, M.wood); P.px(127, 42, M.metal);
-  P.px(120, 25, M.spy); P.rect(116, 49, 8, 3, M.metal); P.rect(117, 50, 6, 1, M.spy);
-  P.rect(126, 34, 2, 1, M.metal); for (let i = 0; i < 4; i++) P.px(125 - i, 35 + (i % 2), M.metal); P.rect(120, 35, 2, 2, M.metal);
-  P.rect(110, 65, 20, 6, M.mat); for (let x = 112; x < 129; x += 3) P.rect(x, 66, 1, 4, M.matLine);
+  P.rect(108, -1, 28, 65, M.doorFrame); P.rect(110, 1, 24, 63, M.door); P.rect(113, 5, 18, 21, M.wood); P.rect(113, 37, 18, 23, M.wood); P.rect(130, 30, 2, 1, M.metal);
+  P.px(122, 12, M.spy); P.rect(118, 29, 8, 3, M.metal); P.rect(119, 30, 6, 1, M.spy);
+  P.rect(130, 18, 2, 1, M.metal); for (let i = 0; i < 4; i++) P.px(129 - i, 19 + (i % 2), M.metal); P.rect(124, 19, 2, 2, M.metal);
+  P.rect(110, 65, 24, 6, M.mat); for (let x = 112; x < 133; x += 3) P.rect(x, 66, 1, 4, M.matLine);
   // the kitchen: wall cupboards, tiles, the counter with its sink and hob, the fridge
-  P.rect(134, 28, 38, 14, M.tile); for (let x = 134; x < 172; x += 6) P.rect(x, 28, 1, 14, M.tileLine); P.rect(134, 35, 38, 1, M.tileLine);
-  P.rect(134, 8, 38, 20, M.cabinet); P.rect(152, 8, 1, 20, M.trim); P.px(149, 22, M.metal); P.px(155, 22, M.metal);
-  P.rect(132, 76, 40, 2, M.floorShade);
-  P.rect(132, 42, 40, 10, M.counterTop); P.rect(132, 52, 40, 24, M.cabinet); P.rect(145, 54, 1, 20, M.trim); P.rect(158, 54, 1, 20, M.trim);
-  P.px(142, 60, M.metal); P.px(148, 60, M.metal); P.px(161, 60, M.metal);
-  P.rect(136, 44, 13, 6, M.sink); P.line(142, 38, 142, 44, M.rod);
-  P.rect(154, 44, 14, 7, M.stove); P.px(157, 46, M.ring); P.px(164, 46, M.ring); P.px(157, 49, M.ring); P.px(164, 49, M.ring);
-  P.rect(172, 76, 16, 2, M.floorShade);
-  P.rect(172, 16, 16, 12, M.fridgeTop); P.rect(172, 28, 16, 48, M.fridge); P.rect(172, 44, 16, 1, M.sink); P.rect(174, 32, 1, 8, M.sink); P.rect(174, 48, 1, 12, M.sink);
+  P.rect(137, 17, 33, 17, M.tile); for (let x = 137; x < 170; x += 6) P.rect(x, 17, 1, 17, M.tileLine); P.rect(137, 23, 33, 1, M.tileLine); P.rect(137, 29, 33, 1, M.tileLine);
+  P.rect(137, -5, 33, 22, M.cabinet); P.rect(153, -5, 1, 22, M.trim); P.px(150, 12, M.metal); P.px(156, 12, M.metal);
+  P.rect(137, 76, 33, 2, M.floorShade);
+  P.rect(137, 34, 33, 12, M.counterTop); P.rect(137, 46, 33, 30, M.cabinet); P.rect(148, 48, 1, 26, M.trim); P.rect(159, 48, 1, 26, M.trim);
+  P.px(145, 54, M.metal); P.px(151, 54, M.metal); P.px(162, 54, M.metal);
+  P.rect(139, 37, 12, 6, M.sink); P.line(145, 31, 145, 37, M.rod);
+  P.rect(155, 37, 13, 7, M.stove); P.px(158, 39, M.ring); P.px(165, 39, M.ring); P.px(158, 42, M.ring); P.px(165, 42, M.ring);
+  P.rect(170, 76, 18, 2, M.floorShade);
+  P.rect(170, 9, 18, 12, M.fridgeTop); P.rect(170, 21, 18, 55, M.fridge); P.rect(170, 40, 18, 1, M.sink); P.rect(172, 25, 1, 10, M.sink); P.rect(172, 44, 1, 14, M.sink);
   // a shelf of books over the bed's foot of the wall
-  P.rect(96, 24, 10, 2, M.shelf);
+  P.rect(96, 8, 10, 2, M.shelf);
   SHELF.forEach(([x, y, w, h, c], i) => { if (!book || book.slot !== i) P.rect(x, y, w, h, M['book' + c]); });
   // the phone on the wall under it: the handset on its hook, its coiled cord hanging (off the hook, while they're on it)
-  P.rect(99, 30, 9, 15, M.landline); for (let y = 33; y < 42; y += 2) { P.px(103, y, M.key); P.px(105, y, M.key); }
-  if (calling) { P.px(100, 33, M.key); P.px(100, 34, M.key); }
-  else { P.rect(98, 31, 3, 13, M.handset); P.rect(97, 29, 5, 4, M.handset); P.rect(97, 42, 5, 4, M.handset);
-    for (let y = 46; y < 53; y++) P.px(99 + (y % 2), y, M.cord); P.px(101, 53, M.cord); for (let y = 52; y > 45; y--) P.px(103 + (y % 2), y, M.cord); }
+  P.rect(99, 14, 9, 15, M.landline); for (let y = 17; y < 26; y += 2) { P.px(103, y, M.key); P.px(105, y, M.key); }
+  if (calling) { P.px(100, 17, M.key); P.px(100, 18, M.key); }
+  else { P.rect(98, 15, 3, 13, M.handset); P.rect(97, 13, 5, 4, M.handset); P.rect(97, 26, 5, 4, M.handset);
+    for (let y = 30; y < 37; y++) P.px(99 + (y % 2), y, M.cord); P.px(101, 37, M.cord); for (let y = 36; y > 29; y--) P.px(103 + (y % 2), y, M.cord); }
   // the sofa, against the left wall, facing into the room
   const sx = moved ? 10 : 4, sy = moved ? 136 : 140;
   P.rect(sx, sy + 52, 28, 3, M.floorShade);
-  P.rect(sx, sy - 12, 10, 60, M.sofa); P.rect(sx, sy - 14, 28, 9, M.sofaTop); P.rect(sx + 10, sy - 5, 18, 44, M.cushion);
-  P.rect(sx + 10, sy + 17, 18, 1, M.sofa); P.rect(sx, sy + 36, 28, 6, M.sofaTop); P.rect(sx, sy + 42, 28, 10, M.sofa);
+  P.rect(sx, sy - 12, 10, 60, M.sofa); P.rect(sx, sy - 17, 28, 9, M.sofaTop); P.rect(sx + 10, sy - 8, 18, 3, M.sofa); P.rect(sx + 10, sy - 5, 18, 44, M.cushion);
+  P.rect(sx + 10, sy + 17, 18, 1, M.sofa);
   // the table's near chair, and the desk's, behind whoever sits in them
-  P.rect(63, 88, 4, 34, M.chair); P.rect(63, 104, 13, 4, M.chair); P.rect(73, 108, 2, 14, M.chair);
+  P.rect(63, 92, 4, 30, M.chair); P.rect(63, 107, 13, 4, M.chair); P.rect(73, 111, 2, 11, M.chair);
   P.rect(146, 154, 16, 2, M.floorShade); P.rect(148, 152, 12, 2, M.stem); P.px(148, 154, M.stem); P.px(159, 154, M.stem); P.rect(153, 144, 2, 8, M.stem);
   P.rect(146, 120, 5, 24, M.office); P.rect(146, 140, 15, 4, M.officeTop);
   // the plant
   P.rect(170, 202, 16, 2, M.floorShade); P.rect(171, 190, 14, 12, M.pot); P.rect(170, 190, 16, 3, M.pot);
   P.ellipse(178, 180, 8, 9, M.leaves); P.ellipse(173, 184, 5, 6, M.leaves2); P.ellipse(183, 177, 5, 6, M.leaves2);
   // the room's edges
-  P.rect(0, 0, 3, H, M.trim); P.rect(W - 3, 0, 3, H, M.trim); P.rect(0, H - 3, W, 3, M.trim);
-  return Pix.render(P, mats);
+  P.rect(0, -TOP, 3, H, M.trim); P.rect(W - 3, -TOP, 3, H, M.trim); P.rect(0, BOT - 3, W, 3, M.trim);
+  return render(P);
 }
 // (the table and its far chair, the telly on its unit, the desk and the computer: each drawn apart, so the sub can be in front, or behind)
 function buildTable() {
-  const P = Pix.buffer(W, H);
+  const P = buffer();
   P.rect(77, 122, 44, 2, M.floorShade);
-  P.rect(79, 102, 3, 20, M.table); P.rect(116, 102, 3, 20, M.table);
-  P.rect(77, 86, 44, 16, M.tableTop); P.rect(77, 102, 44, 4, M.table);
-  P.rect(123, 104, 13, 4, M.chair); P.rect(132, 88, 4, 34, M.chair); P.rect(123, 108, 2, 14, M.chair);
-  return Pix.render(P, mats);
+  P.rect(79, 97, 3, 25, M.table); P.rect(116, 97, 3, 25, M.table);
+  P.rect(77, 81, 44, 16, M.tableTop); P.rect(77, 97, 44, 4, M.table);
+  P.rect(123, 107, 13, 4, M.chair); P.rect(132, 92, 4, 30, M.chair); P.rect(123, 111, 2, 11, M.chair);
+  return render(P);
 }
 // (an old telly, a deep one, on a low unit, its screen to the sofa: the side of it is what you see, the screen's edge, the aerial)
-const TV = { x: 84, y: 134, w: 3, h: 22 };        // (the screen's edge, lit when it's on)
+const TV = { x: 84, y: 132, w: 3, h: 19 };        // (the screen's edge, lit when it's on)
 // (where each piece of furniture stands in depth, by its front edge on the floor: feet nearer than that, and they're in front of it)
 const TABLE_AT = 122, DESK_AT = 166, TV_AT = 169;
+// (the sofa's near arm, in front of whoever's sat on it: by its front edge, where the sofa stands, moved or not)
+const ARM_AT = moved => (moved ? 136 : 140) + 52;
 function buildTV() {
-  const P = Pix.buffer(W, H);
+  const P = buffer();
   P.rect(84, 168, 20, 2, M.floorShade);
-  P.rect(84, 145, 20, 13, M.unitTop); P.rect(84, 158, 20, 10, M.unit); P.rect(86, 162, 16, 1, M.trim); P.rect(85, 168, 2, 1, M.trim); P.rect(101, 168, 2, 1, M.trim);
+  P.rect(84, 140, 20, 13, M.unitTop); P.rect(84, 153, 20, 15, M.unit); P.rect(86, 159, 16, 1, M.trim); P.rect(85, 168, 2, 1, M.trim); P.rect(101, 168, 2, 1, M.trim);
   // (the tube's back, tapering away from the screen)
-  P.poly([[93, 138], [102, 141], [102, 154], [93, 156]], M.tvBack); P.poly([[93, 136], [102, 139], [102, 141], [93, 138]], M.tvBackTop);
-  P.rect(86, 132, 8, 4, M.tvTop); P.rect(86, 136, 8, 20, M.tv); P.rect(87, 152, 5, 1, M.trim); P.px(92, 154, M.led);
-  P.line(89, 131, 86, 123, M.aerial); P.line(90, 131, 94, 124, M.aerial); P.rect(88, 131, 3, 1, M.trim);
-  return Pix.render(P, mats);
+  P.poly([[93, 136], [102, 139], [102, 149], [93, 151]], M.tvBack); P.poly([[93, 134], [102, 137], [102, 139], [93, 136]], M.tvBackTop);
+  P.rect(86, 130, 8, 4, M.tvTop); P.rect(86, 134, 8, 17, M.tv); P.rect(87, 147, 5, 1, M.trim); P.px(92, 149, M.led);
+  P.line(89, 129, 86, 121, M.aerial); P.line(90, 129, 94, 122, M.aerial); P.rect(88, 129, 3, 1, M.trim);
+  return render(P);
 }
 // (a wooden desk against the right wall: a cream monitor, its screen to the chair, the keyboard and mouse, the tower beneath)
-const MONITOR = { x: 172, y: 117, w: 2, h: 15 };
+const MONITOR = { x: 172, y: 111, w: 2, h: 15 };
 function buildDesk() {
-  const P = Pix.buffer(W, H);
+  const P = buffer();
   P.rect(165, 164, 24, 2, M.floorShade);
   P.rect(171, 149, 11, 15, M.cream); P.rect(173, 152, 6, 1, M.slot); P.rect(173, 155, 6, 1, M.slot); P.px(180, 160, M.led);
-  P.rect(166, 150, 3, 14, M.desk); P.rect(185, 150, 3, 14, M.desk);
-  P.rect(165, 112, 24, 34, M.deskTop); P.rect(165, 146, 24, 4, M.desk);
+  P.rect(166, 144, 3, 20, M.desk); P.rect(185, 144, 3, 20, M.desk);
+  P.rect(165, 106, 24, 34, M.deskTop); P.rect(165, 140, 24, 4, M.desk);
   // (the monitor: its deep back to the wall)
-  P.poly([[180, 120], [187, 122], [187, 132], [180, 134]], M.creamBack); P.poly([[180, 118], [187, 120], [187, 122], [180, 120]], M.creamBackTop);
-  P.rect(174, 114, 7, 4, M.creamTop); P.rect(174, 118, 7, 17, M.cream); P.rect(175, 133, 4, 1, M.slot); P.px(179, 133, M.led);
+  P.poly([[180, 114], [187, 116], [187, 126], [180, 128]], M.creamBack); P.poly([[180, 112], [187, 114], [187, 116], [180, 114]], M.creamBackTop);
+  P.rect(174, 108, 7, 4, M.creamTop); P.rect(174, 112, 7, 17, M.cream); P.rect(175, 127, 4, 1, M.slot); P.px(179, 127, M.led);
   // (the keyboard, the mouse, its lead)
-  P.rect(166, 120, 5, 16, M.keys); for (let y = 121; y < 135; y += 2) { P.px(167, y, M.keyDot); P.px(169, y, M.keyDot); }
-  P.rect(167, 139, 3, 4, M.keys); P.line(168, 138, 170, 136, M.slot);
-  return Pix.render(P, mats);
+  P.rect(166, 114, 5, 16, M.keys); for (let y = 115; y < 129; y += 2) { P.px(167, y, M.keyDot); P.px(169, y, M.keyDot); }
+  P.rect(167, 133, 3, 4, M.keys); P.line(168, 132, 170, 130, M.slot);
+  return render(P);
+}
+// (the sofa's near arm: its top, and its front, 54 cm)
+function buildArm(moved) {
+  const P = buffer(), sx = moved ? 10 : 4, sy = moved ? 136 : 140;
+  P.rect(sx, sy + 30, 28, 6, M.sofaTop); P.rect(sx, sy + 36, 28, 16, M.sofa);
+  return render(P);
 }
 // (the blanket over someone in bed)
 function buildCovers(sitting) {
-  const P = Pix.buffer(W, H);
-  if (sitting) { P.rect(8, 72, 34, 19, M.blanket); P.ellipse(25, 76, 15, 6, M.blanket); P.rect(8, 91, 34, 6, M.blanket); }
-  else { P.ellipse(25, 76, 14, 11, M.blanket); P.rect(8, 65, 34, 26, M.blanket); P.rect(10, 63, 30, 4, M.blanketFold); P.rect(8, 91, 34, 6, M.blanket); }
-  return Pix.render(P, mats);
+  const P = buffer();
+  if (sitting) { P.rect(8, 68, 34, 19, M.blanket); P.ellipse(25, 72, 15, 6, M.blanket); P.rect(8, 87, 34, 6, M.blanket); }
+  else { P.ellipse(25, 72, 14, 11, M.blanket); P.rect(8, 61, 34, 26, M.blanket); P.rect(10, 59, 30, 4, M.blanketFold); P.rect(8, 87, 34, 6, M.blanket); }
+  return render(P);
 }
 
 // ── Little things: the mess, a sweet wrapper, dishes, a blanket, a handset, paper for lines, a plate, cards ──
@@ -246,14 +271,14 @@ const bit = {};
 const bitCanvas = name => bit[name] || (bit[name] = Pix.toCanvas(Pix.art(BITS[name], T).data, Pix.art(BITS[name], T).w, Pix.art(BITS[name], T).h));
 const MESS = [['shirt', 46, 128], ['book', 150, 180], ['mug', 80, 194], ['sock', 40, 142], ['paper', 156, 92], ['crisps', 100, 114], ['shirt', 66, 184], ['paper', 136, 192]];
 // (where evidence is found, and what you tap)
-const EVIDENCE_AT = { wrapper: [34, 198], dryTowel: null, lateTelly: [22, 177], lateGame: [170, 122], lateBook: [110, 88], remote: [20, 142], joystick: [177, 137],
-  lateCards: [79, 90], lateDrawing: [80, 93], latePuzzle: [80, 90],
-  chore: [136, 42], mess: [46, 128], noCheckin: null };
+const EVIDENCE_AT = { wrapper: [34, 198], dryTowel: null, lateTelly: [22, 171], lateGame: [170, 116], lateBook: [110, 83], remote: [20, 142], joystick: [177, 131],
+  lateCards: [79, 85], lateDrawing: [80, 88], latePuzzle: [80, 85],
+  chore: [140, 36], mess: [46, 128], noCheckin: null };
 // (where each pastime happens; a book's read on the sofa, the bed, or at the table) and how it shows, now and then, over their head
 const DO_AT = { tv: () => 'sofa', games: () => 'desk', reading: at => (at === 'bed' ? 'bedSit' : at === 'table' ? 'table' : 'sofa'),
   cards: () => 'table', drawing: () => 'table', puzzle: () => 'table' };
 // (what's on the table while they're at it; lit, up late, by the room's lights, not a screen)
-const ON_TABLE = { cards: ['patience', 79, 90], drawing: ['drawing', 80, 93], puzzle: ['jigsaw', 80, 90] }, LIT = ['reading', 'cards', 'drawing', 'puzzle'];
+const ON_TABLE = { cards: ['patience', 79, 85], drawing: ['drawing', 80, 88], puzzle: ['jigsaw', 80, 85] }, LIT = ['reading', 'cards', 'drawing', 'puzzle'];
 const LEFT_ON_TABLE = { lateCards: 'cards', lateDrawing: 'drawing', latePuzzle: 'puzzle' };
 const DO_EMOTES = {
   tv: { e_note: 'Enjoying the telly.', e_heart: 'Loving this programme.', e_dots: 'Following the plot.', e_exclaim: 'Something’s happened on the telly!' },
@@ -279,9 +304,10 @@ function create(cv) {
   // (the furniture the sub can be in front of or behind: by the line of its front edge)
   // (with each, its screen, while it's off: dark glass, in its place among the furniture)
   // (the computer left on overnight, a game paused: its screen dim blue, the pause blinking)
+  const arms = [false, true].map(m => Pix.toCanvas(buildArm(m), W, H));
   const props = [[TABLE_AT, Pix.toCanvas(buildTable(), W, H)], [DESK_AT, Pix.toCanvas(buildDesk(), W, H), () => { if (!pcOn()) { darkScreen(MONITOR, st.lateGame ? '#34507e' : '#3a4038');
       if (st.lateGame && Math.floor(st.t * 1.4) % 2) { g.fillStyle = '#a0c0f0'; g.fillRect(MONITOR.x, MONITOR.y + 6, 1, 3); } } }],
-    [TV_AT, Pix.toCanvas(buildTV(), W, H), () => { if (!tvOn()) { darkScreen(TV, '#2a3436', '#4a5a5c'); if (st.lateTelly) { g.fillStyle = '#e84a3a'; g.fillRect(92, 154, 1, 1); } } }]];
+    [TV_AT, Pix.toCanvas(buildTV(), W, H), () => { if (!tvOn()) { darkScreen(TV, '#2a3436', '#4a5a5c'); if (st.lateTelly) { g.fillStyle = '#e84a3a'; g.fillRect(92, 149, 1, 1); } } }]];
   let built = null;
   const figs = new Map();
   const st = { look: null, body: 'f', x: 88, y: 152, dir: 'down', hx: 1, pose: 'stand', path: [], spot: 'rug', t: 0, walkT: 0, wait: 2, act: null, emote: null, blink: 0, sparkle: 0, view: {},
@@ -290,10 +316,12 @@ function create(cv) {
   function fig(facing, flip, pose, frame, eyes, blush) {
     const key = [facing, flip ? 1 : 0, pose, frame, eyes, blush ? 1 : 0].join();
     let c = figs.get(key);
-    if (!c) { const F = Avatar.draw(st.look, { body: st.body, facing, flip, pose, frame, eyes, blush }); c = Pix.toCanvas(F.data, F.w, F.h); figs.set(key, c); }
+    if (!c) { const F = Avatar.draw(st.look, { body: st.body, facing, flip, pose, frame, eyes, blush }); c = Pix.toCanvas(F.data, F.w, F.h); c.ay = F.ay; figs.set(key, c); }
     return c;
   }
   function set(o) { if (o.look) st.look = o.look; if (o.body) st.body = o.body; figs.clear(); }
+  // (how much taller than the frame they are, as they are now: a man, a little more standing than sat)
+  const lift = () => Avatar.tall(st.body, st.pose);
 
   // ── What they're doing: where to be, by the world's state ──
   function goTo(name) {
@@ -394,42 +422,45 @@ function create(cv) {
     const shown = st.errand ? st.errand.show : V.book, calling = !!(st.act && st.act.kind === 'call' && placed('phone')) && !V.scene && !V.gone;
     const key = (V.moved ? 'm' : '') + (shown ? shown.slot + shown.at : '') + (calling ? 'c' : '');
     if (built !== key) { built = key; Pix.toCanvas(build(!!V.moved, shown, calling), W, H, bgCanvas); }
-    g.clearRect(0, 0, W, H); g.drawImage(bgCanvas, 0, 0);
+    // (the room drawn in its own coordinates, its 0 TOP pixels down the canvas; anything the canvas's size drawn from -TOP)
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.drawImage(bgCanvas, 0, 0); g.setTransform(1, 0, 0, 1, 0, TOP);
     // the sky in the window
     const m = V.localMin || 720, [s1, s2] = sky(m);
-    g.fillStyle = s2; g.fillRect(61, 15, 13, 13); g.fillRect(76, 15, 13, 13); g.fillStyle = s1; g.fillRect(61, 30, 13, 13); g.fillRect(76, 30, 13, 13);
-    if (m < 300 || m >= 1290) { g.fillStyle = '#f8f0c8'; g.fillRect(82, 18, 3, 3); g.fillRect(65, 20, 1, 1); g.fillRect(70, 33, 1, 1); g.fillRect(86, 36, 1, 1); }
+    g.fillStyle = s2; g.fillRect(61, -1, 13, 13); g.fillRect(76, -1, 13, 13); g.fillStyle = s1; g.fillRect(61, 14, 13, 13); g.fillRect(76, 14, 13, 13);
+    if (m < 300 || m >= 1290) { g.fillStyle = '#f8f0c8'; g.fillRect(82, 2, 3, 3); g.fillRect(65, 4, 1, 1); g.fillRect(70, 17, 1, 1); g.fillRect(86, 20, 1, 1); }
     // the clock's hands
     const hr = (m / 60) % 12, a1 = hr / 12 * Math.PI * 2 - Math.PI / 2, a2 = (m % 60) / 60 * Math.PI * 2 - Math.PI / 2;
-    g.fillStyle = '#3a2228'; for (let r = 0; r <= 3; r += 0.5) g.fillRect(Math.round(30 + Math.cos(a1) * r - 0.5), Math.round(19 + Math.sin(a1) * r - 0.5), 1, 1);
-    for (let r = 0; r <= 4.5; r += 0.5) g.fillRect(Math.round(30 + Math.cos(a2) * r - 0.5), Math.round(19 + Math.sin(a2) * r - 0.5), 1, 1);
+    g.fillStyle = '#3a2228'; for (let r = 0; r <= 3; r += 0.5) g.fillRect(Math.round(30 + Math.cos(a1) * r - 0.5), Math.round(1 + Math.sin(a1) * r - 0.5), 1, 1);
+    for (let r = 0; r <= 4.5; r += 0.5) g.fillRect(Math.round(30 + Math.cos(a2) * r - 0.5), Math.round(1 + Math.sin(a2) * r - 0.5), 1, 1);
     // what's lying about
     const mess = Math.round(clamp(V.mess || 0, 0, 1) * MESS.length * 1.1 - 1.2);
     for (let i = 0; i < Math.min(MESS.length, mess); i++) { const [k, x, y] = MESS[i]; g.drawImage(bitCanvas(k), x, y); }
     const ev = (V.evidence || []).filter(e => !e.found);
     const has = k => ev.some(e => e.kind === k);
     st.lateTelly = has('lateTelly'); st.lateGame = has('lateGame');
-    if (V.dishes || has('chore')) g.drawImage(bitCanvas('dishes'), 137, 43);
+    if (V.dishes || has('chore')) g.drawImage(bitCanvas('dishes'), 140, 37);
+    // (a blanket on the sofa's arm: drawn with the arm)
     const onSofa = V.activity === 'upLate' && (!V.doing || (V.doing && DO_AT[V.doing] && DO_AT[V.doing](V.doingAt) === 'sofa'));
-    if (has('lateTelly') || onSofa) g.drawImage(bitCanvas('blanket'), 22, 177);
+    const blanket = has('lateTelly') || onSofa;
     if (has('wrapper')) g.drawImage(bitCanvas('wrapper'), 32, 197);
     if (has('remote')) g.drawImage(bitCanvas('remote'), 20, 142);
     // the sub, and the furniture, in depth order: behind whatever's in front of their feet (in a chair, that's the table, or the desk)
     let drawn = false;
-    for (const [y, c, screen] of props) { if (!drawn && st.y < y) { sub(); drawn = true; } g.drawImage(c, 0, 0); if (screen) screen(); }
+    const arm = [ARM_AT(!!V.moved), arms[V.moved ? 1 : 0], () => { if (blanket) g.drawImage(bitCanvas('blanket'), 22, 171); }];
+    for (const [y, c, screen] of props.concat([arm])) { if (!drawn && st.y < y) { sub(); drawn = true; } g.drawImage(c, 0, -TOP); if (screen) screen(); }
     if (!drawn) sub();
     if (calling) handset();
-    if (V.activity === 'lines') g.drawImage(bitCanvas('lines'), 80, 90);
-    if (st.act && st.act.kind === 'meal' && placed('table')) g.drawImage(bitCanvas('plate'), 80, 92);
+    if (V.activity === 'lines') g.drawImage(bitCanvas('lines'), 80, 85);
+    if (st.act && st.act.kind === 'meal' && placed('table')) g.drawImage(bitCanvas('plate'), 80, 87);
     if (st.act && st.act.kind === 'play' && placed('rugSit')) g.drawImage(bitCanvas('cards'), 60, 160);
-    if (st.act && st.act.prop && placed('table')) { const T = Object.values(ON_TABLE).find(x => x[0] === st.act.prop) || [st.act.prop, 86, 90]; g.drawImage(bitCanvas(T[0]), T[1], T[2]); }
+    if (st.act && st.act.prop && placed('table')) { const T = Object.values(ON_TABLE).find(x => x[0] === st.act.prop) || [st.act.prop, 86, 85]; g.drawImage(bitCanvas(T[0]), T[1], T[2]); }
     // (at the table, at something of their own; or left there, up late)
     const OT = ON_TABLE[V.doing];
     if (OT && placed('table') && free(V) && !st.act && !st.errand) g.drawImage(bitCanvas(OT[0]), OT[1], OT[2]);
     for (const k in LEFT_ON_TABLE) if (has(k) && !(OT && V.doing === LEFT_ON_TABLE[k] && placed('table'))) { const L = ON_TABLE[LEFT_ON_TABLE[k]]; g.drawImage(bitCanvas(L[0]), L[1], L[2]); }
     // (on the table and the desk, so over them: a cold mug, the joystick)
-    if (has('lateBook')) g.drawImage(bitCanvas('mug'), 110, 87);
-    if (has('joystick')) g.drawImage(bitCanvas('joystick'), 175, 135);
+    if (has('lateBook')) g.drawImage(bitCanvas('mug'), 110, 82);
+    if (has('joystick')) g.drawImage(bitCanvas('joystick'), 175, 129);
     // (a book, open in their hands)
     if (V.doing === 'reading' && V.book && !st.errand && !st.act && !V.sulking && (V.activity === 'idle' || V.activity === 'upLate')) {
       const at = DO_AT.reading(V.doingAt), o = HOLD[at];
@@ -446,7 +477,7 @@ function create(cv) {
     st.emoteBox = null;
     if (st.emote && !V.gone && !V.scene && st.spot !== 'bed') {
       // (out of sight in the bathroom: their thought comes out of the doorway)
-      const away = st.x > BATH.x, ex = away ? BATH.x - 12 : st.x - 5, ey = away ? BATH.y0 - 24 : st.y - (st.pose === 'sit' ? 58 : st.pose === 'floor' ? 48 : 66);
+      const away = st.x > BATH.x, ex = away ? BATH.x - 12 : st.x - 5, ey = away ? BATH.y0 - 24 : st.y - lift() - (st.pose === 'sit' ? 58 : st.pose === 'floor' ? 48 : 66);
       const I = Icons.canvas(st.emote.name); if (I) { const bob = st.emote.held ? 0 : Math.round(Math.sin(st.t * 6) * 0.6), x = Math.round(ex), y = Math.round(ey + bob);
         g.fillStyle = '#fbf6ec'; g.fillRect(x - 1, y - 1, I.width + 4, I.height + 2); g.fillRect(x, y - 2, I.width + 2, I.height + 4); g.fillStyle = '#3a2228';
         g.fillRect(x - 1, y - 2, 1, 1); g.drawImage(I, x + 1, y);
@@ -458,19 +489,19 @@ function create(cv) {
     const eyes = st.blink > 0 ? 'closed' : 'open';
     if (V.activity === 'asleep') {
       const up = V.readingInBed;
-      if (up) { g.drawImage(fig('front', false, 'sit', 0, 'open', false), 0, 8, Avatar.W, 30, 11, 33, Avatar.W, 30); g.drawImage(coversSit, 0, 0); }
-      else { const c = fig('front', false, 'stand', 0, 'closed', false); g.drawImage(c, Avatar.HEAD.x - 1, Avatar.HEAD.y, 20, 16, 15, 40, 20, 16); g.drawImage(coversLie, 0, 0); }
-      if (up) g.drawImage(bitCanvas('open' + SHELF[V.book ? V.book.slot : 0][4]), 21, 56);
-      else if (Math.floor(st.t * 1.2) % 3 !== 0) { const z = Icons.canvas('e_zzz'); g.drawImage(z, 36, 40 - Math.round((st.t * 3) % 6)); }
+      if (up) { g.drawImage(fig('front', false, 'sit', 0, 'open', false), 0, 8, Avatar.W, 30, 11, 29, Avatar.W, 30); g.drawImage(coversSit, 0, -TOP); }
+      else { const c = fig('front', false, 'stand', 0, 'closed', false); g.drawImage(c, Avatar.HEAD.x - 1, Avatar.HEAD.y, 20, 16, 15, 36, 20, 16); g.drawImage(coversLie, 0, -TOP); }
+      if (up) g.drawImage(bitCanvas('open' + SHELF[V.book ? V.book.slot : 0][4]), 21, 52);
+      else if (Math.floor(st.t * 1.2) % 3 !== 0) { const z = Icons.canvas('e_zzz'); g.drawImage(z, 36, 36 - Math.round((st.t * 3) % 6)); }
       return;
     }
     // (sat sideways, on a chair or the sofa: side on)
     const frame = st.pose === 'walk' ? Math.floor(st.walkT * 7) % 4 : 0, flip = st.hx < 0;
     const facing = st.dir === 'up' ? 'back' : st.pose === 'sit' && (st.dir === 'right' || st.dir === 'left') ? 'side' : 'front';
     const c = fig(facing, flip, st.pose, frame, eyes, V.blush);
-    const x = Math.round(st.x - Avatar.AX), y = Math.round(st.y - Avatar.AY);
+    const x = Math.round(st.x - Avatar.AX), y = Math.round(st.y - c.ay);
     // (through the bathroom doorway, the wall hides them: nothing of them past its line)
-    const through = st.spot === 'bathroom' || st.x > 180; if (through) { g.save(); g.beginPath(); g.rect(0, 0, BATH.x, H); g.clip(); }
+    const through = st.spot === 'bathroom' || st.x > 180; if (through) { g.save(); g.beginPath(); g.rect(0, -TOP, BATH.x, H); g.clip(); }
     sprite(c, x, y);
     if (through) g.restore();
     if (st.pendingEmote && !st.path.length) { emote(st.pendingEmote[0], 2, st.pendingEmote[1]); st.pendingEmote = null; }
@@ -489,9 +520,9 @@ function create(cv) {
   }
   // (the handset at their ear, and its cord, coiled, down to the phone on the wall)
   function handset() {
-    const hx = Math.round(st.x - Avatar.AX) + Avatar.HEAD.x + Avatar.HEAD.w - 2, hy = Math.round(st.y - Avatar.AY) + Avatar.HEAD.y + 7;
+    const hx = Math.round(st.x - Avatar.AX) + Avatar.HEAD.x + Avatar.HEAD.w - 2, hy = Math.round(st.y - Avatar.AY - lift()) + Avatar.HEAD.y + 7;
     g.drawImage(bitCanvas('handset'), hx, hy);
-    const x0 = hx + 1, y0 = hy + 7, x1 = 103, y1 = 45, n = Math.max(8, Math.round(Math.hypot(x1 - x0, y1 - y0) * 1.3));
+    const x0 = hx + 1, y0 = hy + 7, x1 = 103, y1 = 29, n = Math.max(8, Math.round(Math.hypot(x1 - x0, y1 - y0) * 1.3));
     g.fillStyle = '#a8946a';
     // (a coil, hanging in a curve)
     for (let i = 0; i <= n; i++) { const f = i / n, x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f + Math.sin(f * Math.PI) * 6; g.fillRect(Math.round(x + (i % 2 ? 0.6 : -0.6)), Math.round(y), 1, 1); }
@@ -512,7 +543,7 @@ function create(cv) {
     if (inBed || late) {
       // (lights out: by day, only dimmer, the curtains drawn; after dark, dark, but for the moon through the window, and the lamp)
       g.globalCompositeOperation = 'multiply';
-      g.fillStyle = day ? 'rgba(150,140,170,0.45)' : 'rgba(34,42,100,0.74)'; g.fillRect(0, 0, W, H);
+      g.fillStyle = day ? 'rgba(150,140,170,0.45)' : 'rgba(34,42,100,0.74)'; g.fillRect(0, -TOP, W, H);
       g.globalCompositeOperation = 'lighter';
       if (!day) { g.fillStyle = 'rgba(60,80,140,0.10)'; g.beginPath(); g.moveTo(61, 64); g.lineTo(89, 64); g.lineTo(100, 108); g.lineTo(66, 108); g.closePath(); g.fill(); }
       if (inBed && awake) lamp(day ? 0.5 : 1.4);
@@ -525,13 +556,13 @@ function create(cv) {
     }
     // (up, after dark: the room's lights on, and the lamp)
     g.globalCompositeOperation = 'multiply';
-    g.fillStyle = night ? 'rgba(96,92,150,0.36)' : 'rgba(150,130,170,0.22)'; g.fillRect(0, 0, W, H);
+    g.fillStyle = night ? 'rgba(96,92,150,0.36)' : 'rgba(150,130,170,0.22)'; g.fillRect(0, -TOP, W, H);
     g.globalCompositeOperation = 'lighter'; lamp(0.6); g.globalCompositeOperation = 'source-over';
   }
   // (the bedside lamp's glow, close round it: the shade lit, the pillow and the wall beside it warm)
   function lamp(k) {
-    for (let r = 34; r > 0; r -= 5) { g.fillStyle = `rgba(120,78,28,${(0.085 * k).toFixed(3)})`; g.beginPath(); g.arc(44, 48, r, 0, Math.PI * 2); g.fill(); }
-    g.fillStyle = `rgba(255,214,140,${(0.55 * k).toFixed(3)})`; g.beginPath(); g.moveTo(44, 46); g.lineTo(53, 46); g.lineTo(51, 38); g.lineTo(46, 38); g.closePath(); g.fill();
+    for (let r = 34; r > 0; r -= 5) { g.fillStyle = `rgba(120,78,28,${(0.085 * k).toFixed(3)})`; g.beginPath(); g.arc(44, 43, r, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = `rgba(255,214,140,${(0.55 * k).toFixed(3)})`; g.beginPath(); g.moveTo(44, 41); g.lineTo(53, 41); g.lineTo(51, 33); g.lineTo(46, 33); g.closePath(); g.fill();
   }
   // (the telly, on while they watch it; the monitor, while they play: the screen's edge lit, and its light thrown toward them. Lit, it
   // shines through the dark, so it's drawn after the light; it's only ever on while they're sat at it, never with them in front of it. Off,
@@ -545,28 +576,29 @@ function create(cv) {
       g.fillStyle = grd; g.beginPath(); g.moveTo(S.x, S.y); g.lineTo(x0, y1); g.lineTo(x0, y2); g.lineTo(S.x, S.y + S.h); g.closePath(); g.fill();
       g.globalCompositeOperation = 'source-over';
     };
-    if (tvOn()) glow(TV, TV_GLOW[Math.floor(st.t * 1.7 + Math.sin(st.t * 5) * 0.6 + 8) % TV_GLOW.length], 118, 196, 28, 0.28);
-    if (pcOn()) glow(MONITOR, GAME_GLOW[Math.floor(st.t * 4) % GAME_GLOW.length], 100, 144, 142, 0.3);
+    if (tvOn()) glow(TV, TV_GLOW[Math.floor(st.t * 1.7 + Math.sin(st.t * 5) * 0.6 + 8) % TV_GLOW.length], 116, 194, 28, 0.28);
+    if (pcOn()) glow(MONITOR, GAME_GLOW[Math.floor(st.t * 4) % GAME_GLOW.length], 94, 138, 142, 0.3);
   }
-  // (what's under a tap: the evidence, or the sub)
-  function hit(px, py) {
+  // (what's under a tap, at the canvas's pixels: the evidence, or the sub)
+  function hit(px, cy) {
+    const py = cy - TOP;
     // (the thought over their head, with room round it for a finger)
     const B = st.emoteBox, pad = 5;
-    if (B && st.emote && px > B[0] - pad && px < B[0] + B[2] + pad && py > B[1] - pad && py < B[1] + B[3] + pad) return { kind: 'emote', why: st.emote.why, x: B[0] + B[2] / 2, y: B[1] };
+    if (B && st.emote && px > B[0] - pad && px < B[0] + B[2] + pad && py > B[1] - pad && py < B[1] + B[3] + pad) return { kind: 'emote', why: st.emote.why, x: B[0] + B[2] / 2, y: B[1] + TOP };
     for (const e of (st.view.evidence || []).filter(x => !x.found)) {
       const at = EVIDENCE_AT[e.kind]; if (!at) continue;
       const r = e.kind === 'mess' ? 999 : 10;
       if (e.kind === 'mess') { for (const [, x, y] of MESS) if (Math.abs(px - x - 3) < 8 && Math.abs(py - y - 3) < 8) return { kind: 'evidence', id: e.id }; continue; }
       if (Math.abs(px - at[0] - 3) < r && Math.abs(py - at[1] - 3) < r) return { kind: 'evidence', id: e.id };
     }
-    if (st.spot === 'bed' && px > 8 && px < 44 && py > 40 && py < 100) return { kind: 'sub' };
-    if (Math.abs(px - st.x) < 11 && py > st.y - 56 && py < st.y + 2) return { kind: 'sub' };
+    if (st.spot === 'bed' && px > 8 && px < 44 && py > 36 && py < 96) return { kind: 'sub' };
+    if (Math.abs(px - st.x) < 11 && py > st.y - 56 - lift() && py < st.y + 2) return { kind: 'sub' };
     return null;
   }
-  return { set, update, draw, hit, act, emote, hold, st, goTo, W, H };
+  return { set, update, draw, hit, act, emote, hold, st, goTo, W, H, TOP };
 }
 
-const api = { create, SPOTS, NODES, EDGES, route, W, H, EVIDENCE_AT, MESS };
+const api = { create, SPOTS, NODES, EDGES, route, W, H, TOP, EVIDENCE_AT, MESS };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.RoomView = api;
 })(typeof window !== 'undefined' ? window : globalThis);

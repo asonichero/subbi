@@ -15,11 +15,12 @@ test('a material’s ramp: outline darkest, then shade, base, light; its own opt
   assert.ok(lum(R.o) < 0.5 * lum(R.b), 'the outline is properly dark');
 });
 
-test('the avatar: every look, body, facing and pose draws, the same size, anchored at the feet', () => {
+test('the avatar: every look, body, facing and pose draws, a woman’s the frame’s size and a man’s taller, anchored at the feet', () => {
   const looks = [{}, { hairStyle: 'short', bottomsStyle: 'shorts' }, { hairStyle: 'bob', bottomsStyle: 'skirt', topStyle: 'long' }, { hairStyle: 'ponytail' }];
   for (const look of looks) for (const body of ['f', 'm']) for (const facing of ['front', 'back']) for (const pose of ['stand', 'walk', 'sit', 'floor']) for (const frame of [0, 1, 3]) {
     const A = Avatar.draw(look, { body, facing, pose, frame });
-    assert.equal(A.w, Avatar.W); assert.equal(A.h, Avatar.H); assert.equal(A.data.length, A.w * A.h * 4);
+    assert.equal(A.w, Avatar.W); assert.equal(A.h, Avatar.H + Avatar.tall(body, pose)); assert.equal(A.data.length, A.w * A.h * 4);
+    assert.equal(A.h - A.ay, Avatar.H - Avatar.AY, 'the feet the same way from the bottom');
     assert.ok(opaque(A) > 250, `${body} ${facing} ${pose} ${frame} draws a figure`);
   }
   const a = Avatar.draw({}, { body: 'f' }), f = Avatar.draw({}, { body: 'f', flip: true });
@@ -36,6 +37,9 @@ test('the avatar: Habbo’s big head and short legs, but an adult’s proportion
     for (let y = 0; y < A.h; y++) for (let x = 0; x < A.w; x++) if (at(x, y)) { if (top < 0) top = y; bottom = y; }
     const height = bottom - top + 1, heads = height / 15;      // (the head's 15 rows, from js/ui/avatar.js)
     assert.ok(heads >= 3.3 && heads <= 4, `${body}: ${heads.toFixed(2)} heads`);
+    // (to the room's scale, 3 cm a pixel, the door 1.9 m: a woman 1.5–1.6 m, a man 1.7–1.8 m)
+    const m = height * 0.03;
+    assert.ok(body === 'f' ? m >= 1.5 && m <= 1.6 : m >= 1.7 && m <= 1.8, `${body}: ${m.toFixed(2)} m`);
     // (shoulders nearly as broad as the head, arms included broader: an adult's build, not a toddler's)
     const row = y => { let n = 0; for (let x = 0; x < A.w; x++) if (at(x, y)) n++; return n; };
     assert.ok(row(Avatar.HEAD.y + 22) >= 17, `${body}: shoulders and arms ${row(Avatar.HEAD.y + 22)} wide`);
