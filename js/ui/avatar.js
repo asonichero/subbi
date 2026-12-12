@@ -403,7 +403,7 @@ function draw(look, opts) {
   const bob = pose === 'walk' && (f === 1 || f === 3) ? 1 : 0, dy = sit ? 7 : floor ? 14 : bob;
   // (what covers what: the top to the hem; sleeves to above the elbow, or the wrist; trousers to the ankle, shorts above the knee)
   const longSleeve = L.topStyle === 'long', bs = L.bottomsStyle;
-  const torso = m ? T.torsoM : T.torsoF, tx = 7, hem = 10;
+  const torso = m ? T.torsoM : T.torsoF, tx = 7, hem = 12;
   const Z = { armFar: 1, legFar: 2, hairBack: 0.5, legNear: 3, neck: 3.6, torso: 4, skirt: 5, armNear: 6, head: 7, face: 7.2, hair: 8 };
   // legs
   if (!sit && !floor) {
@@ -438,8 +438,9 @@ function draw(look, opts) {
   const armTop = near => near ? K.top : K.topFar;
   stamp(C, T.arm, 4 - swing, TORSO + 1 + dy + (swing < 0 ? -1 : 0), Z.armFar, armTop(false), Object.assign(armOpt(false), { Z2: Z.armFar - 0.1 }));
   stamp(C, T.arm, 19, TORSO + 1 + dy + (swing > 0 ? -1 : 0), Z.armNear, armTop(true), Object.assign(armOpt(true), { Z2: Z.armNear - 0.1 }));
-  // torso, hips, skirt
-  stamp(C, torso, tx, TORSO + dy, Z.torso, K.top, { split: hem, R2: K.bottoms, Z2: Z.torso - 0.1 });
+  // torso, hips, skirt: the top to the hem, over the tops of the hips; below it the trousers' waist, on the legs' layer, so it joins them with
+  // no line and meets the top with one (the hem)
+  stamp(C, torso, tx, TORSO + dy, Z.torso, K.top, { split: hem, R2: K.bottoms, Z2: Z.legNear + 0.4 });
   if (bs === 'skirt' && !floor) stamp(C, T.skirt, 7, TORSO + hem + dy, Z.skirt, K.bottoms);
   // neck, head, face
   stamp(C, T.neck, 12, NECK + dy, Z.neck, K.skin);
