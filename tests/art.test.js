@@ -72,22 +72,24 @@ test('a look from outside is cleaned: unknown styles and colours that aren’t c
   assert.equal(L.bottoms, Sub.LOOK.bottoms); assert.ok(!('extra' in L));
 });
 
-test('the room: every spot can be reached, no path walks through the furniture, and none passes in front of the telly', () => {
+test('the room: every spot can be reached, no path walks through the furniture or stops level with the telly, and the way across goes in front of it', () => {
   require('../js/ui/icons.js'); const Room = require('../js/ui/room.js'), { SPOTS, NODES, EDGES, route } = Room;
   // (where the furniture stands on the floor: where feet can't go, unless it's where they're headed, the sofa or a chair)
   const SOLID = { bed: [8, 50, 42, 104], bedside: [44, 59, 58, 72], kitchen: [132, 42, 188, 76], table: [63, 102, 136, 122], tv: [84, 145, 104, 168],
     desk: [165, 130, 189, 164], deskChair: [146, 140, 162, 154], sofa: [4, 126, 32, 192], plant: [170, 188, 186, 202] };
   const inside = ([x, y], [x0, y0, x1, y1]) => x > x0 && x < x1 && y > y0 && y < y1;
-  // (in front of the telly, a figure would stand over it: its feet below the unit, any part of it across the set)
-  const TV = SOLID.tv, half = 14;
-  const overTV = ([x, y]) => y > TV[3] && x + half > TV[0] && x - half < TV[2];
+  // (a figure across the telly is in front of it, feet nearer than its front edge, or behind it, feet further back than the unit: never level
+  // with it, where it would be drawn behind the set while beside it. The figure reaches 11 pixels either side of its feet.)
+  const TV = SOLID.tv, half = 11, FRONT = 169;
+  const across = ([x]) => x + half > TV[0] && x - half < TV[2];
+  const levelWithTV = p => across(p) && p[1] >= TV[1] && p[1] < FRONT;
   const walk = (pts, allowed) => {
     for (let i = 1; i < pts.length; i++) {
       const [a, b] = [pts[i - 1], pts[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]));
       for (let k = 0; k <= n; k++) {
         const p = [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n];
         for (const [name, r] of Object.entries(SOLID)) if (!allowed.includes(name)) assert.ok(!inside(p, r), `through the ${name} at ${p.map(Math.round)}`);
-        assert.ok(!overTV(p), `in front of the telly at ${p.map(Math.round)}`);
+        assert.ok(!levelWithTV(p), `level with the telly at ${p.map(Math.round)}`);
       }
     }
   };
@@ -99,6 +101,10 @@ test('the room: every spot can be reached, no path walks through the furniture, 
       walk([NODES[S.node]].concat(S.via ? [S.via] : [], [at]), own);
     }
   }
+  // (from the sofa to the right of the room, the shortest way is in front of the telly; to the desk from the rug, behind it)
+  const pts = path => path.map(k => NODES[k]);
+  assert.deepEqual(route('sofa', 'low'), ['sofa', 'near', 'fore', 'low']); assert.ok(pts(route('sofa', 'low')).some(p => across(p) && p[1] >= FRONT));
+  assert.deepEqual(route('rug', 'desk'), ['rug', 'aisle', 'desk']);
   // (the mess and what's left behind: on the floor, not in the furniture)
   for (const [, x, y] of Room.MESS) for (const [name, r] of Object.entries(SOLID)) if (name !== 'table') assert.ok(!inside([x + 3, y + 3], r), `mess in the ${name}`);
 });

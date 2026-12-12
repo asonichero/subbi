@@ -63,15 +63,22 @@ const SPOTS = {
   table: { x: 68, y: 120, view: 'right', pose: 'sit', node: 'bed', via: [54, 122] }, sofa: { x: 22, y: 172, view: 'right', pose: 'sit', node: 'sofa', via: [40, 176] },
   desk: { x: 156, y: 154, view: 'right', pose: 'sit', node: 'desk' },
   rug: { x: 62, y: 152, view: 'down', pose: 'stand', node: 'rug' }, rugSit: { x: 64, y: 158, view: 'down', pose: 'floor', node: 'rug' },
-  front: { x: 128, y: 190, view: 'down', pose: 'stand', node: 'low' }, plant: { x: 160, y: 198, view: 'right', pose: 'stand', node: 'low' },
+  front: { x: 96, y: 190, view: 'down', pose: 'stand', node: 'fore' }, plant: { x: 160, y: 198, view: 'right', pose: 'stand', node: 'low' },
 };
-// (from the rug to the right of the room, the way is behind the telly, between it and the table: in front of it, they'd stand over it)
-const NODES = { bed: [36, 122], left: [50, 94], back: [98, 82], kitchen: [148, 98], mid: [142, 112], desk: [146, 168], rug: [60, 146], aisle: [120, 138], sofa: [42, 168], low: [132, 194] };
-const EDGES = [['bed', 'left'], ['left', 'back'], ['bed', 'rug'], ['bed', 'sofa'], ['sofa', 'rug'], ['rug', 'aisle'], ['aisle', 'low'], ['aisle', 'desk'], ['back', 'kitchen'], ['kitchen', 'mid'], ['mid', 'desk'], ['desk', 'low']];
+// (past the telly, they go in front of it or behind it, between it and the table; never level with it, beside it, where it's neither)
+const NODES = { bed: [36, 122], left: [50, 94], back: [98, 82], kitchen: [148, 98], mid: [142, 112], desk: [146, 168], rug: [60, 146], aisle: [120, 138], sofa: [42, 168],
+  near: [66, 182], fore: [96, 190], low: [132, 194] };
+const EDGES = [['bed', 'left'], ['left', 'back'], ['bed', 'rug'], ['bed', 'sofa'], ['sofa', 'rug'], ['sofa', 'near'], ['rug', 'near'], ['near', 'fore'], ['fore', 'low'],
+  ['rug', 'aisle'], ['aisle', 'low'], ['aisle', 'desk'], ['back', 'kitchen'], ['kitchen', 'mid'], ['mid', 'desk'], ['desk', 'low']];
+// (the shortest way, by distance)
 function route(from, to) {
-  if (from === to) return [from];
-  const prev = { [from]: null }, q = [from];
-  while (q.length) { const a = q.shift(); for (const [x, y] of EDGES) for (const [p, r] of [[x, y], [y, x]]) if (p === a && !(r in prev)) { prev[r] = a; q.push(r); } }
+  const d = { [from]: 0 }, prev = { [from]: null }, done = new Set(), len = (a, b) => Math.hypot(NODES[a][0] - NODES[b][0], NODES[a][1] - NODES[b][1]);
+  for (;;) {
+    let a = null; for (const k in d) if (!done.has(k) && (a === null || d[k] < d[a])) a = k;
+    if (a === null || a === to) break; done.add(a);
+    for (const [x, y] of EDGES) for (const [p, r] of [[x, y], [y, x]]) if (p === a && !done.has(r) && (d[r] == null || d[a] + len(a, r) < d[r])) { d[r] = d[a] + len(a, r); prev[r] = a; }
+  }
+  if (!(to in prev)) return [];
   const path = []; for (let c = to; c != null; c = prev[c]) path.unshift(c); return path;
 }
 const nearestNode = (x, y) => Object.keys(NODES).reduce((a, k) => (Math.hypot(NODES[k][0] - x, NODES[k][1] - y) < Math.hypot(NODES[a][0] - x, NODES[a][1] - y) ? k : a), 'rug');
@@ -160,6 +167,8 @@ function buildTable() {
 }
 // (an old telly, a deep one, on a low unit, its screen to the sofa: the side of it is what you see, the screen's edge, the aerial)
 const TV = { x: 84, y: 134, w: 3, h: 22 };        // (the screen's edge, lit when it's on)
+// (where each piece of furniture stands in depth, by its front edge on the floor: feet nearer than that, and they're in front of it)
+const TABLE_AT = 122, DESK_AT = 166, TV_AT = 169;
 function buildTV() {
   const P = Pix.buffer(W, H);
   P.rect(84, 168, 20, 2, M.floorShade);
@@ -226,7 +235,9 @@ function create(cv) {
   const g = cv.getContext('2d'); cv.width = W; cv.height = H; g.imageSmoothingEnabled = false;
   const bgCanvas = Pix.canvas(W, H), coversLie = Pix.toCanvas(buildCovers(false), W, H), coversSit = Pix.toCanvas(buildCovers(true), W, H);
   // (the furniture the sub can be in front of or behind: by the line of its front edge)
-  const props = [[122, Pix.toCanvas(buildTable(), W, H)], [166, Pix.toCanvas(buildDesk(), W, H)], [170, Pix.toCanvas(buildTV(), W, H)]];
+  // (with each, its screen, while it's off: dark glass, in its place among the furniture)
+  const props = [[TABLE_AT, Pix.toCanvas(buildTable(), W, H)], [DESK_AT, Pix.toCanvas(buildDesk(), W, H), () => { if (!pcOn()) darkScreen(MONITOR, '#3a4038'); }],
+    [TV_AT, Pix.toCanvas(buildTV(), W, H), () => { if (!tvOn()) { darkScreen(TV, '#2a3436', '#4a5a5c'); if (st.lateTelly) { g.fillStyle = '#e84a3a'; g.fillRect(92, 154, 1, 1); } } }]];
   let built = null;
   const figs = new Map();
   const st = { look: null, body: 'f', x: 88, y: 152, dir: 'down', hx: 1, pose: 'stand', path: [], spot: 'rug', t: 0, walkT: 0, wait: 2, act: null, emote: null, blink: 0, sparkle: 0, view: {},
@@ -343,15 +354,15 @@ function create(cv) {
     for (let i = 0; i < Math.min(MESS.length, mess); i++) { const [k, x, y] = MESS[i]; g.drawImage(bitCanvas(k), x, y); }
     const ev = (V.evidence || []).filter(e => !e.found);
     const has = k => ev.some(e => e.kind === k);
+    st.lateTelly = has('lateTelly');
     if (V.dishes || has('chore')) g.drawImage(bitCanvas('dishes'), 137, 43);
     g.drawImage(bitCanvas(has('dryTowel') ? 'towel' : 'towelDamp'), 113, 25);
     if (has('lateTelly') || V.activity === 'upLate') g.drawImage(bitCanvas('blanket'), 22, 177);
     if (has('wrapper')) g.drawImage(bitCanvas('wrapper'), 32, 197);
     // the sub, and the furniture, in depth order: behind whatever's in front of their feet (in a chair, that's the table, or the desk)
     let drawn = false;
-    for (const [y, c] of props) { if (!drawn && st.y < y) { sub(); drawn = true; } g.drawImage(c, 0, 0); }
+    for (const [y, c, screen] of props) { if (!drawn && st.y < y) { sub(); drawn = true; } g.drawImage(c, 0, 0); if (screen) screen(); }
     if (!drawn) sub();
-    if (has('lateTelly') && !tvOn()) { g.fillStyle = '#e84a3a'; g.fillRect(92, 154, 1, 1); }
     if (calling) handset();
     if (V.activity === 'lines') g.drawImage(bitCanvas('lines'), 80, 90);
     if (st.act && st.act.kind === 'meal' && placed('table')) g.drawImage(bitCanvas('plate'), 80, 92);
@@ -403,11 +414,13 @@ function create(cv) {
     // (a coil, hanging in a curve)
     for (let i = 0; i <= n; i++) { const f = i / n, x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f + Math.sin(f * Math.PI) * 6; g.fillRect(Math.round(x + (i % 2 ? 0.6 : -0.6)), Math.round(y), 1, 1); }
   }
-  // (the telly's on: they're watching it, they're up late in front of it, or it's on through a meal)
+  // (the telly's on: they're watching it, they're up late in front of it, or it's on through a meal; the computer, while they play)
   function tvOn() {
     const V = st.view;
     return placed('sofa') && ((V.doing === 'tv' && V.activity === 'idle') || V.activity === 'upLate') || !!(st.act && st.act.tv && placed(st.act.spot));
   }
+  function pcOn() { const V = st.view; return V.doing === 'games' && placed('desk') && V.activity === 'idle'; }
+  function darkScreen(S, col, glint) { g.fillStyle = col; g.fillRect(S.x, S.y, S.w, S.h); if (glint) { g.fillStyle = glint; g.fillRect(S.x + 1, S.y + 2, 1, 6); } }
   // (the light in the room: daylight; the room's lights in the evening; and in bed, the lights out, with only the lamp, if they're awake;
   // up late, the lights out too, and the telly the only light)
   function light(m) {
@@ -437,21 +450,20 @@ function create(cv) {
     for (let r = 34; r > 0; r -= 5) { g.fillStyle = `rgba(120,78,28,${(0.085 * k).toFixed(3)})`; g.beginPath(); g.arc(44, 48, r, 0, Math.PI * 2); g.fill(); }
     g.fillStyle = `rgba(255,214,140,${(0.55 * k).toFixed(3)})`; g.beginPath(); g.moveTo(44, 46); g.lineTo(53, 46); g.lineTo(51, 38); g.lineTo(46, 38); g.closePath(); g.fill();
   }
-  // (the telly, on while they watch it; the monitor, while they play: the screen's edge, and its light thrown toward them)
+  // (the telly, on while they watch it; the monitor, while they play: the screen's edge lit, and its light thrown toward them. Lit, it
+  // shines through the dark, so it's drawn after the light; it's only ever on while they're sat at it, never with them in front of it. Off,
+  // it's dark glass, drawn with the set, in its place among the furniture.)
   function screens(m) {
     const V = st.view, h = m / 60, dark = h < 6.5 || h >= 18, k = V.activity === 'upLate' && dark ? 1.9 : dark ? 1 : 0.5;
-    const tv = tvOn(), pcOn = V.doing === 'games' && placed('desk') && V.activity === 'idle';
-    const glow = (S, col, x1, y1, y2, x0, a) => {
+    const glow = (S, col, y1, y2, x0, a) => {
       g.fillStyle = col; g.fillRect(S.x, S.y, S.w, S.h);
       g.globalCompositeOperation = 'lighter';
       const grd = g.createLinearGradient(S.x, 0, x0, 0); grd.addColorStop(0, hexA(col, a * k)); grd.addColorStop(1, hexA(col, 0));
       g.fillStyle = grd; g.beginPath(); g.moveTo(S.x, S.y); g.lineTo(x0, y1); g.lineTo(x0, y2); g.lineTo(S.x, S.y + S.h); g.closePath(); g.fill();
       g.globalCompositeOperation = 'source-over';
     };
-    if (tv) glow(TV, TV_GLOW[Math.floor(st.t * 1.7 + Math.sin(st.t * 5) * 0.6 + 8) % TV_GLOW.length], 0, 118, 196, 28, 0.28);
-    else { g.fillStyle = '#2a3436'; g.fillRect(TV.x, TV.y, TV.w, TV.h); g.fillStyle = '#4a5a5c'; g.fillRect(TV.x + 1, TV.y + 2, 1, 6); }
-    if (pcOn) glow(MONITOR, GAME_GLOW[Math.floor(st.t * 4) % GAME_GLOW.length], 0, 100, 144, 142, 0.3);
-    else { g.fillStyle = '#3a4038'; g.fillRect(MONITOR.x, MONITOR.y, MONITOR.w, MONITOR.h); }
+    if (tvOn()) glow(TV, TV_GLOW[Math.floor(st.t * 1.7 + Math.sin(st.t * 5) * 0.6 + 8) % TV_GLOW.length], 118, 196, 28, 0.28);
+    if (pcOn()) glow(MONITOR, GAME_GLOW[Math.floor(st.t * 4) % GAME_GLOW.length], 100, 144, 142, 0.3);
   }
   // (what's under a tap: the evidence, or the sub)
   function hit(px, py) {
