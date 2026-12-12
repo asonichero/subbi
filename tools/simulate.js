@@ -2,7 +2,7 @@
 // day: needs, brat pressure, the relationship, breaches, and whether the arrangement held. Spankings run headless through js/correction.js.
 //
 //   node tools/simulate.js [policy] [days] [style] [seed]      (Sim.run(policy, days, style, seed, traits): traits, e.g. { tidy: 0.9 })
-//   policies: attentive (the default), neglect, lenient, harsh, unfair, absent-weekdays
+//   policies: attentive (the default), neglect, lenient, harsh, unfair, unkind (unfair now and then), absent-weekdays
 const World = require('../js/world.js'), Correction = require('../js/correction.js'), Lines = require('../js/lines.js'), Rng = require('../js/rng.js');
 const HOUR = World.HOUR, DAY = World.DAY;
 
@@ -35,7 +35,8 @@ const POLICY = {
   neglect: { visits: [], care: false },
   lenient: { visits: [8, 12.5, 18, 21.5], care: true, deal: 'letGo' },
   harsh: { visits: [8, 12.5, 18, 21.5], care: true, deal: 'harsh', aftercare: [] },
-  unfair: { visits: [8, 18], care: true, deal: 'fair', unfair: true, aftercare: ['reassure'] },
+  unfair: { visits: [8, 18], care: true, deal: 'fair', unfair: 0.3, aftercare: ['reassure'] },
+  unkind: { visits: [8, 18], care: true, deal: 'fair', unfair: 0.1, aftercare: ['reassure'] },
   'absent-weekdays': { visits: [8, 21.5], care: true, deal: 'fair', aftercare: ALL, weekendOnly: [12.5, 18] },
 };
 function visit(S, now, P, rng, log) {
@@ -73,7 +74,7 @@ function visit(S, now, P, rng, log) {
       if (out.until) World.tick(S, out.until + 1000);
     }
   }
-  if (P.unfair && rng.chance(0.3) && !S.ill) { const r = World.consequence(S, [], 'corner', {}, now); log.push(`unfair corner (${r.verdict || 'refused'})`); if (r.until) World.tick(S, r.until + 1000); }
+  if (P.unfair && rng.chance(P.unfair) && !S.ill) { const r = World.consequence(S, [], 'corner', {}, now); log.push(`unfair corner (${r.verdict || 'refused'})`); if (r.until) World.tick(S, r.until + 1000); }
   // (aftercare: one answer. An attentive player gives the one they've learned helps, or tries each in turn till they find it; then, with
   // care, a cuddle while it still counts as sitting with you)
   for (const p of S.pending.filter(x => x.kind === 'aftercare')) {

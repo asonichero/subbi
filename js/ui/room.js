@@ -35,7 +35,7 @@
 //   go, unplayed); R.fade() goes to black and back on a tidy room (tidying together).
 //   view: { activity ('poorly': a cold, in bed, awake), sulking, marks, mess, dishes, bed, plant, moved, evidence: [{ id, kind, found }],
 //           localMin, gone, scene, doing, doingAt, readingInBed, tuckWait (in bed, the lamp on, to be tucked in), ill, book: { slot, at },
-//           mood, low (their lowest need, if it's low), fond }
+//           mood, low (their lowest need, if it's low), feeling (their feelings for you: 'warm', 'hurt' or 'guarded') }
 (function (root) {
 'use strict';
 const Pix = root.Pix, Avatar = root.Avatar, Icons = root.Icons;
@@ -500,7 +500,9 @@ function create(cv) {
       else if (V.activity === 'lines') emote(coin ? 'e_dots' : 'e_sweat', 1.8, coin ? 'Working through their lines.' : 'Their hand’s getting tired.');
       else if (V.mood != null && V.mood < 0.25) emote(coin ? 'e_dots' : 'e_cloud', 1.8, LOW[V.low] || 'Feeling low.');
       else if (V.doing && DO_EMOTES[V.doing] && !st.errand && Math.random() < 0.45) { const E = Object.entries(DO_EMOTES[V.doing]), [n, why] = E[Math.floor(Math.random() * E.length)]; emote(n, 1.6, why); }
-      else if (V.fond && Math.random() < 0.3) emote('e_heart', 1.6, 'Fond of you.');
+      else if (V.feeling === 'warm' && Math.random() < 0.3) emote('e_heart', 1.6, 'Fond of you.');
+      else if (V.feeling === 'hurt' && Math.random() < 0.25) emote('e_cloud', 1.6, 'Still hurt by how you’ve treated them.');
+      else if (V.feeling === 'guarded' && Math.random() < 0.3) emote('e_dots', 1.6, 'Keeping their distance from you.');
     }
   }
   function emote(name, secs, why) { st.emote = { name, t: secs || 1.6, max: secs || 1.6, why: why || MEANING[name] || '' }; }

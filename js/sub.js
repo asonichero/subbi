@@ -40,8 +40,9 @@ const STYLES = {
 const CONSEQUENCES = ['warning', 'lines', 'corner', 'earlyBed', 'privileges', 'spanking'];
 const IMPLEMENTS = ['hand', 'hairbrush', 'paddle', 'belt'];
 const DEFAULT_LIMITS = { consequences: CONSEQUENCES.slice(), implements: ['hand', 'hairbrush'] };
-// (how readily their feelings for you grow: never nothing, since every sub's can)
-const FEELINGS = { slowly: 0.7, usual: 1.0, easily: 1.3 };
+// (their feelings for you: they come with them, since this is something you agreed on together, so they start high (FEELINGS_START) and
+// what you do decides whether they keep. FEELINGS is how readily they forgive you: how fast what's hurt mends, and a grudge fades)
+const FEELINGS = { slowly: 0.7, usual: 1.0, easily: 1.3 }, FEELINGS_START = 0.8;
 // (the likes you find out in play: js/world.js reveals them)
 const FOODS = ['pancakes', 'toast and jam', 'noodles', 'curry', 'a fry-up', 'pasta', 'soup', 'a bacon sandwich', 'porridge with honey', 'pizza'];
 const PASTIMES = ['cards', 'drawing', 'a film', 'a puzzle', 'video games', 'a board game'];
@@ -113,8 +114,8 @@ function wriggle(p) {
 }
 // ── What your steadiness does, over time (Thorn's Cast.grow, unchanged in its workings) ──
 // After discipline seen through with care, with the aftercare done, their trust in you (comfort) grows. It grows more the more ways you
-// answered them (reassured them, said why it mattered, asked how they are). Their feelings for you (desire) grow more slowly, and faster the
-// more they trust you. What they took to heart leaves them a little readier to give way (submission). Any resentment they carry holds all
+// answered them (reassured them, said why it mattered, asked how they are). Their feelings for you (desire) mend too, more slowly, and
+// faster the more they trust you and the more readily they forgive (they start high: js/world.js wears them down). What they took to heart leaves them a little readier to give way (submission). Any resentment they carry holds all
 // of it back. Discipline ended by their word, heard and honoured at once, still builds a little trust, but nothing else.
 //   Sub.grow(profile, rel, result) → { rel, delta }  (result: js/correction.js's or js/discipline.js's, with `approaches`: how you answered them)
 function grow(p, rel, r) {
@@ -128,11 +129,12 @@ function grow(p, rel, r) {
   const out = Object.assign({}, rel); for (const k in delta) out[k] = r3(c01((rel[k] || 0) + delta[k]));
   return { rel: out, delta };
 }
-// (where they start with you: their wilfulness is their defiance; they asked for this, so there's some trust already, no resentment, and
-// they come minded to do as they're told, half as much as is in their nature. That fades without correction (js/world.js).)
-const startRel = p => ({ submission: 0.1, desire: 0.05, comfort: 0.3, defiance: p.meters.wilfulness, resentment: 0, compliance: r3(0.5 * p.meters.compliance) });
+// (where they start with you: their wilfulness is their defiance; they asked for this, so there's some trust already, their feelings for
+// you, no resentment, and they come minded to do as they're told, half as much as is in their nature. That fades without correction
+// (js/world.js).)
+const startRel = p => ({ submission: 0.1, desire: FEELINGS_START, comfort: 0.3, defiance: p.meters.wilfulness, resentment: 0, compliance: r3(0.5 * p.meters.compliance) });
 
-const api = { REASONS, STYLES, CONSEQUENCES, IMPLEMENTS, DEFAULT_LIMITS, FEELINGS, FOODS, PASTIMES, APPROACHES, PRONOUNS, LOOK, LOOK_STYLES, look,
+const api = { REASONS, STYLES, CONSEQUENCES, IMPLEMENTS, DEFAULT_LIMITS, FEELINGS, FEELINGS_START, FOODS, PASTIMES, APPROACHES, PRONOUNS, LOOK, LOOK_STYLES, look,
   create, pronouns, allows, wriggle, grow, startRel };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Sub = api;

@@ -26,7 +26,7 @@ This brief records the decisions made so far. The open questions are at the end.
 | World | One room to start: a studio flat. |
 | Economy | Coins, plus unlocks at trust milestones. |
 | Notifications | In-app catch-up in the first version, then web push in the following milestone. |
-| Feelings | Every sub's feelings for you can grow, as in Thorn. How readily depends on their personality. |
+| Feelings | Every sub comes with feelings for you: it's an arrangement you agreed on together. They start high, and the game is keeping them. How readily they forgive depends on their personality. |
 
 ## Ground rules (from Thorn's premise)
 
@@ -41,7 +41,7 @@ These are fixed parts of the design, not settings:
   - **In it,** you answer them one of three ways: reassure them, say why it mattered, or ask how they are. The way they most need counts in full; any other, partly. It can take a few corrections to learn which.
   - **Afterwards** they're free again. For five minutes, a meal is eating with you and a cuddle is sitting with you, and each gives more than usual.
 - **Conversations** sit centred over the room: their card on top, staying while you speak, their face reacting to what you say; your card, or the choices, beneath it in the same place.
-- **Consent can be withdrawn.** This is the fail state. The sub asks for a serious talk if trust collapses, if they're punished unfairly or too harshly again and again, if they need their safeword too often, if they're left alone too long, or if you never hold them to anything (they asked for this, after all). Listen and put it right, and it goes on with a week's probation, in which only new incidents count. Dismiss the talk, leave it for three days, or let it happen again on probation, and they end the arrangement.
+- **Consent can be withdrawn.** This is the fail state. The sub asks for a serious talk if trust collapses, if they're punished unfairly or too harshly again and again, if they need their safeword too often, if they're left alone too long, if their feelings for you are worn away, or if you never hold them to anything (they asked for this, after all). Listen and put it right, and it goes on with a week's probation, in which only new incidents count. Dismiss the talk, leave it for three days, or let it happen again on probation, and they end the arrangement.
 
 ## What comes from Thorn
 
@@ -128,7 +128,7 @@ Tap them when they're free (or reading) and it's been three hours since you last
 - **Tucked in.** For the first three quarters of an hour in bed for the night they're awake, lamp on, waiting to be tucked in (a chip says so, and the bed's tappable). Tucking them in puts the book down and the lamp off, after you've asked if there's anything they want to tell you about today, if you do: attention (0.1), a little structure (a routine), a little comfort, and they sleep soundly, up at their usual time rather than after it. Nights running are counted. Left untucked, a little attention goes (0.03) and the count starts again.
 - **Waking them.** From their usual time up (the check-in, if there is one, or the schedule), a sub still asleep can be woken by tapping the bed. Before it, the bed tells you when they're usually up. A nap's let be. Woken, they're a little groggy if they're short of sleep, and it's remembered.
 - **Why they sleep in.** Two things can keep them in bed past their time: going to bed worn out (rest under 0.4), which adds up to an hour; and, before this, dropping off in the day, which put them down for the night and so kept them till the next morning. Dropping off in the day is now a doze of two to three hours. Away mode also woke them at the schedule's time rather than the check-in; it now uses the check-in.
-- **A cold.** Every hour they spend run down (grubby, worn out, or, half as much, hungry) adds to the chance of waking with a cold; there's a small chance anyway. Cared for, it's about one in two months; neglected, about one a week. Poorly, they stay in bed, sitting up, tissues on the bedside table, for a day and a half to two days. The rules wait, bratting waits, and anything they have to answer for keeps till they're better; you can't correct them, and they're not up to a bath, a game or a chore. A meal is soup. Soup, a talk, a cuddle, or tucking them in, an hour apart, each bring the end three hours nearer (never under eighteen hours in all). Over it, they remember whether you looked after them: twice or more, and they're glad of it (comfort, a little desire); not at all, and they mind (resentment). A week's grace follows before the next. It draws on a generator of its own, so the rest of the day plays out as it would have.
+- **A cold.** Every hour they spend run down (grubby, worn out, or, half as much, hungry) adds to the chance of waking with a cold; there's a small chance anyway. Cared for, it's about one in two months; neglected, about one a week. Poorly, they stay in bed, sitting up, tissues on the bedside table, for a day and a half to two days. The rules wait, bratting waits, and anything they have to answer for keeps till they're better; you can't correct them, and they're not up to a bath, a game or a chore. A meal is soup. Soup, a talk, a cuddle, or tucking them in, an hour apart, each bring the end three hours nearer (never under eighteen hours in all). Over it, they remember whether you looked after them: twice or more, and they're glad of it (trust, and their feelings for you deepen a little); not at all, and they mind (resentment, and it hurts their feelings). A week's grace follows before the next. It draws on a generator of its own, so the rest of the day plays out as it would have.
 
 ### Sound
 Short square-wave bleeps, made on the spot by the browser (no sound files): a tap on any button, the pager, being caught at something, bratting, a request, care and meals, a chore done, waking, goodnight, falling ill and getting better. It starts with your first tap (browsers insist), and the menu turns it off and on; the choice is kept on the device.
@@ -180,7 +180,25 @@ Spankings are always across your knee. They're seen from above: your lap, them a
 - **Lines.** Each line can carry conditions and use fills from memory (`{lastBreach}`, `{daysSince:spanking}`, `{favouriteFood}`), so dialogue refers back to what actually happened.
 
 ### Feelings
-Thorn's `desire` track grows from care over time. How readily depends on personality, but every sub's feelings can grow. As they do, aftercare opens and closes more warmly, the sub sits closer, and their lines change. There's no sexual content.
+Thorn's `desire` track, turned round. In Thorn it grows from nothing. Here the arrangement is one you agreed on together, so the sub comes with feelings for you, at 80%. What you do decides whether they keep. It's the one track that tells you how much harm you've done, apart from trust (`comfort`), which is earned and grows: trust can rise while feelings wear away, and a sub can do as they're told and still not like you much.
+- **What hurts them, at once:**
+  - a consequence for nothing, −0.06 each;
+  - one too harsh for what they did, up to about −0.03;
+  - being left on their own through a cold, −0.05;
+  - a deal you went back on, −0.02.
+- **What wears them down, day by day:**
+  - a grudge carried: resentment over 0.2 costs 0.06 × the excess a day (0.03 a day at 0.7);
+  - being left without attention while they're awake (attention under 0.2): 0.02 every 16 waking hours.
+- **What mends them.** Kept steady (attention over half, no grudge to speak of), they mend back to where they began, 0.02 every 16 waking hours, scaled by how readily they forgive. That's about two weeks from 0.5. Their grudges fade at that rate too. Mending alone stops at 80%. Aftercare done well and nursing them through a cold can take them past it, so a well-kept sub's feelings deepen a little, to about 95% in two months.
+- **How readily they forgive** is the creator's setting (slowly, in time, easily: 0.7×, 1×, 1.3×). It's the old "how readily their feelings grow", and keeps its values.
+- **How it shows** (`World.feeling`):
+  - **Warm (60% and up).** Hearts now and then. About a third of greetings are glad you've come. Aftercare opens fondly more often than not: 60% of the time at 80%, less as feelings fall.
+  - **Hurt (35–60%).** No hearts. Now and then a cloud: "Still hurt by how you've treated them." The meter turns to a warning, labelled "Feelings for you: hurt".
+  - **Guarded (under 35%).** They greet you coolly ("Hello, Sir."), keep you at arm's length in aftercare ("…Right. Can I go?", "…Okay."), and keep their distance in the room.
+  - **Honesty.** Below 60%, they own up less: honesty loses 0.3 × the shortfall. For an overt sub asked about evidence, that's 26% warm, 19% hurt, 12% guarded.
+- **Run out.** Under 15% for two days, they ask for a serious talk ("I don't think you even like me any more"). Listen, and it puts 0.1 back, with the week's probation that follows any talk; dismiss it, and they go.
+
+There's no sexual content.
 
 ## Look and art
 - **The room** is a 3/4 top-down studio, 192×220 art pixels. It's scaled to the screen in whole-number steps, so the pixels stay square and crisp.
@@ -215,7 +233,7 @@ Thorn's `desire` track grows from care over time. How readily depends on persona
 5. **Release.** More rules, consequences and implements; hosting; the terms and privacy pages; polish.
 
 ## Tuning notes from milestone 1
-- With attentive care, trust gets near its top within a month, and feelings reach about a third. Playtesting in milestone 2 should decide whether that's too fast for a pet you keep for months.
+- With attentive care, trust gets near its top within a month, and feelings reach about a third. Playtesting in milestone 2 should decide whether that's too fast for a pet you keep for months. (Feelings now start high and wear down instead: see "Tuning: feelings".)
 - The severity of several breaches answered together is capped at what a firm spanking within the default limits can match (3.3), so a fair answer is always possible.
 - Thorn's pain model reaches the edge in about a minute only when it's firm and steady (strength 1.5, pace 1.5, bare). At ordinary pace and strength, half a minute reaches about 0.2 distress. The scene's controls in milestone 2 should make pace and strength easy to reach.
 
@@ -245,6 +263,18 @@ Thorn's `desire` track grows from care over time. How readily depends on persona
 ## Tuning: colds
 - Over six runs of up to four weeks each (`tools/simulate.js`): attentive, 3 colds in 166 days (about one every eight weeks); busy on weekdays, 3 in 166; neglected, 4 in the 34 days before they ended it (about one a week). Mostly it's being left grubby and worn out that does it.
 - While they're poorly, neither the harness nor the game holds them to the rules, so a cold costs a day or two of rules being kept, and nothing broken.
+
+## Tuning: feelings
+Over eight runs per way of looking after them (`tools/simulate.js`, four seeds by two styles):
+
+| How they're looked after | Feelings for you |
+|---|---|
+| Attentive | Keep and deepen: about 87% at three weeks, 95% at eight. |
+| Busy on weekdays | Much the same: 96% at eight weeks. |
+| Unfair now and then (`unkind`: a consequence for nothing about one visit in ten, under 1.5 a week) | Wear slowly: 76% at two weeks, 64% at eight (the worst run 38%). Trust still grows, to 68%. That's the case this track is for. |
+| Unfair (three in ten visits) | 63% at a week, 31% by three weeks. The talk about unfairness usually comes first. |
+| Neglected | 80% to 65% in the six days before they leave. |
+| Harsh | Ends within days on harshness, at about 75%. |
 
 ## Open questions
 - **Art.** By default I'll draw the sprites in code as palette-indexed data. The pipeline will also take PNG sprite sheets (for example, Aseprite exports) if you'd rather bring in an artist later.

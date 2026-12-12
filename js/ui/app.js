@@ -199,8 +199,10 @@ function greet() {
   const a = S.activity.kind; if (a === 'asleep') return;
   const m = World.localMin(Clock.now(), S.clock.tz), sulk = S.flags.sulkUntil > S.clock.t;
   const awayFor = Clock.now() - (S.lastSeen || S.created);
-  const key = sulk ? 'greetSulk' : awayFor > 6 * World.HOUR ? 'greetBack' : S.rel.desire > 0.5 ? 'greetFond' : m < 720 ? 'greetMorning' : m < 1080 ? 'greetDay' : m < 1320 ? 'greetEvening' : 'greetNight';
-  bubble(say(key) || say('greetDay'), sulk ? 'sulk' : 'happy'); S.lastSeen = Clock.now();
+  // (how they feel about you shows first: guarded, they keep you at arm's length; warm, now and then they're just glad you've come)
+  const feel = World.feeling(S), key = sulk ? 'greetSulk' : feel === 'guarded' ? 'greetGuarded' : awayFor > 6 * World.HOUR ? 'greetBack'
+    : feel === 'warm' && Math.random() < 0.35 ? 'greetFond' : m < 720 ? 'greetMorning' : m < 1080 ? 'greetDay' : m < 1320 ? 'greetEvening' : 'greetNight';
+  bubble(say(key) || say('greetDay'), sulk ? 'sulk' : feel === 'guarded' ? 'sad' : 'happy'); S.lastSeen = Clock.now();
 }
 // (what happened while you were away: the notable parts)
 function digest(evs, back, title, all) {
@@ -272,7 +274,7 @@ function view() {
   return { activity: S.activity.kind, sulking: st.sulking, marks: st.marks, mess: S.room.mess, dishes: S.room.dishes, moved: S.room.moved, bed: S.room.bed, plant: World.choreState(S).plant,
     doing: P ? P.what : null, doingAt: P ? P.at : null, readingInBed: !!(P && P.at === 'inBed'), book: B ? { slot: B.slot, at: B.at } : null,
     evidence: S.evidence.filter(e => !e.gone), localMin: World.localMin(Clock.now(), S.clock.tz), gone: S.bond.status === 'ended', scene: !!S.scene,
-    mood: st.mood, low: Needs.low(S.needs)[0] || null, fond: S.rel.desire > 0.45, blush: false, ill: st.ill, tuckWait: st.tuck };
+    mood: st.mood, low: Needs.low(S.needs)[0] || null, feeling: st.feeling, blush: false, ill: st.ill, tuckWait: st.tuck };
 }
 // What happened just now, in front of you. (BRAT_THOUGHT: what their bratting means, in the bubble over their head.)
 const BRAT_THOUGHT = { sass: 'Cheeky, and testing you.', deliberate: 'Breaking a rule on purpose, to see what you’ll do.', mischief: 'Up to mischief: they’re bored.',
@@ -804,7 +806,7 @@ function ending() {
 }
 function endWhy(r) {
   return { unfair: 'They were punished for things they hadn’t done, or far past what they had, too often.', harsh: 'It was too harsh, too often.', word: 'They needed their word too often.',
-    neglect: 'They were left alone too long.', slack: 'You never held them to anything. That’s what they asked you for.', collapse: 'The trust between you fell apart.' }[r] || 'It wasn’t working, and they ended it.';
+    neglect: 'They were left alone too long.', hurt: 'Their feelings for you wore away: hurt after hurt, and not enough put right.', slack: 'You never held them to anything. That’s what they asked you for.', collapse: 'The trust between you fell apart.' }[r] || 'It wasn’t working, and they ended it.';
 }
 
 // ═══ Sheets ═══
@@ -994,7 +996,9 @@ function themSheet() {
     const who = el('div', 'grow'); who.append(el('div', null, `${name()}, ${S.sub.age}`), el('small', null, `${Sub.STYLES[S.sub.style].label}. Calls you ${S.player.title}.`), el('small', null, ` Asked you ${S.sub.reasons.map(k => Sub.REASONS[k]).join('; ')}.`));
     head.append(cv, who); body.appendChild(head);
     body.appendChild(el('div', 'group', 'Between you'));
-    const kv = el('div', 'kv'); for (const [k, l] of REL) { const m = el('div', 'meter' + (k === 'defiance' || k === 'resentment' ? ' warn' : '')), i = el('i'); i.style.width = Math.round((S.rel[k] || 0) * 100) + '%'; m.appendChild(i); kv.append(el('span', null, l), m); }
+    // (their feelings for you start high, and it's keeping them that matters: once they're hurt, it says so)
+    const feel = World.feeling(S), FEEL = { hurt: 'Feelings for you: hurt', guarded: 'Feelings for you: guarded' };
+    const kv = el('div', 'kv'); for (const [k, l] of REL) { const m = el('div', 'meter' + (k === 'defiance' || k === 'resentment' || (k === 'desire' && feel !== 'warm') ? ' warn' : '')), i = el('i'); i.style.width = Math.round((S.rel[k] || 0) * 100) + '%'; m.appendChild(i); kv.append(el('span', null, k === 'desire' && FEEL[feel] || l), m); }
     body.appendChild(kv);
     body.appendChild(el('div', 'group', 'What you know'));
     const K = S.memory.known, kn = el('div', 'kv');
@@ -1128,7 +1132,7 @@ function quickSub(Q) {
 const hhmm = m => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(Math.floor(m % 60)).padStart(2, '0')}`;
 const SKIPS = [['+5m', 5], ['+15m', 15], ['+1h', 60], ['+6h', 360], ['+1d', 1440]], AT = ['07:00', '12:00', '18:00', '22:00', '23:45'];
 const HOWS = [['caught', 'Caught at it'], ['evidence', 'Leaves evidence'], ['confess', 'Owns up'], ['hidden', 'Gets away with it']];
-const TALKS = [['neglect', 'Neglected'], ['harsh', 'Too harsh'], ['unfair', 'Unfair'], ['word', 'Their word, too often'], ['slack', 'Too slack']];
+const TALKS = [['neglect', 'Neglected'], ['harsh', 'Too harsh'], ['unfair', 'Unfair'], ['word', 'Their word, too often'], ['hurt', 'Feelings worn away'], ['slack', 'Too slack']];
 function skip(ms) {
   if (!(ms > 0) || S.bond.status === 'ended') return;
   const evs = World.advance(S, S.clock.t + ms, { present: SBX.here });

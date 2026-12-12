@@ -27,7 +27,8 @@
 // it" (Rules.TOLD), and what's left undone is the evidence; so is a plant let go dry again after you reminded them.
 //
 // The arrangement can be taken back. They ask for a serious talk if trust collapses, if they're punished unfairly or too harshly again and
-// again, if they need their word too often, if they're left alone too long, or if you never hold them to anything (they asked for this).
+// again, if they need their word too often, if they're left alone too long, if their feelings for you are worn away, or if you never hold
+// them to anything (they asked for this).
 // Listen and put it right, and it goes on, with a week's probation: only what happens after the talk counts. Dismiss it, ignore it for
 // three days, or let it happen again on probation, and they end it.
 //
@@ -50,7 +51,7 @@ const Rng = use('Rng', './rng.js'), Sub = use('Sub', './sub.js'), Needs = use('N
 const Memory = use('Memory', './memory.js'), Brat = use('Brat', './brat.js'), Discipline = use('Discipline', './discipline.js'), Lines = use('Lines', './lines.js');
 const MIN = 60e3, HOUR = 3600e3, DAY = 86400e3, STEP = 5 * MIN;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), c01 = x => clamp(x, 0, 1), r3 = x => Math.round(x * 1000) / 1000;
-const V = 4;
+const V = 5;
 
 // ── Time of day: the save keeps the device's offset (minutes, as Date.getTimezoneOffset gives it) ──
 const localMin = (t, tz) => ((((t / MIN - tz) % 1440) + 1440) % 1440);
@@ -97,7 +98,10 @@ const busy = S => ['corner', 'lines'].includes(S.activity.kind);
 const sulking = S => S.flags.sulkUntil > S.clock.t;
 const applyRel = (S, d) => { for (const k in d) if (k in S.rel) S.rel[k] = r3(c01(S.rel[k] + d[k])); };
 const applyNeeds = (S, d, k) => Needs.apply(S.needs, d, k);
-const gentle = S => (S.rel.desire > 0.5 ? 'fond' : null);
+// (their feelings for you, as they show: warm while they keep, as they start; hurt once they've worn some way down; guarded, keeping their
+// distance, once they're nearly gone. Below RUN_OUT for two days, they ask for a serious talk)
+const WARM = 0.6, GUARDED = 0.35, RUN_OUT = 0.15;
+const feeling = S => (S.rel.desire >= WARM ? 'warm' : S.rel.desire >= GUARDED ? 'hurt' : 'guarded');
 
 // ── The rules ──
 function addRule(S, type, opts, now) {
@@ -423,10 +427,12 @@ function step(S, t0, t1, present, rng, ev) {
   // 8. marks fade over the day; resentment fades over days; so does doing as they're told, without correction (about a tenth a day: a
   // week left alone, and it's halved); defiance drifts toward what their needs and nature make it
   const fade = Math.exp(-hours / 8); for (const k in S.marks) { S.marks[k] *= fade; if (S.marks[k] < 0.01) delete S.marks[k]; }      // (not rounded: a step's fade is smaller than the rounding)
-  S.rel.resentment = c01(S.rel.resentment - 0.03 * hours / 24);
+  const forgive = S.sub.feelings ? S.sub.feelings.rate : 1;
+  S.rel.resentment = c01(S.rel.resentment - 0.03 * forgive * hours / 24);
   S.rel.compliance = c01((S.rel.compliance || 0) * Math.exp(-COMPLIANCE_FADE * hours / 24));
   // (trust follows everyday attention, slowly: kept up, it grows a little; left to run out, it wears away)
   if (!asleep(S)) S.rel.comfort = c01(S.rel.comfort + (S.needs.attention > 0.6 ? 0.012 : S.needs.attention < 0.2 ? -0.03 : 0) * hours / 16);
+  feelings(S, hours, forgive);
   const defTo = c01(S.sub.meters.wilfulness + 0.25 * (1 - S.needs.structure) - 0.3 * S.rel.submission);
   S.rel.defiance = c01(S.rel.defiance + (defTo - S.rel.defiance) * Math.min(1, 0.08 * hours / 24));
   // 9. whether the arrangement still holds
@@ -614,8 +620,8 @@ function recover(S, t, ev) {
   // (what they'd done before, or while: a day from now to answer for it)
   for (const b of S.breaches) if (b.status === 'known') b.knownAt = t;
   let key = 'ill_better';
-  if (I.cared >= 2) { applyRel(S, { comfort: 0.03, desire: 0.01 }); Memory.add(S.memory, t, 'nursed', { cared: I.cared }, 0.6); }
-  else if (!I.cared) { applyRel(S, { resentment: 0.04, comfort: -0.02 }); Memory.add(S.memory, t, 'leftIll', {}, 0.6); key = 'ill_betterAlone'; }
+  if (I.cared >= 2) { applyRel(S, { comfort: 0.03, desire: 0.02 }); Memory.add(S.memory, t, 'nursed', { cared: I.cared }, 0.6); }
+  else if (!I.cared) { applyRel(S, { resentment: 0.04, comfort: -0.02, desire: -0.05 }); Memory.add(S.memory, t, 'leftIll', {}, 0.6); key = 'ill_betterAlone'; }
   ev.push({ t, type: 'better', cared: I.cared, up, text: line(S, key, null) });
 }
 function wake(S, now) {
@@ -786,7 +792,7 @@ function chores(S, t, hours, present, ev) {
   });
   // (a deal made, for doing what they were asked: not kept by the time they hoped, and they remember it)
   const O = S.flags.owed;
-  if (O && t >= O.until) { S.flags.owed = null; applyRel(S, { resentment: 0.03 }); Memory.add(S.memory, t, 'dealBroken', { what: O.what }, 0.4); ev.push({ t, type: 'dealBroken', what: O.what }); }
+  if (O && t >= O.until) { S.flags.owed = null; applyRel(S, { resentment: 0.03, desire: -0.02 }); Memory.add(S.memory, t, 'dealBroken', { what: O.what }, 0.4); ev.push({ t, type: 'dealBroken', what: O.what }); }
 }
 function makeBed(S, t, rng, ev) {
   const R = S.room, rule = ruleOfType(S, 'bed');
@@ -971,6 +977,19 @@ function choreState(S) {
     rule: { bed: !!ruleOfType(S, 'bed'), dishes: !!ruleOfType(S, 'chores'), tidy: !!ruleOfType(S, 'tidy') } };
 }
 
+// ── Their feelings for you ──
+// They came with them: they start high (Sub.FEELINGS_START), and what you do decides whether they keep. Unfairness and harshness hurt them
+// at once (js/discipline.js), as does leaving them ill on their own or going back on a deal. A grudge carried wears them down day by day,
+// and so does being left without attention. Kept steady, with no grudge, they mend back to where they began, as fast as they forgive
+// (Sub.FEELINGS); aftercare, and nursing them when they're poorly, can take them past it.
+function feelings(S, hours, forgive) {
+  const R = S.rel, start = Sub.FEELINGS_START, awake = !asleep(S), attn = S.needs.attention;
+  let d = -0.06 * Math.max(0, R.resentment - 0.2) * hours / 24;
+  if (awake && attn < 0.2) d -= 0.02 * hours / 16;
+  if (awake && attn > 0.5 && R.resentment < 0.1 && R.desire < start) d += Math.min(start - R.desire, 0.02 * forgive * hours / 16);
+  R.desire = c01(R.desire + d);      // (not rounded: a step's change is smaller than the rounding)
+}
+
 // ── Whether the arrangement holds ──
 // (how long a condition has held, in flags[key]: set when it starts, cleared when it stops)
 const holding = (S, key, on, t) => { if (on) { if (S.flags[key] == null) S.flags[key] = t; return t - S.flags[key]; } S.flags[key] = null; return 0; };
@@ -978,12 +997,13 @@ function bond(S, t, rng, ev) {
   const B = S.bond; if (B.status === 'ended') return;
   const from = Math.max(t - 7 * DAY, B.fresh || 0), M = S.memory;
   const neglect = holding(S, 'lowAttnSince', S.needs.attention < 0.05, t), collapse = holding(S, 'collapseSince', S.rel.comfort < 0.12 && S.rel.resentment > 0.6, t);
-  const slack = holding(S, 'slackSince', S.needs.structure < 0.1, t);
+  const slack = holding(S, 'slackSince', S.needs.structure < 0.1, t), hurt = holding(S, 'hurtSince', S.rel.desire < RUN_OUT, t);
   const why = neglect > 2 * DAY ? 'neglect'
     : collapse > DAY ? 'harsh'
     : Memory.count(M, 'unfair', from) >= 3 ? 'unfair'
     : Memory.count(M, 'harsh', from) >= 3 ? 'harsh'
     : Memory.count(M, 'word', from) >= 3 ? 'word'
+    : hurt > 2 * DAY ? 'hurt'
     : slack > 3 * DAY ? 'slack' : null;
   if (B.status === 'talk') { if (t - B.since > 3 * DAY) end(S, t, B.reason, ev, rng); return; }
   if (!why) return;
@@ -1007,6 +1027,7 @@ function talk(S, response, now) {
   applyRel(S, { resentment: -0.15, comfort: 0.05 }); applyNeeds(S, { attention: 0.3 });
   if (B.reason === 'neglect') applyNeeds(S, { attention: 0.4 });
   if (B.reason === 'slack') applyNeeds(S, { structure: 0.3 });
+  if (B.reason === 'hurt') applyRel(S, { desire: 0.1 });
   S.bond = { status: 'together', reason: null, since: now, probation: now + 7 * DAY, fresh: now };
   S.flags.lowAttnSince = S.flags.collapseSince = S.flags.slackSince = null;
   Memory.add(S.memory, now, 'talk', { reason: B.reason }, 0.9);
@@ -1166,10 +1187,12 @@ function find(S, evId, now) {
   }
   return { evidence: e, known: !!(b && b.status === 'known'), lie };
 }
-// (asked: they own up, or deny it. Honesty rises with trust and submission; it falls with slyness, defiance and resentment)
+// (asked: they own up, or deny it. Honesty rises with trust and submission; it falls with slyness, defiance and resentment, and once
+// their feelings for you are hurt)
 function honesty(S) {
   const R = S.rel, p = S.sub;
-  return clamp(0.35 + 0.4 * R.comfort + 0.2 * R.submission - 0.4 * p.resist.covert - 0.3 * R.defiance - 0.3 * R.resentment + (p.reasons.includes('guilt') ? 0.15 : 0), 0.05, 0.95);
+  return clamp(0.35 + 0.4 * R.comfort + 0.2 * R.submission - 0.4 * p.resist.covert - 0.3 * R.defiance - 0.3 * R.resentment - 0.3 * Math.max(0, WARM - R.desire)
+    + (p.reasons.includes('guilt') ? 0.15 : 0), 0.05, 0.95);
 }
 function ask(S, evId, now) {
   advance(S, now, { present: true });
@@ -1288,7 +1311,7 @@ function spanked(S, result, now) {
   if (F.verdict === 'harsh') Memory.add(S.memory, now, 'harsh', { kind: 'spanking' }, 0.7);
   Memory.add(S.memory, now, 'spanking', { verdict: F.verdict, hits: result.hits, peak: result.peak, outcome: result.outcome }, 0.7);
   const after = { id: uid(S, 'p'), kind: 'aftercare', t: now, consequence: 'spanking', weight: w, rule: sc.rule, outcome: result.outcome, compliance: result.compliance || 0,
-    mood: word ? null : result.defiance.to > 0.35 ? 'unbroken' : gentle(S) };
+    mood: word ? null : result.defiance.to > 0.35 ? 'unbroken' : null };
   S.pending.push(after);
   return { verdict: F.verdict, diff: F.diff, weight: r3(w), severity: r3(sc.sev), aftercare: after.id };
 }
@@ -1349,8 +1372,10 @@ function aftercare(S, info, now) {
 // (the conversation for it: js/lines.js after(), with what you'd say about the rule)
 function aftercareSteps(S, id) {
   const p = S.pending.find(x => x.kind === 'aftercare' && (!id || x.id === id)); if (!p) return null;
-  const mood = p.mood || (p.morning ? 'morning' : p.weight < 1.5 ? 'light' : gentle(S));
-  const r = lineRng(S); try { return Lines.after(ctx(S, { rng: r, rule: p.rule ? ruleById(S, p.rule) : null }), p.outcome, mood); } finally { S.lineRng = r.state; }
+  // (warm, they open fondly more often than not; guarded, they keep you at arm's length)
+  const r = lineRng(S), warm = r.chance(clamp(2 * (S.rel.desire - 0.5), 0, 0.6));
+  const mood = p.mood || (p.morning ? 'morning' : feeling(S) === 'guarded' ? 'guarded' : p.weight < 1.5 ? 'light' : warm ? 'fond' : null);
+  try { return Lines.after(ctx(S, { rng: r, rule: p.rule ? ruleById(S, p.rule) : null }), p.outcome, mood); } finally { S.lineRng = r.state; }
 }
 function termsSteps(S) { const r = lineRng(S); try { return Lines.terms(ctx(S, { rng: r, rules: S.rules })); } finally { S.lineRng = r.state; } }
 
@@ -1403,7 +1428,7 @@ function force(S, what, opts, now) {
       }
       case 'talk': {
         if (S.bond.status !== 'together') break;
-        const why = ['neglect', 'harsh', 'unfair', 'word', 'slack'].includes(o.reason) ? o.reason : 'harsh';
+        const why = ['neglect', 'harsh', 'unfair', 'word', 'hurt', 'slack'].includes(o.reason) ? o.reason : 'harsh';
         S.bond = Object.assign({}, S.bond, { status: 'talk', reason: why, since: t });
         const text = line(S, 'talk_' + why, rng);
         S.pending.push({ id: uid(S, 'p'), kind: 'talk', t, reason: why, text });
@@ -1480,11 +1505,11 @@ function status(S) {
     pastime: S.pastime ? { what: S.pastime.what, at: S.pastime.at, until: S.pastime.until } : null,
     book: S.room.book ? { slot: S.room.book.slot, at: S.room.book.at, title: BOOKS[S.room.book.slot], read: S.room.book.read / S.room.book.of } : null,
     ill: !!S.ill, tuck: !!(S.flags.tuck && !S.flags.tuck.done && asleep(S) && S.clock.t <= S.flags.tuck.until),
-    wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, dayTalk: canDayTalk(S, S.clock.t) };
+    wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, dayTalk: canDayTalk(S, S.clock.t), feeling: feeling(S) };
 }
 
-const api = { V, MIN, HOUR, DAY, STEP, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, create, advance, tick, setAway, care, chore, choreState, wake, tuckIn, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
-  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, status, ctx, pressure, severity, localMin, dayOf, nextAt, known };
+const api = { V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, create, advance, tick, setAway, care, chore, choreState, wake, tuckIn, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, status, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -134,7 +134,7 @@ function open(root_, o) {
       const r = el('input'); r.type = 'range'; r.min = 0; r.max = 100; r.value = Math.round(C.traits[k] * 100); r.oninput = () => { C.traits[k] = r.value / 100; };
       const d = el('div', 'slider'); d.append(el('span', null, label), r, el('small', null, about)); p.appendChild(d);
     }
-    p.appendChild(field('How readily their feelings for you grow', seg(FEEL, () => C.feelings, v => { C.feelings = v; })));
+    p.appendChild(field('How readily they forgive you', seg(FEEL, () => C.feelings, v => { C.feelings = v; })));
     p.appendChild(field('How much they can take', seg(TOL, () => C.tolerance, v => { C.tolerance = v; })));
   }
   // ── 4. Why they asked ──

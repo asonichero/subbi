@@ -36,6 +36,13 @@ MIGRATE[3] = S => {
   if (!Array.isArray(S.told)) S.told = [];
   S.v = 4; return S;
 };
+// (4 → 5: their feelings for you start high now, since they came with them, and what you do wears them down or keeps them. A sub from
+// before starts where a new one would, at least)
+MIGRATE[4] = S => {
+  const Sub = use('Sub', './sub.js');
+  if (S.rel) S.rel.desire = Math.max(S.rel.desire || 0, Sub.FEELINGS_START);
+  S.v = 5; return S;
+};
 function toJSON(S) { return JSON.stringify({ app: 'subbi', v: S.v, saved: S.clock.t, state: S }); }
 function fromJSON(text) {
   let o; try { o = JSON.parse(text); } catch (e) { throw new Error('That isn’t a Subbi save.'); }

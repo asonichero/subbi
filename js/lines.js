@@ -86,6 +86,7 @@ const SUB = {
     greetBack: ['You were gone ages.', 'Oh. You’re back. Finally.', 'I wondered when you’d turn up.'],
     greetFond: ['There you are. I was hoping you’d come.', 'Hi. I missed you, a bit.', '{You}. Good.'],
     greetSulk: ['Oh. It’s you.', '…Hi.', 'Hm.'],
+    greetGuarded: ['Hello, {you}.', 'Oh. You’re here.', '…Hi. Did you need me for something?'],
     need_fed: ['I’m starving.', 'Is there anything to eat?', 'My stomach’s making noises.'],
     need_rest: ['I can barely keep my eyes open.', 'I’m so tired.', '*yawns*'],
     need_clean: ['I could do with a bath.', 'I feel grubby.'],
@@ -214,6 +215,7 @@ const SUB = {
     talk_harsh: ['Can we talk? It’s been too much. More than I agreed to.', 'I need to say something. It’s gone too far, lately.'],
     talk_neglect: ['Can we talk? I feel like I’m on my own in this.', 'Do you even want to do this any more? You’re never here.'],
     talk_word: ['Can we talk? I’ve had to use my word too often. That scares me.', 'I need to talk about the last few times. I had to stop it.'],
+    talk_hurt: ['Can we talk? I don’t think you even like me any more.', 'I need to say something. I keep getting hurt, and you don’t seem to notice. I don’t know what I am to you now.'],
     talk_slack: ['Can we talk? You said you’d hold me to it. You don’t. I need you to.', 'I asked you for this because I can’t do it on my own. And you just… let me.'],
     talk_repaired: ['…Okay. Thank you for hearing me.', 'Okay. Let’s try again. Properly.'],
     leave: ['I can’t do this any more. I’m taking it back. All of it.', 'I’m ending it. I’m sorry. I need to look after myself now.'],
@@ -332,10 +334,11 @@ const AFTER = {
   any: {
     open: { done: ['…I’m all right. I’m all right.', '…It’s over.'], word: ['I’m sorry. I had to say it. It was too much.'], unbroken: ['Are we finished?', 'Fine. I heard you.'],
       fond: ['…Stay a minute? Just like this.', '…I like it when you’re like this, after. Steady.', '…Don’t go anywhere yet.'], light: ['Okay.', '…Okay. I know.'],
+      guarded: ['…Okay.', '…Right. Can I go?', '…I’m fine. You don’t have to.'],
       morning: ['…Morning. I slept like a stone.', '…Morning. I think I needed that early night more than I knew.', '…Morning. About yesterday— I’m sorry.'] },
     reply: { reassure: '…Thank you. I needed to hear you say it.', explain: '…I know. I do know.', ask: 'Sore. Shaky. Better than I was.' },
     replyLight: { reassure: '…Thanks.', explain: 'I know.', ask: 'I’m fine. Honestly.' },
-    close: '…Thank you, {you}.', closeFond: '…Thank you. For all of it. Not just— you know. All of it.',
+    close: '…Thank you, {you}.', closeFond: '…Thank you. For all of it. Not just— you know. All of it.', closeGuarded: '…I’m going to go and sit on my own for a bit.',
   },
   repetition: { reply: { explain: 'I know. It’s just— I don’t mean to. I just drift.', ask: 'Shaky. Warm. Like after a long walk home.' } },
   overt: { open: { done: ['…That was a lot.', '…Okay. Okay.'], unbroken: ['Can we not do the talking bit?', 'I’m fine. Can I go?'] },
@@ -382,23 +385,23 @@ function terms(ctx) {
   steps.push(S('you', '{word}, then. Say it and I stop.', 'soft'));
   return steps;
 }
-// Aftercare, as steps for js/talk.js: their opening (by outcome, or mood: unbroken, fond, light for a lighter consequence, or the morning
-// after an early night); then your three ways of answering, of which you choose one; then their last word. ctx.rule gives what you say when
+// Aftercare, as steps for js/talk.js: their opening (by outcome, or mood: unbroken, fond, guarded when their feelings for you are nearly
+// worn away, light for a lighter consequence, or the morning after an early night); then your three ways of answering, of which you choose one; then their last word. ctx.rule gives what you say when
 // you say why. Then they're free to get on.
 function after(ctx, outcome, mood) {
   const Rules = use('Rules', './rules.js');
   const A = AFTER[style(ctx)] || {}, B = AFTER.any, get = (k, sub) => (A[k] && A[k][sub] != null ? A[k][sub] : B[k][sub]);
-  const k = outcome === 'word' ? 'word' : ['unbroken', 'fond', 'light', 'morning'].includes(mood) ? mood : 'done', light = mood === 'light';
+  const k = outcome === 'word' ? 'word' : ['unbroken', 'fond', 'guarded', 'light', 'morning'].includes(mood) ? mood : 'done', light = mood === 'light' || mood === 'guarded';
   const why = ctx.rule ? Rules.type(ctx.rule).why : 'It mattered, so I dealt with it. Now it’s done, and it stays done.';
   const said = a => (a.id === 'explain' ? why : deal(a.you, ctx.rng));
   return [
-    { who: 'sub', text: from(get('open', k), ctx), expr: k === 'word' ? 'sad' : k === 'unbroken' ? 'defiant' : k === 'fond' ? 'tender' : k === 'morning' ? 'soft' : 'teary' },
+    { who: 'sub', text: from(get('open', k), ctx), expr: k === 'word' || k === 'guarded' ? 'sad' : k === 'unbroken' ? 'defiant' : k === 'fond' ? 'tender' : k === 'morning' ? 'soft' : 'teary' },
     { choose: APPROACH.map(a => {
       const reply = a.id === 'reassure' ? 'teary' : a.id === 'explain' ? 'concerned' : 'wistful';
       // (react: their face while you speak, before they answer)
       return { label: a.label, approach: a.id, then: [{ who: 'you', text: fill(said(a), ctx), react: reply }, { who: 'sub', text: fill(light ? B.replyLight[a.id] : get('reply', a.id), ctx), expr: reply }] };
     }) },
-    { who: 'sub', text: fill(k === 'fond' ? (A.closeFond || B.closeFond) : (A.close || B.close), ctx), expr: k === 'fond' ? 'tender' : 'soft' },
+    { who: 'sub', text: fill(k === 'fond' ? (A.closeFond || B.closeFond) : k === 'guarded' ? B.closeGuarded : (A.close || B.close), ctx), expr: k === 'fond' ? 'tender' : k === 'guarded' ? 'sad' : 'soft' },
   ];
 }
 

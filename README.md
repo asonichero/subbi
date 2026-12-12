@@ -17,6 +17,7 @@ Milestone 2, the vertical slice, is playable on a phone:
 - bedtime (tuck them in, and they sleep soundly), waking them from their usual time by tapping the bed, and colds (run down, they wake poorly, and get over it sooner for being looked after);
 - sound: short bleeps, made in the browser, with a switch on the menu;
 - the discipline menu, with an interactive spanking across your knee, seen from above, with the hand or a hairbrush;
+- their feelings for you: they come with them, start high, and wear down with unfairness, harshness, grudges, neglect and being left ill; kept steady, they mend; hurt, it shows, and nearly gone, they keep their distance;
 - aftercare, the serious talk, and the ending;
 - save, export and import, away mode, and installing as an app (PWA).
 

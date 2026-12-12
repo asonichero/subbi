@@ -62,8 +62,8 @@ function effects(verdict, sev, diff) {
   switch (verdict) {
     case 'fair': return { needs: { structure: 0.12 + 0.04 * sev }, rel: { defiance: -0.03, compliance: 0.04, submission: 0.01 } };
     case 'lenient': return { needs: { structure: 0.05 }, rel: { defiance: 0.01 } };
-    case 'harsh': { const x = diff - 0.7; return { needs: { structure: 0.1 }, rel: { resentment: r3(0.06 * x), comfort: r3(-0.02 * x), compliance: 0.02 } }; }
-    case 'unwarranted': return { needs: { structure: -0.02 }, rel: { resentment: 0.15, comfort: -0.06 }, unfair: true };
+    case 'harsh': { const x = diff - 0.7; return { needs: { structure: 0.1 }, rel: { resentment: r3(0.06 * x), comfort: r3(-0.02 * x), desire: r3(-0.02 * x), compliance: 0.02 } }; }
+    case 'unwarranted': return { needs: { structure: -0.02 }, rel: { resentment: 0.15, comfort: -0.06, desire: -0.06 }, unfair: true };
   }
   return { needs: {}, rel: {} };
 }
