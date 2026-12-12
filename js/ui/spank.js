@@ -67,11 +67,14 @@ function open(o) {
     };
     const endB = btn('That’s enough', 'good wide', () => { c.end(); sync(); });
     ctl.append(dist, bandRow, two, two2, areaS, sideS, implS, clothes, endB);
-    // ── A hand back over their seat; their word ──
+    // ── A hand back over their seat: the choice covers the controls (it's all you can do till it's dealt with), and leaves the view clear
+    // to see it; their word, over the view ──
     const cover = el('div', 'cover panel hide');
-    cover.append(el('div', null, 'A hand back over their seat.'), btn('Tell them to move it', 'go', () => { c.handDown(); sync(); }), btn('Hold their wrist', '', () => { c.takeHand(); sync(); }));
-    const word = el('div', 'word panel hide'); view.append(cover, word);
-    wrap.append(view, ctl); document.body.appendChild(wrap);
+    cover.append(el('b', null, 'A hand back over their seat.'), el('small', null, 'It waits for you.'),
+      btn('Tell them to move it', 'go big wide', () => { c.handDown(); sync(); }), btn('Hold their wrist', 'big wide', () => { c.takeHand(); sync(); }));
+    const word = el('div', 'word panel hide'); view.append(word);
+    const deck = el('div', 'deck'); deck.append(ctl, cover);
+    wrap.append(view, deck); document.body.appendChild(wrap);
 
     // ── What's said ──
     let saidT = 0;

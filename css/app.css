@@ -156,7 +156,8 @@ label.field { display: block; margin-bottom: calc(var(--u) * 7); } label.field >
 #scene .phase { position: absolute; right: calc(var(--u) * 4); top: calc(var(--u) * 4); padding: calc(var(--u) * 2) calc(var(--u) * 4); }
 #scene .said { position: absolute; left: calc(var(--u) * 4); right: calc(var(--u) * 4); bottom: calc(var(--u) * 4); padding: calc(var(--u) * 3) calc(var(--u) * 5); transition: opacity 0.3s; }
 #scene .said.you { color: var(--blue); } #scene .said.gone { opacity: 0; }
-#scene .ctl { width: min(100%, calc(var(--u) * 210)); padding: calc(var(--u) * 6); display: flex; flex-direction: column; gap: calc(var(--u) * 6); overflow-y: auto; flex: 1 1 auto; min-height: 0; -webkit-overflow-scrolling: touch; }
+#scene .deck { position: relative; width: min(100%, calc(var(--u) * 210)); flex: 1 1 auto; min-height: 0; display: flex; }
+#scene .ctl { width: 100%; padding: calc(var(--u) * 6); display: flex; flex-direction: column; gap: calc(var(--u) * 6); overflow-y: auto; flex: 1 1 auto; min-height: 0; -webkit-overflow-scrolling: touch; }
 #scene .ctl > * { flex: none; }
 #scene .dist { display: flex; align-items: center; gap: calc(var(--u) * 5); color: var(--paper2); }
 #scene .dist .bar { flex: 1; height: calc(var(--u) * 6); background: #4a3a40; position: relative; box-shadow: 0 0 0 var(--u) var(--ink); }
@@ -166,7 +167,8 @@ label.field { display: block; margin-bottom: calc(var(--u) * 7); } label.field >
 #scene .lab { color: #c8a8a0; margin-bottom: calc(var(--u) * 2); }
 #scene .two { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 6); }
 #scene .step { display: flex; align-items: center; gap: calc(var(--u) * 3); } #scene .step .v { flex: 1; text-align: center; color: var(--gold); }
-#scene .cover { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; gap: calc(var(--u) * 5); padding: calc(var(--u) * 6); }
+#scene .cover { position: absolute; inset: calc(var(--u) * 4); z-index: 2; display: flex; flex-direction: column; justify-content: center; gap: calc(var(--u) * 6); padding: calc(var(--u) * 8); text-align: center; }
+#scene .cover b { font-weight: normal; color: var(--red); } #scene .cover small { color: var(--woodD); margin-bottom: calc(var(--u) * 4); }
 #scene .word { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); padding: calc(var(--u) * 6) calc(var(--u) * 10); color: var(--red); text-align: center; }
 #scene .run.on { background: #f8b0a0; }
 
