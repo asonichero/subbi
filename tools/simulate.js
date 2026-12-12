@@ -54,7 +54,8 @@ function visit(S, now, P, rng, log) {
   for (const p of S.pending.filter(x => x.kind === 'brat')) World.handleBrat(S, p.id, P.deal === 'letGo' ? 'ignore' : { sass: 'firm', deliberate: 'firm', mischief: 'play', sulk: 'attention' }[p.act], now);
   for (const p of S.pending.filter(x => x.kind === 'request')) World.answer(S, p.id, true, now);
   for (const e of S.evidence.slice()) { World.find(S, e.id, now); if (S.evidence.includes(e)) { const a = World.ask(S, e.id, now); if (a && a.answer === 'denied') { const r = World.press(S, e.id, now); if (!r.shown) World.believe(S, e.id, now); } } }
-  const known = World.known(S);
+  // (poorly: it keeps till they're better)
+  const known = S.ill ? [] : World.known(S);
   if (known.length && P.deal === 'letGo') for (const b of known) World.letGo(S, b.id, now);
   else if (known.length) {
     const ids = known.map(b => b.id), sev = World.severity(S, ids);

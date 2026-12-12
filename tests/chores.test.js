@@ -22,9 +22,10 @@ test('the bed: unmade when they get up; with a rule, made within the half hour o
   for (const seed of [1, 2, 3, 4, 5, 6]) {
     const S = make({}, seed), rule = World.addRule(S, 'bed');
     const ev = runFor(S, T0 + 6 * DAY);
-    const w = ev.filter(e => e.type === 'wake').length, m = ev.filter(e => e.type === 'madeBed' && !e.half).length;
+    // (up for the day: woken well, or up from a day in bed with a cold)
+    const w = ev.filter(e => (e.type === 'wake' && !e.ill) || (e.type === 'better' && e.up)).length, m = ev.filter(e => e.type === 'madeBed' && !e.half).length;
     const b = ev.filter(e => e.type === 'breach' && e.rule === rule.id);
-    assert.equal(m + b.length, w, 'every morning, made or not');
+    assert.equal(m + b.length, w, 'every morning up, made or not');
     for (const x of b) {
       const e = S.evidence.find(v => v.breach === x.breach) || S.breaches.find(v => v.id === x.breach);
       assert.ok(e, 'the bed left unmade is evidence');

@@ -111,4 +111,10 @@ test('the room: every spot can be reached, no path walks through the furniture o
   assert.deepEqual(route('rug', 'desk'), ['rug', 'aisle', 'desk']);
   // (the mess and what's left behind: on the floor, not in the furniture)
   for (const [, x, y] of Room.MESS) for (const [name, r] of Object.entries(SOLID)) if (name !== 'table') assert.ok(!inside([x + 3, y + 3], r), `mess in the ${name}`);
+  // (and each thing lying about can be walked to, to pick it up: from its node, clear of the furniture, stopping beside it)
+  assert.equal(Room.PICK.length, Room.MESS.length);
+  Room.PICK.forEach(([x, y, node], i) => {
+    const [, mx, my] = Room.MESS[i]; assert.ok(Math.hypot(x - mx - 3, y - my - 3) < 10, `next to the mess, ${i}`);
+    assert.ok(NODES[node], node); walk([NODES[node], [x, y]], []);
+  });
 });

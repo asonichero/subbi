@@ -63,6 +63,7 @@ const ART = {
   e_cloud: ['..kkk..', '.kSSSk.', 'kSSSSSk', 'kSSSSSk', '.kkkkk.', '..b.b..', '.b.b...'],
   e_ouch: ['k.....k', '.k...k.', '..k.k..', '.......', '..k.k..', '.k...k.', 'k.....k'],
   e_munch: ['.kkkkk.', 'kooooook', 'koNoNok', 'koooook', '.kkkkk.', '.......', '.......'],
+  e_sick: ['....kk.', '...kwwk', '..kwwk.', '.krrk..', 'krrrk..', 'krrk...', '.kk....'],
 };
 const store = {};
 function get(name) { if (!store[name]) { const a = ART[name]; if (!a) return null; store[name] = Pix.art(a, K); } return store[name]; }

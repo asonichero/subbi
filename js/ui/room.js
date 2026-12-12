@@ -30,8 +30,12 @@
 //   · R.emote(name, secs, why?) · R.hold(on) · R.SPOTS · R.NODES, R.EDGES, R.route (where they can walk) · RoomView.W, .H (the canvas),
 //   .TOP (how far above the room's 0 it reaches)
 //   R.hit also gives { kind: 'thing', id: 'bed'|'plant'|'sink'|'mess' }: a chore, tapped (with its evidence, if it's left any).
-//   view: { activity, sulking, marks, mess, dishes, bed, plant, moved, evidence: [{ id, kind, found }], localMin, gone, scene,
-//           doing, doingAt, readingInBed, book: { slot, at }, mood, low (their lowest need, if it's low), fond }
+//   A chore played (R.act 'makeBed', 'washUp', 'water', 'tidy') shows as it was till they've got there and done it: the mess, picked up a
+//   thing at a time. R.keep(thing, on?) holds one as it is before the world changes it ('bed' | 'dishes' | 'mess' | 'plant'; false lets it
+//   go, unplayed); R.fade() goes to black and back on a tidy room (tidying together).
+//   view: { activity ('poorly': a cold, in bed, awake), sulking, marks, mess, dishes, bed, plant, moved, evidence: [{ id, kind, found }],
+//           localMin, gone, scene, doing, doingAt, readingInBed, tuckWait (in bed, the lamp on, to be tucked in), ill, book: { slot, at },
+//           mood, low (their lowest need, if it's low), fond }
 (function (root) {
 'use strict';
 const Pix = root.Pix, Avatar = root.Avatar, Icons = root.Icons;
@@ -311,6 +315,8 @@ const BITS = {
   drawing: ['kkkkkkk...', 'kwwwwwk...', 'kwbbwwk..k', 'kwbwgwk.kY', 'kwwggwkkyk', 'kwwwwwk.k.', 'kkkkkkk...'],
   jigsaw: ['kkkkkkkk..', 'kccccgkk.k', 'kcccggkkgk', 'kggggokkkk', 'kgoggokk..', 'kkkkkkk.kk', '.......kok', '.......kkk'],
   lines: ['kkkkkkk', 'kwWwWwk', 'kWwWwWk', 'kwWwWwk', 'kkkkkkk'], cards: ['kkk.kkk', 'kwk.krk', 'krk.kwk', 'kkk.kkk'], keys: ['.kk..', 'kyyk.', '.kkkk', '...kY'],
+  // (poorly: the tissues by the bed, and the used ones)
+  tissues: ['..kk..', '.kwwk.', 'kkwWkk', 'kbBbBk', 'kkkkkk'], tissue: ['.kk.', 'kwWk', '.kk.'],
   // (a book, open in their hands, in each of the shelf's colours)
   open1: ['.kk.kk.', 'kwwkwwk', 'kWwkwWk', 'kwwkwwk', 'krrkrrk', '.kk.kk.'], open2: ['.kk.kk.', 'kwwkwwk', 'kWwkwWk', 'kwwkwwk', 'kbbkbbk', '.kk.kk.'],
   open3: ['.kk.kk.', 'kwwkwwk', 'kWwkwWk', 'kwwkwwk', 'kyykyyk', '.kk.kk.'],
@@ -321,6 +327,8 @@ const bitCanvas = name => bit[name] || (bit[name] = Pix.toCanvas(Pix.art(BITS[na
 const messShown = m => clamp(Math.round(clamp(m || 0, 0, 1) * MESS_N * 1.1 - 1.2), 0, MESS_N);
 const MESS_N = 8;
 const MESS = [['shirt', 46, 128], ['book', 150, 180], ['mug', 80, 194], ['sock', 40, 142], ['paper', 156, 92], ['crisps', 100, 114], ['shirt', 66, 184], ['paper', 136, 192]];
+// (where they stand to pick each up, and the way there: from a node of the floor's paths; the crisps, from in front of the table)
+const PICK = [[49, 134, 'bed'], [153, 186, 'desk'], [83, 199, 'fore'], [43, 148, 'rug'], [159, 97, 'kitchen'], [103, 126, 'aisle'], [69, 190, 'near'], [139, 198, 'low']];
 // (where evidence is found, and what you tap)
 const EVIDENCE_AT = { wrapper: [34, 198], dryTowel: null, lateTelly: [22, 171], lateGame: [170, 116], lateBook: [110, 83], remote: [20, 142], joystick: [177, 131],
   lateCards: [79, 85], lateDrawing: [80, 88], latePuzzle: [80, 85],
@@ -346,7 +354,7 @@ const DO_EMOTES = {
 };
 // (what a thought means, when nothing more particular is known; and feeling low, by the need that's lowest)
 const MEANING = { e_heart: 'Happy with you.', e_anger: 'Cross.', e_dots: 'Thinking.', e_exclaim: 'Surprised.', e_question: 'Wondering about something.', e_zzz: 'Sleepy.',
-  e_note: 'Content.', e_sweat: 'Flustered.', e_tear: 'Upset.', e_sparkle: 'Pleased.', e_cloud: 'Gloomy.', e_ouch: 'Sore.', e_munch: 'Eating.' };
+  e_note: 'Content.', e_sweat: 'Flustered.', e_tear: 'Upset.', e_sparkle: 'Pleased.', e_cloud: 'Gloomy.', e_ouch: 'Sore.', e_munch: 'Eating.', e_sick: 'Feeling poorly.' };
 const LOW = { fed: 'Feeling low: they’re hungry.', rest: 'Feeling low: they’re tired.', clean: 'Feeling low: they could do with a wash.',
   attention: 'Feeling low: they’re missing you.', structure: 'Feeling low: things feel slack, and they need you to hold them to something.', fun: 'Feeling low: they’re bored.' };
 // (the book in their hands: where, from their feet, by where they're reading)
@@ -367,7 +375,7 @@ function create(cv) {
   let built = null;
   const figs = new Map();
   const st = { look: null, body: 'f', x: 88, y: 152, dir: 'down', hx: 1, pose: 'stand', path: [], spot: 'rug', t: 0, walkT: 0, wait: 2, act: null, emote: null, blink: 0, sparkle: 0, view: {},
-    errand: null, lastBook: undefined, emoteBox: null };
+    errand: null, lastBook: undefined, emoteBox: null, hold: {}, drawn: {}, picked: new Set(), fade: null };
   // (their figure, Habbo's way: three-quarters on, facing you or away, and to the right or (mirrored) the left)
   function fig(facing, flip, pose, frame, eyes, blush) {
     const key = [facing, flip ? 1 : 0, pose, frame, eyes, blush ? 1 : 0].join();
@@ -391,13 +399,21 @@ function create(cv) {
     const V = st.view, A = st.act;
     st.wait -= dt;
     if (V.gone || V.scene) return;
-    if (V.activity === 'asleep') { st.spot = 'bed'; st.path = []; st.x = 30; st.y = 118; st.errand = null; return; }
+    if (V.activity === 'asleep' || V.activity === 'poorly') { if (st.act) endAct(); st.spot = 'bed'; st.path = []; st.x = 30; st.y = 118; st.errand = null; return; }
     if (V.activity === 'corner') return goTo('corner');
     if (V.activity === 'lines') return goTo('table');
     if (A) {
       // (their own errands, a wash, something from the fridge, a chore, give way to anything else they're about: a new pastime too)
       const own = ['wash', 'fend', 'makeBed', 'washUp', 'water'].includes(A.kind);
-      A.t -= dt; if (A.t <= 0 || (own && (V.activity !== 'idle' || (V.doing && V.doing !== A.was)))) { st.act = null; st.wait = 3; return; }
+      if (own && (V.activity !== 'idle' || (V.doing && V.doing !== A.was))) return endAct();
+      // (a chore: done once they're there, and what it was shows till then; the mess, picked up a thing at a time)
+      if (A.chore) {
+        A.limit -= dt; if (A.limit <= 0) return endAct();
+        if (A.kind === 'tidy') return tidyStep(dt);
+        goTo(A.spot); if (placed(A.spot)) { A.t -= dt; if (A.t <= 0) { A.done = true; endAct(); } }
+        return;
+      }
+      A.t -= dt; if (A.t <= 0) return endAct();
       return goTo(A.spot);
     }
     if (V.sulking) return goTo('bedSit');
@@ -423,8 +439,46 @@ function create(cv) {
     st.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
     if (Math.abs(dx) > 0.2) st.hx = dx > 0 ? 1 : -1;
   }
+  // (to a point on the floor, by the paths: the nearest node to it, then straight there)
+  function goPoint(x, y, node, tag) {
+    if (st.spot === tag) return;
+    st.path = route(nearestNode(st.x, st.y), node).map(k => NODES[k]).concat([[x, y]]); st.spot = tag; st.pose = 'stand';
+  }
+  function endAct() {
+    const A = st.act; st.act = null; st.wait = 3; if (!A) return;
+    if (A.chore) { delete st.hold[A.chore]; if (A.chore === 'mess') st.picked.clear(); if (A.done) emote('e_sparkle', 1.6, 'Done.'); }
+  }
+  // (tidying on their own: to each thing lying about, nearest first; down for it, and it's gone)
+  function tidyStep(dt) {
+    const A = st.act;
+    if (!A.items) {
+      const to = messShown(st.view.mess), from = st.hold.mess != null ? st.hold.mess : to, left = [];
+      for (let i = to; i < from; i++) left.push(i);
+      A.items = []; let x = st.x, y = st.y;
+      while (left.length) { left.sort((a, b) => Math.hypot(PICK[a][0] - x, PICK[a][1] - y) - Math.hypot(PICK[b][0] - x, PICK[b][1] - y)); const i = left.shift(); A.items.push(i); [x, y] = PICK[i]; }
+    }
+    if (!A.items.length) { A.done = true; return endAct(); }
+    const i = A.items[0], [px, py, node] = PICK[i];
+    goPoint(px, py, node, 'pick' + i);
+    if (st.path.length) return;
+    st.dir = 'down'; A.pick = (A.pick || 0) + dt;
+    st.pose = A.pick < 0.9 ? 'floor' : 'stand';
+    if (A.pick > 0.5) st.picked.add(i);
+    if (A.pick > 1.2) { A.items.shift(); A.pick = 0; }
+  }
+  // (tidying with you: the screen goes to black, and comes back on a tidy room, them on the rug)
+  function fade() { st.fade = { t: 0, mid: false }; }
+  function keep(thing, on) { if (on === false) { delete st.hold[thing]; if (thing === 'mess') st.picked.clear(); } else if (st.hold[thing] == null && st.drawn[thing] != null) st.hold[thing] = st.drawn[thing]; }
   function update(dt, view) {
     st.view = view || {}; st.t += dt; st.sparkle += dt;
+    if (st.fade) {
+      const F = st.fade; F.t += dt;
+      if (!F.mid && F.t >= 0.7) {
+        F.mid = true; delete st.hold.mess; st.picked.clear(); if (st.act && st.act.chore === 'mess') st.act = null;
+        const R = SPOTS.rug; st.spot = 'rug'; st.path = []; st.x = R.x; st.y = R.y; st.pose = 'stand'; st.dir = 'down'; st.wait = 4;
+      }
+      if (F.t >= 1.7) { st.fade = null; emote('e_sparkle', 1.8, 'All tidy, together.'); }
+    }
     // (the book: taken down, put back, or left by the bed, while you watch: they go and do it, and it shows where it was till they have)
     const V0 = st.view, bk = V0.book ? V0.book.at : 'shelf';
     if (st.lastBook !== undefined && bk !== st.lastBook && !V0.scene && !V0.gone && V0.activity !== 'asleep') {
@@ -438,7 +492,9 @@ function create(cv) {
     // (now and then, how they feel shows)
     if (!st.emote && !st.path.length && Math.random() < dt / 9) {
       const V = st.view, coin = Math.random() < 0.5;
-      if (V.sulking) emote('e_cloud', 2.2, 'Sulking: they want you to notice.');
+      if (V.activity === 'poorly') emote(coin ? 'e_sick' : 'e_cloud', 2, coin ? 'Poorly, in bed.' : 'Fed up of being ill.');
+      else if (V.tuckWait) emote(coin ? 'e_dots' : 'e_heart', 1.8, 'In bed, waiting for you to say goodnight.');
+      else if (V.sulking) emote('e_cloud', 2.2, 'Sulking: they want you to notice.');
       else if (V.marks && st.pose === 'sit') emote('e_ouch', 1.2, 'Still sore from their spanking, sitting down.');
       else if (V.activity === 'corner') emote(coin ? 'e_dots' : 'e_sweat', 1.8, coin ? 'Facing the wall, waiting it out.' : 'Fidgeting in the corner.');
       else if (V.activity === 'lines') emote(coin ? 'e_dots' : 'e_sweat', 1.8, coin ? 'Working through their lines.' : 'Their hand’s getting tired.');
@@ -455,13 +511,16 @@ function create(cv) {
     bath: ['bathroom', 22, 'e_note', 'Enjoying the bath.'], wash: ['bathroom', 12, 'e_note', 'Having a wash.'],
     fend: ['fridge', 8, 'e_munch', 'Making themselves something to eat.'], talk: ['front', 8, 'e_dots', 'Talking with you.'], praise: ['front', 5, 'e_sparkle', 'Glowing from your praise.'],
     cuddle: ['front', 7, 'e_heart', 'Happy in your arms.'], play: ['rugSit', 22, 'e_note', 'Having fun with you.'], tidy: ['rug', 12, 'e_sweat', 'Tidying up.'],
-    makeBed: ['bedMake', 10, 'e_sweat', 'Making the bed.'], washUp: ['kitchen', 14, 'e_sweat', 'Washing up.'], water: ['plant', 5, 'e_note', 'Watering the plant.'],
+    makeBed: ['bedMake', 6, 'e_sweat', 'Making the bed.'], washUp: ['kitchen', 8, 'e_sweat', 'Washing up.'], water: ['plant', 3, 'e_note', 'Watering the plant.'],
     call: ['phone', 9, 'e_dots', 'Paging you.'] };
   // (o.tv: a meal with the telly on, against the rule)
+  const CHORE_OF = { makeBed: 'bed', washUp: 'dishes', water: 'plant', tidy: 'mess' };
   function act(kind, secs, o) {
     const a = ACTS[kind], O = o || {}; if (!a) return;
-    const spot = SPOTS[O.at] ? O.at : a[0];
-    st.act = { kind, spot, t: secs || a[1], tv: !!O.tv, pc: !!O.pc, prop: BITS[O.prop] ? O.prop : null, was: (st.view && st.view.doing) || null };
+    const spot = SPOTS[O.at] ? O.at : a[0], chore = CHORE_OF[kind] || null;
+    if (st.act && st.act.chore && st.act.chore !== chore) endAct();
+    if (chore) keep(chore);
+    st.act = { kind, spot, t: secs || a[1], tv: !!O.tv, pc: !!O.pc, prop: BITS[O.prop] ? O.prop : null, was: (st.view && st.view.doing) || null, chore, limit: 90 };
     if (st.spot === spot && !st.path.length) emote(a[2], 2, a[3]); else st.pendingEmote = [a[2], a[3]];
   }
 
@@ -477,8 +536,11 @@ function create(cv) {
   function draw() {
     const V = st.view;
     const shown = st.errand ? st.errand.show : V.book, calling = !!(st.act && st.act.kind === 'call' && placed('phone')) && !V.scene && !V.gone;
-    // (in bed, it's their bed as it is under them: made)
-    const bed = V.activity === 'asleep' ? 'made' : V.bed || 'made', plant = V.plant || 'fine';
+    // (in bed, it's their bed as it is under them: made. A chore they're on their way to see to is drawn as it was, till they've done it.)
+    const Hd = st.hold, inBed = V.activity === 'asleep' || V.activity === 'poorly';
+    const bed = Hd.bed != null ? Hd.bed : inBed ? 'made' : V.bed || 'made', plant = Hd.plant != null ? Hd.plant : V.plant || 'fine';
+    const messN = Hd.mess != null ? Hd.mess : messShown(V.mess), dishes = Hd.dishes != null ? Hd.dishes : V.dishes || 0;
+    st.drawn = { bed: inBed ? (V.bed || 'made') : bed, plant, mess: messN, dishes };
     const key = (V.moved ? 'm' : '') + (shown ? shown.slot + shown.at : '') + (calling ? 'c' : '') + bed + plant;
     if (built !== key) { built = key; Pix.toCanvas(build(!!V.moved, shown, calling, bed, plant), W, H, bgCanvas); }
     // (the room drawn in its own coordinates, its 0 TOP pixels down the canvas; anything the canvas's size drawn from -TOP)
@@ -492,11 +554,13 @@ function create(cv) {
     g.fillStyle = '#3a2228'; for (let r = 0; r <= 3; r += 0.5) g.fillRect(Math.round(30 + Math.cos(a1) * r - 0.5), Math.round(1 + Math.sin(a1) * r - 0.5), 1, 1);
     for (let r = 0; r <= 4.5; r += 0.5) g.fillRect(Math.round(30 + Math.cos(a2) * r - 0.5), Math.round(1 + Math.sin(a2) * r - 0.5), 1, 1);
     // what's lying about
-    for (let i = 0; i < messShown(V.mess); i++) { const [k, x, y] = MESS[i]; g.drawImage(bitCanvas(k), x, y); }
+    for (let i = 0; i < messN; i++) { if (st.picked.has(i)) continue; const [k, x, y] = MESS[i]; g.drawImage(bitCanvas(k), x, y); }
+    // (poorly: tissues by the bed)
+    if (V.ill) { g.drawImage(bitCanvas('tissues'), 45, 73); g.drawImage(bitCanvas('tissue'), 53, 79); g.drawImage(bitCanvas('tissue'), 38, 106); }
     const ev = (V.evidence || []).filter(e => !e.found);
     const has = k => ev.some(e => e.kind === k);
     st.lateTelly = has('lateTelly'); st.lateGame = has('lateGame');
-    sink(V.dishes || (has('chore') ? 1 : 0));
+    sink(dishes || (has('chore') && Hd.dishes == null ? 1 : 0));
     // (a blanket on the sofa's arm: drawn with the arm)
     const onSofa = V.activity === 'upLate' && (!V.doing || (V.doing && DO_AT[V.doing] && DO_AT[V.doing](V.doingAt) === 'sofa'));
     const blanket = has('lateTelly') || onSofa;
@@ -528,14 +592,17 @@ function create(cv) {
     if (st.act && (st.act.kind === 'bath' || st.act.kind === 'wash') && placed('bathroom')) steam();
     // light, and the screens
     light(m); screens(m);
+    if (st.fade) { const t = st.fade.t, a = t < 0.7 ? t / 0.7 : t < 1.1 ? 1 : Math.max(0, 1 - (t - 1.1) / 0.6); g.fillStyle = `rgba(10,6,12,${a.toFixed(3)})`; g.fillRect(0, -TOP, W, H); }
     // a glint on what's been left behind, now and then, so it can be found
     const phase = st.sparkle % 3.2;
     if (phase < 0.5) for (const e of ev) { const at = EVIDENCE_AT[e.kind]; if (!at) continue; const I = Icons.canvas('e_sparkle'); g.globalAlpha = phase < 0.25 ? 1 : 0.5; g.drawImage(I, at[0] - 2, at[1] - 5); g.globalAlpha = 1; }
     // the emote over their head (and where it is, to be tapped)
     st.emoteBox = null;
-    if (st.emote && !V.gone && !V.scene && st.spot !== 'bed') {
-      // (out of sight in the bathroom: their thought comes out of the doorway)
-      const away = st.x > BATH.x, ex = away ? BATH.x - 12 : st.x - 5, ey = away ? BATH.y0 - 24 : st.y - lift() - (st.pose === 'sit' ? 58 : st.pose === 'floor' ? 48 : 66);
+    const awakeInBed = V.activity === 'poorly' || !!V.tuckWait || !!V.readingInBed;
+    if (st.emote && !V.gone && !V.scene && (st.spot !== 'bed' || awakeInBed)) {
+      // (out of sight in the bathroom: their thought comes out of the doorway; in bed, over the pillow)
+      const away = st.x > BATH.x, bedded = st.spot === 'bed';
+      const ex = bedded ? 18 : away ? BATH.x - 12 : st.x - 5, ey = bedded ? 18 : away ? BATH.y0 - 24 : st.y - lift() - (st.pose === 'sit' ? 58 : st.pose === 'floor' ? 48 : 66);
       const I = Icons.canvas(st.emote.name); if (I) { const bob = st.emote.held ? 0 : Math.round(Math.sin(st.t * 6) * 0.6), x = Math.round(ex), y = Math.round(ey + bob);
         g.fillStyle = '#fbf6ec'; g.fillRect(x - 1, y - 1, I.width + 4, I.height + 2); g.fillRect(x, y - 2, I.width + 2, I.height + 4); g.fillStyle = '#3a2228';
         g.fillRect(x - 1, y - 2, 1, 1); g.drawImage(I, x + 1, y);
@@ -545,12 +612,13 @@ function create(cv) {
   function sub() {
     const V = st.view; if (V.gone || V.scene || !st.look) return;
     const eyes = st.blink > 0 ? 'closed' : 'open';
-    if (V.activity === 'asleep') {
-      const up = V.readingInBed;
-      if (up) { g.drawImage(fig('front', false, 'sit', 0, 'open', false), 0, 8, Avatar.W, 30, 11, 29, Avatar.W, 30); g.drawImage(coversSit, 0, -TOP); }
-      else { const c = fig('front', false, 'stand', 0, 'closed', false); g.drawImage(c, Avatar.HEAD.x - 1, Avatar.HEAD.y, 20, 16, 15, 36, 20, 16); g.drawImage(coversLie, 0, -TOP); }
-      if (up) g.drawImage(bitCanvas('open' + SHELF[V.book ? V.book.slot : 0][4]), 21, 52);
-      else if (Math.floor(st.t * 1.2) % 3 !== 0) { const z = Icons.canvas('e_zzz'); g.drawImage(z, 36, 36 - Math.round((st.t * 3) % 6)); }
+    // (in bed: asleep, the zeds over them; awake, reading, sat up with the book; poorly, sat up; waiting to be tucked in, lying awake)
+    if (V.activity === 'asleep' || V.activity === 'poorly') {
+      const up = V.readingInBed || V.activity === 'poorly', awake = up || V.tuckWait;
+      if (up) { g.drawImage(fig('front', false, 'sit', 0, eyes, false), 0, 8, Avatar.W, 30, 11, 29, Avatar.W, 30); g.drawImage(coversSit, 0, -TOP); }
+      else { const c = fig('front', false, 'stand', 0, awake ? eyes : 'closed', false); g.drawImage(c, Avatar.HEAD.x - 1, Avatar.HEAD.y, 20, 16, 15, 36, 20, 16); g.drawImage(coversLie, 0, -TOP); }
+      if (V.readingInBed) g.drawImage(bitCanvas('open' + SHELF[V.book ? V.book.slot : 0][4]), 21, 52);
+      else if (!awake && Math.floor(st.t * 1.2) % 3 !== 0) { const z = Icons.canvas('e_zzz'); g.drawImage(z, 36, 36 - Math.round((st.t * 3) % 6)); }
       return;
     }
     // (sat sideways, on a chair or the sofa: side on)
@@ -605,7 +673,7 @@ function create(cv) {
   // up late at the telly or a game, the lights out too, and the screen the only light; up late with a book, or at the table, the lights on)
   function light(m) {
     const V = st.view, h = m / 60, night = h < 6 || h >= 22.5, evening = h >= 18 && !night, day = !night && !evening;
-    const inBed = V.activity === 'asleep', awake = !!V.readingInBed, late = V.activity === 'upLate' && !day && !LIT.includes(V.doing);
+    const inBed = V.activity === 'asleep', awake = !!V.readingInBed || !!V.tuckWait, late = V.activity === 'upLate' && !day && !LIT.includes(V.doing);
     if (inBed || late) {
       // (lights out: by day, only dimmer, the curtains drawn; after dark, dark, but for the moon through the window, and the lamp)
       g.globalCompositeOperation = 'multiply';
@@ -659,16 +727,16 @@ function create(cv) {
     if (st.spot === 'bed' && px > 8 && px < 44 && py > 36 && py < 96) return { kind: 'sub' };
     if (Math.abs(px - st.x) < 11 && py > st.y - 56 - lift() && py < st.y + 2) return { kind: 'sub' };
     // (the chores: the mess where it's lying, the bed, the plant, the sink)
-    const shown = messShown(st.view.mess);
-    for (let i = 0; i < shown; i++) { const [, x, y] = MESS[i]; if (Math.abs(px - x - 3) < 8 && Math.abs(py - y - 3) < 8) return { kind: 'thing', id: 'mess' }; }
+    const shown = st.drawn.mess != null ? st.drawn.mess : messShown(st.view.mess);
+    for (let i = 0; i < shown; i++) { if (st.picked.has(i)) continue; const [, x, y] = MESS[i]; if (Math.abs(px - x - 3) < 8 && Math.abs(py - y - 3) < 8) return { kind: 'thing', id: 'mess' }; }
     if ((st.view.evidence || []).some(e => !e.found && THING_OF[e.kind] === 'mess')) { const [x, y] = EVIDENCE_AT.mess; if (Math.abs(px - x - 3) < 10 && Math.abs(py - y - 3) < 10) return { kind: 'thing', id: 'mess' }; }
     for (const [id, [x0, y0, x1, y1]] of Object.entries(THINGS)) if (px >= x0 && px < x1 && py >= y0 && py < y1) return { kind: 'thing', id };
     return null;
   }
-  return { set, update, draw, hit, act, emote, hold, st, goTo, W, H, TOP };
+  return { set, update, draw, hit, act, emote, hold, keep, fade, st, goTo, W, H, TOP };
 }
 
-const api = { create, SPOTS, NODES, EDGES, route, W, H, TOP, EVIDENCE_AT, THING_OF, MESS };
+const api = { create, SPOTS, NODES, EDGES, route, W, H, TOP, EVIDENCE_AT, THING_OF, MESS, PICK };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.RoomView = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -27,6 +27,7 @@ const tz = () => new Date(Clock.now()).getTimezoneOffset();
 const store = Save.store(undefined, SANDBOX ? Save.SANDBOX : undefined);
 let S = null, room = null, modal = 0, lastSave = 0, tickAt = 0, roomEl = null;
 const pr = () => Sub.pronouns(S.sub);
+const theyre = () => pr().they + (pr().is === 'are' ? '’re' : '’s');      // (she’s, they’re)
 // (a rule by its id: one of yours, or one that's always in force: the truth, taking a consequence, keeping to being grounded)
 const ruleOf = id => S.rules.find(r => r.id === id) || Rules.BUILT_IN[id] || null;
 const name = () => S.sub.name;
@@ -83,6 +84,9 @@ function sheet(title, build, opts) {
 // ═══ Start ═══
 function boot() {
   fit(); addEventListener('resize', () => { fit(); });
+  // (sound starts with a tap; and a button, pressed, bleeps)
+  document.addEventListener('pointerdown', () => Sound.unlock(), true);
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('button')) Sound.play('tap'); }, true);
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
   if (DEV) devTools();
   document.body.classList.toggle('sandbox', SANDBOX);
@@ -224,6 +228,9 @@ function digest(evs, back, title, all) {
     if (all && e.type === 'watered') notes.push(['tidy', `${name()} watered the plant.`]);
     if (e.type === 'didAsked') notes.push(['tidy', `${name()} did ${CHORE_NAME[e.what]}, as you asked.`]);
     if (e.type === 'plantDied') notes.push(['e_cloud', 'The plant died.']);
+    if (e.type === 'fellIll') notes.push(['e_sick', `${name()} woke up with a cold, and is staying in bed.`]);
+    if (e.type === 'better') notes.push([e.cared ? 'e_sparkle' : 'e_cloud', `${name()}’s over the cold.`]);
+    if (all && e.type === 'untucked') notes.push(['e_zzz', `${name()} went to sleep without being tucked in.`]);
     if (e.type === 'dealBroken') notes.push(['e_cloud', `You didn’t keep your end of the deal (${e.what}). ${name()} noticed.`]);
   }
   // (getting by on their own, more than once: said once, with how often)
@@ -265,7 +272,7 @@ function view() {
   return { activity: S.activity.kind, sulking: st.sulking, marks: st.marks, mess: S.room.mess, dishes: S.room.dishes, moved: S.room.moved, bed: S.room.bed, plant: World.choreState(S).plant,
     doing: P ? P.what : null, doingAt: P ? P.at : null, readingInBed: !!(P && P.at === 'inBed'), book: B ? { slot: B.slot, at: B.at } : null,
     evidence: S.evidence.filter(e => !e.gone), localMin: World.localMin(Clock.now(), S.clock.tz), gone: S.bond.status === 'ended', scene: !!S.scene,
-    mood: st.mood, low: Needs.low(S.needs)[0] || null, fond: S.rel.desire > 0.45, blush: false };
+    mood: st.mood, low: Needs.low(S.needs)[0] || null, fond: S.rel.desire > 0.45, blush: false, ill: st.ill, tuckWait: st.tuck };
 }
 // What happened just now, in front of you. (BRAT_THOUGHT: what their bratting means, in the bubble over their head.)
 const BRAT_THOUGHT = { sass: 'Cheeky, and testing you.', deliberate: 'Breaking a rule on purpose, to see what you’ll do.', mischief: 'Up to mischief: they’re bored.',
@@ -273,27 +280,31 @@ const BRAT_THOUGHT = { sass: 'Cheeky, and testing you.', deliberate: 'Breaking a
 function events(evs) {
   for (const e of evs) {
     switch (e.type) {
-      case 'brat': bubble(e.text, e.act === 'sulk' ? 'sulk' : e.act === 'mischief' ? 'smug' : 'defiant'); room.emote(e.act === 'sulk' ? 'e_cloud' : e.act === 'mischief' ? 'e_note' : 'e_anger', 2.4, BRAT_THOUGHT[e.act]); break;
-      case 'request': bubble(e.text, 'shy'); room.emote('e_question', 2.4, 'Asking you for a treat.'); break;
+      case 'brat': Sound.play('brat'); bubble(e.text, e.act === 'sulk' ? 'sulk' : e.act === 'mischief' ? 'smug' : 'defiant'); room.emote(e.act === 'sulk' ? 'e_cloud' : e.act === 'mischief' ? 'e_note' : 'e_anger', 2.4, BRAT_THOUGHT[e.act]); break;
+      case 'request': Sound.play('found'); bubble(e.text, 'shy'); room.emote('e_question', 2.4, 'Asking you for a treat.'); break;
       case 'confess': bubble(e.text, 'teary'); room.emote('e_sweat', 2, 'Owning up to something.'); break;
-      case 'breach': if (e.how === 'caught') { room.emote('e_exclaim', 2, 'Caught in the act.'); const r = ruleOf(e.rule); toast(`Caught: ${r ? Rules.label(r) : 'a rule broken'}.`); bubble(say('caught'), 'shy'); } break;
+      case 'breach': if (e.how === 'caught') { Sound.play('caught'); room.emote('e_exclaim', 2, 'Caught in the act.'); const r = ruleOf(e.rule); toast(`Caught: ${r ? Rules.label(r) : 'a rule broken'}.`); bubble(say('caught'), 'shy'); } break;
       case 'upLate': if (e.text) bubble(e.text, 'defiant'); break;
       case 'fended': room.act('fend'); if (e.text) bubble(e.text, 'neutral'); break;
       case 'washed': room.act('wash'); toast(`${name()}’s gone for a wash.`); setTimeout(() => { if (e.text) bubble(e.text, 'happy'); }, 13000); break;
       case 'nap': toast(`${name()}’s having a nap.`); if (e.text) bubble(e.text, 'sleepy'); break;
       case 'napEnd': room.emote('e_sparkle', 1.6, 'Up from their nap.'); break;
-      case 'wake': room.emote('e_sparkle', 1.6, 'Awake, and up.'); if (e.washed) room.act('wash'); setTimeout(() => bubble(say('greetMorning'), 'sleepy'), 1200); break;
+      case 'wake': if (e.ill) break; Sound.play('wake'); room.emote('e_sparkle', 1.6, 'Awake, and up.'); if (e.washed) room.act('wash'); setTimeout(() => bubble(say('greetMorning'), 'sleepy'), 1200); break;
+      // (a cold: woken with one; over it)
+      case 'fellIll': Sound.play('ill'); room.emote('e_sick', 2.4, 'Poorly: they’ve woken with a cold.'); toast(`${name()} isn’t well, and is staying in bed.`, 3200); if (e.text) bubble(e.text, 'sad'); break;
+      case 'better': Sound.play('better'); room.emote(e.cared ? 'e_sparkle' : 'e_cloud', 2, e.cared ? 'Better, and glad you looked after them.' : 'Better, and they noticed you weren’t there.');
+        toast(`${name()}’s over the cold.`); if (e.text) bubble(e.text, e.cared ? 'happy' : 'sulk'); break;
       case 'aftercareDue': toast(`${name()}’s up after the early night. Time for aftercare.`, 3200); break;
-      case 'bed': toast(`${name()} has gone to bed.`); break;
+      case 'bed': toast(World.status(S).tuck ? `${name()} has gone to bed. Tuck ${pr().them} in?` : `${name()} has gone to bed.`); break;
       case 'dozed': toast(`${name()} has dozed off.`); break;
-      case 'checkin': { const m = S.inbox[S.inbox.length - 1]; room.act('call'); toast(`${name()} paged you${m ? `: “${m.text}”` : '.'}`, 3200); break; }
+      case 'checkin': { const m = S.inbox[S.inbox.length - 1]; Sound.play('pager'); room.act('call'); toast(`${name()} paged you${m ? `: “${m.text}”` : '.'}`, 3200); break; }
       case 'served': bubble(e.text, 'sad'); room.emote('e_dots', 2, 'Their consequence is done.'); break;
-      case 'talk': bubble(e.text, 'concerned'); room.emote('e_exclaim', 2.4, 'They need a serious talk with you.'); break;
+      case 'talk': Sound.play('caught'); bubble(e.text, 'concerned'); room.emote('e_exclaim', 2.4, 'They need a serious talk with you.'); break;
       // (the chores, done on their own, or as asked; the plant gone; a deal you didn't keep)
       case 'madeBed': room.act('makeBed'); break;
       case 'watered': room.act('water'); break;
       case 'washedUp': room.act('washUp'); break;
-      case 'didAsked': room.act(DONE_ACT[e.what]); toast(`${name()}’s doing ${CHORE_NAME[e.what]}, as you asked.`); break;
+      case 'didAsked': Sound.play('done'); room.act(DONE_ACT[e.what]); toast(`${name()}’s doing ${CHORE_NAME[e.what]}, as you asked.`); break;
       case 'plantDied': toast('The plant’s died.', 3000); break;
       case 'dealBroken': room.emote('e_cloud', 2.4, 'You didn’t keep your end of the deal.'); toast(`You didn’t keep your end of the deal: ${e.what}. ${name()} noticed.`, 3200); break;
       case 'ended': return ending();
@@ -301,7 +312,7 @@ function events(evs) {
   }
 }
 // ── The display: the clock and what they're doing, their needs, what needs you ──
-const DOING = { idle: null, asleep: 'Asleep', upLate: 'Up late', corner: 'In the corner', lines: 'Writing lines', gone: 'Gone' };
+const DOING = { idle: null, asleep: 'Asleep', poorly: 'Poorly, in bed', upLate: 'Up late', corner: 'In the corner', lines: 'Writing lines', gone: 'Gone' };
 // (up past their bedtime, at something of their own)
 const UP_LATE = { tv: 'in front of the telly', games: 'playing a game', reading: 'reading', cards: 'playing patience', drawing: 'drawing', puzzle: 'doing a jigsaw' };
 const UP_LATE_ICON = { tv: 'telly', games: 'play', reading: 'fun', cards: 'fun', drawing: 'fun', puzzle: 'fun' };
@@ -320,6 +331,7 @@ function refresh() {
   if (doing && (S.activity.kind === 'corner' || S.activity.kind === 'lines')) doing += ` · ${left} min`;
   if (S.activity.kind === 'upLate' && UP_LATE[S.activity.what]) doing += ', ' + UP_LATE[S.activity.what];
   if (S.activity.kind === 'asleep' && S.activity.nap) doing = 'Napping';
+  else if (S.activity.kind === 'asleep' && World.status(S).tuck && !(S.pastime && S.pastime.at === 'inBed')) doing = 'In bed, waiting to be tucked in';
   const ra = room && room.st.act; if (ra && BATHROOM[ra.kind] && S.activity.kind === 'idle') doing = BATHROOM[ra.kind];
   if (!doing && S.flags.sulkUntil > S.clock.t) doing = 'Sulking';
   if (!doing && S.flags.groundedUntil > S.clock.t) doing = 'Grounded';
@@ -339,8 +351,12 @@ function moodWord() {
 const BRAT = { sass: 'Answered back', deliberate: 'Broke a rule, on purpose', mischief: 'Up to mischief', sulk: 'Sulking' };
 function chips() {
   const box = $('#chips'); if (!box) return; box.innerHTML = '';
-  const chip = (icon, text, fn, cls) => { const c = el('button', 'chip' + (cls ? ' ' + cls : '')); c.type = 'button'; c.append(img(icon), el('span', null, text)); if (fn) c.addEventListener('click', () => flow(fn)); box.appendChild(c); };
+  // (a conversation runs as a flow; a sheet opens as it is, since a sheet won't open over a flow)
+  const asSheet = f => Object.assign(() => f(), { sheet: true });
+  const chip = (icon, text, fn, cls) => { const c = el('button', 'chip' + (cls ? ' ' + cls : '')); c.type = 'button'; c.append(img(icon), el('span', null, text)); if (fn) c.addEventListener('click', () => (fn.sheet ? fn() : flow(fn))); box.appendChild(c); };
   if (S.bond.status === 'talk') chip('e_exclaim', `${name()} needs to talk to you`, seriousTalk, 'urgent');
+  if (World.status(S).tuck) chip('e_zzz', `Tuck ${name()} in`, tuckFlow, 'hot');
+  if (S.ill && S.bond.status === 'together') chip('e_sick', `${name()}’s poorly`, asSheet(poorlySheet));
   for (const p of S.pending) {
     if (p.kind === 'aftercare') chip('cuddle', 'Aftercare', () => aftercareFlow(p.id), 'hot');
     if (p.kind === 'brat') chip(p.act === 'sulk' ? 'e_cloud' : p.act === 'mischief' ? 'e_note' : 'e_anger', BRAT[p.act] || 'Bratting', () => bratFlow(p.id));
@@ -352,7 +368,7 @@ function chips() {
     else if (!RoomView.EVIDENCE_AT[e.kind]) chip(e.kind === 'dryTowel' ? 'bath' : 'pager', e.text, () => evidenceFlow(e.id, true));
   }
   const known = S.breaches.filter(b => b.status === 'known').length;
-  if (known) chip('rule', known === 1 ? 'One thing to answer for' : `${known} things to answer for`, async () => correctSheet());
+  if (known) chip('rule', known === 1 ? 'One thing to answer for' : `${known} things to answer for`, asSheet(correctSheet));
   if (S.room.hidden && !S.pending.some(p => p.kind === 'brat' && p.act === 'mischief')) chip('e_question', `${cap(S.room.hidden)} ${/s$/.test(S.room.hidden) ? 'have' : 'has'} gone missing`, async () => { toast(`No sign of ${S.room.hidden}. ${cap(pr().they)} might know.`); });
 }
 // What a thought means: a tooltip over the bubble, held up while it's read (for ms, or while it's pointed at).
@@ -374,8 +390,16 @@ function hideTip() { const tip = $('#tip'); clearTimeout(tipTimer); tipHover = f
 function poke() {
   if (S.bond.status !== 'together') return;
   const a = S.activity.kind;
-  if (a === 'asleep' && S.pastime && S.pastime.at === 'inBed') return bubble(say('busy_readingBed'), 'soft');
-  if (a === 'asleep') { room.emote('e_zzz', 1.6, S.activity.nap ? 'Napping.' : 'Asleep.'); return toast(S.activity.nap ? `${name()}’s having a nap.` : `${name()}’s asleep.`); }
+  // (in bed for the night: their first while, to be tucked in; from their usual time up, to be woken)
+  if (a === 'asleep' && !S.activity.nap) {
+    const st = World.status(S);
+    if (st.tuck) return flow(tuckFlow);
+    if (S.pastime && S.pastime.at === 'inBed') return bubble(say('busy_readingBed'), 'soft');
+    if (st.wakeAt && Clock.now() >= st.wakeAt) return flow(wakeFlow);
+    room.emote('e_zzz', 1.6, 'Asleep.');
+    return toast(`${name()}’s asleep. ${cap(theyre())} usually up at ${hhmm(World.localMin(st.wakeAt, S.clock.tz))}.`);
+  }
+  if (a === 'asleep') { room.emote('e_zzz', 1.6, 'Napping.'); return toast(`${name()}’s having a nap.`); }
   if (a === 'corner' || a === 'lines') { room.emote('e_dots', 1.4, a === 'corner' ? 'Facing the wall, waiting it out.' : 'Working through their lines.'); return; }
   const P = S.pastime, sulk = S.flags.sulkUntil > S.clock.t;
   if (P && !sulk && a === 'idle' && P.what === 'drawing') return flow(drawingFlow);
@@ -395,7 +419,48 @@ function talkTo() {
   // (a book put down where they are, for a word, and picked up again after; free, they come over to you)
   if (passive) room.act('talk', 6, { at: room.st.spot });
   else if (S.activity.kind === 'idle' && !low) room.act('talk');
+  if (r.nursed) nursedNote();
   save(); refresh();
+}
+const nursedNote = () => toast(`Looked after, ${pr().they}’ll be over it sooner.`);
+// Bedtime: tucked in, the book put down and the lamp off; goodnight.
+async function tuckFlow() {
+  const D = talker();
+  try {
+    const reading = !!(S.pastime && S.pastime.at === 'inBed');
+    await D.line({ who: 'you', text: reading ? 'Book down. Time to sleep.' : S.ill ? 'Let’s get you settled. Warm enough?' : 'Come on, let’s get you tucked in.', react: 'soft' });
+    const r = World.tuckIn(S, Clock.now());
+    if (!r.ok) return toast(`${name()}’s already asleep.`);
+    await D.line({ who: 'sub', text: r.text, expr: 'sleepy' });
+    Sound.play('goodnight'); room.emote('e_heart', 1.6, 'Tucked in.');
+    toast(r.streak >= 3 ? `Tucked in, and the lamp off. ${r.streak} nights running.` : 'Tucked in, and the lamp off.');
+  } finally { D.close(); }
+}
+// Waking them, from their usual time: groggy, or poorly, and they tell you.
+async function wakeFlow() {
+  const D = talker(); let r;
+  try {
+    await D.line({ who: 'you', text: `Morning. It’s ${hhmm(World.localMin(Clock.now(), S.clock.tz))}. Up you get.`, react: 'soft' });
+    r = World.wake(S, Clock.now());
+    if (!r.ok) return toast('Let them sleep.');
+    await D.line({ who: 'sub', text: r.text, expr: r.ill ? 'sad' : 'sleepy' });
+    if (r.ill) { Sound.play('ill'); room.emote('e_sick', 2.4, 'Poorly: a cold.'); toast(`${name()}’s poorly, and staying in bed. Soup, a talk and a cuddle will help ${pr().them} get better.`, 3600); }
+    else { Sound.play('wake'); room.emote('e_sparkle', 1.6, 'Awake, and up.'); const w = r.events.find(e => e.type === 'wake'); if (w && w.washed) room.act('wash'); }
+  } finally { D.close(); }
+  // (anything else waking brought round: an early night's aftercare, owed this morning)
+  const rest = r && r.ok ? r.events.filter(e => e.type !== 'wake' && e.type !== 'fellIll') : [];
+  if (rest.length) events(rest);
+}
+// Poorly: what helps, all in one place.
+function poorlySheet() {
+  if (modal || !S.ill) return;
+  sheet('Poorly', (body, sh) => {
+    body.appendChild(el('p', null, `${name()}’s got a cold, and is staying in bed. Looking after ${pr().them} gets ${pr().them} over it sooner: soup, a talk, a cuddle, tucking ${pr().them} in. Once an hour counts.`));
+    body.appendChild(el('p', 'small', `Till ${theyre()} better, the rules wait, and so does correcting ${pr().them}. ${cap(theyre())} not up to a bath, a game or a chore.`));
+    const l = el('div', 'list');
+    for (const [k, label] of [['meal', `Bring ${pr().them} soup`], ['talk', 'Sit and talk'], ['cuddle', 'A cuddle']]) l.appendChild(btn(label, 'wide', () => { sh.close(); if (k === 'talk') talkTo(); else doCare(k, k === 'meal' ? 'soup' : undefined); }));
+    body.appendChild(l);
+  });
 }
 // Their drawing, shown you: praise it, and they glow, and carry on; or not now.
 async function drawingFlow() {
@@ -470,12 +535,13 @@ async function bratFlow(id) {
 // (a chore refused to your face is bratting too: firm, and they do it)
 async function answerBrat(D, p) {
   const o = await D.choose([{ label: 'Be firm with them', v: 'firm' }, { label: 'Give them your attention', v: 'attention' }, { label: 'Play along', v: 'play' }, { label: 'Ignore it', v: 'ignore' }]);
-  const r = World.handleBrat(S, p.id, o.v, Clock.now()); if (!r) return;
+  if (p.chore) keep(p.chore);
+  const r = World.handleBrat(S, p.id, o.v, Clock.now()); if (!r) { if (p.chore) keep(p.chore, false); return; }
   const firm = p.chore ? `I asked you to do ${CHORE_NAME[p.chore]}. Do it. Now.` : p.act === 'mischief' ? 'Put it back. Now.' : 'That’s enough. You know better.';
   const said = { firm, attention: 'Come here. What’s going on with you?', play: 'Oh, is that how it is?', ignore: null }[o.v];
   if (said) await D.line({ who: 'you', text: said, react: { firm: 'pout', attention: 'shy', play: 'smug' }[o.v] });
   await D.line({ who: 'sub', text: r.right ? { firm: 'Yes. Sorry.', attention: 'I just… wanted you to notice me.', play: 'Maybe it is.', ignore: '…' }[o.v] : { firm: 'Fine.', attention: 'Whatever.', play: 'Ha. Okay.', ignore: 'Hmph.' }[o.v], expr: r.right ? 'shy' : 'pout' });
-  if (r.did) room.act(DONE_ACT[r.did]);
+  if (r.did) room.act(DONE_ACT[r.did]); else if (p.chore) keep(p.chore, false);
   if (r.breach) toast('That’s a rule broken. It’s on the list to answer for.', 3000);
 }
 
@@ -485,6 +551,9 @@ async function answerBrat(D, p) {
 // at, then asked about, a reminder, or watered yourself.
 const CHORE_NAME = { tidy: 'the tidying', dishes: 'the washing-up', bed: 'the bed', plant: 'the plant' };
 const DONE_ACT = { tidy: 'tidy', dishes: 'washUp', bed: 'makeBed', plant: 'water' };
+// (what the room shows of each: held as it was, from when you ask, till they've gone and done it; let go if they don't)
+const SHOWN = { tidy: 'mess', dishes: 'dishes', bed: 'bed' };
+const keep = (what, on) => { if (SHOWN[what]) room.keep(SHOWN[what], on); };
 const free = () => S.bond.status === 'together' && !S.clock.away && !['asleep', 'corner', 'lines'].includes(S.activity.kind);
 async function thingFlow(id) {
   if (S.bond.status === 'ended') return;
@@ -507,7 +576,7 @@ async function thingFlow(id) {
       const o = await D.choose([{ label: 'Make it properly', v: 'tell' }, { label: 'Leave it', v: 'leave' }]);
       if (o.v === 'leave') return;
       await D.line({ who: 'you', text: 'Make it properly, please. Now.', react: 'pout' });
-      return await answer(D, 'bed', World.chore(S, 'bed', 'tell', Clock.now()));
+      keep('bed'); return await answer(D, 'bed', World.chore(S, 'bed', 'tell', Clock.now()));
     }
     const chore = id === 'mess' ? 'tidy' : 'dishes';
     await D.line({ who: 'you', text: what, react: 'concerned' }, 'choices');
@@ -517,9 +586,12 @@ async function thingFlow(id) {
     if (o.v === 'leave') return;
     if (o.v === 'help') {
       await D.line({ who: 'you', text: chore === 'tidy' ? 'Come on. We’ll do it together.' : 'I’ll give you a hand with it.', react: 'soft' });
-      const r = World.chore(S, chore, 'help', Clock.now());
-      if (!r.ok) return await refused(D, r);
-      await D.line({ who: 'sub', text: r.text, expr: 'happy' }); room.act(DONE_ACT[chore]); return;
+      keep(chore); const r = World.chore(S, chore, 'help', Clock.now());
+      if (!r.ok) { keep(chore, false); return await refused(D, r); }
+      await D.line({ who: 'sub', text: r.text, expr: 'happy' }); Sound.play('done');
+      // (tidying together: the screen goes to black, and comes back on a tidy room; the washing-up, at the sink)
+      if (chore === 'tidy') { D.close(); room.fade(); } else room.act(DONE_ACT[chore]);
+      return;
     }
     if (o.v === 'remind') {
       const rule = S.rules.find(r => r.type === 'chores');
@@ -531,14 +603,14 @@ async function thingFlow(id) {
       return;
     }
     await D.line({ who: 'you', text: chore === 'tidy' ? 'Tidy this up, please. Now.' : 'Do the washing-up, please. Now.', react: 'pout' });
-    await answer(D, chore, World.chore(S, chore, 'tell', Clock.now()));
+    keep(chore); await answer(D, chore, World.chore(S, chore, 'tell', Clock.now()));
   } finally { D.close(); }
 }
 async function refused(D, r) { if (r.text) await D.line({ who: 'sub', text: r.text, expr: 'sulk' }); else toast(REFUSED[r.reason] || 'Not now.'); }
 // (told to do it now: they do it, with or without attitude; say later; do half and say it's done; bargain; or refuse, which is bratting)
 async function answer(D, what, r) {
-  if (!r.ok) return refused(D, r);
-  const act = () => room.act(DONE_ACT[what]);
+  if (!r.ok) { keep(what, false); return refused(D, r); }
+  const act = () => { Sound.play('done'); room.act(DONE_ACT[what]); };
   if (r.answer === 'does' || r.answer === 'deal') {
     await D.line({ who: 'sub', text: r.text, expr: r.answer === 'deal' ? 'happy' : 'shy' }); act();
     if (r.answer === 'deal' && S.flags.owed) toast(`A deal: ${S.flags.owed.what} with them, within six hours.`, 3200);
@@ -546,7 +618,7 @@ async function answer(D, what, r) {
     await D.line({ who: 'sub', text: r.text, expr: 'defiant' }); act();
     toast(r.breach ? 'Done, with attitude. That’s the manners rule broken.' : 'Done, with attitude.', 3000);
   } else if (r.answer === 'later') {
-    await D.line({ who: 'sub', text: r.text, expr: 'neutral' });
+    keep(what, false); await D.line({ who: 'sub', text: r.text, expr: 'neutral' });
     toast('They say they’ll do it. Give them half an hour.', 3000);
   } else if (r.answer === 'half') {
     await D.line({ who: 'sub', text: r.text, expr: 'smug' }); act();
@@ -554,11 +626,11 @@ async function answer(D, what, r) {
     await D.line({ who: 'sub', text: r.text, expr: 'smug' }, 'choices');
     const o = await D.choose([{ label: 'Deal', v: true }, { label: 'No deals', v: false }]);
     await D.line({ who: 'you', text: o.v ? 'Deal.' : 'No deals. Just do it.', react: o.v ? 'happy' : 'pout' });
-    return answer(D, what, World.chore(S, what, 'tell', Clock.now(), { deal: o.v }));
+    keep(what); return answer(D, what, World.chore(S, what, 'tell', Clock.now(), { deal: o.v }));
   } else if (r.answer === 'refuses') {
     await D.line({ who: 'sub', text: r.text, expr: 'defiant' }, 'choices');
     toast('That’s refusing to do as they’re asked: a rule broken.', 3000);
-    const p = S.pending.find(x => x.id === r.brat); if (p) await answerBrat(D, p);
+    const p = S.pending.find(x => x.id === r.brat); if (p) await answerBrat(D, p); else keep(what, false);
   }
 }
 // (the plant: how it looks, and what to do about it)
@@ -673,7 +745,7 @@ function endWhy(r) {
 // Feeding them, looking after them, playing with them: a sheet each.
 // (talking to them is tapping them)
 const FEED = [['meal', 'Meal'], ['snack', 'Snack'], ['treat', 'Treat']], CARE = [['bath', 'Bath'], ['praise', 'Praise'], ['cuddle', 'Cuddle']];
-const REFUSED = { asleep: 'They’re asleep.', corner: 'They’re in the corner.', lines: 'They’re doing their lines.', gone: 'They’ve gone.' };
+const REFUSED = { asleep: 'They’re asleep.', corner: 'They’re in the corner.', lines: 'They’re doing their lines.', gone: 'They’ve gone.', poorly: 'They’re poorly, in bed. That can wait till they’re better.' };
 // (playing with you happens where the game is)
 const PLAY_AT = { 'a film': { at: 'sofa', tv: true }, 'video games': { at: 'desk', pc: true }, cards: { at: 'table', prop: 'patience' }, drawing: { at: 'table', prop: 'drawing' },
   'a puzzle': { at: 'table', prop: 'jigsaw' }, 'a board game': { at: 'rugSit' } };
@@ -704,8 +776,9 @@ function choices(sh, title, list, fav, pick) {
 }
 function feedSheet() {
   if (modal) return;
-  const sh = sheet('Feed them', body => { grid(body, FEED, pick); lowNote(body); });
+  const sh = sheet('Feed them', body => { grid(body, FEED, pick); if (S.ill) body.appendChild(el('p', 'small', 'They’re poorly: a meal is soup, in bed.')); lowNote(body); });
   function pick(k) {
+    if (k === 'meal' && S.ill) { sh.close(); return doCare('meal', 'soup'); }
     if (k === 'meal') return choices(sh, 'What to make', Sub.FOODS, S.memory.known.food, x => { sh.close(); doCare('meal', x); });
     if (remind(sh, k, () => sh.redraw(), () => doCare(k))) return;
     sh.close(); doCare(k);
@@ -713,10 +786,11 @@ function feedSheet() {
 }
 function careSheet() {
   if (modal) return;
-  const sh = sheet('Look after them', body => { grid(body, CARE, k => { sh.close(); doCare(k); }); lowNote(body); });
+  const sh = sheet('Look after them', body => { grid(body, CARE, k => { sh.close(); doCare(k); }); if (S.ill) body.appendChild(el('p', 'small', 'They’re poorly: a cuddle, or a talk, helps them get better. A bath can wait.')); lowNote(body); });
 }
 function playSheet() {
   if (modal) return;
+  if (S.ill) return toast(`${name()}’s not up to a game. Not till ${theyre()} better.`);
   sheet('Play with them', (body, sh) => list(sh));
   function list(sh) { choices(sh, 'What to play', Sub.PASTIMES, S.memory.known.pastime, x => { if (remind(sh, x, () => list(sh), () => doCare('play', x))) return; sh.close(); doCare('play', x); }); lowNote(sh.body); }
 }
@@ -734,7 +808,9 @@ function doCare(k, what) {
   const o = k === 'meal' ? { food: what } : k === 'play' ? { pastime: what } : {};
   const r = World.care(S, k, Clock.now(), o);
   if (!r.ok) { if (r.text) bubble(r.text, r.reason === 'sulking' ? 'sulk' : 'neutral'); else toast(r.reason === 'asleep' && S.pastime ? 'They’re in bed, reading. It’ll keep till morning.' : REFUSED[r.reason] || 'Not now.'); save(); refresh(); return; }
+  Sound.play(['meal', 'snack', 'treat'].includes(k) ? 'meal' : 'care');
   room.act(k, null, k === 'play' ? PLAY_AT[r.pastime] : { tv: k === 'meal' && !!r.breach }); bubble(r.text, r.fav ? 'happy' : k === 'praise' ? 'shy' : k === 'cuddle' ? 'tender' : 'happy');
+  if (r.nursed) nursedNote();
   if (r.fav) toast(`${cap(what)}: a favourite.`);
   if (r.owed) toast('You’ve kept your end of the deal.');
   if (r.breach) toast('The telly’s on through dinner. That’s a rule broken.', 3000);
@@ -750,6 +826,7 @@ function correctSheet() {
   const sh = sheet('Correct them', body => {
     const ks = known();
     for (const id of [...sel]) if (!ks.some(b => b.id === id)) sel.delete(id);
+    if (S.ill) body.appendChild(el('p', 'small', `${name()}’s poorly. What ${pr().they} ${pr().has} to answer for keeps till ${pr().they} ${pr().is} better.`));
     if (!ks.length) body.appendChild(el('p', null, 'Nothing to answer for right now.'));
     else {
       body.appendChild(el('div', 'group', 'What for'));
@@ -793,6 +870,7 @@ function correctSheet() {
   function optsOf() { const k = C.kind; return k === 'lines' ? { count: C.count } : k === 'corner' ? { minutes: C.minutes } : k === 'privileges' ? { hours: C.hours } : k === 'earlyBed' ? { hours: C.bedHours } : k === 'spanking' ? { implement: C.implement, position: 'otk' } : {}; }
 }
 async function give(kind, ids, opts) {
+  if (S.ill) return toast('They’re poorly. It’ll keep till they’re better.');
   if (S.activity.kind === 'asleep') return toast('They’re asleep. It’ll keep till morning.');
   if (['corner', 'lines'].includes(S.activity.kind)) return toast('They’re already dealing with one.');
   const r = World.consequence(S, ids, kind, opts, Clock.now()); save();
@@ -910,6 +988,7 @@ function menuSheet() {
     }
     row('Save a copy (export)', exportSave);
     row(SANDBOX ? 'Open a saved copy here (import)' : 'Open a saved copy (import)', importSave);
+    row(Sound.on() ? 'Sound: on (tap to turn it off)' : 'Sound: off (tap to turn it on)', () => { Sound.set(!Sound.on()); sh.redraw(); });
     row('About, and your privacy', () => { sh.close(); aboutSheet(); });
     row(SANDBOX ? 'A new sandbox sub' : 'Start over', startOver);
     body.appendChild(l);
@@ -951,12 +1030,12 @@ document.addEventListener('visibilitychange', () => {
   if (S.bond.status === 'ended') ending();
 });
 
-// ═══ The sandbox (?sandbox): a sub of its own, kept apart from the real one (its own save). Time stands still: it moves only when you
-// skip it, and the panel sets their needs and where things stand, and makes anything happen (js/world.js's World.force). ═══
+// ═══ The sandbox (?sandbox): a sub of its own, kept apart from the real one (its own save).
+// Time stands still till you play it or skip it, and the panel sets their needs and where things stand, and makes anything happen (js/world.js's World.force). ═══
 function leaveSandbox() { location.href = location.pathname; }
 function sandboxNew() {
   const s = screen(), c = el('div', 'center scroll'); s.appendChild(c);
-  c.append(el('h1', 'title', 'Sandbox'), el('p', 'lede', 'A sub of its own, kept apart from your real one. Time stands still here: it moves only when you skip it, and you can make anything happen.'));
+  c.append(el('h1', 'title', 'Sandbox'), el('p', 'lede', 'A sub of its own, kept apart from your real one. Time stands still here till you play it or skip it, and you can make anything happen.'));
   const Q = { style: 'overt', body: 'f' }, p = el('div', 'panel');
   const draw = () => {
     p.innerHTML = '';
@@ -1051,6 +1130,9 @@ function sandboxSheet() {
     body.appendChild(el('p', 'small', 'Told to do a chore, next time they:'));
     body.appendChild(segOf([['', 'As they would'], ['does', 'Do it'], ['attitude', 'Attitude'], ['later', 'Say later'], ['half', 'Do half'], ['bargain', 'Bargain'], ['refuses', 'Refuse']],
       k => (S.flags.nextAnswer || '') === k, k => { force('answer', { next: k || null }); sh.redraw(); }));
+    // (a cold, now; or over it)
+    body.appendChild(el('div', 'group', 'Health'));
+    body.appendChild(segOf([['ill', 'Fall ill now'], ['well', 'Get better now']], k => (k === 'ill') === !!S.ill, k => { sh.close(); force('ill', { on: k === 'ill' }); }));
     // (staying up at something in particular; and grounded, the telly or a game taken back: in the room with you, it's bratting)
     body.appendChild(el('div', 'group', 'Up late, or grounded'));
     const late = [['tv', 'Up late: telly'], ['games', 'Up late: a game'], ['reading', 'Up late: a book'], ['cards', 'Up late: cards'], ['drawing', 'Up late: drawing'],

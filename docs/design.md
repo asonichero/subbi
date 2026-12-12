@@ -114,6 +114,17 @@ Told to do one now, they answer by their style and mood:
 
 All of it answers to a rule always in force, like telling the truth: **When you're asked, you do it**. A save from before the chores (version 3) opens with the sink a count, the bed made, a fresh plant, and nothing asked of them.
 
+In the room, a chore is done where it's done. Told (or helped) to make the bed, wash up or water the plant, they walk over, and it shows as it was till they've got there and seen to it: a few seconds at the bed, longer at the sink. Tidying on their own, they go to each thing lying about in turn, nearest first, crouch, and it's gone. Tidying with you, the screen goes to black and comes back on a tidy room, the two of them on the rug. Said later, refused, or talked out of it, nothing changes in the room.
+
+### Bedtime, waking them, and being poorly
+- **Tucked in.** For the first three quarters of an hour in bed for the night they're awake, lamp on, waiting to be tucked in (a chip says so, and the bed's tappable). Tucking them in puts the book down and the lamp off: attention (0.1), a little structure (a routine), a little comfort, and they sleep soundly, up at their usual time rather than after it. Nights running are counted. Left untucked, a little attention goes (0.03) and the count starts again.
+- **Waking them.** From their usual time up (the check-in, if there is one, or the schedule), a sub still asleep can be woken by tapping the bed. Before it, the bed tells you when they're usually up. A nap's let be. Woken, they're a little groggy if they're short of sleep, and it's remembered.
+- **Why they sleep in.** Two things can keep them in bed past their time: going to bed worn out (rest under 0.4), which adds up to an hour; and, before this, dropping off in the day, which put them down for the night and so kept them till the next morning. Dropping off in the day is now a doze of two to three hours. Away mode also woke them at the schedule's time rather than the check-in; it now uses the check-in.
+- **A cold.** Every hour they spend run down (grubby, worn out, or, half as much, hungry) adds to the chance of waking with a cold; there's a small chance anyway. Cared for, it's about one in two months; neglected, about one a week. Poorly, they stay in bed, sitting up, tissues on the bedside table, for a day and a half to two days. The rules wait, bratting waits, and anything they have to answer for keeps till they're better; you can't correct them, and they're not up to a bath, a game or a chore. A meal is soup. Soup, a talk, a cuddle, or tucking them in, an hour apart, each bring the end three hours nearer (never under eighteen hours in all). Over it, they remember whether you looked after them: twice or more, and they're glad of it (comfort, a little desire); not at all, and they mind (resentment). A week's grace follows before the next. It draws on a generator of its own, so the rest of the day plays out as it would have.
+
+### Sound
+Short square-wave bleeps, made on the spot by the browser (no sound files): a tap on any button, the pager, being caught at something, bratting, a request, care and meals, a chore done, waking, goodnight, falling ill and getting better. It starts with your first tap (browsers insist), and the menu turns it off and on; the choice is kept on the device.
+
 ### Brat pressure
 Brat pressure is a score built from the need deficits (mostly structure, attention and fun), plus defiance and resentment, minus submission and comfort. Left grubby adds up to 0.12 more. When it crosses a threshold, the sub starts bratting. Their personality weights which kind:
 - **Sass** comes mostly from defiance.
@@ -222,6 +233,10 @@ Thorn's `desire` track grows from care over time. How readily depends on persona
 ## Tuning: getting by on their own
 - **The balance test** used to check the brat pressure at the very end of a 28-day run. With pastimes keeping them up later, that moment can land at midnight while they're up late, when pressure is briefly at its highest. The test now checks the mean of the last week's daily readings (under 0.4) instead.
 - Across ten seeds and four styles under the attentive policy, breaches totalled 294, against 313 before they got by on their own. It isn't worse.
+
+## Tuning: colds
+- Over six runs of up to four weeks each (`tools/simulate.js`): attentive, 3 colds in 166 days (about one every eight weeks); busy on weekdays, 3 in 166; neglected, 4 in the 34 days before they ended it (about one a week). Mostly it's being left grubby and worn out that does it.
+- While they're poorly, neither the harness nor the game holds them to the rules, so a cold costs a day or two of rules being kept, and nothing broken.
 
 ## Open questions
 - **Art.** By default I'll draw the sprites in code as palette-indexed data. The pipeline will also take PNG sprite sheets (for example, Aseprite exports) if you'd rather bring in an artist later.

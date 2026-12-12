@@ -1,0 +1,143 @@
+// Bedtime, waking them, and being poorly (js/world.js): tucked in, they sleep soundly; from their usual time up, you can wake them; run
+// down, they wake with a cold, stay in bed with it, and get over it sooner for being looked after.
+const test = require('node:test'), assert = require('node:assert/strict');
+globalThis.window = globalThis;
+const World = require('../js/world.js'), Sim = require('../tools/simulate.js');
+const { HOUR, DAY, MIN } = World;
+const T0 = Date.UTC(2026, 0, 5, 8, 0);      // (a Monday, eight in the morning, in UTC: tz 0)
+const make = seed => World.create({
+  now: T0, tz: 0, seed: seed == null ? 5 : seed, title: 'Sir',
+  sub: { name: 'Robin', age: 27, pronouns: 'she', style: 'overt', word: 'Lantern', reasons: ['habits'] },
+  rules: [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'checkin' }, { type: 'manners' }],
+});
+const quiet = fn => { const log = console.log; console.log = () => {}; try { return fn(); } finally { console.log = log; } };
+// (to bed at ten, rested enough to sleep the night through)
+const toBed = (S, t) => { World.advance(S, t); World.force(S, 'needs', { rest: 0.7, clean: 0.9, fed: 0.8 }, t); World.force(S, 'sleep', {}, t); };
+
+test('waking them: not before their usual time, and never from a nap; after it, they’re up', () => {
+  const S = make(), bed = T0 + 14 * HOUR; toBed(S, bed);
+  const due = World.status(S).wakeAt;
+  assert.equal(World.localMin(due, 0), World.localMin(S.activity.wakeAt, 0), 'rested, they’re up at their time');
+  const early = World.wake(S, due - 20 * MIN);
+  assert.equal(early.ok, false); assert.equal(early.reason, 'early'); assert.equal(early.at, due);
+  // (sleeping in: woken, they're up, and say so)
+  S.activity.wakeAt = due + 2 * HOUR;
+  const r = World.wake(S, due + 30 * MIN);
+  assert.ok(r.ok && r.text, 'woken'); assert.ok(r.events.some(e => e.type === 'wake' && e.woken));
+  assert.equal(S.activity.kind, r.ill ? 'poorly' : 'idle');
+  assert.ok(S.memory.log.some(e => e.type === 'woken'));
+  assert.equal(World.wake(S, due + 40 * MIN).reason, 'awake');
+  // (a nap's let be)
+  const N = make(2); World.advance(N, T0 + 5 * HOUR); World.force(N, 'nap', {}, T0 + 5 * HOUR);
+  assert.equal(World.wake(N, T0 + 5 * HOUR + 10 * MIN).reason, 'nap');
+});
+
+test('dropping off in the day, worn out, is a nap of two or three hours, not the night', () => {
+  let dozed = 0;
+  for (const seed of [1, 2, 3, 4, 5]) {
+    const S = make(seed), t = T0 + 5 * HOUR; World.advance(S, t);
+    World.force(S, 'needs', { rest: 0.01 }, t);
+    World.advance(S, t + 30 * MIN);
+    if (S.activity.kind !== 'asleep') continue;
+    dozed++; assert.ok(S.activity.nap, 'a nap');
+    assert.ok(S.activity.wakeAt - S.activity.since <= 200 * MIN, `asleep till ${World.localMin(S.activity.wakeAt, 0) / 60}`);
+    World.advance(S, t + 4 * HOUR); assert.notEqual(S.activity.kind, 'asleep', 'up by the afternoon');
+  }
+  assert.ok(dozed >= 3, `${dozed} of 5 dropped off`);
+});
+
+test('tucked in: once, in their first while in bed; attention, and up at their time; left untucked, a little attention goes', () => {
+  const S = make(), bed = T0 + 14 * HOUR; toBed(S, bed);
+  assert.ok(World.status(S).tuck, 'waiting to be tucked in');
+  World.force(S, 'needs', { attention: 0.4 }, bed);
+  const r = World.tuckIn(S, bed + 10 * MIN);
+  assert.ok(r.ok && r.text); assert.equal(r.streak, 1);
+  assert.ok(S.needs.attention > 0.45, `attention ${S.needs.attention}`);
+  assert.equal(World.status(S).tuck, false);
+  assert.equal(World.tuckIn(S, bed + 20 * MIN).ok, false, 'once a night');
+  // (two nights running)
+  World.advance(S, bed + DAY - HOUR); toBed(S, bed + DAY);
+  assert.equal(World.tuckIn(S, bed + DAY + 5 * MIN).streak, 2);
+  // (tired, they'd sleep in; tucked in, they're up at their time)
+  let late = 0;
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    const W = make(seed); World.advance(W, bed); World.force(W, 'needs', { rest: 0.2 }, bed); World.force(W, 'sleep', {}, bed);
+    const due = World.status(W).wakeAt; if (W.activity.wakeAt > due) late++;
+    World.tuckIn(W, bed + 5 * MIN); assert.ok(W.activity.wakeAt <= due);
+  }
+  assert.ok(late > 0, 'some would have slept in');
+  // (the window passes: untucked, and the streak's gone)
+  const U = make(3); toBed(U, bed); U.flags.tuckStreak = 4;
+  const ev = World.advance(U, bed + HOUR);
+  assert.ok(ev.some(e => e.type === 'untucked')); assert.equal(U.flags.tuckStreak, 0);
+  assert.equal(World.tuckIn(U, bed + HOUR).ok, false, 'too late');
+});
+
+test('a cold: run down, they wake with one far more often; looked after, they’re cared for; left alone, they mind', () => {
+  // (colds a day, over six runs of up to four weeks: neglected, the bond ends sooner, so by the day)
+  const colds = policy => {
+    let n = 0, days = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6]) { const S = quiet(() => Sim.run(policy, 28, 'overt', seed)); n += S.memory.log.filter(e => e.type === 'fellIll').length; days += (S.clock.t - S.created) / DAY; }
+    return { n, days, rate: n / days };
+  };
+  const kept = colds('attentive'), left = colds('neglect');
+  assert.ok(kept.n >= 1 && left.n >= 2 && left.rate > 3 * kept.rate, `attentive ${kept.n} in ${kept.days.toFixed(0)} days, neglected ${left.n} in ${left.days.toFixed(0)}`);
+  // (pushed to it: woken run down, a cold)
+  const S = make(); toBed(S, T0 + 14 * HOUR); S.flags.rundown = 1000;
+  const due = World.status(S).wakeAt; S.activity.wakeAt = due + 2 * HOUR;
+  const r = World.wake(S, due + 10 * MIN);
+  assert.ok(r.ok && r.ill && S.ill, 'woke with a cold'); assert.ok(r.events.some(e => e.type === 'fellIll'));
+  assert.equal(S.activity.kind, 'poorly');
+});
+
+test('poorly: the rules wait, and the bratting, and answering for things; no bath, game or chore; looked after, sooner better', () => {
+  const S = make(), t = T0 + 2 * HOUR; World.advance(S, t);
+  World.force(S, 'breach', { type: 'manners', how: 'caught' }, t);
+  const b = S.breaches.find(x => x.status === 'known'); assert.ok(b);
+  World.force(S, 'ill', {}, t);
+  assert.ok(World.status(S).ill); assert.equal(S.activity.kind, 'poorly');
+  for (const k of ['bath', 'play']) assert.equal(World.care(S, k, t).reason, 'poorly');
+  assert.equal(World.chore(S, 'tidy', 'tell', t).reason, 'poorly');
+  assert.throws(() => World.consequence(S, 'warning', [b.id], t), /poorly/);
+  // (fed: soup, an hour apart counts, and it ends sooner; not before eighteen hours)
+  World.force(S, 'needs', { fed: 0.2 }, t);
+  const until = S.ill.until, m = World.care(S, 'meal', t + 5 * MIN, 'soup');
+  assert.ok(m.ok && m.nursed); assert.equal(S.ill.until, until - 3 * HOUR);
+  World.force(S, 'needs', { fed: 0.2 }, t + 10 * MIN);
+  assert.ok(!World.care(S, 'meal', t + 10 * MIN, 'soup').nursed, 'an hour apart');
+  assert.ok(World.care(S, 'cuddle', t + 70 * MIN).nursed);
+  // (all of it: no bratting, no rules broken, and what they'd done keeps, a day and more)
+  const ev = World.advance(S, S.ill.until - 5 * MIN);
+  assert.ok(S.clock.t - b.knownAt > DAY);
+  assert.ok(!ev.some(e => e.type === 'brat' || e.type === 'breach'), ev.filter(e => e.type === 'brat' || e.type === 'breach').map(e => e.type).join());
+  assert.equal(b.status, 'known', 'not let slide');
+  // (over it: up, and glad of you; the breach a day from now to answer for)
+  const after = World.advance(S, S.ill.until + HOUR), better = after.find(e => e.type === 'better');
+  assert.ok(better && better.cared >= 2 && better.text); assert.equal(S.ill, null);
+  assert.ok(S.memory.log.some(e => e.type === 'nursed'));
+  assert.equal(b.knownAt, better.t);
+  // (looked after or not, it lasts eighteen hours)
+  const Q = make(4); World.advance(Q, t); World.force(Q, 'ill', {}, t); Q.ill.until = Q.ill.since + 19 * HOUR;
+  assert.ok(World.care(Q, 'cuddle', t + HOUR).nursed); assert.equal(Q.ill.until, Q.ill.since + 18 * HOUR);
+});
+
+test('poorly, left alone: they get over it, and remember you weren’t there; a week’s grace before the next', () => {
+  const S = make(), t = T0 + 2 * HOUR; World.advance(S, t);
+  World.force(S, 'ill', {}, t);
+  World.advance(S, S.ill.until - 5 * MIN);
+  const res = S.rel.resentment, ev = World.advance(S, S.ill.until + 5 * MIN), better = ev.find(e => e.type === 'better');
+  assert.ok(better && better.text, 'over it'); assert.equal(better.cared, 0);
+  assert.ok(S.rel.resentment > res + 0.03, `resentment ${res} → ${S.rel.resentment}`); assert.ok(S.memory.log.some(e => e.type === 'leftIll'));
+  // (straight after: not again, however run down)
+  World.advance(S, S.clock.t + 12 * HOUR); World.force(S, 'sleep', {}, S.clock.t); S.flags.rundown = 1000;
+  World.force(S, 'wake', {}, S.clock.t + MIN); assert.equal(S.ill, null, 'a week’s grace');
+});
+
+test('tucked in, poorly: it counts as looking after them; and they stay in bed, not up to wash', () => {
+  const S = make(); toBed(S, T0 + 14 * HOUR);
+  World.force(S, 'ill', {}, S.clock.t);
+  const r = World.tuckIn(S, S.clock.t + 5 * MIN);
+  assert.ok(r.ok && r.nursed); assert.equal(S.ill.cared, 1);
+  const ev = World.advance(S, World.status(S).wakeAt + HOUR), w = ev.find(e => e.type === 'wake');
+  assert.ok(w && w.ill && !w.washed); assert.equal(S.activity.kind, 'poorly');
+});

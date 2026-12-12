@@ -148,6 +148,22 @@ const SUB = {
     plant_lie: ['Yes. Yesterday.', 'Course I have.', 'It’s just a droopy sort of plant.'],
     plant_dead: ['…It died. I’m sorry. I forgot about it.', 'I know. I killed it. I feel awful.', 'It was a really hard plant to keep alive. …Sorry.'],
     care_playOwed: ['You remembered! Okay. Best deal ever.', 'Yes! You kept your end.', 'Told you it was worth it.'],
+    // (woken by you, from their usual time: groggy; more so, worn out; and poorly, they tell you)
+    woken: ['Mm. Morning. I’m up. Mostly.', '…Is it that time? Okay. Okay.', 'Morning, {you}. I was nearly awake anyway.', '*stretches* All right, I’m getting up.'],
+    woken_tired: ['Five more minutes. …No? Fine.', 'Mmf. I only just got to sleep.', '*groans into the pillow* I’m up. I’m up.', 'Why is it morning already?'],
+    ill_woken: ['…{You}? I don’t feel well. My throat’s all scratchy.', 'I feel awful. Can I stay in bed?', 'Everything aches. I think I’ve got a cold.', '*sniffs* Don’t come too close. I’m full of it.'],
+    // (waking with a cold, on their own)
+    ill_morning: ['I’m not well. I’m staying in bed.', 'I feel rotten. Head, throat, everything.', '*sneezes* …I think I’m coming down with something.'],
+    // (looked after, poorly: soup in bed, a word, a cuddle)
+    care_mealIll: ['Soup. In bed. You’re too good to me.', '*sips* That’s helping. Thank you.', 'It’s warm. That’s all I wanted.', 'I can’t taste it, but it’s lovely. Thank you.'],
+    care_talkIll: ['Sit with me a bit?', 'I’m so bored of being ill.', 'Talk to me. Take my mind off my head.', 'Thanks for checking on me.'],
+    care_cuddleIll: ['You’ll catch it. …Stay anyway.', 'Mm. Better already. A bit.', '*leans in, sniffling* Thank you.'],
+    // (over it: looked after, or left to it)
+    ill_better: ['I feel human again.', 'I’m better. Thank you for looking after me.', 'Up and about. That was horrible.', 'I can breathe through my nose again!'],
+    ill_betterAlone: ['I’m better. No thanks to anyone.', 'Over it. On my own, mostly.', 'I’m fine now. I could have done with some soup.'],
+    // (tucked in, and the lamp off)
+    goodnight: ['Night, {you}.', 'Goodnight. Thank you for tucking me in.', 'Mm. Night night.', 'Sleep well, {you}.', '*snuggles down* Night.'],
+    goodnight_ill: ['Night. Thanks for looking after me.', '*sniffs* Goodnight, {you}.', 'Maybe I’ll be better in the morning. Night.'],
     // (an unmade bed, pointed out, before you ask them to make it)
     bed_unmade: ['I was going to.', 'It’s only a bed.', 'I overslept. Sort of.', '…Oh. Yes. That.'],
     bed_half: ['It is made.', 'That counts.', 'What? It’s flat.', 'It’s nearly made.'],
