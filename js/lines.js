@@ -218,6 +218,12 @@ const SUB = {
     mischief_hide: ['Lost something?', 'No idea where that went.', 'Hm? Haven’t seen it.'],
     mischief_rearrange: ['I prefer it this way.', 'It needed a change.'],
     sulk: ['Fine.', 'Whatever.', 'I’m fine.', 'Don’t.'],
+    // (bratting in fun: cheek aimed at being caught, from a sub who trusts you; js/world.js's playful)
+    play_sass: ['Make me.', 'Or what, {You}?', 'Is that your stern voice? Do it again.', 'Mm, no. Don’t think I will.', 'Bet you won’t do anything about it.', 'You’re very bossy today.'],
+    play_deliberate: ['Oops. Look what I did.', 'What are you going to do about it, {You}?', 'I’m sure there was a rule about this.', 'What? I’m not doing anything.', 'Oh no. However did that happen.'],
+    play_mischief_raid: ['Didn’t ask. Are you cross?', 'What? It was just sitting there.', 'Mm. Worth it.'],
+    play_mischief_hide: ['Lost something? Shame.', 'Warmer… colder…', 'I might know where it is. Might.'],
+    play_mischief_rearrange: ['I moved things. Do you like it?', 'Felt like a change. Don’t you dare move it back.'],
     // (owning up, or not)
     confess: ['I need to tell you something. {Did}.', 'Can I tell you something? {Did}. I’m sorry.', 'I can’t keep it in. {Did}.'],
     deny: ['What? No. I didn’t.', 'That wasn’t me.', 'I don’t know what you mean.'],

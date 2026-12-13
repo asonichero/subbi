@@ -616,3 +616,35 @@ test('the shower’s part of getting up, a little after they wake, and a shower 
   }
   assert.ok(before && after, `before the bed ${before}, after it ${after}`);
 });
+
+test('bratting in fun: a trusting, obedient, loving sub is cheeky now and then, to be caught; a new one isn’t; and what’s fair for it is lighter', () => {
+  const Discipline = require('../js/discipline.js');
+  const FOND = { comfort: 0.85, submission: 0.75, desire: 0.95, defiance: 0.05, resentment: 0 };
+  // (you there in the evenings, everything kept topped up, cheek answered firmly)
+  const evenings = (S, rel, days) => {
+    const out = [];
+    for (let d = 0; d < days; d++) {
+      const day0 = T0 - 8 * HOUR + d * DAY; World.advance(S, day0 + 17 * HOUR, { present: false });
+      for (let t = day0 + 17 * HOUR; t < day0 + 22 * HOUR; t += 15 * 60e3) {
+        World.force(S, 'needs', { fed: 0.9, rest: 0.8, fun: 0.8, attention: 0.85, structure: 0.85, clean: 0.9 }, S.clock.t); if (rel) Object.assign(S.rel, rel);
+        for (const e of World.advance(S, t, { present: true }).filter(x => x.type === 'brat')) { out.push(e); World.handleBrat(S, e.id, 'firm', t); }
+      }
+    }
+    return out;
+  };
+  let fond = [], fresh = [];
+  for (const seed of [1, 2, 3, 4]) { fond = fond.concat(evenings(make({ rules: [{ type: 'manners' }, { type: 'treats' }] }, seed), FOND, 6)); fresh = fresh.concat(evenings(make({}, seed), null, 6)); }
+  assert.ok(fond.length >= 6 && fond.every(e => e.playful), `fond: ${fond.length} acts, all in fun`);
+  assert.ok(fond.length <= 4 * 6 * 1.5, `occasional: ${fond.length} in 24 evenings`);
+  assert.ok(!fresh.some(e => e.playful), 'not a new sub');
+  // (a rule broken in fun is less serious than by accident, and than on purpose; and it doesn't count toward a rule broken again)
+  const r = { type: 'manners', strictness: 'firm', params: {} };
+  assert.ok(Discipline.severity({ playful: true }, r, {}) < Discipline.severity({}, r, {}) && Discipline.severity({}, r, {}) < Discipline.severity({ deliberate: true }, r, {}));
+  // (and a light consequence for it is what they were after: fair, and the urge spent)
+  const S = make({ rules: [{ type: 'manners' }] }, 3); Object.assign(S.rel, FOND); World.advance(S, T0 + HOUR, { present: true });
+  World.force(S, 'brat', { act: 'sass', playful: true }, S.clock.t); World.force(S, 'rel', { play: 0.5 }, S.clock.t);
+  const b = S.breaches.find(x => x.playful); assert.ok(b && b.status === 'known');
+  const out = quiet(() => World.consequence(S, [b.id], 'lines', { count: 20 }, S.clock.t + 60e3));
+  assert.equal(out.verdict, 'fair'); assert.equal(S.flags.playUrge, 0);
+  assert.ok(S.memory.log.some(e => e.type === 'playAnswered'));
+});

@@ -520,6 +520,7 @@ function step(S, t0, t1, present, rng, ev) {
   if (!S.ill && !isOut(S)) hazardRules(S, hours, t1, present, rng, ev);
   // 5. bratting (not at work: nobody to brat at)
   if (!asleep(S) && S.activity.kind !== 'upLate' && !S.ill && !isOut(S)) brat(S, hours, t1, present, rng, ev);
+  playful(S, hours, t1, present, rng, ev);
   // 6. owning up, while you're there
   if (present && !asleep(S) && !isOut(S)) confessions(S, hours, t1, rng, ev);
   // 6b. sore and not seen to, with you there: they may ask you to put something on it
@@ -658,44 +659,72 @@ function brat(S, hours, t, present, rng, ev) {
   if (S.pending.some(p => p.kind === 'brat' && p.act === kind)) return;      // (one of each at a time)
   bratAct(S, kind, t, present, rng, ev);
 }
-// (an act of bratting, of the kind given: what it does, and what they say)
-function bratAct(S, kind, t, present, rng, ev) {
-  const act = { id: uid(S, 'p'), kind: 'brat', act: kind, t };
+// ── Bratting in fun ──
+// A sub who trusts you, minds you and loves you hardly ever brats for real, and that can leave things flat. So there's a playfulness,
+// hidden (S.flags.playUrge), fed by those three together and by how playful they are, that builds over a day or two, and fades without
+// them. Past PLAY_AT, with you there and nothing else going on, it comes out as cheek aimed at being caught: back-talk with a grin, a rule
+// broken in front of you to see what you'll do, something hidden or moved. What they're after is your answer (Brat.PLAYFUL): firm, or a
+// fair consequence for it, is what they wanted, and the urge is spent; playing along, nearly; ignored, it isn't, and they'll try again.
+// A rule broken this way is less serious than one broken in earnest (Discipline.severity), so what's fair for it is lighter. Not while
+// they're bratting for real.
+const PLAY_AT = 0.6;
+const fondness = S => { const R = S.rel, f = (v, a, b) => c01((v - a) / (b - a)); return Math.cbrt(f(R.comfort, 0.4, 0.85) * f(R.submission, 0.3, 0.75) * f(R.desire, WARM, 0.95)); };
+function playful(S, hours, t, present, rng, ev) {
+  if (S.bond.status !== 'together') return;
+  const F = fondness(S), tr = S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful, U = S.flags.playUrge || 0;
+  S.flags.playUrge = r3(c01(U + (F > 0 ? F * (0.5 + tr) / 36 : -1 / 48) * hours));
+  if (!present || S.flags.playUrge < PLAY_AT || !atLooseEnd(S, t) || pressure(S) > Brat.THRESHOLD || S.pending.some(p => p.kind === 'brat')) return;
+  if (!rng.chance(1 - Math.exp(-1.5 * (S.flags.playUrge - PLAY_AT) / (1 - PLAY_AT) * hours))) return;
+  const canDefy = playOptions(S, t).length > 0;
+  const kind = rng.weighted([['sass', 1], ['deliberate', canDefy ? 1.2 : 0], ['mischief', 0.6]]);
+  S.flags.playUrge = r3(c01(S.flags.playUrge - 0.25));
+  bratAct(S, kind, t, present, rng, ev, true);
+}
+// (a rule to break in fun, in front of you: one that can be, and bedtime only late on)
+function playOptions(S, t) {
+  const evening = localMin(t, S.clock.tz) > intendedBed(S, t) - 90 || localMin(t, S.clock.tz) < 180;
+  return S.rules.filter(r => Rules.TYPES[r.type].defiable && (r.type !== 'bedtime' || evening) && r.type !== 'telly');
+}
+// (an act of bratting, of the kind given: what it does, and what they say. playful: in fun, to be caught)
+function bratAct(S, kind, t, present, rng, ev, playful) {
+  const act = { id: uid(S, 'p'), kind: 'brat', act: kind, t }, how = playful ? { playful: true } : { deliberate: true };
+  if (playful) act.playful = true;
+  const say = k => line(S, (playful ? 'play_' : '') + k, rng);
   if (kind === 'sass') {
-    act.text = line(S, 'sass', rng);
-    const m = ruleOfType(S, 'manners'); if (m) act.breach = breach(S, rng, m, 'caught', t, { deliberate: true }).id;
+    act.text = say('sass');
+    const m = ruleOfType(S, 'manners'); if (m) act.breach = breach(S, rng, m, 'caught', t, how).id;
   } else if (kind === 'deliberate') {
-    const evening = localMin(t, S.clock.tz) > intendedBed(S, t) - 90 || localMin(t, S.clock.tz) < 180;
-    const options = S.rules.filter(r => Rules.TYPES[r.type].defiable && (r.type !== 'bedtime' || evening) && r.type !== 'telly');
+    const options = playOptions(S, t);
     // (grounded, and really naughty: the telly or a game, put on in front of you)
-    if (S.flags.groundedUntil > t && present && atLooseEnd(S, t) && pressure(S) > NAUGHTY) options.push(Rules.GROUNDED);
+    if (!playful && S.flags.groundedUntil > t && present && atLooseEnd(S, t) && pressure(S) > NAUGHTY) options.push(Rules.GROUNDED);
     const r = options.length ? rng.pick(options) : null;
-    if (!r) { act.act = 'sass'; act.text = line(S, 'sass', rng); }
+    if (!r) { act.act = 'sass'; act.text = say('sass'); }
     else if (r === Rules.GROUNDED) {
       stopPastime(S, t, ev);
       const what = pastRng(S, pr => pr.weighted(pastimeOptions(S, true, true))), D = PASTIMES[what];
       startPastime(S, what, D.at[0], t, rng.int(D.mins[0], D.mins[1]), rng, ev);
       act.breach = brokeGrounding(S, what, t, true, rng, ev, true).id; act.rule = r.id; act.text = line(S, 'deliberate', rng, { rule: r });
     } else {
-      act.breach = breach(S, rng, r, 'caught', t, { deliberate: true }).id; act.rule = r.id; act.text = line(S, 'deliberate', rng, { rule: r });
+      act.breach = breach(S, rng, r, 'caught', t, how).id; act.rule = r.id; act.text = line(S, (playful ? 'play_' : '') + 'deliberate', rng, { rule: r });
       if (r.type === 'treats') applyNeeds(S, { fed: 0.1, fun: 0.1 });
-      if (r.type === 'tidy') S.room.mess = c01(S.room.mess + 0.3);
-      if (r.type === 'bedtime') { const b = S.breaches.find(x => x.id === act.breach); b.what = stayUp(S, t, rng.int(30, 90), true, rng, ev); }
+      if (r.type === 'tidy') S.room.mess = c01(S.room.mess + (playful ? 0.15 : 0.3));
+      if (r.type === 'bedtime') { const b = S.breaches.find(x => x.id === act.breach); b.what = stayUp(S, t, playful ? rng.int(20, 40) : rng.int(30, 90), true, rng, ev); }
     }
   } else if (kind === 'mischief') {
-    const k = rng.weighted(Object.entries(Brat.MISCHIEF).map(([n, M]) => [n, M.weight]));
+    // (in fun: something hidden or moved, or a treat taken where you can see; not a mess made)
+    const k = rng.weighted(Object.entries(Brat.MISCHIEF).filter(([n]) => !playful || n !== 'mess').map(([n, M]) => [n, M.weight]));
     const M = Brat.MISCHIEF[k]; act.mischief = k; applyNeeds(S, M.needs);
     if (M.mess) S.room.mess = c01(S.room.mess + M.mess);
     if (M.hides) S.room.hidden = rng.pick(['your keys', 'your Walkman', 'the remote', 'your favourite mug']);
     if (k === 'rearrange') S.room.moved = true;
-    if (M.rule) { const r = ruleOfType(S, M.rule); if (r) act.breach = outOfSight(S, rng, r, t, present).id; }
-    act.text = line(S, 'mischief_' + k, rng);
+    if (M.rule) { const r = ruleOfType(S, M.rule); if (r) act.breach = (playful ? breach(S, rng, r, 'caught', t, how) : outOfSight(S, rng, r, t, present)).id; }
+    act.text = say('mischief_' + k);
   } else if (kind === 'sulk') {
     stopPastime(S, t, ev); S.flags.sulkUntil = t + rng.int(2, 6) * HOUR; act.text = line(S, 'sulk', rng);
   }
   if (present) act.seen = t;
-  S.pending.push(act); Memory.add(S.memory, t, 'brat', { act: act.act }, 0.35);
-  ev.push({ t, type: 'brat', act: act.act, id: act.id, text: act.text });
+  S.pending.push(act); Memory.add(S.memory, t, 'brat', playful ? { act: act.act, playful: true } : { act: act.act }, 0.35);
+  ev.push({ t, type: 'brat', act: act.act, id: act.id, text: act.text, playful: !!playful });
   return act;
 }
 function confessions(S, hours, t, rng, ev) {
@@ -1369,11 +1398,12 @@ function tellyAtMeal(S, rule, t, rng, out) {
 
 // ── Bratting, answered ──
 function resolveBrat(S, p, response, now) {
-  const H = Brat.handle(p.act, response);
+  const H = Brat.handle(p.act, response, p.playful);
   applyNeeds(S, H.needs); applyRel(S, H.rel);
+  if (p.playful) S.flags.playUrge = r3(c01((S.flags.playUrge || 0) + H.urge));
   if (p.act === 'sulk' && H.ends) S.flags.sulkUntil = 0;
   S.pending = S.pending.filter(x => x !== p);
-  Memory.add(S.memory, now, 'bratHandled', { act: p.act, response, right: H.right }, 0.3);
+  Memory.add(S.memory, now, 'bratHandled', { act: p.act, response, right: H.right, playful: !!p.playful }, 0.3);
   return H;
 }
 function handleBrat(S, id, response, now) {
@@ -1386,7 +1416,7 @@ function handleBrat(S, id, response, now) {
   if (response === 'firm' && p.rule === Rules.GROUNDED.id && S.pastime && S.pastime.sneak === p.breach) stopPastime(S, now);
   // (a chore refused to your face: firmness, and they go and do it)
   if (response === 'firm' && p.chore) { doChore(S, p.chore); S.told = (S.told || []).filter(x => x.what !== p.chore); }
-  return { right: H.right, breach: p.breach || null, did: response === 'firm' && p.chore ? p.chore : null };
+  return { right: H.right, breach: p.breach || null, did: response === 'firm' && p.chore ? p.chore : null, playful: !!p.playful };
 }
 // (a request of theirs, answered: a treat, asked for properly)
 function answer(S, id, yes, now) {
@@ -1457,7 +1487,7 @@ function believe(S, evId, now) {
 // within the usual terms can answer)
 const SEV_MAX = 3.3;
 function combined(S, bs) {
-  const sev = bs.map(b => Discipline.severity(b, ruleById(S, b.rule), { repeats: S.breaches.filter(x => x !== b && x.rule === b.rule && x.t < b.t && b.t - x.t < 7 * DAY && x.status !== 'unknown').length })).sort((a, b) => b - a);
+  const sev = bs.map(b => Discipline.severity(b, ruleById(S, b.rule), { repeats: S.breaches.filter(x => x !== b && !x.playful && x.rule === b.rule && x.t < b.t && b.t - x.t < 7 * DAY && x.status !== 'unknown').length })).sort((a, b) => b - a);
   return sev.length ? Math.min(SEV_MAX, sev[0] + Math.min(1, 0.2 * sev.slice(1).reduce((a, b) => a + b, 0))) : 0;
 }
 // (for the menu: how serious the known breaches given are together)
@@ -1484,7 +1514,7 @@ function consequence(S, ids, kind, opts, now) {
       return { refused: true, breach: d.id, text: line(S, 'refuse', rng) };
     }
     const E = Discipline.effects(F.verdict, sev, F.diff);
-    applyNeeds(S, E.needs); applyRel(S, E.rel); settle(S, bs, now);
+    applyNeeds(S, E.needs); applyRel(S, E.rel); settle(S, bs, now, F.verdict);
     if (F.verdict === 'unwarranted') Memory.add(S.memory, now, 'unfair', { kind }, 0.8);
     if (F.verdict === 'harsh') Memory.add(S.memory, now, 'harsh', { kind }, 0.6);
     Memory.add(S.memory, now, 'consequence', { kind, verdict: F.verdict }, 0.5);
@@ -1509,9 +1539,14 @@ function consequence(S, ids, kind, opts, now) {
     return out;
   });
 }
-function settle(S, bs, now) {
+function settle(S, bs, now, verdict) {
   for (const b of bs) { b.status = 'dealt'; const r = ruleById(S, b.rule); if (r && !r.builtIn) Rules.dealt(r); }
   Memory.add(S.memory, now, 'served', { n: bs.length }, 0.3);
+  // (cheek answered with a consequence that fits it, or a lighter one: what they were after, all along)
+  if (bs.some(b => b.playful) && (verdict === 'fair' || verdict === 'lenient')) {
+    applyNeeds(S, { attention: 0.06, fun: 0.06 }); applyRel(S, { desire: 0.01 }); S.flags.playUrge = 0;
+    Memory.add(S.memory, now, 'playAnswered', {}, 0.3);
+  }
 }
 function finishConsequence(S, t, rng, ev) {
   const A = S.activity; S.activity = { kind: 'idle', since: t };
@@ -1604,7 +1639,7 @@ function spanked(S, result, now) {
   // (cream on, as it ended: seen to)
   if (result.salve && marked(S)) salveOn(S, now, { during: true });
   if (!word) { const E = Discipline.effects(F.verdict, sc.sev, F.diff); applyNeeds(S, E.needs); applyRel(S, E.rel); }
-  settle(S, bs, now);
+  settle(S, bs, now, F.verdict);
   if (word) Memory.add(S.memory, now, 'word', {}, 0.9);
   // (their word, with the paddle or the belt: it goes back to later, and isn't raised again for a fortnight)
   let withdrawn = null;
@@ -1828,7 +1863,8 @@ function force(S, what, opts, now) {
         const act = Brat.KINDS.includes(o.act) ? o.act : 'sass';
         S.pending = S.pending.filter(p => !(p.kind === 'brat' && p.act === act));
         if (act === 'sulk') S.flags.sulkUntil = 0;
-        bratAct(S, act, t, o.present !== false, rng, ev); break;
+        if (o.playful && act === 'sulk') throw new Error('Sulking isn’t done in fun.');
+        bratAct(S, act, t, o.present !== false, rng, ev, !!o.playful); break;
       }
       case 'request': {
         S.pending = S.pending.filter(p => p.kind !== 'request');
@@ -1869,7 +1905,7 @@ function force(S, what, opts, now) {
         break;
       }
       case 'needs': for (const k of Needs.NEEDS) if (typeof o[k] === 'number') S.needs[k] = r3(c01(o[k])); break;
-      case 'rel': for (const k of Object.keys(S.rel)) if (typeof o[k] === 'number') S.rel[k] = r3(c01(o[k])); break;
+      case 'rel': for (const k of Object.keys(S.rel)) if (typeof o[k] === 'number') S.rel[k] = r3(c01(o[k])); if (typeof o.play === 'number') S.flags.playUrge = r3(c01(o.play)); break;
       case 'marks': S.marks = {}; for (const k in o) if (typeof o[k] === 'number' && o[k] > 0) S.marks[k] = Math.min(1, o[k]); if (marked(S)) S.flags.markedAt = t; break;
       case 'mess': S.room.mess = c01(+o.mess || 0); break;
       case 'chores': {

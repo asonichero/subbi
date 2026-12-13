@@ -40,11 +40,13 @@ function spanking(res) {
   const imp = Math.max(0, ...(res.implements || ['hand']).map(k => IMPL[k] || 0)), pk = res.peak || 0;
   return 1.6 + imp + 0.9 * Math.min(1, pk) + 0.4 * Math.max(0, pk - 1) + (res.hits > 0 ? 0 : -1);
 }
-// How serious a breach is. history: { repeats (the same rule broken in the last week, before this one) }.
+// How serious a breach is: on purpose, more; in fun (cheek, to be caught), less than by accident. history: { repeats (the same rule broken in the last week, before this one) }.
 function severity(b, rule, history) {
   if (!b) return 0;
   const Rules = root.Rules || require('./rules.js');
   let s = rule ? Rules.severity(rule) : (b.severity || 1);
+  // (in fun, to be caught: less than the rule broken in earnest, and it doesn't build up)
+  if (b.playful) return Math.max(0.5, s - 0.3);
   if (b.deliberate) s += 0.6;
   s += Math.min(0.6, 0.2 * ((history && history.repeats) || 0));
   if (b.how === 'confessed') s -= 0.5;

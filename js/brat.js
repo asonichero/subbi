@@ -11,8 +11,11 @@
 // Handled the right way, an act brings the pressure down: firmness for sass and testing, play for boredom, attention for a sulk. Handled the
 // wrong way, it doesn't, and punishing a sulk that comes from neglect is resented.
 //
+// Bratting in fun is something else: a sub who trusts you, minds you and loves you, cheeky to be caught (js/world.js's playful). It's after
+// your answer, so firmness is what it wants, and playing along nearly as much; ignoring it is a let-down. Brat.PLAYFUL.
+//
 //   Brat.pressure(needs, rel, profile) · Brat.THRESHOLD · Brat.rate(pressure) (acts per hour) · Brat.weights(needs, rel, profile, present)
-//   · Brat.choose(rng, needs, rel, profile, present) · Brat.MISCHIEF · Brat.handle(kind, response) → { needs, rel, ends, right }
+//   · Brat.choose(rng, needs, rel, profile, present) · Brat.MISCHIEF · Brat.handle(kind, response, playful?) → { needs, rel, ends, right, urge? }
 (function (root) {
 'use strict';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -68,12 +71,21 @@ const HANDLE = {
     play: { rel: { resentment: -0.02 }, needs: { fun: 0.1 } },
     ignore: { rel: { resentment: 0.04 }, needs: { attention: -0.05 } } },
 };
-function handle(kind, response) {
+// (in fun: whatever the kind, firmness is what they were after; playing along, nearly; attention's nice, but not it; ignored, a let-down.
+// urge: what it does to how much they want to, after)
+const PLAYFUL = {
+  firm: { needs: { structure: 0.05, attention: 0.08, fun: 0.05 }, rel: { desire: 0.01, comfort: 0.01 }, right: true, urge: -0.5 },
+  play: { needs: { fun: 0.12, attention: 0.08 }, rel: { desire: 0.01 }, right: true, urge: -0.4 },
+  attention: { needs: { attention: 0.1 }, rel: {}, right: false, urge: -0.15 },
+  ignore: { needs: { attention: -0.05, fun: -0.03 }, rel: {}, right: false, urge: 0 },
+};
+function handle(kind, response, playful) {
+  if (playful) { const E = PLAYFUL[response]; if (!E) throw new Error(`Can’t handle it by ${response}`); return { needs: Object.assign({}, E.needs), rel: Object.assign({}, E.rel), ends: true, right: E.right, urge: E.urge }; }
   const H = HANDLE[kind], E = H && H[response]; if (!E) throw new Error(`Can’t handle ${kind} by ${response}`);
   return { needs: Object.assign({}, E.needs), rel: Object.assign({}, E.rel), ends: !!E.ends || response !== 'ignore' && kind !== 'sulk', right: H.right === response };
 }
 
-const api = { KINDS, THRESHOLD, MISCHIEF, HANDLE, pressure, rate, weights, choose, handle };
+const api = { KINDS, THRESHOLD, MISCHIEF, HANDLE, PLAYFUL, pressure, rate, weights, choose, handle };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Brat = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -344,7 +344,8 @@ const BRAT_THOUGHT = { sass: 'Cheeky, and testing you.', deliberate: 'Breaking a
 function events(evs) {
   for (const e of evs) {
     switch (e.type) {
-      case 'brat': Sound.play('brat'); bubble(e.text, e.act === 'sulk' ? 'sulk' : e.act === 'mischief' ? 'smug' : 'defiant'); room.emote(e.act === 'sulk' ? 'e_cloud' : e.act === 'mischief' ? 'e_note' : 'e_anger', 2.4, BRAT_THOUGHT[e.act]); break;
+      case 'brat': Sound.play('brat'); if (e.playful) { bubble(e.text, 'smug'); room.emote('e_note', 2.4, 'Cheeky, in fun: seeing what you’ll do about it.'); break; }
+        bubble(e.text, e.act === 'sulk' ? 'sulk' : e.act === 'mischief' ? 'smug' : 'defiant'); room.emote(e.act === 'sulk' ? 'e_cloud' : e.act === 'mischief' ? 'e_note' : 'e_anger', 2.4, BRAT_THOUGHT[e.act]); break;
       case 'request': Sound.play('found'); bubble(e.text, 'shy'); room.emote('e_question', 2.4, e.what === 'salve' ? 'Asking you for some cream on their marks.' : 'Asking you for a treat.'); break;
       case 'confess': bubble(e.text, 'teary'); room.emote('e_sweat', 2, 'Owning up to something.'); break;
       case 'breach': if (e.how === 'caught') { Sound.play('caught'); room.emote('e_exclaim', 2, 'Caught in the act.'); const r = ruleOf(e.rule); toast(`Caught: ${r ? Rules.label(r) : 'a rule broken'}.`); if (e.first && r && r.type === 'treats') room.act('treat'); bubble(e.text || say('caught', { rule: r }), e.text ? 'smug' : 'shy'); } break;
@@ -420,6 +421,7 @@ function moodWord() {
   return md > 0.75 ? 'Content' : md > 0.5 ? 'All right' : md > 0.3 ? 'A bit low' : 'Low';
 }
 const BRAT = { sass: 'Answered back', deliberate: 'Broke a rule, on purpose', mischief: 'Up to mischief', sulk: 'Sulking' };
+const PLAY = { sass: 'Being cheeky', deliberate: 'Broke a rule, grinning', mischief: 'Up to something, grinning' };
 function chips() {
   const box = $('#chips'); if (!box) return; box.innerHTML = '';
   // (a conversation runs as a flow; a sheet opens as it is, since a sheet won't open over a flow)
@@ -438,7 +440,7 @@ function chips() {
   if (S.ill && S.bond.status === 'together') chip('e_sick', `${name()}’s poorly`, asSheet(poorlySheet));
   for (const p of S.pending) {
     if (p.kind === 'aftercare') chip('cuddle', 'Aftercare', () => aftercareFlow(p.id), 'hot');
-    if (p.kind === 'brat') chip(p.act === 'sulk' ? 'e_cloud' : p.act === 'mischief' ? 'e_note' : 'e_anger', BRAT[p.act] || 'Bratting', () => bratFlow(p.id));
+    if (p.kind === 'brat') chip(p.playful ? 'e_note' : p.act === 'sulk' ? 'e_cloud' : p.act === 'mischief' ? 'e_note' : 'e_anger', (p.playful ? PLAY : BRAT)[p.act] || 'Bratting', () => bratFlow(p.id));
     if (p.kind === 'request') chip(p.what === 'salve' ? 'salve' : 'treat', p.what === 'salve' ? 'Asking for some cream' : 'Asking for a treat', () => requestFlow(p.id));
   }
   for (const e of S.evidence.filter(x => !x.gone)) {
@@ -723,7 +725,7 @@ async function bratFlow(id) {
   const p = S.pending.find(x => x.id === id); if (!p) return;
   const D = talker();
   try {
-    await D.line({ who: 'sub', text: p.text || '…', expr: p.act === 'sulk' ? 'sulk' : p.act === 'mischief' ? 'smug' : 'defiant' }, 'choices');
+    await D.line({ who: 'sub', text: p.text || '…', expr: p.playful ? 'smug' : p.act === 'sulk' ? 'sulk' : p.act === 'mischief' ? 'smug' : 'defiant' }, 'choices');
     await answerBrat(D, p);
   } finally { D.close(); }
 }
@@ -732,6 +734,14 @@ async function answerBrat(D, p) {
   const o = await D.choose([{ label: 'Be firm with them', v: 'firm' }, { label: 'Give them your attention', v: 'attention' }, { label: 'Play along', v: 'play' }, { label: 'Ignore it', v: 'ignore' }]);
   if (p.chore) keep(p.chore);
   const r = World.handleBrat(S, p.id, o.v, Clock.now()); if (!r) { if (p.chore) keep(p.chore, false); return; }
+  // (in fun: they're after your answer, and they grin at it; ignored, it's a let-down)
+  if (r.playful) {
+    const said = { firm: p.act === 'mischief' ? 'Put it back. And then come here.' : 'Is that so. You know where that ends.', attention: 'Come here, you.', play: 'Oh, is that how it is?', ignore: null }[o.v];
+    if (said) await D.line({ who: 'you', text: said, react: { firm: 'shy', attention: 'happy', play: 'smug' }[o.v] });
+    await D.line({ who: 'sub', text: { firm: 'Promise?', attention: 'Mm. Hi.', play: 'Maybe it is.', ignore: 'Spoilsport.' }[o.v], expr: { firm: 'shy', attention: 'happy', play: 'smug', ignore: 'pout' }[o.v] });
+    if (r.breach) toast('It’s on the list, if you want to answer it. It was in fun, so lightly: a little goes a long way.', 3600);
+    return;
+  }
   const firm = p.chore ? `I asked you to ${choreTo(p.chore)}. Do it. Now.` : p.act === 'mischief' ? 'Put it back. Now.' : 'That’s enough. You know better.';
   const said = { firm, attention: 'Come here. What’s going on with you?', play: 'Oh, is that how it is?', ignore: null }[o.v];
   if (said) await D.line({ who: 'you', text: said, react: { firm: 'pout', attention: 'shy', play: 'smug' }[o.v] });
@@ -1106,7 +1116,7 @@ function correctSheet() {
         const r = ruleOf(b.rule);
         const row = el('div', 'li'), c = el('span', 'check' + (sel.has(b.id) ? ' on' : ''));
         c.addEventListener('click', () => { sel.has(b.id) ? sel.delete(b.id) : sel.add(b.id); sh.redraw(); });
-        const t = el('div', 'grow'); t.append(el('div', null, r ? Rules.label(r) : 'A rule'), el('small', null, [b.deliberate ? 'on purpose' : null, b.ownedAsked ? 'owned up when you asked' : HOW[b.how] || b.how, Memory.ago(Clock.now() - (b.knownAt || b.t))].filter(Boolean).join(' · ')));
+        const t = el('div', 'grow'); t.append(el('div', null, r ? Rules.label(r) : 'A rule'), el('small', null, [b.playful ? 'in fun, to see what you’d do' : null, b.deliberate ? 'on purpose' : null, b.ownedAsked ? 'owned up when you asked' : HOW[b.how] || b.how, Memory.ago(Clock.now() - (b.knownAt || b.t))].filter(Boolean).join(' · ')));
         row.append(c, t, btn('Let it go', 'quiet', () => flow(async () => { const x = World.letGo(S, b.id, Clock.now()); sh.close(); if (x) bubble(x.text, 'shy'); })));
         l.appendChild(row);
       }
@@ -1277,7 +1287,7 @@ function diary(e) {
     withdrawn: `${cap(IMPL_NAME[e.d.implement] || 'It')} went back to later: they used their word with it.`, aftercare: 'Aftercare.', word: 'They used their word.',
     together: e.d.action === 'meal' ? 'You ate together, after.' : 'You sat together, after.', book: `Finished ${e.d.title}.`,
     followUp: { lines: 'Lines, after a spanking.', corner: 'Corner time, after a spanking.', privileges: 'Privileges lost, after a spanking.', bed: 'Sent to bed, after a spanking.' }[e.d.kind],
-    excused: `You let it go: ${rule(e.d.rule)}.`, didAsked: `${cap(choreDid(e.d.what))}, as you asked.`, refused: 'They refused a consequence.', brat: { sass: 'Answered back.', deliberate: 'Broke a rule on purpose.', mischief: 'Mischief.', sulk: 'Sulked.' }[e.d.act],
+    excused: `You let it go: ${rule(e.d.rule)}.`, didAsked: `${cap(choreDid(e.d.what))}, as you asked.`, refused: 'They refused a consequence.', brat: e.d.playful ? 'Cheeky, in fun.' : { sass: 'Answered back.', deliberate: 'Broke a rule on purpose.', mischief: 'Mischief.', sulk: 'Sulked.' }[e.d.act], playAnswered: 'Cheek, answered: just what they were after.',
     talk: 'A serious talk. You listened.', talkRaised: 'They asked for a serious talk.', awayStart: 'You went away.', awayEnd: null, ended: 'They left.', lieWorked: null, unfair: null, harsh: null, kept: null, served: null, bratHandled: null, gotAway: null, slid: null, fended: 'Fended for themselves.',
   }[e.type];
   return t ? [t, ago] : null;
@@ -1519,6 +1529,9 @@ function sandboxSheet() {
     // bratting, and the rest
     body.appendChild(el('div', 'group', 'Bratting'));
     body.appendChild(segOf(Object.entries(BRAT), () => false, k => { sh.close(); force('brat', { act: k, present: SBX.here }); }));
+    // (in fun: a trusting, obedient, loving sub's cheek, to be caught; their playfulness is hidden in the game, shown here)
+    body.appendChild(el('p', 'small', `In fun (playfulness ${Math.round((S.flags.playUrge || 0) * 100)}%, from 60% with you there):`));
+    body.appendChild(segOf(Object.entries(PLAY), () => false, k => { sh.close(); force('brat', { act: k, present: true, playful: true }); }));
     body.appendChild(el('div', 'group', 'Other things'));
     const other = [['request', 'Ask for a treat', () => force('request')], ['sleep', 'Go to bed', () => force('sleep')], ['wake', 'Wake up', () => force('wake')], ['nap', 'Have a nap', () => force('nap')],
       ['upLate', 'Stay up late', () => force('upLate')], ['checkin', 'Page you', () => force('checkin')], ['out', S.activity.kind === 'out' ? 'Home from work' : 'Off to work',

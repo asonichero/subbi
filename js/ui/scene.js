@@ -196,7 +196,8 @@ function frame(look, body, s) {
   const HP = Pix.buffer(W, H);
   // your left hand: on the small of their back, or round their wrist there (fingers toward the top right, from the bottom left)
   yourHand(HP, { at: s.pinned ? [X0 - 28, a - 3] : [X0 - 38, a + 4], h: 0, flat: true }, 'hand', true);
-  yourHand(HP, hand, s.implement || 'hand');
+  // (soothing, or the cream: the implement's put down, and it's your bare hand)
+  yourHand(HP, hand, s.soothe && !s.swing ? 'hand' : s.implement || 'hand');
   const himg = Pix.render(HP, HM);
   for (let i = 0; i < W * H; i++) if (himg[i * 4 + 3]) { const k = i * 4; img[k] = himg[k]; img[k + 1] = himg[k + 1]; img[k + 2] = himg[k + 2]; img[k + 3] = 255; }
   return { w: W, h: H, data: img, contact: hand.contact ? hand.target : null };
