@@ -120,8 +120,9 @@ test('a save from before: their feelings start where a new sub’s would, at lea
 test('balance: looked after, their feelings keep (and deepen a little); unfair now and then, they wear away while trust still grows', () => {
   const kept = quiet(() => Sim.run('attentive', 28, 'overt', 11));
   assert.ok(kept.rel.desire >= Sub.FEELINGS_START, `attentive: ${kept.rel.desire}`);
-  let worn = 0, trust = 0;
-  for (const seed of [11, 12, 13]) { const S = quiet(() => Sim.run('unkind', 42, 'charm', seed)); worn += S.rel.desire; trust += S.rel.comfort; }
-  assert.ok(worn / 3 < Sub.FEELINGS_START - 0.08, `unkind, six weeks: ${worn / 3}`);
-  assert.ok(trust / 3 > 0.45, `trust still grows: ${trust / 3}`);
+  // (six weeks of it is chaotic, one seed to the next, so over six: their feelings worn down, and trust still above where it started)
+  let worn = 0, trust = 0; const seeds = [11, 12, 13, 14, 15, 16];
+  for (const seed of seeds) { const S = quiet(() => Sim.run('unkind', 42, 'charm', seed)); worn += S.rel.desire / seeds.length; trust += S.rel.comfort / seeds.length; }
+  assert.ok(worn < Sub.FEELINGS_START - 0.08, `unkind, six weeks: ${worn}`);
+  assert.ok(trust > Sub.startRel(Sub.STYLES.charm).comfort, `trust still grows: ${trust}`);
 });

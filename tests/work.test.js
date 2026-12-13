@@ -72,7 +72,7 @@ test('a chore come due while they’re out is seen to once they’re home; the c
 test('a save from before working hours: nobody goes out; asked how their day’s been, work comes first', () => {
   const S = make(null); delete S.schedule.work;
   assert.ok(!runTo(S, Date.UTC(2026, 0, 5, 12, 0)).some(e => e.type === 'out'));
-  const W = make(WORK); runTo(W, Date.UTC(2026, 0, 5, 17, 30));
+  const W = make(WORK); runTo(W, Date.UTC(2026, 0, 5, 17, 30)); W.flags.sulkUntil = 0;
   const r = World.dayTalk(W, W.clock.t); assert.ok(r.ok, r.reason); assert.match(r.done[0], /work/);
 });
 

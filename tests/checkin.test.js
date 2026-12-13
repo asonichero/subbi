@@ -12,7 +12,8 @@ const make = (seed, rules) => World.create({
 });
 // (up and free, in a settled mood: nothing in the way of a talk)
 const free = (S, t) => { World.advance(S, t, { present: true }); S.activity = { kind: 'idle', since: S.clock.t }; S.pastime = null; S.flags.sulkUntil = 0; S.pending = []; };
-const toBed = (S, t) => { World.advance(S, t); World.force(S, 'needs', { rest: 0.7, clean: 0.9, fed: 0.8 }, t); World.force(S, 'sleep', {}, t); };
+// (rested enough not to have turned in already, worn out, before you send them)
+const toBed = (S, t) => { World.force(S, 'needs', { rest: 0.7, clean: 0.9, fed: 0.8 }, S.clock.t); World.advance(S, t); World.force(S, 'sleep', {}, t); };
 const unknownBreach = (S, how) => { World.force(S, 'breach', { type: 'treats', how: how || 'evidence' }, S.clock.t); return S.breaches[S.breaches.length - 1]; };
 
 test('how’s your day been: what they’ve done, from the day itself, and nothing they’ve let slip; what’s still to do, by its time', () => {

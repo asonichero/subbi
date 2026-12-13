@@ -20,8 +20,8 @@
 // something, they get a little fun back, more at their favourite (grounded, at a book, boredom only comes slower). Staying up past bedtime is at one of these too; only a book read in bed keeps the bedtime rule.
 //
 // The chores: the bed, made within half an hour of getting up (if there's a rule for it, or if they're the tidy sort); the plant, watered
-// when its soil's dry, as tidy and as settled as they are; the washing-up, a meal's worth in the sink for every meal, done by the rule's
-// time, or now and then without one; the mess, building up. You see to them by looking (World.chore): tell them to do it now, help them,
+// when its soil's dry, as tidy and as settled as they are; the washing-up, a meal's worth in the sink for every meal, and the mess,
+// building up: both kept on top of as they go, as tidy as they are, and more with a rule (whose time is when it's judged, not when it's done). You see to them by looking (World.chore): tell them to do it now, help them,
 // remind them, or water a flagging plant yourself. Told, they do it, give you attitude, say "in a minute", do half of it and say it's
 // done, bargain, or refuse to your face, by their style and mood. What they said they'd do and didn't breaks "When you're asked, you do
 // it" (Rules.TOLD), and what's left undone is the evidence; so is a plant let go dry again after you reminded them.
@@ -333,7 +333,7 @@ function caughtSneaking(S, b, t, ev) {
 function stayUp(S, t, mins, present, rng, ev, want) {
   const P = S.pastime, grounded = S.flags.groundedUntil > t;
   let what = null, at = null, sneak = false;
-  if (P && P.at !== 'inBed' && (!want || want === P.what) && !(PASTIMES[P.what].privilege && grounded && !P.sneak)) { what = P.what; at = P.at; }
+  if (P && P.at !== 'inBed' && P.at !== 'bed' && (!want || want === P.what) && !(PASTIMES[P.what].privilege && grounded && !P.sneak)) { what = P.what; at = P.at; }
   else {
     stopPastime(S, t, ev);
     pastRng(S, r => {
@@ -386,7 +386,7 @@ function goToSleep(S, t, rng) {
   stopPastime(S, t);
   const over = rng && S.needs.rest < 0.4 ? rng.int(0, 60) : 0;
   S.activity = { kind: 'asleep', since: t, wakeAt: nextAt(t, S.clock.tz, wakeMin(S)) + over * MIN };
-  S.flags.earlyBed = null; S.flags.tuck = { from: t, until: t + TUCK_MINS * MIN, done: false };
+  S.flags.earlyBed = null; S.flags.stayingUp = null; S.flags.tuck = { from: t, until: t + TUCK_MINS * MIN, done: false };
 }
 // (dropping off, worn out: by day, two or three hours on the bed, like a nap; in the evening, for the night)
 function doze(S, t, rng) {
@@ -427,10 +427,26 @@ function nap(S, t, rng, ev) {
   ev.push({ t, type: 'nap', text: line(S, 'self_nap', rng) });
 }
 function napEnd(S, t, ev) { S.activity = { kind: S.ill ? 'poorly' : 'idle', since: t }; ev.push({ t, type: 'napEnd' }); }
+// (when they turn in: at their own time, or, with a rule, a little before its time, the more mindful and tidy the sooner, whichever's
+// earlier; worn out, sooner still (tiredBed). An early night you gave them, at its time.)
+const eveMin = m => (m - 360 + 1440) % 1440;      // (minutes on from six in the morning: bedtimes run past midnight)
+const conscientious = S => (S.sub.meters.mindfulness + tidyOf(S)) / 2;
 function intendedBed(S, t) {
-  const rule = ruleOfType(S, 'bedtime');
-  const base = Rules.minutesOf(rule ? rule.params.time : S.schedule.bed) + (rule ? Rules.grace(rule) : 0);
-  return S.flags.earlyBed != null && S.flags.earlyBedDay === dayOf(t - 6 * HOUR, S.clock.tz) ? S.flags.earlyBed : base % 1440;
+  if (S.flags.earlyBed != null && S.flags.earlyBedDay === dayOf(t - 6 * HOUR, S.clock.tz)) return S.flags.earlyBed;
+  const own = Rules.minutesOf(S.schedule.bed), rule = ruleOfType(S, 'bedtime');
+  if (!rule) return own;
+  const aim = (Rules.minutesOf(rule.params.time) - 5 * Math.round((5 + 25 * conscientious(S)) / 5) + 1440) % 1440;
+  return eveMin(own) < eveMin(aim) ? own : aim;
+}
+// (the rule's time, and its grace: still up past it, they've broken it)
+function bedDeadline(S) { const r = ruleOfType(S, 'bedtime'); return r && S.flags.earlyBed == null ? (Rules.minutesOf(r.params.time) + Rules.grace(r)) % 1440 : null; }
+// (worn right out in the evening, in the two hours before they'd turn in: the more tired, the likelier they go now. Only really worn
+// out: run down is run down, and a sub left to it still gets there.)
+const TIRED = 0.15;
+function tiredBed(S, m, bed, hours, rng) {
+  if (S.needs.rest >= TIRED || S.flags.earlyBed != null) return false;
+  const until = eveMin(bed) - eveMin(m);
+  return until > 0 && until <= 120 && rng.chance(1 - Math.exp(-4 * (TIRED - S.needs.rest) / TIRED * hours));
 }
 function step(S, t0, t1, present, rng, ev) {
   const hours = (t1 - t0) / HOUR, tz = S.clock.tz, m0 = localMin(t0, tz), m1 = localMin(t1, tz), day = dayOf(t1, tz);
@@ -442,10 +458,12 @@ function step(S, t0, t1, present, rng, ev) {
   else if (A.kind === 'out') { if (t1 >= A.until) comeHome(S, t1, present, rng, ev); }
   else if (busy(S)) { if (t1 >= A.until) finishConsequence(S, t1, rng, ev); }
   else {
-    const bed = intendedBed(S, t1);
+    const bed = intendedBed(S, t1), dl = bedDeadline(S), meaning = S.flags.stayingUp != null && t1 - S.flags.stayingUp < 6 * HOUR;
     // (to work on a working day; not the day you met: they took that one off)
     if (atWork(S, t1) && !S.ill && !S.scene && S.bond.status !== 'ended' && dayOf(t1, S.clock.tz) !== dayOf(S.created, S.clock.tz)) goOut(S, t1, present, rng, ev);
-    else if (crossed(m0, m1, bed)) bedtime(S, t1, present, rng, ev);
+    // (turning in, at their time or worn out; still up at the rule's time, meaning to be or not, it's decided then)
+    else if (!meaning && (crossed(m0, m1, bed) || tiredBed(S, m1, bed, hours, rng))) turnIn(S, t1, present, rng, ev);
+    else if (dl != null && crossed(m0, m1, dl)) bedtime(S, t1, present, rng, ev, meaning);
     else if (S.needs.rest < 0.05) { doze(S, t1, rng); ev.push({ t: t1, type: 'dozed' }); }
     else if (napTime(S, t1)) pastRng(S, r => { if (r.chance(1 - Math.exp(-1.5 * hours))) nap(S, t1, r, ev); });
   }
@@ -521,9 +539,21 @@ function tidyUp(S, t) {
   S.breaches = S.breaches.filter(b => ['unknown', 'known'].includes(b.status) || t - b.t < 14 * DAY);
   if (S.inbox.length > 50) S.inbox.splice(0, S.inbox.length - 50);
 }
-function bedtime(S, t, present, rng, ev) {
+// (turning in. With a rule, whether they mean to keep it is decided now: if not, they carry on with whatever they're at, and the rule's
+// time finds them still up (bedtime). Without one, or an early night, they just go.)
+function turnIn(S, t, present, rng, ev) {
+  const rule = ruleOfType(S, 'bedtime'), early = S.flags.earlyBed != null, dl = bedDeadline(S);
+  if (rule && !early && !S.ill && dl != null && eveMin(dl) > eveMin(localMin(t, S.clock.tz)) && rng.chance(Rules.chance(rule, ruleCtx(S)))) { S.flags.stayingUp = t; return; }
+  if (rule && !early) kept(S, rule, t, ev);
+  goToSleep(S, t, rng); ev.push({ t, type: 'bed' });
+  if (!early) readInBed(S, t);
+}
+// (the rule's time, and its grace, and they're still up: meaning to be, or kept from bed till now (with you, at something), it's decided
+// now: they stay up a good while longer, at something of their own, or go)
+function bedtime(S, t, present, rng, ev, meaning) {
   const rule = ruleOfType(S, 'bedtime'), early = S.flags.earlyBed != null;
-  if (rule && !early && !S.ill && rng.chance(Rules.chance(rule, ruleCtx(S)))) {
+  S.flags.stayingUp = null;
+  if (rule && !early && !S.ill && (meaning || rng.chance(Rules.chance(rule, ruleCtx(S))))) {
     const what = stayUp(S, t, rng.int(40, 150), present, rng, ev);
     const b = outOfSight(S, rng, rule, t, present, { deliberate: present, what });
     ev.push({ t, type: 'upLate', breach: b.id, what, text: present ? line(S, 'deliberate', rng, { rule }) : null });
@@ -540,8 +570,6 @@ function dailyRules(S, m0, m1, t, day, present, rng, ev) {
     if (isOut(S) && rule.type !== 'checkin') { S.flags.dueOut = (S.flags.dueOut || []).concat([rule.id]); continue; }
     judge(S, rule, t, day, present, rng, ev);
   }
-  // (without a tidy rule, they tidy now and then, as tidy as they are)
-  if (!isOut(S) && !ruleOfType(S, 'tidy') && S.room.mess > 0.3 && rng.chance(1 - Math.exp(-0.1 * S.sub.traits.tidy * 0.5))) { S.room.mess = 0.1; noteChore(S, 'tidy'); }
 }
 // (a daily rule, come due: kept, or broken)
 function judge(S, rule, t, day, present, rng, ev) {
@@ -552,15 +580,14 @@ function judge(S, rule, t, day, present, rng, ev) {
         else { kept(S, rule, t, ev); S.inbox.push({ t, kind: 'checkin', text: line(S, 'greetMorning', rng) }); ev.push({ t, type: 'checkin' }); }
         break;
       case 'tidy':
-        if (S.room.mess < 0.35) { kept(S, rule, t, ev); break; }
-        if (rng.chance(Rules.chance(rule, c, { reminded: reminded(S, 'tidy', day) }))) { outOfSight(S, rng, rule, t, present); ev.push({ t, type: 'breach', rule: rule.id }); }
+        if (S.room.mess < 0.35) { nextTime(S, rule, t, rng); kept(S, rule, t, ev); break; }
+        if (meant(S, rule, t, rng)) { outOfSight(S, rng, rule, t, present); ev.push({ t, type: 'breach', rule: rule.id }); }
         else { S.room.mess = 0.05; noteChore(S, 'tidy'); kept(S, rule, t, ev); }
         break;
       case 'chores': {
         // (nothing in the sink: kept. The more that's piled up, the less they want to start; reminded today, they can't have forgotten)
-        if (!S.room.dishes) { kept(S, rule, t, ev); break; }
-        const p = Math.min(0.92, Rules.chance(rule, c, { reminded: S.flags.remindedDishes === day }) * (1 + 0.15 * Math.max(0, S.room.dishes - 2)));
-        if (rng.chance(p)) { outOfSight(S, rng, rule, t, present); ev.push({ t, type: 'breach', rule: rule.id }); }
+        if (!S.room.dishes) { nextTime(S, rule, t, rng); kept(S, rule, t, ev); break; }
+        if (meant(S, rule, t, rng)) { outOfSight(S, rng, rule, t, present); ev.push({ t, type: 'breach', rule: rule.id }); }
         else { S.room.dishes = 0; noteChore(S, 'dishes'); kept(S, rule, t, ev); ev.push({ t, type: 'washedUp' }); }
         break;
       }
@@ -858,7 +885,7 @@ function remindDay(S, whats, now) {
   return withRng(S, rng => {
     for (const w of whats) {
       if (w === 'plant') S.room.plant.reminded = now;
-      else if (['tidy', 'dishes', 'shower'].includes(w)) { S.flags.reminded = Object.assign({}, S.flags.reminded, { [w]: day }); if (w === 'dishes') S.flags.remindedDishes = day; }
+      else if (['tidy', 'dishes', 'shower'].includes(w)) { S.flags.reminded = Object.assign({}, S.flags.reminded, { [w]: day }); if (w === 'dishes') S.flags.remindedDishes = day; thinkAgain(S, w); }
     }
     const sass = rng.chance(clamp(0.3 * S.rel.defiance + 0.4 * Math.max(0, pressure(S) - 0.45), 0, 0.5) * (S.sub.style === 'overt' ? 1.5 : 1));
     const out = { ok: true, sass, text: line(S, sass ? 'remind_daySass' : 'remind_day', rng) };
@@ -872,8 +899,8 @@ function remindDay(S, whats, now) {
 // it droops, yellows and dies over four more; they water it as the soil dries (the tidy before it's dry), as tidy as they are and
 // far more as settled (structure, squared: a plant let die says things have gone slack), more as it droops, and more for a week after
 // you've reminded them. The washing-up: a meal's worth in the sink
-// for every meal, yours or theirs; with a rule, done by its time, or not; without, now and then, more when it's piled up. These draw on an
-// Rng of their own, so the rest of the day plays out as it would have.
+// for every meal, yours or theirs; they wash up as they go, and tidy, as tidy as they are, and more with a rule for it (as far as they
+// mean to keep it); the rule's time is when it's judged. These draw on an Rng of their own, so the rest of the day plays out as it would have.
 const BED_MINS = 30, TOLD_MINS = 30, REMIND_DAYS = 7, OWED_HOURS = 6, DISHES_MAX = 12;
 const tidyOf = S => (S.sub.traits.tidy == null ? 0.5 : S.sub.traits.tidy);
 function choreRng(S, fn) { const r = Rng.create(1); r.state = S.choreRng || (S.seed ^ 0x68e31da4); try { return fn(r); } finally { S.choreRng = r.state; } }
@@ -883,15 +910,61 @@ function chores(S, t, hours, present, ev) {
   choreRng(S, rng => {
     if (S.flags.bedBy && t >= S.flags.bedBy) { S.flags.bedBy = null; makeBed(S, t, rng, ev); }
     plantStep(S, t, hours, awake, rng, ev);
-    if (!ruleOfType(S, 'chores') && R.dishes >= 2 && atLooseEnd(S, t) && !S.pastime && rng.chance(1 - Math.exp(-(0.03 + 0.12 * tidyOf(S)) * (R.dishes >= 5 ? 1.5 : 1) * hours))) {
-      R.dishes = 0; noteChore(S, 'dishes'); ev.push({ t, type: 'washedUp' });
-    }
+    keepUp(S, t, hours, rng, ev);
     toldStep(S, t, hours, rng, ev);
   });
   // (a deal made, for doing what they were asked: not kept by the time they hoped, and they remember it)
   const O = S.flags.owed;
   if (O && t >= O.until) { S.flags.owed = null; applyRel(S, { resentment: 0.03, desire: -0.02 }); Memory.add(S.memory, t, 'dealBroken', { what: O.what }, 0.4); ev.push({ t, type: 'dealBroken', what: O.what }); }
 }
+// (keeping on top of things as they go: the washing-up and the mess, as tidy as they are. With a rule for it, once a day they make up
+// their minds whether they'll keep it (intends): meaning to, they keep on top of it all the more; not, they leave it, and you can see it
+// pile up till the rule's time, when it's broken. Its time is when it's judged, not when it's done. Not while what's left is the proof of
+// a rule broken and not yet settled, or something you told them to do (that's theirs to do as asked); not while they're bratting, at
+// something of their own, or not free.)
+const KEEP_MESS = td => 0.12 + 0.3 * (1 - td);
+function keepUp(S, t, hours, rng, ev) {
+  if (!atLooseEnd(S, t) || S.pastime || S.ill || S.pending.some(p => p.kind === 'brat')) return;
+  const R = S.room, td = tidyOf(S), told = w => (S.told || []).some(x => x.what === w);
+  // (with a rule: only meaning to keep it, and then twice as readily)
+  const mean = type => { const r = ruleOfType(S, type); return !r ? 1 : intends(S, r, t, rng) ? 2 : 0; };
+  const n = R.dishes || 0;
+  if (n && !told('dishes') && !owing(S, 'chores', 'dishes')) {
+    const k = mean('chores');
+    if (k && rng.chance(1 - Math.exp(-(0.05 + 0.9 * td * td) * (1 + 0.2 * Math.min(n - 1, 5)) * k * hours))) { R.dishes = 0; noteChore(S, 'dishes'); ev.push({ t, type: 'washedUp' }); }
+  }
+  const over = R.mess - KEEP_MESS(td);
+  if (over > 0 && !told('tidy') && !owing(S, 'tidy', 'tidy')) {
+    const k = mean('tidy');
+    if (k && rng.chance(1 - Math.exp(-(0.1 + 0.8 * td) * (1 + 3 * over) * k * hours))) { R.mess = 0.05; noteChore(S, 'tidy'); ev.push({ t, type: 'tidied' }); }
+  }
+}
+// (whether they mean to keep a chore's rule, this time round. Each time it comes round, how they feel about it then, as they'd have
+// decided then whether to do it or not (slack), sets how they'll go about it till the next time: kept on top of, or let pile up, and
+// broken. The first time, or reminded, they make up their minds there and then.)
+const ruleDue = (S, rule, t) => nextAt(t - MIN, S.clock.tz, (Rules.minutesOf(rule.params.time) + Rules.grace(rule)) % 1440);
+function slack(S, rule, t) {
+  const day = dayOf(t, S.clock.tz), c = ruleCtx(S);
+  if (rule.type === 'chores') return Math.min(0.92, Rules.chance(rule, c, { reminded: S.flags.remindedDishes === day }) * (1 + 0.15 * Math.max(0, (S.room.dishes || 0) - 2)));
+  return Rules.chance(rule, c, { reminded: reminded(S, rule.type, day) });
+}
+function intends(S, rule, t, rng) {
+  const I = S.flags.intent || (S.flags.intent = {}), due = ruleDue(S, rule, t);
+  if (!I[rule.type] || I[rule.type].due !== due) I[rule.type] = { due, keep: !rng.chance(slack(S, rule, t)) };
+  return I[rule.type].keep;
+}
+// (come its time: what they made up their minds to, this time round, or, not yet decided, as they decide now; and how they feel about
+// it now sets the next time round)
+function meant(S, rule, t, rng) {
+  const I = S.flags.intent || (S.flags.intent = {}), x = I[rule.type];
+  const broke = x && x.due <= t && t - x.due < DAY ? !x.keep : rng.chance(slack(S, rule, t));
+  nextTime(S, rule, t, rng);
+  return broke;
+}
+function nextTime(S, rule, t, rng) { const I = S.flags.intent || (S.flags.intent = {}); I[rule.type] = { due: ruleDue(S, rule, t + 10 * MIN), keep: !rng.chance(slack(S, rule, t)) }; }
+const thinkAgain = (S, w) => { if (S.flags.intent) delete S.flags.intent[w === 'dishes' ? 'chores' : w]; };
+// (a breach over it not yet settled, of the rule or of doing what you asked: what's left undone is its proof)
+const owing = (S, type, what) => S.breaches.some(b => ['unknown', 'known'].includes(b.status) && (b.type === type || (b.rule === Rules.TOLD.id && b.what === what)));
 function makeBed(S, t, rng, ev) {
   const R = S.room, rule = ruleOfType(S, 'bed');
   if (R.bed === 'made') { if (rule) kept(S, rule, t, ev); return; }
@@ -1026,7 +1099,7 @@ function help(S, what, now) {
 function remind(S, what, now) {
   if (what !== 'dishes' && what !== 'plant') throw new Error('Nothing to remind them of.');
   return withRng(S, rng => {
-    if (what === 'dishes') S.flags.remindedDishes = dayOf(now, S.clock.tz); else S.room.plant.reminded = now;
+    if (what === 'dishes') { S.flags.remindedDishes = dayOf(now, S.clock.tz); thinkAgain(S, 'dishes'); } else S.room.plant.reminded = now;
     const sass = rng.chance(clamp(0.3 * S.rel.defiance + 0.4 * Math.max(0, pressure(S) - 0.45), 0, 0.5) * (S.sub.style === 'overt' ? 1.5 : 1));
     const out = { ok: true, what, sass, text: line(S, sass ? 'remind_sass' : 'remind_' + what, rng, { rule: what === 'dishes' ? ruleOfType(S, 'chores') : null }) };
     if (sass) { const m = ruleOfType(S, 'manners'); if (m) { const b = breach(S, rng, m, 'caught', now, { deliberate: true }); b.knownAt = now; out.breach = b.id; } }

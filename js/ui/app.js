@@ -254,6 +254,7 @@ function digest(evs, back, title, all) {
     if (e.type === 'talk') notes.push(['e_exclaim', `${name()} wants to talk to you.`]);
     if (all && e.type === 'madeBed') notes.push(['tidy', e.half ? `${name()} threw the duvet over the bed.` : `${name()} made the bed.`]);
     if (all && e.type === 'washedUp') notes.push(['tidy', `${name()} did the washing-up.`]);
+    if (all && e.type === 'tidied') notes.push(['tidy', `${name()} tidied up.`]);
     if (all && e.type === 'watered') notes.push(['tidy', `${name()} watered the plant.`]);
     if (e.type === 'didAsked') notes.push(['tidy', `${name()} ${choreDid(e.what)}, as you asked.`]);
     if (e.type === 'plantDied') notes.push(['e_cloud', 'The plant died.']);
@@ -340,6 +341,7 @@ function events(evs) {
       case 'madeBed': room.act('makeBed'); break;
       case 'watered': room.act('water'); break;
       case 'washedUp': room.act('washUp'); break;
+      case 'tidied': room.act('tidy'); break;
       case 'didAsked': Sound.play('done'); if (DONE_ACT[e.what]) room.act(DONE_ACT[e.what]); toast(`${name()}’s ${choreDoing(e.what)}, as you asked.`); break;
       case 'plantDied': toast('The plant’s died.', 3000); break;
       case 'kept': { const r = ruleOf(e.rule); if (r && KEPT[r.type] && S.activity.kind === 'idle') room.emote('e_sparkle', 2, `Kept to a rule: ${KEPT[r.type]()}.`); break; }

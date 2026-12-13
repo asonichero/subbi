@@ -480,7 +480,8 @@ test('a book: taken from the shelf, left on the bedside table unfinished, picked
   assert.equal(S.room.book && S.room.book.slot === slot ? 'still out' : 'back on the shelf', 'back on the shelf');
   assert.ok(S.memory.log.some(e => e.type === 'book' && e.d.title === World.BOOKS[slot]));
   // (bedtime, with a book on the bedside table: some nights, a few pages in bed first, asleep after)
-  const R = make(); let nights = 0, inBed = 0;
+  // (no bedtime rule to stay up against: it's whether they read in bed, once they're there)
+  const R = make({ rules: [{ type: 'manners' }] }); let nights = 0, inBed = 0;
   for (let d = 0; d < 6; d++) {
     World.advance(R, T0 + d * DAY + 12 * HOUR, { present: false });
     World.force(R, 'pastime', {}); R.room.book = { slot: 2, read: 0, of: 999, at: 'bedside' };

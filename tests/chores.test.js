@@ -275,3 +275,27 @@ test('sent to bed, up past their bedtime: they go, with attitude or not; five mo
   assert.ok(no.naughty > 5 && no.naughty > no.good, `refused: ${JSON.stringify(no)}`); assert.equal(no.good, 0);
   assert.equal(World.chore(up(null), 'sleep', 'help', t).ok, false, 'it’s theirs to do, not yours');
 });
+
+test('keeping on top of it as they go: the tidy sort wash up and tidy long before any rule’s time; with a rule, they mean to keep it or let it pile up; bed before its time', () => {
+  // (no rule: the tidy keep the sink clear and the room straight; the untidy let it go)
+  const sink = (tidy, rules) => {
+    let sum = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const S = World.create({ now: T0, tz: 0, seed, title: 'Sir', sub: { name: 'Robin', age: 27, pronouns: 'she', style: 'repetition', word: 'Lantern', reasons: ['habits'], traits: { tidy } }, rules: rules || [] });
+      for (let h = 1; h <= 14; h++) { World.advance(S, T0 + h * HOUR); if (h % 4 === 0) World.force(S, 'chores', { dishes: (S.room.dishes || 0) + 1 }, S.clock.t); sum += (S.room.dishes || 0) / 84; }
+    }
+    return sum;
+  };
+  const neat = sink(0.9), not = sink(0.1);
+  assert.ok(neat < 0.75 * not, `in the sink, on average: tidy ${neat.toFixed(2)}; untidy ${not.toFixed(2)}`);
+  // (with the rule: slack this time round, nothing's done till its time, when it's broken; meaning to keep it, done as they go)
+  const W = make({}, 3), rule = World.addRule(W, 'chores', { params: { chore: 'washing-up', time: '19:00' } });
+  World.advance(W, T0 + HOUR); W.flags.intent = { chores: { due: Date.UTC(2026, 0, 5, 19, 0) + require('../js/rules.js').grace(rule) * 60e3, keep: false } };
+  World.force(W, 'chores', { dishes: 3 }, W.clock.t); const ev = World.advance(W, T0 + 12 * HOUR);
+  assert.ok(!ev.some(e => e.type === 'washedUp'), 'left'); assert.ok(ev.some(e => e.type === 'breach' && e.rule === rule.id), 'broken at seven');
+  // (in bed: a little before the rule's time, the more mindful and tidy the sooner; worn out, sooner still)
+  const B = make({ rules: [{ type: 'bedtime', params: { time: '23:00' } }] }, 2); Object.assign(B.rel, { defiance: 0, resentment: 0, submission: 0.9, comfort: 0.9 });
+  B.sub.meters.wilfulness = 0; World.force(B, 'needs', { rest: 0.9, structure: 1, attention: 1, fun: 1, fed: 1 }, B.clock.t);
+  const bed = World.advance(B, Date.UTC(2026, 0, 5, 23, 30)).find(e => e.type === 'bed');
+  assert.ok(bed && bed.t < Date.UTC(2026, 0, 5, 23, 0), 'in bed before eleven: ' + (bed && new Date(bed.t).toISOString()));
+});
