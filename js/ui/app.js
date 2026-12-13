@@ -484,7 +484,7 @@ function whenLocal(t) {
 function marksCaption(R) {
   const where = R.where.length ? ` across ${pr().their} ${andList(R.where)}` : '';
   return R.level === 'trace' ? `${MARK_LEVEL.trace}${where}: nothing much to see, but still tender to sit on till ${whenLocal(R.goneAt)}.`
-    : `${MARK_LEVEL[R.level]}${where}. They should have faded by ${whenLocal(R.seenTill)}, and be tender a while after.`;
+    : `${MARK_LEVEL[R.level]}${where}. ${R.salved ? 'With the cream still working, they' : 'They'} should have faded by ${whenLocal(R.seenTill)}, and be tender a while after.`;
 }
 async function checkFlow(o) {
   const x = o || {}, D = talker(); let r = null;
@@ -501,7 +501,7 @@ async function checkFlow(o) {
     expr: r.answer === 'attitude' ? 'pout' : 'shy', cream: !!(x.offer || x.asked), voice: { sub: k => say(k), you: k => you(k) }, scale: roomK });
   if (res.salved) {
     const s2 = World.salve(S, Clock.now(), { asked: !!x.asked });
-    if (s2.ok) { bubble(s2.text, 'tender'); toast(s2.again ? 'More cream: it was still working.' : 'That’ll ease sitting down for a few hours. The marks fade in their own time.', 3400); }
+    if (s2.ok) { bubble(s2.text, 'tender'); toast(s2.again ? 'More cream: that keeps it working a few hours more.' : 'That’ll ease sitting down, and help the marks fade, for a few hours.', 3400); }
   }
   if (x.id && S.pending.some(p => p.id === x.id)) World.answer(S, x.id, true, Clock.now());
   save(); refresh();
@@ -1116,7 +1116,7 @@ async function give(kind, ids, opts) {
       const out = World.spanked(S, res, Clock.now()); save(); refresh();
       if (res.outcome === 'word') toast(out.withdrawn ? `They used their word. It stopped, as it always will. ${cap(IMPL_NAME[out.withdrawn])} goes back to later, once there’s trust.` : `They used their word. It stopped, as it always will.`, 4200);
       else if (out.verdict === 'harsh') toast('That was harsh for what they’d done.', 3000);
-      else if (res.salve) toast('Cream on as it ended: sitting down will be easier for a few hours.', 3000);
+      else if (res.salve) toast('Cream on as it ended: for a few hours, sitting down is easier and the marks fade faster.', 3200);
       // (before aftercare, unless their word ended it: lines, corner time, privileges, bed, or end it there)
       if (res.outcome !== 'word' && !(await followFlow(out.aftercare))) return;
       await aftercareFlow(out.aftercare);
@@ -1293,7 +1293,7 @@ function helpSheet() {
       ['tidy', 'The room', `Tap the bed, the sink, the plant or any mess, to tell ${P.them} to see to it, or to do it yourself. ${cap(P.they)} might do it, or do it with attitude, later, by half, or not at all.`],
       ['rule', 'Rules', `Your rules are the list on the top row. ${cap(P.they)}’ll keep some and break some. You might catch ${P.them} at it, ${P.they} might own up, or there’ll be something to find (Look around, on the top row). Ask about it, and see if ${P.they}’${P.is === 'are' ? 're' : 's'} honest.`],
       ['warning', 'Correcting', `Anything to answer for is listed under Correct. Fit matters: too harsh, or for nothing, and ${P.they} resent${P.s} it; too soft, and it doesn’t land. Afterwards, aftercare.`],
-      ['salve', 'Their marks', `While there are any, tap ${name()} to look at them: yours to see, as much as to give. Cream eases sitting on them for a few hours (Care, or as the spanking ends); they fade in their own time. ${cap(P.they)} might ask for it.`],
+      ['salve', 'Their marks', `While there are any, tap ${name()} to look at them: yours to see, as much as to give. Cream (from Care, or as the spanking ends) eases sitting on them for a few hours, and they fade twice as fast while it’s working. ${cap(P.they)} might ask for it.`],
       ['e_heart', 'Their word', 'It stops anything, at once. Nothing you do can override it. Needed too often, they’ll want to talk.'],
       ['e_exclaim', 'What needs you', 'Notes over the room: something to deal with, or to answer. Tap one to see to it.'],
       ['them', 'About them', `The first button on the top row: how things stand between you, what you’ve found out about ${P.them}, what’s happened lately, and what’s ahead.`],

@@ -500,9 +500,9 @@ function step(S, t0, t1, present, rng, ev) {
   // (a brat act never answered, an hour after you've seen it: ignored. What they got up to while you were away waits for you.)
   if (present) for (const p of S.pending) if (p.seen == null) p.seen = t1;
   for (const p of S.pending.filter(x => x.kind === 'brat' && x.seen != null && t1 - x.seen > HOUR)) resolveBrat(S, p, 'ignore', t1);
-  // 8. marks fade over the day; resentment fades over days; so does doing as they're told, without correction (about a tenth a day: a
+  // 8. marks fade over the day (faster while there's cream on them); resentment fades over days; so does doing as they're told, without correction (about a tenth a day: a
   // week left alone, and it's halved); defiance drifts toward what their needs and nature make it
-  const fade = Math.exp(-hours / MARK_FADE); for (const k in S.marks) { S.marks[k] *= fade; if (S.marks[k] < 0.01) delete S.marks[k]; }      // (not rounded: a step's fade is smaller than the rounding)
+  const fade = Math.exp(-(hours + (SALVE_HEAL - 1) * creamHours(S, t0, t1)) / MARK_FADE); for (const k in S.marks) { S.marks[k] *= fade; if (S.marks[k] < 0.01) delete S.marks[k]; }      // (not rounded: a step's fade is smaller than the rounding)
   const forgive = S.sub.feelings ? S.sub.feelings.rate : 1;
   S.rel.resentment = c01(S.rel.resentment - 0.03 * forgive * hours / 24);
   S.rel.compliance = c01((S.rel.compliance || 0) * Math.exp(-COMPLIANCE_FADE * hours / 24));
@@ -1555,21 +1555,29 @@ function letGo(S, id, now) {
 // tell them to let you see (World.checkMarks): looking is yours, as much as giving them. Most of the time they let you, shy; some grumble
 // (back-talk, if there's a rule against it); defiant enough, they refuse to your face (Rules.TOLD), as they would anything else you told them.
 // Looked at once in a while, it settles them; again and again, it's just fuss. Seen, you can put some cream on (World.salve), there or as a
-// spanking ends: it doesn't make the marks go any sooner, but it eases sitting on them for four hours, and being looked after counts. Sore, and
-// not seen to, with you there, they may ask you for it (a request: World.answer).
-const MARK_FADE = 8, MARK_SEEN = 0.05, SALVE_HOURS = 4, ASK_SALVE = 0.2, CHECK_AGAIN = 4, ASK_AGAIN = 3;
+// spanking ends: for four hours it eases sitting on them, and the marks fade twice as fast; and being looked after counts. More before it's
+// worn off keeps it working four hours from then. Sore, and not seen to, with you there, they may ask you for it (a request: World.answer).
+const MARK_FADE = 8, MARK_SEEN = 0.05, SALVE_HOURS = 4, SALVE_HEAL = 2, ASK_SALVE = 0.2, CHECK_AGAIN = 4, ASK_AGAIN = 3;
 const MARK_AREAS = { cheek: 'cheeks', sitspot: 'sit spots', thighs: 'thighs' };
 const marked = S => Object.keys(S.marks || {}).length > 0;
 const marksTop = S => Object.values(S.marks || {}).reduce((m, v) => Math.max(m, v), 0);
 const salved = (S, t) => { const v = S.flags.salve; return v != null && v >= (S.flags.markedAt || 0) && t - v < SALVE_HOURS * HOUR; };
 const sore = (S, t) => marked(S) && !salved(S, t);
+// (how much of a step the cream was working for, in hours: from when it went on, if that was since they were marked, for four hours)
+const creamHours = (S, t0, t1) => { const v = S.flags.salve; if (v == null || v < (S.flags.markedAt || 0)) return 0; return Math.max(0, Math.min(t1, v + SALVE_HOURS * HOUR) - Math.max(t0, v)) / HOUR; };
+// (hours from now till a mark at v has faded to x: twice as fast for what's left of the cream, then as ever)
+function fadeHours(S, now, v, x) {
+  if (!(v > x)) return 0;
+  const need = MARK_FADE * Math.log(v / x), c = salved(S, now) ? (S.flags.salve + SALVE_HOURS * HOUR - now) / HOUR : 0;
+  return need <= SALVE_HEAL * c ? need / SALVE_HEAL : c + need - SALVE_HEAL * c;
+}
 // (how they look: red, pink, faint, or only a trace you'd have to know was there; where; and till when, from how they fade)
 function marksReport(S, now) {
   const M = S.marks || {}, top = marksTop(S);
   if (!(top > 0)) return { level: 'none', where: [], top: 0, salved: false };
   const level = top >= 0.6 ? 'red' : top >= 0.3 ? 'pink' : top >= MARK_SEEN ? 'faint' : 'trace';
   const where = Object.keys(MARK_AREAS).filter(a => Math.max(M[a + 'L'] || 0, M[a + 'R'] || 0) >= Math.max(MARK_SEEN, 0.4 * top) || (top < MARK_SEEN && (M[a + 'L'] || M[a + 'R']))).map(a => MARK_AREAS[a]);
-  return { level, where, top: r3(top), seenTill: now + Math.max(0, MARK_FADE * Math.log(top / MARK_SEEN)) * HOUR, goneAt: now + MARK_FADE * Math.log(top / 0.01) * HOUR,
+  return { level, where, top: r3(top), seenTill: now + fadeHours(S, now, top, MARK_SEEN) * HOUR, goneAt: now + fadeHours(S, now, top, 0.01) * HOUR,
     salved: salved(S, now), salvedTill: salved(S, now) ? S.flags.salve + SALVE_HOURS * HOUR : null };
 }
 // (told to show you; offered the cream, from Care; or asked for it themselves and you said yes)
@@ -1830,7 +1838,7 @@ function status(S) {
 }
 
 const api = { V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, create, advance, tick, setAway, care, chore, choreState, wake, tuckIn, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
-  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, SALVE_HOURS, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
+  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, SALVE_HOURS, SALVE_HEAL, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;
 })(typeof window !== 'undefined' ? window : globalThis);
