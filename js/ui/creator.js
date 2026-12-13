@@ -4,7 +4,7 @@
 // who they are, all on one page: everything, their terms and word included, but the house rules, which have a sheet of their own.
 // World.editSub takes what it gives back.
 //
-//   Creator.open(container, { done(input), cancel? }) · Creator.open(container, { edit: S, done(input), cancel })
+//   Creator.open(container, { done(input), cancel? }) · Creator.open(container, { edit: S, at?: 'terms', done(input), cancel })
 (function (root) {
 'use strict';
 const Sub = root.Sub, Rules = root.Rules, Figure = root.Figure, Pix = root.Pix, Lines = root.Lines, Icons = root.Icons;
@@ -66,11 +66,12 @@ function open(root_, o) {
     Pix.toCanvas(P.data, P.w, P.h, a); Pix.toCanvas(R.data, R.w, R.h, b); p.append(a, b); return p;
   };
   // (changing them: every part on one page, kept where you'd scrolled to as it redraws)
+  let termsAt = null, scrolled = false;
   function drawAll() {
     const y = sc.scrollTop; sc.innerHTML = '';
     sc.appendChild(el('div', 'title', `Change ${E.sub.name}`));
     const note = el('div', 'panel'); note.appendChild(el('small', null, 'The house rules are in the Rules sheet.')); sc.appendChild(note);
-    for (const f of STEPS) { const panel = el('div', 'panel'); f(panel); sc.appendChild(panel); }
+    for (const f of STEPS) { const panel = el('div', 'panel'); f(panel); sc.appendChild(panel); if (f === terms) termsAt = panel; }
     const err = el('div', 'err'); sc.appendChild(err);
     const foot = el('div', 'foot');
     foot.append(btn('Cancel', '', o.cancel), btn('Save ▸', 'go', () => {
@@ -78,6 +79,8 @@ function open(root_, o) {
       finish(err);
     }));
     sc.appendChild(foot); sc.scrollTop = y;
+    // (opened at their terms, from the menu: there, the first time)
+    if (o.at === 'terms' && !scrolled && termsAt) { scrolled = true; requestAnimationFrame(() => { sc.scrollTop = termsAt.offsetTop - sc.offsetTop - 8; }); }
   }
   function draw() {
     if (E) return drawAll();

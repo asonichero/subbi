@@ -26,6 +26,23 @@ const tz = () => new Date(Clock.now()).getTimezoneOffset();
 // ── State ──
 const store = Save.store(undefined, SANDBOX ? Save.SANDBOX : undefined);
 let S = null, room = null, modal = 0, lastSave = 0, tickAt = 0, roomEl = null;
+// Settings kept on this device, not in the save: marks shown or not, less movement (on by default if the device asks for it), bigger text.
+const PREFS_KEY = 'subbi.prefs';
+const prefs = (() => {
+  const still = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  try { return Object.assign({ marks: true, still, big: false }, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); } catch (e) { return { marks: true, still, big: false }; }
+})();
+function setPref(k, v) {
+  prefs[k] = v; try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) { /* (private browsing: for now only) */ }
+  applyPrefs();
+}
+function applyPrefs() { document.body.classList.toggle('still', !!prefs.still); document.body.classList.toggle('big', !!prefs.big); fit(); }
+// (when a copy was last saved off the device, for this slot: the real sub's, or the sandbox's)
+const EXPORTED_KEY = 'subbi.exported' + (SANDBOX ? '.sandbox' : '');
+const exportedAt = () => +localStorage.getItem(EXPORTED_KEY) || 0;
+const STANDALONE = !!((root.matchMedia && root.matchMedia('(display-mode: standalone)').matches) || navigator.standalone);
+let installPrompt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; });
 const pr = () => Sub.pronouns(S.sub);
 const theyre = () => pr().they + (pr().is === 'are' ? '’re' : '’s');      // (she’s, they’re)
 // (a rule by its id: one of yours, or one that's always in force: the truth, taking a consequence, keeping to being grounded)
@@ -47,6 +64,9 @@ function fit() {
   const parts = ['#top', '#needs', '#actions'].map(q => $(q));
   const roomAt = u => {
     root.setProperty('--u', u + 'px');
+    // (bigger text: each of the font's pixels a quarter bigger, in whole device pixels, at least one more)
+    const k = Math.round(u * dpr), f = prefs.big ? Math.max(k + 1, Math.round(k * 1.25)) : k;
+    root.setProperty('--f', 10 * f / dpr + 'px'); root.setProperty('--lh', 13 * f / dpr + 'px');
     const rest = parts.every(Boolean) ? parts.reduce((a, e) => a + e.offsetHeight, 0) + 6 * u : 120 * u;
     return Math.max(1, Math.floor(Math.min((vw - 4) * dpr / RoomView.W, (vh - rest) * dpr / RoomView.H)));
   };
@@ -95,7 +115,7 @@ function sheet(title, build, opts) {
 
 // ═══ Start ═══
 function boot() {
-  fit(); addEventListener('resize', () => { fit(); });
+  applyPrefs(); addEventListener('resize', () => { fit(); });
   // (sound starts with a tap; and a button, pressed, bleeps)
   document.addEventListener('pointerdown', () => Sound.unlock(), true);
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('button')) Sound.play('tap'); }, true);
@@ -109,6 +129,7 @@ function boot() {
 function begin() {
   if (SANDBOX && !S) return sandboxNew();
   if (!S) return create();
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   S.clock.tz = tz();
   if (S.scene) { World.cancelScene(S); setTimeout(() => toast('The spanking didn’t finish. It’s still to be dealt with.'), 800); }
   if (TEST) return testSetup();
@@ -431,7 +452,15 @@ function chips() {
   const pd = World.praiseDue(S, Clock.now());
   if (pd) chip('e_sparkle', `${cap(pd.what ? choreDid(pd.what) + ', as asked' : (KEPT[pd.type] || (() => 'kept to a rule'))())}: praise ${pr().them}?`, asSheet(() => doCare('praise')), null,
     { label: 'Not this time', fn: () => { World.hushPraise(S, Clock.now()); save(); chips(); } });
+  if (saveDue()) chip('away', 'It’s been a while: save a copy of them?', asSheet(() => exportSave()), null,
+    { label: 'Not now', fn: () => { try { localStorage.setItem(EXPORTED_KEY + '.hush', String(Date.now())); } catch (e) { /* */ } chips(); } });
   if (S.room.hidden && !S.pending.some(p => p.kind === 'brat' && p.act === 'mischief')) chip('e_question', `${cap(S.room.hidden)} ${/s$/.test(S.room.hidden) ? 'have' : 'has'} gone missing`, async () => { toast(`No sign of ${S.room.hidden}. ${cap(pr().they)} might know.`); });
+}
+// (a week since the last copy saved, or since you met, and not put off in the last few days; not in the sandbox)
+function saveDue() {
+  if (SANDBOX || S.bond.status !== 'together') return false;
+  const now = Date.now(), since = Math.max(exportedAt(), S.created || 0), hush = +localStorage.getItem(EXPORTED_KEY + '.hush') || 0;
+  return now - since > 7 * 864e5 && now - hush > 3 * 864e5;
 }
 // What a thought means: a tooltip over the bubble, held up while it's read (for ms, or while it's pointed at).
 let tipTimer = null, tipHover = false;
@@ -510,7 +539,7 @@ async function checkFlow(o) {
     if (r.breach) toast('That’s the manners rule broken.', 3000);
   } finally { D.close(); }
   if (!r) return;
-  const res = await MarksCheck.open({ look: S.sub.look, body: S.sub.body, marks: Object.assign({}, S.marks), caption: marksCaption(r.report), said: r.said,
+  const res = await MarksCheck.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, marks: Object.assign({}, S.marks), caption: marksCaption(r.report), said: r.said,
     expr: r.answer === 'attitude' ? 'pout' : 'shy', cream: !!(x.offer || x.asked), voice: { sub: k => say(k), you: k => you(k) }, scale: roomK });
   if (res.salved) {
     const s2 = World.salve(S, Clock.now(), { asked: !!x.asked });
@@ -1124,7 +1153,7 @@ async function give(kind, ids, opts) {
       // (what they remember of the last time, or the rule broken again; else a plea, or nothing much)
       await D.line({ who: 'sub', text: say('spankBefore', { rule: r.scene.rule, implement: r.scene.implement }) || say(S.rel.defiance > 0.5 ? 'plead' : 'first') || '…', expr: 'shy' });
       D.close();
-      const res = await Spank.open({ look: S.sub.look, body: S.sub.body, profile: r.scene.profile, rel: r.scene.rel, marks: r.scene.marks, implement: r.scene.implement,
+      const res = await Spank.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: r.scene.profile, rel: r.scene.rel, marks: r.scene.marks, implement: r.scene.implement,
         rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: Lines.voice(World.ctx(S, { rng: uiRng, rule: r.scene.rule })), name: name(), word: S.sub.word, scale: roomK });
       const out = World.spanked(S, res, Clock.now()); save(); refresh();
       if (res.outcome === 'word') toast(out.withdrawn ? `They used their word. It stopped, as it always will. ${cap(IMPL_NAME[out.withdrawn])} goes back to later, once there’s trust.` : `They used their word. It stopped, as it always will.`, 4200);
@@ -1214,9 +1243,9 @@ const AHEAD = { together: x => `${x.need === 14 ? 'a fortnight' : x.need === 28 
   trust: () => 'more trust in you', warm: () => `${pr().their} feelings for you warm, and no grudge`,
   calm: () => `a fortnight without ${pr().their} word, or anything unfair or too harsh`, after: x => `a fortnight with ${IMPL_NAME[x.of]} first${soFar(x.have, 'day', 'days')}` };
 // Changing who they are: the creator again, all on one page (js/ui/creator.js); their terms stay as agreed.
-function change() {
+function change(at) {
   Creator.open($('#app'), {
-    edit: S,
+    edit: S, at,
     done(input) { World.editSub(S, input, Clock.now()); save(); enter(true); toast(`${name()}: changed.`); },
     cancel() { enter(true); },
   });
@@ -1332,11 +1361,38 @@ function menuSheet() {
     row('About Subbi', () => { sh.close(); aboutSheet(); });
     row('How to play', () => { sh.close(); helpSheet(); });
     if (!SANDBOX && S && S.bond.status === 'together') row('Tutorial', () => { sh.close(); S.flags.guide = { step: 'talk', since: Date.now() }; save(); chips(); });
+    if (!STANDALONE) row('Install on your phone', () => { sh.close(); installSheet(); });
+    group('Settings');
+    if (S && S.bond.status !== 'ended' && !TEST) row('Their terms', () => { sh.close(); change('terms'); });
+    const toggle = (label, k, on) => { const b = btn('', 'wide', () => { setPref(k, !prefs[k]); sh.redraw(); }); b.style.justifyContent = 'space-between'; b.append(el('span', null, label), el('span', 'state', on(prefs[k]))); b.setAttribute('aria-pressed', String(!!prefs[k])); l.appendChild(b); };
+    toggle('Marks', 'marks', v => (v ? 'Shown' : 'Hidden'));
+    toggle('Less movement', 'still', v => (v ? 'On' : 'Off'));
+    toggle('Bigger text', 'big', v => (v ? 'On' : 'Off'));
     group('Save');
-    row('Save a copy (export)', exportSave);
+    const ex = exportedAt();
+    l.appendChild(el('p', 'small note', ex ? `Last copy saved ${Memory.ago(Date.now() - ex)}.` : 'No copy saved yet. Everything’s on this device only.'));
+    row('Save a copy (export)', () => { exportSave(); sh.redraw(); });
     row('Open a saved copy (import)', importSave);
     row('Start over', startOver);
     body.appendChild(l);
+  });
+}
+// Installing it: the save lives in the browser's storage, and Safari clears a site's after a week or so without a visit unless it's on the
+// home screen. Installed, it's an app of its own, and kept.
+function installSheet() {
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  sheet('Install on your phone', body => {
+    body.append(el('p', null, 'Subbi keeps everything in your browser’s storage. On an iPhone or iPad, Safari can clear a website’s storage after a week or so without a visit, and them with it. Put on your home screen, it’s an app of its own, and it’s kept.'));
+    if (installPrompt) { const b = btn('Install Subbi', 'go wide', async () => { installPrompt.prompt(); try { await installPrompt.userChoice; } catch (e) { /* (dismissed) */ } installPrompt = null; }); b.style.marginBottom = 'calc(var(--u) * 6)'; body.appendChild(b); }
+    const l = el('div', 'list help');
+    for (const [h, t] of [
+      ['iPhone or iPad', 'In Safari, tap Share (the square with an arrow), then Add to Home Screen.'],
+      ['Android', 'In Chrome, open the ⋮ menu, then Install app (or Add to Home screen).'],
+      ['On a computer', 'In Chrome or Edge, use the install button at the end of the address bar.'],
+    ]) { const r = el('div', 'li'), x = el('div', 'grow'); x.append(el('b', null, h), el('small', null, t)); r.appendChild(x); l.appendChild(r); }
+    body.appendChild(l);
+    body.appendChild(el('p', 'small', 'Saving a copy now and then (in the menu, under Save) keeps them safe whatever happens, and moves them to another device.'));
+    if (!ios && !installPrompt) body.appendChild(el('p', 'small', 'If there’s no install option, your browser may not offer one: saving a copy still keeps them safe.'));
   });
 }
 function aboutSheet() {
@@ -1351,6 +1407,8 @@ function exportSave() {
   const blob = new Blob([Save.toJSON(S)], { type: 'application/json' }), a = el('a');
   a.href = URL.createObjectURL(blob); a.download = `subbi-${S.sub.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${new Date(Clock.now()).toISOString().slice(0, 10)}.json`;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  try { localStorage.setItem(EXPORTED_KEY, String(Date.now())); } catch (e) { /* (private browsing) */ }
+  if (room) chips();
 }
 function importSave() {
   const i = el('input'); i.type = 'file'; i.accept = 'application/json,.json';

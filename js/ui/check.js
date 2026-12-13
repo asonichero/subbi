@@ -20,7 +20,7 @@ function open(o) {
     const view = el('div', 'view'), cv = el('canvas', 'main'), face = el('canvas', 'face'), phase = el('div', 'phase panel'), said = el('div', 'said panel gone');
     face.width = 48; face.height = 48; view.append(cv, face, phase, said);
     const k = o.scale || 2; cv.style.width = SceneView.W * k / (devicePixelRatio || 1) + 'px'; cv.style.height = SceneView.H * k / (devicePixelRatio || 1) + 'px';
-    const V = SceneView.create(cv, { look: o.look, body: o.body });
+    const V = SceneView.create(cv, { look: o.look, body: o.body, hideMarks: !!o.hideMarks, still: !!o.still });
     // ── Under it: what you see, and what you can do ──
     const ctl = el('div', 'ctl'), cap = el('div', 'panel caption hide'), row = el('div', 'two');
     ctl.append(cap, row);

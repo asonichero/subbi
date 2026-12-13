@@ -141,6 +141,10 @@ label.field { display: block; margin-bottom: calc(var(--u) * 7); } label.field >
 .list > .btn + .btn { margin-top: calc(var(--u) * 3); }
 .list > .group { color: var(--coralD); border-bottom: 0; padding: calc(var(--u) * 7) 0 calc(var(--u) * 2); }
 .list > .group:first-child { padding-top: 0; }
+.list > .note { border-bottom: 0; padding: 0 0 calc(var(--u) * 2); margin: 0; }
+.list > .btn .state { color: var(--dim); }
+/* (less movement: nothing nudges, slides or fades) */
+body.still *, body.still *::before, body.still *::after { animation: none !important; transition: none !important; }
 .li { display: flex; align-items: center; gap: calc(var(--u) * 5); }
 .li .grow { flex: 1; min-width: 0; }
 .list.needs .li { align-items: flex-start; }

@@ -25,7 +25,7 @@ function open(o) {
     face.width = 48; face.height = 48;
     view.append(cv, face, phase, said);
     const k = o.scale || 2; cv.style.width = SceneView.W * k / (devicePixelRatio || 1) + 'px'; cv.style.height = SceneView.H * k / (devicePixelRatio || 1) + 'px';
-    const V = SceneView.create(cv, { look: o.look, body: o.body });
+    const V = SceneView.create(cv, { look: o.look, body: o.body, hideMarks: !!o.hideMarks, still: !!o.still });
     // ── The controls ──
     const ctl = el('div', 'ctl');
     const dist = el('div', 'dist'), bar = el('div', 'bar'), fill = el('i'), bandLab = el('span', null, '');

@@ -97,7 +97,7 @@ function frame(look, body, s) {
   const P = Pix.buffer(W, H), m = body === 'm', t = s.t || 0;
   const sq = clamp(s.squirm || 0, 0, 1), fight = clamp(s.fight == null ? 1 : s.fight, 0, 1), C = s.clothes || { top: 'down', bottoms: 'up', under: 'up' };
   // (the wriggle: side to side, which from up here is up and down the screen; a jolt as a smack lands)
-  const wig = Math.round(Math.sin(t * 9.7) * 1.6 * sq * (0.4 + 0.6 * fight)), jolt = s.swing && s.swing.phase === 'contact' && s.swing.t < 0.08 ? 1 : 0;
+  const wig = Math.round(Math.sin(t * 9.7) * 1.6 * sq * (0.4 + 0.6 * fight)), jolt = s.swing && !s.swing.still && s.swing.phase === 'contact' && s.swing.t < 0.08 ? 1 : 0;
   const a = A + wig;
   room(P);
   lap(P);
@@ -388,11 +388,12 @@ function create(cv, o) {
   const g = cv.getContext('2d'); cv.width = W; cv.height = H; g.imageSmoothingEnabled = false;
   const off = Pix.canvas(W, H), opts = Object.assign({}, o);
   let flash = 0, lastHits = 0;
+  // (o.hideMarks: the skin as it is, without them; o.still: no wriggle or jolt, and no burst where a smack lands)
   function draw(s) {
-    const F = frame(opts.look, opts.body, s);
+    const F = frame(opts.look, opts.body, opts.hideMarks || opts.still ? Object.assign({}, s, opts.hideMarks ? { marks: {} } : null, opts.still ? { squirm: 0, swing: s.swing && Object.assign({}, s.swing, { still: true }) } : null) : s);
     Pix.toCanvas(F.data, F.w, F.h, off); g.clearRect(0, 0, W, H); g.drawImage(off, 0, 0);
     if (s.hits !== lastHits) { flash = 0.1; lastHits = s.hits; }
-    if (flash > 0 && F.contact) {
+    if (flash > 0 && F.contact && !opts.still) {
       const [x, y] = F.contact; g.fillStyle = '#fffbe8';
       for (const [dx, dy, w, h] of [[-12, -1, 5, 2], [8, -1, 5, 2], [-1, -12, 2, 5], [-1, 8, 2, 5], [-9, -9, 2, 2], [8, -9, 2, 2], [-9, 8, 2, 2], [8, 8, 2, 2]]) g.fillRect(x + dx, y + dy, w, h);
       flash -= 1 / 60;
