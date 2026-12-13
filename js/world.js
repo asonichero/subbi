@@ -1403,6 +1403,61 @@ function finishConsequence(S, t, rng, ev) {
   Memory.add(S.memory, t, 'served', { kind: A.kind }, 0.3);
   ev.push({ t, type: 'served', kind: A.kind, text: line(S, A.kind === 'corner' ? 'corner_done' : 'lines_done', rng), aftercare: A.after.id });
 }
+// ── Trust, earned: the paddle and the belt ──
+// Agreed in their terms for later (Sub.LATER: S.sub.limits.later), each comes into them only once there's trust enough, and only when they
+// say yes. It's ready to talk about after a while together and spankings seen through; with their trust in you (comfort) high enough,
+// their feelings for you warm and no resentment to speak of; and after a fortnight without their word, or anything unfair or too harsh. The
+// belt, if the paddle was agreed too, comes a fortnight after the paddle at the soonest. Ready, you raise it (World.trust): they say yes,
+// or not yet, and it can be raised again in a week; or you put it off for a week. Their word used with it takes it back to later, and it
+// isn't raised again for a fortnight. trustAhead(S) gives where each stands, for what's ahead in About them.
+const TRUST = { paddle: { days: 14, seen: 3, comfort: 0.6 }, belt: { days: 28, seen: 6, comfort: 0.7, after: 'paddle' } };
+const TRUST_CALM = 14 * DAY, TRUST_AGAIN = 7 * DAY, TRUST_WITHDRAWN = 14 * DAY, TRUST_GAP = 14 * DAY;
+function trustSteps(S, k, t) {
+  const T = TRUST[k], M = S.memory, L = S.sub.limits, F = S.flags.trust || {}, days = dayOf(t, S.clock.tz) - dayOf(S.created, S.clock.tz);
+  const seen = Math.max(0, (M.counts.spanking || 0) - (M.counts.word || 0));
+  const calm = !['word', 'unfair', 'harsh'].some(type => Memory.since(M, type, t) < TRUST_CALM);
+  const steps = [{ what: 'together', need: T.days, have: Math.max(0, days), ok: days >= T.days }, { what: 'seen', need: T.seen, have: seen, ok: seen >= T.seen },
+    { what: 'trust', ok: S.rel.comfort >= T.comfort }, { what: 'warm', ok: feeling(S) === 'warm' && S.rel.resentment < 0.2 }, { what: 'calm', ok: calm }];
+  if (T.after && ((L.later || []).includes(T.after) || L.implements.includes(T.after))) {
+    const since = L.implements.includes(T.after) ? (F[T.after] ? t - F[T.after] : Infinity) : -1;
+    steps.push({ what: 'after', of: T.after, ok: since >= TRUST_GAP, have: since >= 0 && isFinite(since) ? Math.floor(since / DAY) : null, need: TRUST_GAP / DAY });
+  }
+  return steps;
+}
+function trustAhead(S, t) {
+  t = t == null ? S.clock.t : t;
+  const L = S.sub.limits, A = S.flags.trustAsked || {}, F = S.flags.trust || {};
+  const ahead = (L.later || []).filter(k => TRUST[k]).map(k => {
+    const steps = trustSteps(S, k, t), wait = !!A[k] && t - A[k] < (A[k + 'Why'] === 'word' ? TRUST_WITHDRAWN : TRUST_AGAIN);
+    return { implement: k, steps, waiting: wait, ready: S.flags.trustForce === k || (!wait && steps.every(x => x.ok)) };
+  });
+  return ahead.concat(L.implements.filter(k => TRUST[k]).map(k => ({ implement: k, have: true, since: F[k] || null })));
+}
+const trustReady = S => (S.bond.status === 'together' && !asleep(S) && !isOut(S) && !busy(S) && !S.scene ? (trustAhead(S).find(x => x.ready) || {}).implement || null : null);
+function trust(S, k, now, o) {
+  advance(S, now, { present: true });
+  if (S.bond.status !== 'together') return { ok: false, reason: 'gone' };
+  if (isOut(S)) return { ok: false, reason: 'out' };
+  if (asleep(S)) return { ok: false, reason: 'asleep' };
+  if (busy(S)) return { ok: false, reason: S.activity.kind };
+  const A = trustAhead(S, now).find(x => x.implement === k && !x.have);
+  if (!A || !A.ready) return { ok: false, reason: 'notReady' };
+  const asked = S.flags.trustAsked || (S.flags.trustAsked = {}), fills = { impl: IMPL[k] };
+  S.flags.trustForce = null;
+  if (o && o.putOff) { asked[k] = now; delete asked[k + 'Why']; return { ok: true, putOff: true }; }
+  return withRng(S, rng => {
+    const T = TRUST[k], R = S.rel;
+    const yes = rng.chance(Math.max(0.15, Math.min(0.95, 0.55 + 2 * (R.comfort - T.comfort) + 0.25 * R.submission - R.resentment - 0.3 * R.defiance)));
+    if (yes) {
+      S.sub.limits.later = S.sub.limits.later.filter(x => x !== k); S.sub.limits.implements.push(k);
+      (S.flags.trust || (S.flags.trust = {}))[k] = now; delete asked[k]; delete asked[k + 'Why'];
+      applyRel(S, { comfort: 0.02, submission: 0.02 }); Memory.add(S.memory, now, 'trusted', { implement: k }, 0.9);
+      return { ok: true, yes: true, implement: k, text: line(S, 'trust_yes', rng, { fills }) };
+    }
+    asked[k] = now; asked[k + 'Why'] = 'notYet'; Memory.add(S.memory, now, 'notYet', { implement: k }, 0.5);
+    return { ok: true, yes: false, implement: k, text: line(S, 'trust_notYet', rng, { fills }) };
+  });
+}
 // (a spanking's done: js/correction.js's result)
 function spanked(S, result, now) {
   const sc = S.scene; if (!sc) throw new Error('No spanking under way.');
@@ -1415,13 +1470,22 @@ function spanked(S, result, now) {
   if (!word) { const E = Discipline.effects(F.verdict, sc.sev, F.diff); applyNeeds(S, E.needs); applyRel(S, E.rel); }
   settle(S, bs, now);
   if (word) Memory.add(S.memory, now, 'word', {}, 0.9);
+  // (their word, with the paddle or the belt: it goes back to later, and isn't raised again for a fortnight)
+  let withdrawn = null;
+  if (word && TRUST[sc.implement] && S.sub.limits.implements.includes(sc.implement)) {
+    const k = withdrawn = sc.implement, L = S.sub.limits;
+    L.implements = L.implements.filter(x => x !== k); L.later = (L.later || []).concat(k);
+    if (S.flags.trust) S.flags.trust[k] = null;
+    const asked = S.flags.trustAsked || (S.flags.trustAsked = {}); asked[k] = now; asked[k + 'Why'] = 'word';
+    Memory.add(S.memory, now, 'withdrawn', { implement: k }, 0.8);
+  }
   if (F.verdict === 'unwarranted') Memory.add(S.memory, now, 'unfair', { kind: 'spanking' }, 0.9);
   if (F.verdict === 'harsh') Memory.add(S.memory, now, 'harsh', { kind: 'spanking' }, 0.7);
   Memory.add(S.memory, now, 'spanking', { verdict: F.verdict, hits: result.hits, peak: result.peak, outcome: result.outcome, implement: sc.implement || 'hand' }, 0.7);
   const after = { id: uid(S, 'p'), kind: 'aftercare', t: now, consequence: 'spanking', weight: w, rule: sc.rule, outcome: result.outcome, compliance: result.compliance || 0,
     mood: word ? null : result.defiance.to > 0.35 ? 'unbroken' : null };
   S.pending.push(after);
-  return { verdict: F.verdict, diff: F.diff, weight: r3(w), severity: r3(sc.sev), aftercare: after.id };
+  return { verdict: F.verdict, diff: F.diff, weight: r3(w), severity: r3(sc.sev), aftercare: after.id, withdrawn };
 }
 // After a spanking, before its aftercare: lines or corner time (aftercare when they're done), privileges lost, straight to bed if it's within
 // two hours of their bedtime (aftercare in the morning), or end it there. Only what their terms allow, and nothing more after their word.
@@ -1489,6 +1553,7 @@ function termsSteps(S) { const r = lineRng(S); try { return Lines.terms(ctx(S, {
 
 // ── The sandbox (js/ui/app.js, ?sandbox): make something happen now, whatever the odds, the way it would have happened ──
 //   World.force(S, what, opts, now) → events. what: 'breach' { type, how: 'caught' | 'evidence' | 'confess' | 'hidden', deliberate }
+//   · 'trust' { implement: 'paddle' | 'belt' } (ready to talk about now)
 //   · 'brat' { act: 'sass' | 'deliberate' | 'mischief' | 'sulk', present } · 'request' · 'talk' { reason } · 'sleep' · 'wake'
 //   · 'upLate' { what: 'tv' | 'games' | 'reading' (or what they'd choose) } · 'sneak' { what: 'tv' | 'games', present } (grounded, taken back)
 //   · 'out' { on: false, or hours, present } (off out, as if to work; or home)
@@ -1586,6 +1651,14 @@ function force(S, what, opts, now) {
         else throw new Error('They’re not free.');
         break;
       case 'answer': S.flags.nextAnswer = ANSWERS.includes(o.next) ? o.next : null; break;
+      // (the paddle or the belt, ready to talk about now: agreed for later first, if it wasn't)
+      case 'trust': {
+        const k = o.implement, L = S.sub.limits; if (!TRUST[k]) throw new Error('No such implement: ' + k);
+        if (!L.consequences.includes('spanking')) throw new Error('A spanking isn’t in their terms.');
+        if (L.implements.includes(k)) throw new Error('That’s already in their terms.');
+        if (!(L.later || []).includes(k)) L.later = (L.later || []).concat(k);
+        S.flags.trustForce = k; break;
+      }
       // (a cold now, as if they'd woken with it; or over it)
       case 'ill':
         if (o.on === false) { if (S.ill) recover(S, t, ev); }
@@ -1634,11 +1707,11 @@ function status(S) {
     pastime: S.pastime ? { what: S.pastime.what, at: S.pastime.at, until: S.pastime.until } : null,
     book: S.room.book ? { slot: S.room.book.slot, at: S.room.book.at, title: BOOKS[S.room.book.slot], read: S.room.book.read / S.room.book.of } : null,
     ill: !!S.ill, tuck: !!(S.flags.tuck && !S.flags.tuck.done && asleep(S) && S.clock.t <= S.flags.tuck.until),
-    wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, dayTalk: canDayTalk(S, S.clock.t), feeling: feeling(S) };
+    wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, trust: trustReady(S), dayTalk: canDayTalk(S, S.clock.t), feeling: feeling(S) };
 }
 
 const api = { V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, create, advance, tick, setAway, care, chore, choreState, wake, tuckIn, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
-  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, atWork, recall, anniversary, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
+  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, atWork, recall, anniversary, trust, trustAhead, TRUST, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;
 })(typeof window !== 'undefined' ? window : globalThis);

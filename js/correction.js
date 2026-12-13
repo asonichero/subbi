@@ -35,9 +35,9 @@ const FACE = ['wince', 'gritted', 'gritted', 'crying'];
 const AREAS = ['cheek', 'sitspot', 'thighs'];
 const SPOTS = ['cheekL', 'cheekR', 'sitspotL', 'sitspotR', 'thighsL', 'thighsR'];
 const POSITIONS = ['otk', 'table', 'worktop'];
-// (which implements each position allows: the hand and the hairbrush anywhere, as Thorn has it; the paddle and the belt standing, over the
-// table or at the worktop)
-const WHERE = { hand: POSITIONS, hairbrush: POSITIONS, paddle: ['table', 'worktop'], belt: ['table', 'worktop'] };
+// (which implements each position allows. Thorn has the paddle and the belt standing only, over the table or at the worktop; Subbi's one
+// view is across your knee, so here every implement goes anywhere, the belt doubled over in your hand)
+const WHERE = { hand: POSITIONS, hairbrush: POSITIONS, paddle: POSITIONS, belt: POSITIONS };
 // (after a hand back over the seat is dealt with, it can't come back until this many more smacks)
 const COVER_GAP = 12;
 // (Thorn: what each implement leaves where it lands, per smack at full strength: on the spot struck, on the same area's other side, on the

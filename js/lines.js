@@ -110,6 +110,9 @@ const SUB = {
     care_talk: ['I like it when you just talk to me.', 'Mm. Tell me about your day.', 'I’m glad you asked.'],
     care_talkReading: ['Mm? Sorry— I was miles away. Hi.', 'Let me mark my page. Okay— hi.', 'I’ll finish the chapter after. What is it?'],
     care_praise: ['…Thank you.', 'Really? You mean it?', 'Oh. That’s nice to hear.'],
+    // (the paddle or the belt, raised once there's trust: yes, or not yet)
+    trust_yes: ['…Yes. I trust you. All right.', 'I wondered when you’d ask. Yes.', '…Okay. Yes. If it’s you, yes.', 'Yes. I’m scared of it, a bit. But yes.'],
+    trust_notYet: ['Not yet. Can we wait a bit longer?', 'I don’t think I’m ready. Ask me again?', '…Can I have a bit longer? I’m not saying never.'],
     care_praiseHollow: ['You said that already.', 'Mm. Thanks.'],
     care_cuddle: ['…mm. Stay.', 'This is nice.', 'Don’t let go yet.'],
     care_togetherMeal: ['…Thank you. I didn’t know how hungry I was.', 'Warm food, and you across the table. That’s exactly right.', '…This helps. Thank you, {you}.'],
@@ -321,6 +324,11 @@ const YOU = {
   paddle: ['The paddle now. Hold on.', 'Now the paddle. Stay down.', 'Hold on. The paddle.'],
   belt: ['The belt now. Hold on.', 'Now the belt. Stay where you are.', 'Hold on. The belt.'],
   hand: ['Just my hand now.', 'My hand again.'],
+  // (raising the paddle or the belt, agreed for later, once there's trust; and after, whatever they said)
+  trust_ask: ['When we started, you said one day {impl} might be part of this. I think we might be there. What do you think?',
+    'Can we talk about {impl}? You agreed to it for later, once you trusted me. I think we’re there. But it’s your call.'],
+  trust_thanks: ['Thank you. It doesn’t change how it ends: your word stops it, always.', 'Thank you for trusting me with that. Your word still stops everything.'],
+  trust_fine: ['Of course. There’s no hurry. I’ll ask again another time.', 'That’s all right. Not yet is an answer.'],
   warn: ['That’s a warning, {name}. Don’t make me give you another.', 'I saw that. Consider yourself warned.', 'Once. That’s your warning.'],
   give_lines: ['Lines. “I will keep to the rules.” Twenty of them, neatly.', 'Paper and pen. You’ll write it out until you mean it.'],
   give_corner: ['Corner. Nose to the wall, hands by your sides.', 'Go and stand in the corner. I’ll tell you when.'],

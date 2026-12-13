@@ -182,7 +182,24 @@ Each consequence has a weight: a warning, lines, corner time, early bed, lost pr
 - One that's too harsh for the breach, or given for nothing, builds resentment.
 - One that's too lenient fails to restore structure.
 
-Spankings are always across your knee. They're seen from above: your lap, them across it, and your hand or a hairbrush hovering over them. They run the ported correction with the hand and the hairbrush to start. The engine keeps Thorn's other positions (over the table, bent over the worktop), but the game doesn't offer them. The paddle and the belt come later, if the sub's limits allow them. Marks fade over real hours, and for a while afterwards the sub's room sprite sits gingerly. The sub may also **ask** for a correction, to set guilt down. That's Thorn's guilt reason.
+Spankings are always across your knee. They're seen from above: your lap, them across it, and your hand, or whatever's in it, hovering over them. They run the ported correction with the hand and the hairbrush to start. The engine keeps Thorn's other positions (over the table, bent over the worktop), but the game doesn't offer them. Thorn keeps the paddle and the belt for standing positions; here, with only the one view, they're used across your knee too: the paddle by its short handle, the belt doubled over in your fist. Each comes only once there's trust (below). Marks fade over real hours, and for a while afterwards the sub's room sprite sits gingerly. The sub may also **ask** for a correction, to set guilt down. That's Thorn's guilt reason.
+
+### Trust, earned: the paddle and the belt
+In their terms, the paddle and the belt can be agreed **for later, once there's trust**. Neither is ever there from the start. `trust` in `js/world.js` decides when each can be raised.
+- **When it's ready.**
+  - The paddle: a fortnight together, three spankings seen through (not stopped by their word), and their trust in you (comfort) at 0.6. The belt: four weeks, six spankings, and 0.7.
+  - For either: their feelings for you warm, resentment under 0.2, and a fortnight without their word, or anything unfair or too harsh.
+  - If the paddle was agreed too, the belt comes a fortnight after it at the soonest.
+- **Raising it.** Once it's ready, a chip offers to talk to them about it. You can ask, or leave it a week.
+  - Asked, they say yes or not yet. Yes is likelier the more they trust you and give way to you, and the less defiant or resentful they are.
+  - Yes brings it into their terms, and a little trust and submission with it.
+  - Not yet means it can be raised again in a week.
+- **Taking it back.** If they use their word during a spanking with it, it goes back to later, and isn't raised again for a fortnight.
+- **What's ahead.** About them shows each one agreed for later and what's still to come, in plain words ("Still to come: four weeks together, six spankings seen through and more trust in you"), or that it's in your terms and since when. Lately notes each yes, not yet and taking back.
+- **Measured** (42–49 days, three seeds of each style):
+  - Attentive, absent on weekdays and working players: the paddle is ready at 14–22 days, and most say yes the first time; a few say not yet once or twice. The belt is ready at 28–42 days.
+  - Unkind play never gets there: trust stays low, their feelings aren't warm, and there's never a calm fortnight.
+  - Harsh play ends the arrangement first.
 
 ### Doing well, shown
 Keeping a rule used to change only a number. Now:

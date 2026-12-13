@@ -67,9 +67,9 @@ test('a hand back over their seat waits for you: told once, then the wrist held 
 
 test('what it’s given with: within their terms and the position', () => {
   const p = profile({ limits: { consequences: Sub.CONSEQUENCES, implements: ['hairbrush', 'paddle'] } });
-  const otk = scene({ profile: p }).c; assert.deepEqual(otk.implements(), ['hand', 'hairbrush'], 'the paddle not across the knee');
-  const table = scene({ profile: p, position: 'table' }).c; assert.deepEqual(table.implements(), ['hand', 'hairbrush', 'paddle'], 'the belt not in their terms');
-  assert.equal(table.implement('belt'), false); assert.ok(table.implement('paddle')); assert.equal(table.st.implement, 'paddle');
+  const otk = scene({ profile: p }).c; assert.deepEqual(otk.implements(), ['hand', 'hairbrush', 'paddle'], 'across the knee, whatever’s in their terms; the belt isn’t');
+  assert.equal(otk.implement('belt'), false); assert.ok(otk.implement('paddle')); assert.equal(otk.st.implement, 'paddle');
+  const table = scene({ profile: p, position: 'table' }).c; assert.deepEqual(table.implements(), ['hand', 'hairbrush', 'paddle']);
   const handOnly = scene({ profile: profile({ limits: { consequences: Sub.CONSEQUENCES, implements: [] } }) }).c; assert.deepEqual(handOnly.implements(), ['hand']);
 });
 

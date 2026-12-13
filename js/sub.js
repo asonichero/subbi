@@ -38,7 +38,7 @@ const STYLES = {
 };
 // What can be done when a rule's broken, lightest first, and what a spanking can be given with. The terms set which of them the sub agrees to.
 const CONSEQUENCES = ['warning', 'lines', 'corner', 'earlyBed', 'privileges', 'spanking'];
-const IMPLEMENTS = ['hand', 'hairbrush', 'paddle', 'belt'];
+const IMPLEMENTS = ['hand', 'hairbrush', 'paddle', 'belt'], LATER = ['paddle', 'belt'];
 const DEFAULT_LIMITS = { consequences: CONSEQUENCES.slice(), implements: ['hand', 'hairbrush'] };
 // (their feelings for you: they come with them, since this is something you agreed on together, so they start high (FEELINGS_START) and
 // what you do decides whether they keep. FEELINGS is how readily they forgive you: how fast what's hurt mends, and a grudge fades)
@@ -82,6 +82,8 @@ function create(input, rng) {
   const consequences = CONSEQUENCES.filter(k => (L.consequences || DEFAULT_LIMITS.consequences).includes(k));
   if (!consequences.includes('warning')) consequences.unshift('warning');
   const implements_ = consequences.includes('spanking') ? IMPLEMENTS.filter(k => k === 'hand' || (L.implements || []).includes(k)) : [];
+  // (the paddle and the belt can be agreed for later, once there's trust: js/world.js's trust brings them into the terms with a conversation)
+  const later = consequences.includes('spanking') ? LATER.filter(k => (L.later || []).includes(k) && !implements_.includes(k)) : [];
   const T = I.traits || {}, P = I.pain || {};
   const feelings = typeof I.feelings === 'number' ? clamp(I.feelings, 0.5, 1.5) : FEELINGS[I.feelings] || FEELINGS.usual;
   // (what they like, decided now and found out in play)
@@ -96,7 +98,7 @@ function create(input, rng) {
     feelings: { rate: feelings },
     traits: { needy: T.needy != null ? c01(T.needy) : 0.5, playful: T.playful != null ? c01(T.playful) : 0.5,
       appetite: T.appetite != null ? c01(T.appetite) : 0.5, tidy: T.tidy != null ? c01(T.tidy) : 0.5 },
-    limits: { consequences, implements: implements_ },
+    limits: { consequences, implements: implements_, later },
     prefs,
   };
 }
@@ -134,7 +136,7 @@ function grow(p, rel, r) {
 // (js/world.js).)
 const startRel = p => ({ submission: 0.1, desire: FEELINGS_START, comfort: 0.3, defiance: p.meters.wilfulness, resentment: 0, compliance: r3(0.5 * p.meters.compliance) });
 
-const api = { REASONS, STYLES, CONSEQUENCES, IMPLEMENTS, DEFAULT_LIMITS, FEELINGS, FEELINGS_START, FOODS, PASTIMES, APPROACHES, PRONOUNS, LOOK, LOOK_STYLES, look,
+const api = { REASONS, STYLES, CONSEQUENCES, IMPLEMENTS, LATER, DEFAULT_LIMITS, FEELINGS, FEELINGS_START, FOODS, PASTIMES, APPROACHES, PRONOUNS, LOOK, LOOK_STYLES, look,
   create, pronouns, allows, wriggle, grow, startRel };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Sub = api;

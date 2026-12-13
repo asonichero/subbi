@@ -394,6 +394,7 @@ function chips() {
   const chip = (icon, text, fn, cls) => { const c = el('button', 'chip' + (cls ? ' ' + cls : '')); c.type = 'button'; c.append(img(icon), el('span', null, text)); if (fn) c.addEventListener('click', () => (atWork() ? null : fn.sheet ? fn() : flow(fn))); box.appendChild(c); };
   if (S.bond.status === 'talk') chip('e_exclaim', `${name()} needs to talk to you`, seriousTalk, 'urgent');
   if (World.status(S).tuck) chip('e_zzz', `Tuck ${name()} in`, tuckFlow, 'hot');
+  const tr = World.status(S).trust; if (tr) chip('e_heart', `Talk to ${name()} about ${IMPL_NAME[tr]}`, () => trustFlow(tr));
   if (S.ill && S.bond.status === 'together') chip('e_sick', `${name()}’s poorly`, asSheet(poorlySheet));
   for (const p of S.pending) {
     if (p.kind === 'aftercare') chip('cuddle', 'Aftercare', () => aftercareFlow(p.id), 'hot');
@@ -799,6 +800,22 @@ async function plantRemind() {
     if (r.breach) toast('That’s the manners rule broken.', 3000);
   } finally { D.close(); }
 }
+// The paddle or the belt, agreed for later, now there's trust: raise it, or leave it a week. They say yes, or not yet; either is an answer.
+const IMPL_NAME = { hand: 'your hand', hairbrush: 'the hairbrush', paddle: 'the paddle', belt: 'the belt' };
+async function trustFlow(k) {
+  const D = talker();
+  try {
+    const o = await D.choose([{ label: `Ask about ${IMPL_NAME[k]}`, v: 'ask' }, { label: 'Leave it a week', v: 'off' }], null,
+      `${cap(IMPL_NAME[k])} was agreed for later, once there’s trust. ${cap(pr().they)} can say not yet.`);
+    if (o.v === 'off') { World.trust(S, k, Clock.now(), { putOff: true }); save(); refresh(); return; }
+    await D.line({ who: 'you', text: you('trust_ask', { fills: { impl: IMPL_NAME[k] } }), react: 'concerned' });
+    const r = World.trust(S, k, Clock.now()); save(); refresh();
+    if (!r.ok) { toast(REFUSED[r.reason] || 'Not now.'); return; }
+    await D.line({ who: 'sub', text: r.text, expr: r.yes ? 'shy' : 'concerned' });
+    await D.line({ who: 'you', text: you(r.yes ? 'trust_thanks' : 'trust_fine'), react: r.yes ? 'tender' : 'soft' });
+    toast(r.yes ? `${cap(IMPL_NAME[k])} is in your terms with ${name()} now.` : `Not yet. You can ask again in a week.`, 3200);
+  } finally { D.close(); }
+}
 async function requestFlow(id) {
   const p = S.pending.find(x => x.id === id); if (!p) return;
   const D = talker();
@@ -1034,7 +1051,7 @@ async function give(kind, ids, opts) {
       const res = await Spank.open({ look: S.sub.look, body: S.sub.body, profile: r.scene.profile, rel: r.scene.rel, marks: r.scene.marks, implement: r.scene.implement,
         rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: Lines.voice(World.ctx(S, { rng: uiRng, rule: r.scene.rule })), name: name(), word: S.sub.word, scale: roomK });
       const out = World.spanked(S, res, Clock.now()); save(); refresh();
-      if (res.outcome === 'word') toast(`They used their word. It stopped, as it always will.`, 3600);
+      if (res.outcome === 'word') toast(out.withdrawn ? `They used their word. It stopped, as it always will. ${cap(IMPL_NAME[out.withdrawn])} goes back to later, once there’s trust.` : `They used their word. It stopped, as it always will.`, 4200);
       else if (out.verdict === 'harsh') toast('That was harsh for what they’d done.', 3000);
       // (before aftercare, unless their word ended it: lines, corner time, privileges, bed, or end it there)
       if (res.outcome !== 'word' && !(await followFlow(out.aftercare))) return;
@@ -1087,6 +1104,23 @@ function themSheet() {
     kn.append(el('span', null, 'Favourite food'), el('span', null, K.food ? cap(K.food) : 'Not yet'), el('span', null, 'Favourite thing to do'), el('span', null, K.pastime ? cap(K.pastime) : 'Not yet'),
       el('span', null, 'What helps afterwards'), el('span', null, K.approach ? { reassure: 'Being reassured', explain: 'Hearing why it mattered', ask: 'Being asked how they are' }[K.approach] : 'Not yet'));
     body.appendChild(kn);
+    // (what's ahead: the paddle and the belt, agreed for later, and where each stands)
+    const ahead = World.trustAhead(S, Clock.now());
+    if (ahead.length) {
+      body.appendChild(el('div', 'group', 'What’s ahead'));
+      const l = el('div', 'list');
+      for (const a of ahead) {
+        const r = el('div', 'li'), t = el('div', 'grow'); t.appendChild(el('div', null, cap(IMPL_NAME[a.implement])));
+        if (a.have) t.appendChild(el('small', null, a.since ? `In your terms since ${Memory.ago(Clock.now() - a.since)}.` : 'In your terms.'));
+        else if (a.ready) t.appendChild(el('small', null, `Agreed for later. There’s trust enough now: talk to ${pr().them} about it.`));
+        else {
+          const need = a.steps.filter(x => !x.ok).map(x => AHEAD[x.what](x)), when = a.waiting ? 'Not yet: ask again in a while. ' : '';
+          t.appendChild(el('small', null, `Agreed for later, once there’s trust. ${when}Still to come: ${andList(need)}.`));
+        }
+        r.append(img(a.have || a.ready ? 'e_heart' : 'e_dots'), t); l.appendChild(r);
+      }
+      body.appendChild(l);
+    }
     const inbox = S.inbox.slice(-3).reverse();
     if (inbox.length) { body.appendChild(el('div', 'group', 'Pager')); const l = el('div', 'list'); for (const m of inbox) { const r = el('div', 'li'); r.append(img('pager'), el('span', 'grow', `“${m.text}”`), el('small', null, Memory.ago(Clock.now() - m.t))); l.appendChild(r); } body.appendChild(l); }
     body.appendChild(el('div', 'group', 'Lately'));
@@ -1095,6 +1129,13 @@ function themSheet() {
     if (S.bond.status !== 'ended') { const ch = btn(`Change ${name()}`, 'wide', () => { sh.close(); change(); }); ch.style.marginTop = 'calc(var(--u) * 6)'; body.appendChild(ch); }
   });
 }
+// (what's still to come before the paddle or the belt: each step, said plainly)
+const NUMW = n => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen'][n] || String(n);
+const soFar = (n, one, many) => (n ? ` (${NUMW(n)} ${n === 1 ? one : many} so far)` : '');
+const AHEAD = { together: x => `${x.need === 14 ? 'a fortnight' : x.need === 28 ? 'four weeks' : NUMW(x.need) + ' days'} together${soFar(x.have, 'day', 'days')}`,
+  seen: x => `${NUMW(x.need)} spankings seen through${x.have ? ` (${NUMW(x.have)} so far)` : ''}`,
+  trust: () => 'more trust in you', warm: () => `${pr().their} feelings for you warm, and no grudge`,
+  calm: () => `a fortnight without ${pr().their} word, or anything unfair or too harsh`, after: x => `a fortnight with ${IMPL_NAME[x.of]} first${soFar(x.have, 'day', 'days')}` };
 // Changing who they are: the creator again, all on one page (js/ui/creator.js); their terms stay as agreed.
 function change() {
   Creator.open($('#app'), {
@@ -1123,7 +1164,9 @@ function diary(e) {
     met: 'You met.', ruleAdded: null, breach: e.d.how === 'caught' ? `Broke a rule in front of you: ${rule(e.d.rule)}.` : null, confessed: `Owned up: ${rule(e.d.rule)}.`,
     care: e.d.action === 'praise' ? 'You praised them.' : e.d.action === 'cuddle' ? 'A cuddle.' : e.d.action === 'play' ? 'You played together.' : e.d.action === 'meal' ? 'You made them a meal.' : null,
     consequence: `${Discipline.LABELS[e.d.kind] || 'A consequence'}${e.d.verdict === 'harsh' ? ' (harsh)' : e.d.verdict === 'unwarranted' ? ' (unfair)' : ''}.`,
-    spanking: `A spanking: ${e.d.hits} smacks${e.d.outcome === 'word' ? ', stopped by their word' : ''}.`, aftercare: 'Aftercare.', word: 'They used their word.',
+    spanking: `A spanking${e.d.implement && e.d.implement !== 'hand' ? ' with ' + IMPL_NAME[e.d.implement] : ''}: ${e.d.hits} smacks${e.d.outcome === 'word' ? ', stopped by their word' : ''}.`,
+    trusted: `${cap(IMPL_NAME[e.d.implement] || 'It')}: they said yes.`, notYet: `${cap(IMPL_NAME[e.d.implement] || 'It')}: not yet, they said.`,
+    withdrawn: `${cap(IMPL_NAME[e.d.implement] || 'It')} went back to later: they used their word with it.`, aftercare: 'Aftercare.', word: 'They used their word.',
     together: e.d.action === 'meal' ? 'You ate together, after.' : 'You sat together, after.', book: `Finished ${e.d.title}.`,
     followUp: { lines: 'Lines, after a spanking.', corner: 'Corner time, after a spanking.', privileges: 'Privileges lost, after a spanking.', bed: 'Sent to bed, after a spanking.' }[e.d.kind],
     excused: `You let it go: ${rule(e.d.rule)}.`, didAsked: `${cap(choreDid(e.d.what))}, as you asked.`, refused: 'They refused a consequence.', brat: { sass: 'Answered back.', deliberate: 'Broke a rule on purpose.', mischief: 'Mischief.', sulk: 'Sulked.' }[e.d.act],
@@ -1297,6 +1340,10 @@ function sandboxSheet() {
     body.appendChild(el('p', 'small', 'Told to do a chore, or sent to bed, next time they:'));
     body.appendChild(segOf([['', 'As they would'], ['does', 'Do it'], ['attitude', 'Attitude'], ['later', 'Say later'], ['half', 'Do half'], ['bargain', 'Bargain'], ['refuses', 'Refuse']],
       k => (S.flags.nextAnswer || '') === k, k => { force('answer', { next: k || null }); sh.redraw(); }));
+    // (the paddle or the belt, ready to talk about now: agreed for later first, if it wasn't)
+    body.appendChild(el('div', 'group', 'Trust'));
+    if (!S.sub.limits.consequences.includes('spanking')) body.appendChild(el('p', 'small', 'A spanking isn’t in their terms.'));
+    else { const tk = ['paddle', 'belt'].filter(k => !S.sub.limits.implements.includes(k)); if (tk.length) body.appendChild(segOf(tk.map(k => [k, `Ready: ${IMPL_NAME[k]}`]), () => false, k => { sh.close(); force('trust', { implement: k }); })); else body.appendChild(el('p', 'small', 'The paddle and the belt are both in their terms.')); }
     // (a cold, now; or over it)
     body.appendChild(el('div', 'group', 'Health'));
     body.appendChild(segOf([['ill', 'Fall ill now'], ['well', 'Get better now']], k => (k === 'ill') === !!S.ill, k => { sh.close(); force('ill', { on: k === 'ill' }); }));
