@@ -161,21 +161,25 @@ function enter(back, o) {
   const top = el('div'); top.id = 'top';
   const them = btn('', 'ibtn', () => themSheet()); them.appendChild(img('them'));
   const when = el('div', 'when'); when.append(el('b'), el('span'), el('small'));
-  const away = SANDBOX ? btn('', 'ibtn', () => sandboxSheet()) : btn('', 'ibtn', () => awaySheet()); away.appendChild(img(SANDBOX ? 'sandbox' : 'away'));
-  const menu = btn('', 'ibtn', () => menuSheet()); menu.appendChild(img('menu')); menu.dataset.a = 'Menu'; away.dataset.a = SANDBOX ? 'Sandbox' : 'Away';
+  // (the sandbox has no Away: its time stands still anyway, and its controls are in the menu)
+  const away = SANDBOX ? null : btn('', 'ibtn', () => awaySheet()); if (away) { away.appendChild(img('away')); away.dataset.a = 'Away'; }
+  const menu = btn('', 'ibtn', () => menuSheet()); menu.appendChild(img('menu')); menu.dataset.a = 'Menu';
+  const sound = btn('', 'ibtn', () => { Sound.set(!Sound.on()); soundIcon(sound); }); sound.dataset.a = 'Sound'; soundIcon(sound);
   // (the sandbox: its clock, paused, playing, 5×, 10× or 20×, a tap moving it on)
   const speed = SANDBOX ? btn('', 'ibtn', () => { SBX.speed = SPEEDS[(SPEEDS.indexOf(SBX.speed) + 1) % SPEEDS.length]; speedIcon(speed); }) : null;
   SBX.t = 0; if (speed) { speed.dataset.a = 'Speed'; speedIcon(speed); }
   const rules = btn('', 'ibtn', () => rulesSheet()); rules.appendChild(img('rule')); rules.dataset.a = 'Rules';
   const look = btn('', 'ibtn', () => lookAround()); look.appendChild(img('search')); look.dataset.a = 'Look';
-  for (const [b, l] of [[them, 'About them'], [rules, 'Your rules'], [look, 'Look around'], [away, SANDBOX ? 'Sandbox' : 'Away'], [menu, 'Menu']]) { b.title = l; b.setAttribute('aria-label', l); }
-  top.append(...[them, when, speed, rules, look, away, menu].filter(Boolean));
+  for (const [b, l] of [[them, 'About them'], [rules, 'Your rules'], [look, 'Look around'], [away, 'Away'], [menu, 'Menu']]) if (b) { b.title = l; b.setAttribute('aria-label', l); }
+  top.append(...[them, when, speed, away, sound, menu].filter(Boolean));
   const needs = el('button'); needs.id = 'needs'; needs.type = 'button'; needs.title = 'Their needs (tap for what fills each one)'; needs.setAttribute('aria-label', 'Their needs');
   needs.addEventListener('click', () => needsSheet());
   for (const k of Needs.NEEDS) { const n = el('div', 'need'); n.title = Needs.LABELS[k]; n.append(img(k), el('div', 'meter')); $('.meter', n).appendChild(el('i')); n.dataset.k = k; needs.appendChild(n); }
   const stage = el('div'); stage.id = 'stage';
   const cv = el('canvas'); cv.id = 'roomcv'; stage.appendChild(cv);
   const chips = el('div'); chips.id = 'chips'; stage.appendChild(chips);
+  // (your rules, and looking around for anything out of place: in the room's top corner, over the fridge)
+  const tools = el('div'); tools.id = 'tools'; tools.append(rules, look); stage.appendChild(tools);
   const bub = el('div', 'panel gone'); bub.id = 'bubble'; const bc = el('canvas'); bc.width = 48; bc.height = 48;
   const bt = el('div', 't'); bt.append(el('span', 'who'), el('span', 'txt')); bub.append(bc, bt); bub.addEventListener('click', () => bub.classList.add('gone'));
   stage.appendChild(bub);
@@ -295,6 +299,10 @@ function loop(now) {
     if (Date.now() - lastSave > 10000) save();
   }
   requestAnimationFrame(loop);
+}
+function soundIcon(b) {
+  const on = Sound.on(); b.innerHTML = ''; b.appendChild(img(on ? 'sound' : 'mute'));
+  b.title = on ? 'Sound’s on (tap to turn it off)' : 'Sound’s off (tap to turn it on)'; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(on));
 }
 function speedIcon(b) {
   const what = SBX.speed ? (SBX.speed === 1 ? 'Time’s running' : `Time’s running at ${SBX.speed}×`) : 'Time’s paused';
@@ -1261,7 +1269,7 @@ const GUIDE_TEXT = {
   talk: () => `Tap ${name()} to talk to ${pr().them}.`,
   needs: () => `The bars along the top are ${pr().their} needs. Tap them to see what each one is.`,
   care: () => `Feed, Care and Play look after ${pr().them}. Try Care: praise, or a cuddle.`,
-  rules: () => `Your rules are the list on the top row. ${name()} will test them, sooner or later. Keep an eye on ${pr().them}.`,
+  rules: () => `Your rules are the list at the top of the room, by the magnifying glass. ${name()} will test them, sooner or later. Keep an eye on ${pr().them}.`,
   correct: () => 'Caught. Tap Correct to deal with it. Keep it in proportion: it’s a small thing.',
   after: () => `That’s the shape of it. ${name()} lives on while you’re away, so look in through the day. Tap here for how to play.`,
 };
@@ -1296,7 +1304,7 @@ function helpSheet() {
       ['talk', 'Talking', `Tap ${name()} to talk to ${P.them}. A few hours on, you can ask how ${P.their} day’s been. Tap a thought over ${P.their} head to see what it means.`],
       ['attention', 'Their needs', `The bars along the top: tap them to see what each one is and what fills it. Feed, Care and Play look after ${P.them}.`],
       ['tidy', 'The room', `Tap the bed, the sink, the plant or any mess, to tell ${P.them} to see to it, or to do it yourself. ${cap(P.they)} might do it, or do it with attitude, later, by half, or not at all.`],
-      ['rule', 'Rules', `Your rules are the list on the top row. ${cap(P.they)}’ll keep some and break some. You might catch ${P.them} at it, ${P.they} might own up, or there’ll be something to find (Look around, on the top row). Ask about it, and see if ${P.they}’${P.is === 'are' ? 're' : 's'} honest.`],
+      ['rule', 'Rules', `Your rules are the list at the top of the room. ${cap(P.they)}’ll keep some and break some. You might catch ${P.them} at it, ${P.they} might own up, or there’ll be something to find (Look around: the magnifying glass beside them). Ask about it, and see if ${P.they}’${P.is === 'are' ? 're' : 's'} honest.`],
       ['warning', 'Correcting', `Anything to answer for is listed under Correct. Fit matters: too harsh, or for nothing, and ${P.they} resent${P.s} it; too soft, and it doesn’t land. Afterwards, aftercare.`],
       ['salve', 'Their marks', `While there are any, tap ${name()} to look at them: yours to see, as much as to give. Cream (from Care, or as the spanking ends) eases sitting on them for a few hours, and they heal twice as fast while it’s working: the marks go sooner, and so does the tenderness after them. Looking tells you when each will be gone. ${cap(P.they)} might ask for it.`],
       ['e_heart', 'Their word', 'It stops anything, at once. Nothing you do can override it. Needed too often, they’ll want to talk.'],
@@ -1312,21 +1320,22 @@ function menuSheet() {
   sheet('Subbi', (body, sh) => {
     const l = el('div', 'list');
     const row = (label, fn, cls) => { const b = btn(label, 'wide ' + (cls || ''), () => { fn(); }); b.style.justifyContent = 'flex-start'; l.appendChild(b); };
+    const group = h => l.appendChild(el('div', 'group', h));
+    // (the sandbox is only reached by its address, ?sandbox: the real game never mentions it)
     if (SANDBOX) {
+      group('Sandbox');
       row('Sandbox controls', () => { sh.close(); sandboxSheet(); });
       row('Correction test', () => { sh.close(); testSetup(); });
-      row('Leave the sandbox', leaveSandbox);
-    } else {
-      row('Sandbox: a sub outside time', () => { location.href = location.pathname + '?sandbox'; });
-      row('Correction test', () => { location.href = location.pathname + '?sandbox&test'; });
+      row('Leave sandbox', leaveSandbox);
     }
-    row('Save a copy (export)', exportSave);
-    row(SANDBOX ? 'Open a saved copy here (import)' : 'Open a saved copy (import)', importSave);
-    row(Sound.on() ? 'Sound: on (tap to turn it off)' : 'Sound: off (tap to turn it on)', () => { Sound.set(!Sound.on()); sh.redraw(); });
+    group('About');
+    row('About Subbi', () => { sh.close(); aboutSheet(); });
     row('How to play', () => { sh.close(); helpSheet(); });
-    if (!SANDBOX && S && S.bond.status === 'together') row('The first-evening guide, again', () => { sh.close(); S.flags.guide = { step: 'talk', since: Date.now() }; save(); chips(); });
-    row('About, and your privacy', () => { sh.close(); aboutSheet(); });
-    row(SANDBOX ? 'A new sandbox sub' : 'Start over', startOver);
+    if (!SANDBOX && S && S.bond.status === 'together') row('Tutorial', () => { sh.close(); S.flags.guide = { step: 'talk', since: Date.now() }; save(); chips(); });
+    group('Save');
+    row('Save a copy (export)', exportSave);
+    row('Open a saved copy (import)', importSave);
+    row('Start over', startOver);
     body.appendChild(l);
   });
 }

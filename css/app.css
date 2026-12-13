@@ -97,7 +97,10 @@ label.field { display: block; margin-bottom: calc(var(--u) * 7); } label.field >
 #needs .meter { width: 100%; height: calc(var(--u) * 3); }
 #stage { position: relative; flex: none; align-self: center; margin: auto 0; }
 #stage canvas { display: block; }
+#tools { position: absolute; right: calc(var(--u) * 4); top: calc(var(--u) * 4); display: flex; gap: calc(var(--u) * 4); z-index: 2; }
 #chips { position: absolute; left: calc(var(--u) * 4); right: calc(var(--u) * 4); top: calc(var(--u) * 4); display: flex; flex-direction: column; gap: calc(var(--u) * 5); align-items: flex-start; pointer-events: none; }
+/* (the first chip stops short of Rules and Look around, in the corner; the next is already below them) */
+#chips > :first-child { max-width: calc(100% - var(--u) * 44); }
 .chip { pointer-events: auto; display: flex; align-items: center; gap: calc(var(--u) * 3); background: var(--paper); padding: calc(var(--u) * 2) calc(var(--u) * 4); cursor: pointer; max-width: 100%; border: 0; min-height: calc(var(--u) * 19);
   box-shadow: calc(var(--u) * -1) 0 0 0 var(--ink), var(--u) 0 0 0 var(--ink), 0 calc(var(--u) * -1) 0 0 var(--ink), 0 var(--u) 0 0 var(--ink), inset 0 calc(var(--u) * -2) 0 0 var(--paper3); text-align: left; }
 .chip.guide { background: #e2edd0; cursor: default; } .chip.guide .grow { flex: 1; }
@@ -136,6 +139,8 @@ label.field { display: block; margin-bottom: calc(var(--u) * 7); } label.field >
 /* (buttons in a list keep their own padding, so the label isn't flush to the edge, and a little air between them) */
 .list > .btn { padding: calc(var(--u) * 3) calc(var(--u) * 6) calc(var(--u) * 4); border-bottom: 0; }
 .list > .btn + .btn { margin-top: calc(var(--u) * 3); }
+.list > .group { color: var(--coralD); border-bottom: 0; padding: calc(var(--u) * 7) 0 calc(var(--u) * 2); }
+.list > .group:first-child { padding-top: 0; }
 .li { display: flex; align-items: center; gap: calc(var(--u) * 5); }
 .li .grow { flex: 1; min-width: 0; }
 .list.needs .li { align-items: flex-start; }
