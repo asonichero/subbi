@@ -38,14 +38,24 @@ function save() { if (!S) return; try { Memory.prune(S.memory, S.clock.t); store
 
 // ── Scale: --u is the UI's pixel, a whole number of device pixels; the room is drawn at the largest whole scale that fits ──
 let roomK = 2;
+// The UI's pixel (--u): as big as the width allows (196 of them across), in whole device pixels so the pixel font stays crisp, but never at
+// the room's expense: the room keeps the biggest whole-pixel scale it could have with the smallest UI, and the UI grows only while it does
+// (an iPhone SE: 1.5 px as an app, 1 px in Safari with its bars showing). The room's height is what's left once the top row, the needs and
+// the buttons have had theirs, measured where they're on the screen.
 function fit() {
-  const dpr = devicePixelRatio || 1, vw = innerWidth, vh = innerHeight;
-  const u = Math.max(1, Math.floor(Math.min(vw / 196, vh / 380) * dpr)) / dpr;
-  document.documentElement.style.setProperty('--u', u + 'px');
-  const wDev = (vw - 4) * dpr, hDev = (vh - 120 * u) * dpr;
-  roomK = Math.max(1, Math.floor(Math.min(wDev / RoomView.W, hDev / RoomView.H)));
+  const dpr = devicePixelRatio || 1, vw = innerWidth, vh = innerHeight, root = document.documentElement.style;
+  const parts = ['#top', '#needs', '#actions'].map(q => $(q));
+  const roomAt = u => {
+    root.setProperty('--u', u + 'px');
+    const rest = parts.every(Boolean) ? parts.reduce((a, e) => a + e.offsetHeight, 0) + 6 * u : 120 * u;
+    return Math.max(1, Math.floor(Math.min((vw - 4) * dpr / RoomView.W, (vh - rest) * dpr / RoomView.H)));
+  };
+  const lo = Math.max(1, Math.ceil(dpr)), hi = Math.max(lo, Math.floor(Math.min(vw / 196, vh / 340) * dpr));
+  const best = hi > lo ? roomAt(lo / dpr) : 0;
+  let k = hi; while (k > lo && roomAt(k / dpr) < best) k--;
+  roomK = roomAt(k / dpr);
   const cssW = RoomView.W * roomK / dpr;
-  document.documentElement.style.setProperty('--col', cssW + 'px');
+  root.setProperty('--col', cssW + 'px');
   const cv = $('#roomcv'); if (cv) { cv.style.width = cssW + 'px'; cv.style.height = RoomView.H * roomK / dpr + 'px'; }
 }
 
