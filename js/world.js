@@ -1555,8 +1555,8 @@ function letGo(S, id, now) {
 // tell them to let you see (World.checkMarks): looking is yours, as much as giving them. Most of the time they let you, shy; some grumble
 // (back-talk, if there's a rule against it); defiant enough, they refuse to your face (Rules.TOLD), as they would anything else you told them.
 // Looked at once in a while, it settles them; again and again, it's just fuss. Seen, you can put some cream on (World.salve), there or as a
-// spanking ends: for four hours it eases sitting on them, and the marks fade twice as fast; and being looked after counts. More before it's
-// worn off keeps it working four hours from then. Sore, and not seen to, with you there, they may ask you for it (a request: World.answer).
+// spanking ends: for four hours it eases sitting on them, and the marks fade twice as fast; the tenderness is what's left of them once
+// they've faded from sight, so it goes sooner too; and being looked after counts. More before it's worn off keeps it working four hours from then. Sore, and not seen to, with you there, they may ask you for it (a request: World.answer).
 const MARK_FADE = 8, MARK_SEEN = 0.05, SALVE_HOURS = 4, SALVE_HEAL = 2, ASK_SALVE = 0.2, CHECK_AGAIN = 4, ASK_AGAIN = 3;
 const MARK_AREAS = { cheek: 'cheeks', sitspot: 'sit spots', thighs: 'thighs' };
 const marked = S => Object.keys(S.marks || {}).length > 0;
