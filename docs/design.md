@@ -99,6 +99,14 @@ Without you, they look after themselves a little, never as well as you would:
 
 Each draws on the pastimes' generator, so the rest of the day plays out as it would have. The morning wash, most days, shows on waking: they go off through the wall to have it before anything else.
 
+### Out at work
+If you set it, in "Their day" in the creator or when you change them, they work as you do: out on weekdays, from and till the times you give. Work starts once they're up, and finishes an hour or more before their bedtime. They're home the day you meet, having taken it off.
+- **Going and coming home.** At the time, they stop what they're at, say so ("Right. Work. See you later."), walk to the front door and out of it. When the day's over they come back in at it, with a word ("Home. What a day."). While they're out the status line says "At work till 17:00", and opening the app shows the room empty.
+- **Nothing happens at home** while they're out: no mess, no meals of their own, no rules kept or broken, no bratting, no owning up, and the plant's no thirstier. Feed, Care, Play and Correct, the chips and a chore asked for all say it'll keep till they're home. A chore you do yourself still gets done.
+- **Their needs** drain slower: attention at about a third of the rate it does left at home, fun at half; hunger at 0.4 (there's lunch there), structure at 0.7 (a working day is a routine of its own).
+- **Rules that come due while they're out** (a chore by noon, say) are seen to when they're home, as kept or broken then. The morning check-in they make from work, on time.
+- **Asked how their day's been,** work comes first ("I went to work").
+
 ### Chores
 There's no chores menu. You see to them by tapping things in the room, and what you find there can be a rule broken. Left to themselves, they keep up after a fashion, on a generator of their own (so the rest of the day plays out as it would have):
 - **The bed** is unmade when they get up. With the bed rule (on by default), it's made within half an hour, or it isn't: left, or the duvet thrown over it, which isn't made either, and either is evidence. Without the rule, they make it as tidy as they are. Tap an unmade bed once the half hour's up and, with the rule, you've found the breach (it goes on the tally); then a word with them, and you can tell them to make it properly. You don't make it for them.
@@ -305,6 +313,18 @@ Over eight runs per way of looking after them (`tools/simulate.js`, four seeds b
   - 68–95% of breaches dealt with;
   - brat pressure at 0.1–0.3 a day with attentive care, 0.5–1.1 with evenings only.
 - **The balance test** now runs each style over three seeds. Every week's mean pressure must be under the brat threshold (0.5), and the overall mean under 0.35. A harsh run can end on hurt as well as harshness.
+
+## Tuning: out at work
+Out at work against left at home, 28 days, six seeds for each of the three styles. The visits are the same for both: 8:00 and 21:30 on weekdays, and 12:30 and 18:00 as well at weekends (the `absent-weekdays` and `working` policies). Then again with an 18:00 visit on weekdays, as when you get home from work.
+
+| | Attention at 18:00 | Attention at 21:30 | Structure at 21:30 | Brat pressure at midnight | Bratting a week | Breaches a week | Feelings at day 28 |
+|---|---|---|---|---|---|---|---|
+| Left at home, visits 8:00 and 21:30 | – | 0.00 | 0.59 | 0.25 | 3.1 | 2.6 | 81% |
+| Out at work, the same | – | 0.19 | 0.75 | 0.19 | 0.8 | 2.0 | 88% |
+| Left at home, home at 18:00 too | 0.09 | 0.45 | 0.68 | 0.22 | 1.4 | 1.9 | 86% |
+| Out at work, home at 18:00 too | 0.47 | 0.62 | 0.75 | 0.19 | 0.5 | 1.5 | 89% |
+
+A working player who comes home at six finds them a little short of attention, not starved of it, and they brat about as often as for the attentive player who looks in four times a day (0.5 a week). None of the runs ended. Structure first drained at the full rate while they were out, with none of the rules kept at home to put it back, so it ran lower than for a sub left at home (0.55). At 0.4 of the rate it ran high (0.85) and they hardly bratted (0.3 a week), which made too quiet a game. At 0.7 it sits in between.
 
 ## After the review
 - **Times** are picked from an hour and a minute list (in fives), not the browser's time box, which some locales cut off on a phone ("11:0…").

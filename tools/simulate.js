@@ -2,13 +2,14 @@
 // day: needs, brat pressure, the relationship, breaches, and whether the arrangement held. Spankings run headless through js/correction.js.
 //
 //   node tools/simulate.js [policy] [days] [style] [seed]      (Sim.run(policy, days, style, seed, traits): traits, e.g. { tidy: 0.9 })
-//   policies: attentive (the default), neglect, lenient, harsh, unfair, unkind (unfair now and then), absent-weekdays
+//   policies: attentive (the default), neglect, lenient, harsh, unfair, unkind (unfair now and then), absent-weekdays, working (absent-weekdays,
+//   with the sub out at work 9 to 5 on weekdays, as you are)
 const World = require('../js/world.js'), Correction = require('../js/correction.js'), Lines = require('../js/lines.js'), Rng = require('../js/rng.js');
 const HOUR = World.HOUR, DAY = World.DAY;
 
-function world(style, seed, traits) {
+function world(style, seed, traits, work) {
   return World.create({
-    now: Date.UTC(2026, 0, 5, 8, 0), tz: 0, seed,
+    now: Date.UTC(2026, 0, 5, 8, 0), tz: 0, seed, schedule: work ? { work } : undefined,
     sub: { name: 'Robin', age: 27, pronouns: 'she', body: 'f', style, word: 'Lantern', reasons: ['habits', 'guilt'], traits },
     title: 'Sir',
     rules: [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'checkin' }, { type: 'treats' }, { type: 'tidy' }, { type: 'manners' }, { type: 'chores' }],
@@ -38,6 +39,7 @@ const POLICY = {
   unfair: { visits: [8, 18], care: true, deal: 'fair', unfair: 0.3, aftercare: ['reassure'] },
   unkind: { visits: [8, 18], care: true, deal: 'fair', unfair: 0.1, aftercare: ['reassure'] },
   'absent-weekdays': { visits: [8, 21.5], care: true, deal: 'fair', aftercare: ALL, weekendOnly: [12.5, 18] },
+  working: { visits: [8, 21.5], care: true, deal: 'fair', aftercare: ALL, weekendOnly: [12.5, 18], work: { from: '09:00', to: '17:00' } },
 };
 // (you're there for the visit, not for the hours before it: the time since you last looked plays out without you, and you arrive a few
 // minutes before you do anything, as you would opening the app)
@@ -89,7 +91,7 @@ function visit(S, now, P, rng, log) {
   }
 }
 function run(policy, days, style, seed, traits) {
-  const S = world(style, seed, traits), P = POLICY[policy], rng = Rng.create(seed + 7), start = S.clock.t;
+  const P = POLICY[policy], S = world(style, seed, traits, P.work), rng = Rng.create(seed + 7), start = S.clock.t;
   const r2 = x => x.toFixed(2), daily = [];
   // (the brat pressure at the end of each day, for a look at how it's gone over a week, not only where it stands at the last midnight)
   Object.defineProperty(S, 'daily', { value: daily, enumerable: false });

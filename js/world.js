@@ -32,7 +32,7 @@
 // Listen and put it right, and it goes on, with a week's probation: only what happens after the talk counts. Dismiss it, ignore it for
 // three days, or let it happen again on probation, and they end it.
 //
-//   World.create({ sub, title, rules, now, tz, seed, schedule }) → state · World.advance(S, now, { present }) → events · World.tick(S, now)
+//   World.create({ sub, title, rules, now, tz, seed, schedule: { wake, bed, work: null | { from, to, days } } }) → state · World.advance(S, now, { present }) → events · World.tick(S, now)
 //   · World.setAway(S, on, now) · World.care(S, action, now, opts?) · World.handleBrat(S, id, response, now) · World.answer(S, id, yes, now)
 //   · World.find(S, evidenceId, now) · World.ask(S, evidenceId, now) · World.press(S, evidenceId, now) · World.believe(S, evidenceId, now)
 //   · World.consequence(S, breachIds, kind, opts, now) · World.spanked(S, result, now) · World.cancelScene(S) · World.letGo(S, breachId, now)
@@ -70,7 +70,7 @@ function create(o) {
     v: V, created: now, seed, rng: rng.state, seq: 0,
     clock: { t: now, tz, away: null },
     player: { title: (o.title || 'Sir').slice(0, 24) },
-    schedule: Object.assign({ wake: '07:30', bed: '23:30' }, o.schedule || {}),
+    schedule: schedule(Object.assign({ wake: '07:30', bed: '23:30', work: null }, o.schedule || {})),
     sub, needs: Needs.create(), rel: Sub.startRel(sub),
     rules: [], breaches: [], evidence: [], pending: [], inbox: [],
     activity: { kind: 'idle', since: now },
@@ -95,6 +95,14 @@ const ruleOfType = (S, type) => S.rules.find(r => r.type === type);
 const pressure = S => Brat.pressure(S.needs, S.rel, S.sub);
 const asleep = S => S.activity.kind === 'asleep';
 const busy = S => ['corner', 'lines'].includes(S.activity.kind);
+// (out at work: on their working days, between the hours you've set, as you are)
+const isOut = S => S.activity.kind === 'out';
+const weekday = (t, tz) => (((dayOf(t, tz) + 4) % 7) + 7) % 7;      // (0 Sunday … 6 Saturday: the first of January 1970 was a Thursday)
+function atWork(S, t) {
+  const W = S.schedule.work; if (!W) return false;
+  const m = localMin(t, S.clock.tz);
+  return W.days.includes(weekday(t, S.clock.tz)) && m >= Rules.minutesOf(W.from) && m < Rules.minutesOf(W.to);
+}
 const sulking = S => S.flags.sulkUntil > S.clock.t;
 const applyRel = (S, d) => { for (const k in d) if (k in S.rel) S.rel[k] = r3(c01(S.rel[k] + d[k])); };
 const applyNeeds = (S, d, k) => Needs.apply(S.needs, d, k);
@@ -115,7 +123,7 @@ function addRule(S, type, opts, now) {
 // word). Checked as a new sub would be: an adult, with a word that isn't their name; a warning always allowed, and the hand with any
 // spanking. What they've become since you met stays: a change in how they resist moves them by the difference between the old way and
 // the new, and what you've found out about them is kept. Anything left out stays as it is.
-//   o: { sub: { name, age, pronouns, body, look, style, traits, tolerance, feelings, reasons, limits, word }, title, schedule: { wake, bed } }
+//   o: { sub: { name, age, pronouns, body, look, style, traits, tolerance, feelings, reasons, limits, word }, title, schedule: { wake, bed, work } }
 function editSub(S, o, now) {
   if (now != null) advance(S, now, { present: true });
   const P = S.sub, I = (o && o.sub) || {};
@@ -130,6 +138,8 @@ function editSub(S, o, now) {
   for (const k of ['wake', 'bed']) if (o && o.schedule && o.schedule[k] != null) {
     if (!/^\d{1,2}:\d{2}$/.test(o.schedule[k])) throw new Error('A time is hh:mm.'); sched[k] = o.schedule[k];
   }
+  if (o && o.schedule && 'work' in o.schedule) sched.work = o.schedule.work;
+  Object.assign(sched, schedule(sched));
   // (a new way of resisting: from where they are now, by the difference between the two ways)
   if (N.style !== P.style) {
     const A = Sub.STYLES[P.style], B = Sub.STYLES[N.style];
@@ -145,6 +155,21 @@ function editSub(S, o, now) {
   const wakeWas = S.schedule.wake; S.schedule = sched;
   if (S.activity.kind === 'asleep' && sched.wake !== wakeWas) S.activity.wakeAt = nextAt(S.clock.t, S.clock.tz, wakeMin(S));
   return P;
+}
+// (their day, checked: up, in bed, and out at work on their working days, if they work. Work starts once they're up, and finishes an hour
+// or more before bed, so there's an evening.)
+function schedule(o) {
+  const out = { wake: o.wake, bed: o.bed, work: null }, W = o.work;
+  if (!W) return out;
+  for (const k of ['from', 'to']) if (!/^\d{1,2}:\d{2}$/.test(W[k] || '')) throw new Error('A time is hh:mm.');
+  const days = Array.isArray(W.days) ? W.days.filter(d => d >= 0 && d <= 6) : [1, 2, 3, 4, 5];
+  if (!days.length) throw new Error('Which days do they work?');
+  const from = Rules.minutesOf(W.from), to = Rules.minutesOf(W.to), wake = Rules.minutesOf(o.wake), bedM = Rules.minutesOf(o.bed), bed = bedM < 6 * 60 ? bedM + 1440 : bedM;
+  if (to <= from) throw new Error('Work has to finish after it starts.');
+  if (from < wake) throw new Error('Work can’t start before they’re up.');
+  if (to > bed - 60) throw new Error('Work has to finish an hour or more before their bedtime.');
+  out.work = { from: W.from, to: W.to, days: Array.from(new Set(days)).sort() };
+  return out;
 }
 function editRule(S, id, opts) {
   const r = S.rules.find(x => x.id === id); if (!r) return null;
@@ -369,10 +394,13 @@ function step(S, t0, t1, present, rng, ev) {
   const A = S.activity;
   if (A.kind === 'asleep') { if (t1 >= A.wakeAt) { if (A.nap) napEnd(S, t1, ev); else wakeUp(S, t1, rng, ev); } }
   else if (A.kind === 'upLate') { if (t1 >= A.until) goToSleep(S, t1, rng); }
+  else if (A.kind === 'out') { if (t1 >= A.until) comeHome(S, t1, present, rng, ev); }
   else if (busy(S)) { if (t1 >= A.until) finishConsequence(S, t1, rng, ev); }
   else {
     const bed = intendedBed(S, t1);
-    if (crossed(m0, m1, bed)) bedtime(S, t1, present, rng, ev);
+    // (to work on a working day; not the day you met: they took that one off)
+    if (atWork(S, t1) && !S.ill && !S.scene && S.bond.status !== 'ended' && dayOf(t1, S.clock.tz) !== dayOf(S.created, S.clock.tz)) goOut(S, t1, present, rng, ev);
+    else if (crossed(m0, m1, bed)) bedtime(S, t1, present, rng, ev);
     else if (S.needs.rest < 0.05) { doze(S, t1, rng); ev.push({ t: t1, type: 'dozed' }); }
     else if (napTime(S, t1)) pastRng(S, r => { if (r.chance(1 - Math.exp(-1.5 * hours))) nap(S, t1, r, ev); });
   }
@@ -384,14 +412,14 @@ function step(S, t0, t1, present, rng, ev) {
   pastimes(S, t0, t1, present, ev);
   // 2. needs
   { const P = S.pastime, at = P && P.at !== 'inBed';
-    Needs.drain(S.needs, S.sub, hours, { asleep: asleep(S), present: present && !asleep(S), grounded: S.flags.groundedUntil > t1 && !(P && P.sneak),
+    Needs.drain(S.needs, S.sub, hours, { asleep: asleep(S), present: present && !asleep(S), out: isOut(S), grounded: S.flags.groundedUntil > t1 && !(P && P.sneak),
       amused: at ? (AS_PLAYED[P.what] && AS_PLAYED[P.what] === S.sub.prefs.pastime ? 'fav' : true) : false }); }
   const poorly = S.activity.kind === 'poorly';
   if (poorly) applyNeeds(S, { rest: 0.04 * hours, fun: -0.01 * hours });
   else if (!S.ill) S.flags.rundown = (S.flags.rundown || 0) + hours * rundown(S);
-  if (!asleep(S) && !poorly) S.room.mess = c01(S.room.mess + 0.03 * hours * (1.2 - S.sub.traits.tidy));
+  if (!asleep(S) && !poorly && !isOut(S)) S.room.mess = c01(S.room.mess + 0.03 * hours * (1.2 - S.sub.traits.tidy));
   // 3. fending for themselves, getting hungry: something scrappy, and the dishes left (poorly, only once they're really hungry)
-  if (!asleep(S) && !busy(S) && !S.scene && S.needs.fed < (poorly ? FEND / 2 : FEND)) {
+  if (!asleep(S) && !busy(S) && !isOut(S) && !S.scene && S.needs.fed < (poorly ? FEND / 2 : FEND)) {
     applyNeeds(S, { fed: FENDED, attention: -0.03 }); S.room.dishes = Math.min(DISHES_MAX, (S.room.dishes || 0) + 1);
     Memory.add(S.memory, t1, 'fended', {}, 0.35); today(S).fended++; ev.push({ t: t1, type: 'fended', text: line(S, 'self_fed', rng) });
   }
@@ -408,11 +436,11 @@ function step(S, t0, t1, present, rng, ev) {
   // 4. the rules, as they come up
   // (poorly, the rules wait till they're better, and so does bratting)
   if (!['upLate'].includes(S.activity.kind) && !S.ill) dailyRules(S, m0, m1, t1, day, present, rng, ev);
-  if (!S.ill) hazardRules(S, hours, t1, present, rng, ev);
-  // 5. bratting
-  if (!asleep(S) && S.activity.kind !== 'upLate' && !S.ill) brat(S, hours, t1, present, rng, ev);
+  if (!S.ill && !isOut(S)) hazardRules(S, hours, t1, present, rng, ev);
+  // 5. bratting (not at work: nobody to brat at)
+  if (!asleep(S) && S.activity.kind !== 'upLate' && !S.ill && !isOut(S)) brat(S, hours, t1, present, rng, ev);
   // 6. owning up, while you're there
-  if (present && !asleep(S)) confessions(S, hours, t1, rng, ev);
+  if (present && !asleep(S) && !isOut(S)) confessions(S, hours, t1, rng, ev);
   // 7. evidence nobody found in time: they got away with it
   for (const e of S.evidence) if (!e.found && t1 >= e.expires) {
     e.gone = true; const b = S.breaches.find(x => x.id === e.breach);
@@ -462,6 +490,14 @@ function dailyRules(S, m0, m1, t, day, present, rng, ev) {
   for (const rule of S.rules) {
     const T = Rules.TYPES[rule.type];
     if (T.when !== 'daily' || rule.type === 'bedtime' || !Rules.due(rule, m0, m1)) continue;
+    if (isOut(S) && rule.type !== 'checkin') { S.flags.dueOut = (S.flags.dueOut || []).concat([rule.id]); continue; }
+    judge(S, rule, t, day, present, rng, ev);
+  }
+  // (without a tidy rule, they tidy now and then, as tidy as they are)
+  if (!isOut(S) && !ruleOfType(S, 'tidy') && S.room.mess > 0.3 && rng.chance(1 - Math.exp(-0.1 * S.sub.traits.tidy * 0.5))) { S.room.mess = 0.1; noteChore(S, 'tidy'); }
+}
+// (a daily rule, come due: kept, or broken)
+function judge(S, rule, t, day, present, rng, ev) {
     const c = ruleCtx(S);
     switch (rule.type) {
       case 'checkin':
@@ -490,9 +526,20 @@ function dailyRules(S, m0, m1, t, day, present, rng, ev) {
         } else { outOfSight(S, rng, rule, t, present); ev.push({ t, type: 'breach', rule: rule.id }); }
         break;
     }
-  }
-  // (without a tidy rule, they tidy now and then, as tidy as they are)
-  if (!ruleOfType(S, 'tidy') && S.room.mess > 0.3 && rng.chance(1 - Math.exp(-0.1 * S.sub.traits.tidy * 0.5))) { S.room.mess = 0.1; noteChore(S, 'tidy'); }
+}
+// (off to work: whatever they were at put down; back when work's over)
+function goOut(S, t, present, rng, ev, till) {
+  stopPastime(S, t, ev);
+  const W = S.schedule.work, until = till || t + (Rules.minutesOf(W.to) - localMin(t, S.clock.tz)) * MIN;
+  S.activity = { kind: 'out', since: t, until }; today(S).work = true;
+  ev.push({ t, type: 'out', until, text: present ? line(S, 'off_work', rng) : null });
+}
+// (home: and what came due while they were out is seen to now, as it would have been)
+function comeHome(S, t, present, rng, ev) {
+  S.activity = { kind: 'idle', since: t };
+  ev.push({ t, type: 'home', text: present ? line(S, 'home_back', rng) : null });
+  const due = S.flags.dueOut || []; S.flags.dueOut = null;
+  for (const id of due) { const r = ruleById(S, id); if (r && !S.ill) judge(S, r, t, dayOf(t, S.clock.tz), present, rng, ev); }
 }
 function hazardRules(S, hours, t, present, rng, ev) {
   const rule = ruleOfType(S, 'treats');
@@ -692,6 +739,7 @@ const SAID = {
 const chunk = (xs, n) => { const out = []; for (let i = 0; i < xs.length; i += n) out.push(xs.slice(i, i + n).join(' ')); return out; };
 function doneToday(S, now) {
   const T = today(S), out = [];
+  if (T.work) out.push('I went to work');
   if (T.washed) out.push(SAID.wash[T.washed]);
   for (const c of T.chores) out.push(SAID.chore[c.what][c.with ? 1 : 0]);
   if (T.meals) out.push(T.meals === 1 ? 'You made me a meal' : `You made me ${NUMS[Math.min(T.meals, 11)]} meals`);
@@ -722,6 +770,7 @@ function dayTalk(S, now) {
   advance(S, now, { present: true });
   if (S.bond.status !== 'together') return { ok: false, reason: 'gone' };
   if (asleep(S)) return { ok: false, reason: 'asleep' };
+  if (isOut(S)) return { ok: false, reason: 'out' };
   if (busy(S)) return { ok: false, reason: S.activity.kind };
   if (S.ill) return { ok: false, reason: 'poorly' };
   if (!canDayTalk(S, now)) return { ok: false, reason: sulking(S) ? 'sulking' : 'soon', at: S.flags.dayTalk ? S.flags.dayTalk.at + DAY_TALK_GAP : null };
@@ -783,7 +832,7 @@ const tidyOf = S => (S.sub.traits.tidy == null ? 0.5 : S.sub.traits.tidy);
 function choreRng(S, fn) { const r = Rng.create(1); r.state = S.choreRng || (S.seed ^ 0x68e31da4); try { return fn(r); } finally { S.choreRng = r.state; } }
 function freshPlant() { return { water: 1, health: 1, dead: 0, reminded: 0 }; }
 function chores(S, t, hours, present, ev) {
-  const R = S.room, awake = !asleep(S) && S.activity.kind !== 'upLate';
+  const R = S.room, awake = !asleep(S) && S.activity.kind !== 'upLate' && !isOut(S);
   choreRng(S, rng => {
     if (S.flags.bedBy && t >= S.flags.bedBy) { S.flags.bedBy = null; makeBed(S, t, rng, ev); }
     plantStep(S, t, hours, awake, rng, ev);
@@ -831,7 +880,7 @@ function toldStep(S, t, hours, rng, ev) {
   for (const x of (S.told || []).slice()) {
     const drop = () => { S.told = S.told.filter(y => y !== x); };
     if (choreDone(S, x.what)) { drop(); continue; }
-    if (!asleep(S) && !busy(S) && !S.scene && rng.chance(1 - Math.exp(-toldRate(S) * hours))) {
+    if (!asleep(S) && !busy(S) && !isOut(S) && !S.scene && rng.chance(1 - Math.exp(-toldRate(S) * hours))) {
       drop(); doChore(S, x.what); Memory.add(S.memory, t, 'didAsked', { what: x.what }, 0.2); ev.push({ t, type: 'didAsked', what: x.what }); continue;
     }
     if (t >= x.due) { drop(); const b = leaveEvidence(S, rng, Rules.TOLD, t, { what: x.what }); ev.push({ t, type: 'breach', rule: Rules.TOLD.id, how: 'evidence', breach: b.id }); }
@@ -968,6 +1017,7 @@ function chore(S, thing, how, now, opts) {
   const o = opts || {};
   if (['tell', 'help', 'remind', 'ask', 'press'].includes(how)) {
     if (asleep(S)) return { ok: false, reason: 'asleep' };
+    if (isOut(S)) return { ok: false, reason: 'out' };
     if (busy(S)) return { ok: false, reason: S.activity.kind };
     if (S.ill && how !== 'ask' && how !== 'press') return { ok: false, reason: 'poorly' };
   }
@@ -1085,6 +1135,7 @@ function care(S, action, now, opts) {
   advance(S, now, { present: true });
   const C = Needs.CARE[action]; if (!C) throw new Error('No such care: ' + action);
   if (S.bond.status === 'ended') return { ok: false, reason: 'gone' };
+  if (isOut(S)) return { ok: false, reason: 'out' };
   if (asleep(S)) return { ok: false, reason: 'asleep' };
   if (busy(S)) return { ok: false, reason: S.activity.kind };
   if (S.ill && ['bath', 'play', 'tidy'].includes(action)) return { ok: false, reason: 'poorly' };
@@ -1251,6 +1302,7 @@ const severity = (S, ids) => r3(combined(S, (ids || []).map(id => S.breaches.fin
 function consequence(S, ids, kind, opts, now) {
   advance(S, now, { present: true });
   if (S.ill) throw new Error('They’re poorly. It’ll keep till they’re better.');
+  if (isOut(S)) throw new Error('They’re at work. It’ll keep till they’re home.');
   if (!Sub.allows(S.sub, kind)) throw new Error('That isn’t in your terms with them.');
   if (kind !== 'warning') stopPastime(S, now);
   const o = opts || {}, bs = (ids || []).map(id => S.breaches.find(b => b.id === id && b.status === 'known')).filter(Boolean);
@@ -1394,6 +1446,7 @@ function termsSteps(S) { const r = lineRng(S); try { return Lines.terms(ctx(S, {
 //   World.force(S, what, opts, now) → events. what: 'breach' { type, how: 'caught' | 'evidence' | 'confess' | 'hidden', deliberate }
 //   · 'brat' { act: 'sass' | 'deliberate' | 'mischief' | 'sulk', present } · 'request' · 'talk' { reason } · 'sleep' · 'wake'
 //   · 'upLate' { what: 'tv' | 'games' | 'reading' (or what they'd choose) } · 'sneak' { what: 'tv' | 'games', present } (grounded, taken back)
+//   · 'out' { on: false, or hours, present } (off out, as if to work; or home)
 //   · 'checkin' (they page you from the phone on the wall)
 //   · 'needs' { fed, … } · 'rel' { comfort, … } · 'marks' { cheekL, … } (or {} to clear) · 'mess' { mess }
 //   · 'chores' { bed: 'made' | 'half' | 'unmade', dishes: n, mess, plant: 'fine' | 'dry' | 'drooping' | 'yellowing' | 'dying' | 'dead' }
@@ -1481,6 +1534,12 @@ function force(S, what, opts, now) {
         if (PL[o.plant]) R.plant = Object.assign(freshPlant(), PL[o.plant], { reminded: R.plant.reminded });
         break;
       }
+      // (off out, as if to work, for so many hours; or home now)
+      case 'out':
+        if (o.on === false) { if (isOut(S)) comeHome(S, t, !!o.present, rng, ev); }
+        else if (S.activity.kind === 'idle' && !S.ill) goOut(S, t, !!o.present, rng, ev, t + (o.hours || 8) * HOUR);
+        else throw new Error('They’re not free.');
+        break;
       case 'answer': S.flags.nextAnswer = ANSWERS.includes(o.next) ? o.next : null; break;
       // (a cold now, as if they'd woken with it; or over it)
       case 'ill':
@@ -1530,11 +1589,11 @@ function status(S) {
     pastime: S.pastime ? { what: S.pastime.what, at: S.pastime.at, until: S.pastime.until } : null,
     book: S.room.book ? { slot: S.room.book.slot, at: S.room.book.at, title: BOOKS[S.room.book.slot], read: S.room.book.read / S.room.book.of } : null,
     ill: !!S.ill, tuck: !!(S.flags.tuck && !S.flags.tuck.done && asleep(S) && S.clock.t <= S.flags.tuck.until),
-    wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, dayTalk: canDayTalk(S, S.clock.t), feeling: feeling(S) };
+    wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, dayTalk: canDayTalk(S, S.clock.t), feeling: feeling(S) };
 }
 
 const api = { V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, create, advance, tick, setAway, care, chore, choreState, wake, tuckIn, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
-  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, status, praiseDue, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
+  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, atWork, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;
 })(typeof window !== 'undefined' ? window : globalThis);

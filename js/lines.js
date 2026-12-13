@@ -178,6 +178,8 @@ const SUB = {
     confess_earlier: ['When you asked earlier, I said nothing. {Did}. I’m sorry.', 'I wasn’t honest before. {Did}.', 'I can’t sleep on it. {Did}.'],
     remind_day: ['I will.', 'I know. I won’t forget.', 'Yes, {you}.', 'It’s on my list.'],
     remind_daySass: ['I know. You don’t have to keep saying.', 'Yes. I can tell the time.', 'Noted. Again.'],
+    off_work: ['Right. Work. See you later.', 'Off to work. See you this evening.', 'Bye. Don’t miss me too much.'],
+    home_back: ['Home. What a day.', 'I’m back. Did you miss me?', 'Back. My feet are killing me.', 'Home at last.'],
     tell_does_sleep: ['Okay. Going.', 'Fine. Night, then.', '…Yes, {you}. Going now.'],
     tell_later_sleep: ['Five more minutes. Just to the end of this.', 'I’m going. I’m nearly done.', 'In a minute. Really, a minute.'],
     tell_refuse_sleep: ['No. I’m not tired.', 'It’s not even that late.', 'I’m staying up.', 'You can’t make me.'],

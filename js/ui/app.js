@@ -210,6 +210,7 @@ function enter(back, o) {
 function greet(met) {
   if (!S || S.bond.status !== 'together') return;
   const a = S.activity.kind; if (a === 'asleep') return;
+  if (a === 'out') return atWork();
   // (just met: the terms have been said, and this is the first moment after)
   if (met) { bubble(say('greetMet'), 'soft'); S.lastSeen = Clock.now(); return; }
   // (sulking: whether it's showing or it's waiting for you to notice)
@@ -231,6 +232,8 @@ function digest(evs, back, title, all) {
     if (all && e.type === 'wake') notes.push(['e_sparkle', `${name()} woke up.`]);
     if (e.type === 'aftercareDue') notes.push(['cuddle', `${name()}’s up after the early night. Time for aftercare.`]);
     if (all && e.type === 'upLate') notes.push([UP_LATE_ICON[e.what] || 'telly', `${name()} stayed up late, ${UP_LATE[e.what] || UP_LATE.tv}.`]);
+    if (all && e.type === 'out') notes.push(['away', `${name()} went to work.`]);
+    if (all && e.type === 'home') notes.push(['away', `${name()} came home from work.`]);
     if (all && e.type === 'dozed') notes.push(['e_zzz', `${name()} dozed off.`]);
     if (all && e.type === 'bookDone') notes.push(['fun', `${name()} finished ${e.title}, and put it back on the shelf.`]);
     if (e.type === 'checkin') { const m = S.inbox[S.inbox.length - 1]; notes.push(['pager', `${name()} paged you: “${m ? m.text : 'Morning.'}”`]); }
@@ -317,6 +320,9 @@ function events(evs) {
       case 'fellIll': Sound.play('ill'); room.emote('e_sick', 2.4, 'Poorly: they’ve woken with a cold.'); toast(`${name()} isn’t well, and is staying in bed.`, 3200); if (e.text) bubble(e.text, 'sad'); break;
       case 'better': Sound.play('better'); room.emote(e.cared ? 'e_sparkle' : 'e_cloud', 2, e.cared ? 'Better, and glad you looked after them.' : 'Better, and they noticed you weren’t there.');
         toast(`${name()}’s over the cold.`); if (e.text) bubble(e.text, e.cared ? 'happy' : 'sulk'); break;
+      // (off to work, and home again: in at the door, then a word)
+      case 'out': toast(`${name()}’s off to work. Back at ${hhmm(World.localMin(e.until, S.clock.tz))}.`); if (e.text) bubble(e.text, 'neutral'); break;
+      case 'home': toast(`${name()}’s home from work.`); if (e.text) setTimeout(() => bubble(e.text, 'happy'), 1600); break;
       case 'aftercareDue': toast(`${name()}’s up after the early night. Time for aftercare.`, 3200); break;
       case 'bed': toast(World.status(S).tuck ? `${name()} has gone to bed. Tuck ${pr().them} in?` : `${name()} has gone to bed.`); break;
       case 'dozed': toast(`${name()} has dozed off.`); break;
@@ -336,7 +342,7 @@ function events(evs) {
   }
 }
 // ── The display: the clock and what they're doing, their needs, what needs you ──
-const DOING = { idle: null, asleep: 'Asleep', poorly: 'Poorly, in bed', upLate: 'Up late', corner: 'In the corner', lines: 'Writing lines', gone: 'Gone' };
+const DOING = { idle: null, asleep: 'Asleep', poorly: 'Poorly, in bed', upLate: 'Up late', corner: 'In the corner', lines: 'Writing lines', gone: 'Gone', out: 'At work' };
 // (up past their bedtime, at something of their own)
 const UP_LATE = { tv: 'in front of the telly', games: 'playing a game', reading: 'reading', cards: 'playing patience', drawing: 'drawing', puzzle: 'doing a jigsaw' };
 const UP_LATE_SHORT = { tv: 'with the telly', games: 'gaming', reading: 'reading', cards: 'at patience', drawing: 'drawing', puzzle: 'at a jigsaw' };
@@ -354,6 +360,7 @@ function refresh() {
   const left = S.activity.until ? Math.max(0, Math.ceil((S.activity.until - t) / World.MIN)) : 0;
   let doing = S.pastime && (S.activity.kind === 'idle' || S.pastime.at === 'inBed') ? PASTIME[S.pastime.what](S.pastime.at) : DOING[S.activity.kind] || null;
   if (doing && (S.activity.kind === 'corner' || S.activity.kind === 'lines')) doing += ` · ${left} min`;
+  if (S.activity.kind === 'out') doing += ' till ' + hhmm(World.localMin(S.activity.until, S.clock.tz));
   if (S.activity.kind === 'upLate' && UP_LATE_SHORT[S.activity.what]) doing += ' ' + UP_LATE_SHORT[S.activity.what];
   if (S.activity.kind === 'asleep' && S.activity.nap) doing = 'Napping';
   else if (S.activity.kind === 'asleep' && World.status(S).tuck && !(S.pastime && S.pastime.at === 'inBed')) doing = 'Waiting to be tucked in';
@@ -378,7 +385,7 @@ function chips() {
   const box = $('#chips'); if (!box) return; box.innerHTML = '';
   // (a conversation runs as a flow; a sheet opens as it is, since a sheet won't open over a flow)
   const asSheet = f => Object.assign(() => f(), { sheet: true });
-  const chip = (icon, text, fn, cls) => { const c = el('button', 'chip' + (cls ? ' ' + cls : '')); c.type = 'button'; c.append(img(icon), el('span', null, text)); if (fn) c.addEventListener('click', () => (fn.sheet ? fn() : flow(fn))); box.appendChild(c); };
+  const chip = (icon, text, fn, cls) => { const c = el('button', 'chip' + (cls ? ' ' + cls : '')); c.type = 'button'; c.append(img(icon), el('span', null, text)); if (fn) c.addEventListener('click', () => (atWork() ? null : fn.sheet ? fn() : flow(fn))); box.appendChild(c); };
   if (S.bond.status === 'talk') chip('e_exclaim', `${name()} needs to talk to you`, seriousTalk, 'urgent');
   if (World.status(S).tuck) chip('e_zzz', `Tuck ${name()} in`, tuckFlow, 'hot');
   if (S.ill && S.bond.status === 'together') chip('e_sick', `${name()}’s poorly`, asSheet(poorlySheet));
@@ -655,7 +662,9 @@ const choreDid = w => (w === 'shower' ? 'had a shower' : w === 'sleep' ? 'went t
 // (what the room shows of each: held as it was, from when you ask, till they've gone and done it; let go if they don't)
 const SHOWN = { tidy: 'mess', dishes: 'dishes', bed: 'bed' };
 const keep = (what, on) => { if (SHOWN[what]) room.keep(SHOWN[what], on); };
-const free = () => S.bond.status === 'together' && !S.clock.away && !['asleep', 'corner', 'lines'].includes(S.activity.kind);
+const free = () => S.bond.status === 'together' && !S.clock.away && !['asleep', 'corner', 'lines', 'out'].includes(S.activity.kind);
+// (out at work: it'll all keep till they're home)
+const atWork = () => S.activity.kind === 'out' && (toast(`${name()}’s at work till ${hhmm(World.localMin(S.activity.until, S.clock.tz))}. It’ll keep till ${theyre()} home.`), true);
 async function thingFlow(id) {
   if (S.bond.status === 'ended') return;
   // (its evidence, found)
@@ -855,7 +864,7 @@ function endWhy(r) {
 // Feeding them, looking after them, playing with them: a sheet each.
 // (talking to them is tapping them)
 const FEED = [['meal', 'Meal'], ['snack', 'Snack'], ['treat', 'Treat']], CARE = [['bath', 'Bath'], ['praise', 'Praise'], ['cuddle', 'Cuddle']];
-const REFUSED = { notLate: 'It’s not past their bedtime.', asleep: 'They’re asleep.', corner: 'They’re in the corner.', lines: 'They’re doing their lines.', gone: 'They’ve gone.', poorly: 'They’re poorly, in bed. That can wait till they’re better.' };
+const REFUSED = { notLate: 'It’s not past their bedtime.', asleep: 'They’re asleep.', corner: 'They’re in the corner.', lines: 'They’re doing their lines.', gone: 'They’ve gone.', out: 'They’re at work.', poorly: 'They’re poorly, in bed. That can wait till they’re better.' };
 // (playing with you happens where the game is)
 const PLAY_AT = { 'a film': { at: 'sofa', tv: true }, 'video games': { at: 'desk', pc: true }, cards: { at: 'table', prop: 'patience' }, drawing: { at: 'table', prop: 'drawing' },
   'a puzzle': { at: 'table', prop: 'jigsaw' }, 'a board game': { at: 'rugSit' } };
@@ -864,7 +873,7 @@ const NEED_HELP = {
   fed: P => `Meals, snacks and treats, from Feed. Hungry with nobody about, ${P.they}’ll make ${P.themself} something scrappy, and leave the dishes.`,
   rest: P => `Sleep. ${cap(P.they)} go${P.es} to bed at ${P.their} bedtime, and nap${P.s} if ${theyre()} worn out. Playing tires ${P.them} a little.`,
   clean: P => `A bath, from Care. ${cap(P.they)}’ll have a wash on ${P.their} own now and then. Left grubby or worn out, ${P.they} can catch a cold.`,
-  attention: P => `Your time: talking to ${P.them} (tap ${P.them}), Care and Play. It drains slowly while you’re here, and faster while you’re away.`,
+  attention: P => `Your time: talking to ${P.them} (tap ${P.them}), Care and Play. It drains slowly while you’re here, and faster while you’re away${S.schedule.work ? `; at work, slower than that` : ''}.`,
   structure: P => `Rules kept, and you being consistent. It rises when ${P.they} keep${P.s} a rule, and when you praise ${P.them}, tuck ${P.them} in, ask ${P.them} to do a chore, tidy up together, answer ${P.their} bratting firmly, or correct ${P.them} fairly. It falls when something ${P.they}’${P.has === 'have' ? 've' : 's'} done goes unanswered for a day, or when you ignore ${P.their} bratting.`,
   fun: P => `Playing with ${P.them}, from Play, or something of ${P.their} own: the telly, a game, a book. ${cap(P.their)} own pastimes only take it so far; playing with you tops it up.`,
 };
@@ -909,7 +918,7 @@ function choices(sh, title, list, fav, pick) {
   sh.body.appendChild(l);
 }
 function feedSheet() {
-  if (modal) return;
+  if (modal || atWork()) return;
   const sh = sheet('Feed them', body => { grid(body, FEED, pick); if (S.ill) body.appendChild(el('p', 'small', 'They’re poorly: a meal is soup, in bed.')); lowNote(body); });
   function pick(k) {
     if (k === 'meal' && S.ill) { sh.close(); return doCare('meal', 'soup'); }
@@ -919,11 +928,11 @@ function feedSheet() {
   }
 }
 function careSheet() {
-  if (modal) return;
+  if (modal || atWork()) return;
   const sh = sheet('Look after them', body => { grid(body, CARE, k => { sh.close(); doCare(k); }); if (S.ill) body.appendChild(el('p', 'small', 'They’re poorly: a cuddle, or a talk, helps them get better. A bath can wait.')); lowNote(body); });
 }
 function playSheet() {
-  if (modal) return;
+  if (modal || atWork()) return;
   if (S.ill) return toast(`${name()}’s not up to a game. Not till ${theyre()} better.`);
   sheet('Play with them', (body, sh) => list(sh));
   function list(sh) { choices(sh, 'What to play', Sub.PASTIMES, S.memory.known.pastime, x => { if (remind(sh, x, () => list(sh), () => doCare('play', x))) return; sh.close(); doCare('play', x); }); lowNote(sh.body); }
@@ -953,7 +962,7 @@ function doCare(k, what) {
 // Correcting them: what they're answering for, how serious it is together, and what you give.
 const HOW = { caught: 'caught at it', confessed: 'owned up', owned: 'admitted it when asked', evidence: 'shown by the evidence' };
 function correctSheet() {
-  if (modal) return;
+  if (modal || atWork()) return;
   const known = () => S.breaches.filter(b => b.status === 'known');
   const sel = new Set(known().map(b => b.id));
   const C = { kind: null, count: 20, minutes: 10, hours: 24, bedHours: 1, implement: 'hand' };
@@ -1268,7 +1277,8 @@ function sandboxSheet() {
     body.appendChild(segOf(Object.entries(BRAT), () => false, k => { sh.close(); force('brat', { act: k, present: SBX.here }); }));
     body.appendChild(el('div', 'group', 'Other things'));
     const other = [['request', 'Ask for a treat', () => force('request')], ['sleep', 'Go to bed', () => force('sleep')], ['wake', 'Wake up', () => force('wake')], ['nap', 'Have a nap', () => force('nap')],
-      ['upLate', 'Stay up late', () => force('upLate')], ['checkin', 'Page you', () => force('checkin')], ['mess', 'Make a mess', () => force('mess', { mess: 0.8 })], ['tidy', 'Tidy the room', () => force('mess', { mess: 0 })],
+      ['upLate', 'Stay up late', () => force('upLate')], ['checkin', 'Page you', () => force('checkin')], ['out', S.activity.kind === 'out' ? 'Home from work' : 'Off to work',
+        () => force('out', S.activity.kind === 'out' ? { on: false, present: SBX.here } : { hours: 8, present: SBX.here })], ['mess', 'Make a mess', () => force('mess', { mess: 0.8 })], ['tidy', 'Tidy the room', () => force('mess', { mess: 0 })],
       ['marks', 'Fresh marks', () => force('marks', { cheekL: 0.7, cheekR: 0.7, sitspotL: 0.8, sitspotR: 0.8, thighsL: 0.3, thighsR: 0.3 })], ['clear', 'Clear the marks', () => force('marks', {})]];
     body.appendChild(segOf(other.map(([k, l]) => [k, l]), () => false, k => { sh.close(); other.find(x => x[0] === k)[2](); }));
     // (the chores as they stand; and how they'll answer the next time they're told to do one)

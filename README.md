@@ -17,6 +17,7 @@ Milestone 2, the vertical slice, is playable on a phone:
 - their needs explained: tap the bar of needs to see what each one is and what fills it;
 - talking it over: how their day's been (what they've done, anything they need to tell you, and what's still to do), and at bedtime, anything to tell you before they sleep; owning up when asked counts in their favour, and saying nothing that's later proved is a lie;
 - bedtime (tuck them in, and they sleep soundly), sending them to bed by tapping it when they're up past their bedtime (they can still refuse, if they're naughty enough), waking them from their usual time by tapping the bed, and colds (run down, they wake poorly, and get over it sooner for being looked after);
+- out at work, if you set it: on weekdays, from and till the times you give, they walk out of the front door and back in at it; nothing happens at home meanwhile, they miss you more slowly, and a rule that came due is seen to when they're home;
 - sound: short bleeps, made in the browser, with a switch on the menu;
 - the discipline menu, with an interactive spanking across your knee, seen from above, with the hand or a hairbrush;
 - their feelings for you: they come with them, start high, and wear down with unfairness, harshness, grudges, neglect and being left ill; kept steady, they mend; hurt, it shows, and nearly gone, they keep their distance;

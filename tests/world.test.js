@@ -307,7 +307,7 @@ test('changing who they are: their day, their nature, what they call you, their 
   World.editSub(S, { sub: { name: 'Robyn', age: 30, pronouns: 'they', style: 'control', traits: { tidy: 0.9 }, tolerance: 0.7, feelings: 'easily', reasons: ['guilt'],
     word: 'Harbour', limits: { consequences: ['lines', 'corner'], implements: ['hairbrush'] } }, title: 'Ma’am', schedule: { wake: '06:15', bed: '22:00' } }, T0 + 16 * HOUR);
   assert.equal(S.sub.name, 'Robyn'); assert.equal(S.sub.age, 30); assert.equal(S.sub.pronouns, 'they'); assert.equal(S.player.title, 'Ma’am');
-  assert.deepEqual(S.schedule, { wake: '06:15', bed: '22:00' }); assert.deepEqual(S.sub.reasons, ['guilt']);
+  assert.deepEqual(S.schedule, { wake: '06:15', bed: '22:00', work: null }); assert.deepEqual(S.sub.reasons, ['guilt']);
   assert.equal(S.sub.traits.tidy, 0.9); assert.equal(S.sub.traits.needy, 0.5); assert.equal(S.sub.pain.tolerance, 0.7); assert.equal(S.sub.feelings.rate, 1.3);
   // (argues → manages it: from where they'd got to, by the difference)
   assert.equal(S.sub.style, 'control'); assert.equal(S.sub.resist.style, 'control'); assert.ok(Math.abs(S.sub.resist.covert - (0.55 + 0.02)) < 1e-9, String(S.sub.resist.covert));
