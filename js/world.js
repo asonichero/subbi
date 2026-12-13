@@ -486,6 +486,8 @@ function step(S, t0, t1, present, rng, ev) {
   if (!asleep(S) && S.activity.kind !== 'upLate' && !S.ill && !isOut(S)) brat(S, hours, t1, present, rng, ev);
   // 6. owning up, while you're there
   if (present && !asleep(S) && !isOut(S)) confessions(S, hours, t1, rng, ev);
+  // 6b. sore and not seen to, with you there: they may ask you to put something on it
+  askSalve(S, hours, t1, present, ev);
   // 7. evidence nobody found in time: they got away with it
   for (const e of S.evidence) if (!e.found && t1 >= e.expires) {
     e.gone = true; const b = S.breaches.find(x => x.id === e.breach);
@@ -500,7 +502,7 @@ function step(S, t0, t1, present, rng, ev) {
   for (const p of S.pending.filter(x => x.kind === 'brat' && x.seen != null && t1 - x.seen > HOUR)) resolveBrat(S, p, 'ignore', t1);
   // 8. marks fade over the day; resentment fades over days; so does doing as they're told, without correction (about a tenth a day: a
   // week left alone, and it's halved); defiance drifts toward what their needs and nature make it
-  const fade = Math.exp(-hours / 8); for (const k in S.marks) { S.marks[k] *= fade; if (S.marks[k] < 0.01) delete S.marks[k]; }      // (not rounded: a step's fade is smaller than the rounding)
+  const fade = Math.exp(-hours / MARK_FADE); for (const k in S.marks) { S.marks[k] *= fade; if (S.marks[k] < 0.01) delete S.marks[k]; }      // (not rounded: a step's fade is smaller than the rounding)
   const forgive = S.sub.feelings ? S.sub.feelings.rate : 1;
   S.rel.resentment = c01(S.rel.resentment - 0.03 * forgive * hours / 24);
   S.rel.compliance = c01((S.rel.compliance || 0) * Math.exp(-COMPLIANCE_FADE * hours / 24));
@@ -1276,9 +1278,11 @@ function handleBrat(S, id, response, now) {
 function answer(S, id, yes, now) {
   const p = S.pending.find(x => x.id === id && x.kind === 'request'); if (!p) return null;
   S.pending = S.pending.filter(x => x !== p);
+  // (the cream: yes is seeing to it, World.checkMarks then World.salve; not now, and they feel brushed off, a little, and don't ask again soon)
+  if (p.what === 'salve') { if (!yes) { applyRel(S, { comfort: -0.01 }); S.flags.askedSalve = now; } return { ok: true, what: 'salve' }; }
   if (yes) { applyNeeds(S, { fed: 0.08, fun: 0.1, attention: 0.04 }); applyNeeds(S, { structure: 0.02 }); }
   else applyRel(S, { defiance: 0.01 });
-  return { ok: true };
+  return { ok: true, what: 'treat' };
 }
 
 // ── Evidence, found and asked about ──
@@ -1480,8 +1484,11 @@ function spanked(S, result, now) {
   const bs = sc.ids.map(id => S.breaches.find(b => b.id === id)).filter(Boolean);
   const w = Discipline.weight('spanking', { result }), word = result.outcome === 'word';
   const F = word ? { verdict: 'word', diff: 0 } : Discipline.fit(w, sc.sev);
-  S.marks = Object.assign({}, result.marks);
+  S.marks = Object.assign({}, result.marks); for (const k in S.marks) if (!(S.marks[k] >= 0.01)) delete S.marks[k];
+  if (marked(S)) S.flags.markedAt = now;
   applyRel(S, Discipline.afterSpanking(result).rel);
+  // (cream on, as it ended: seen to)
+  if (result.salve && marked(S)) salveOn(S, now, { during: true });
   if (!word) { const E = Discipline.effects(F.verdict, sc.sev, F.diff); applyNeeds(S, E.needs); applyRel(S, E.rel); }
   settle(S, bs, now);
   if (word) Memory.add(S.memory, now, 'word', {}, 0.9);
@@ -1543,6 +1550,95 @@ function letGo(S, id, now) {
   Memory.add(S.memory, now, 'excused', { rule: b.rule }, 0.3);
   return withRng(S, rng => ({ ok: true, text: line(S, 'excused', rng) }));
 }
+// ── Their marks: looked at, and seen to ──
+// Marks fade as they always have (an eighth of what's left, each hour), and sitting on them stings till they're gone: the ouch shows. You can
+// tell them to let you see (World.checkMarks): looking is yours, as much as giving them. Most of the time they let you, shy; some grumble
+// (back-talk, if there's a rule against it); defiant enough, they refuse to your face (Rules.TOLD), as they would anything else you told them.
+// Looked at once in a while, it settles them; again and again, it's just fuss. Seen, you can put some cream on (World.salve), there or as a
+// spanking ends: it doesn't make the marks go any sooner, but it eases sitting on them for four hours, and being looked after counts. Sore, and
+// not seen to, with you there, they may ask you for it (a request: World.answer).
+const MARK_FADE = 8, MARK_SEEN = 0.05, SALVE_HOURS = 4, ASK_SALVE = 0.2, CHECK_AGAIN = 4, ASK_AGAIN = 3;
+const MARK_AREAS = { cheek: 'cheeks', sitspot: 'sit spots', thighs: 'thighs' };
+const marked = S => Object.keys(S.marks || {}).length > 0;
+const marksTop = S => Object.values(S.marks || {}).reduce((m, v) => Math.max(m, v), 0);
+const salved = (S, t) => { const v = S.flags.salve; return v != null && v >= (S.flags.markedAt || 0) && t - v < SALVE_HOURS * HOUR; };
+const sore = (S, t) => marked(S) && !salved(S, t);
+// (how they look: red, pink, faint, or only a trace you'd have to know was there; where; and till when, from how they fade)
+function marksReport(S, now) {
+  const M = S.marks || {}, top = marksTop(S);
+  if (!(top > 0)) return { level: 'none', where: [], top: 0, salved: false };
+  const level = top >= 0.6 ? 'red' : top >= 0.3 ? 'pink' : top >= MARK_SEEN ? 'faint' : 'trace';
+  const where = Object.keys(MARK_AREAS).filter(a => Math.max(M[a + 'L'] || 0, M[a + 'R'] || 0) >= Math.max(MARK_SEEN, 0.4 * top) || (top < MARK_SEEN && (M[a + 'L'] || M[a + 'R']))).map(a => MARK_AREAS[a]);
+  return { level, where, top: r3(top), seenTill: now + Math.max(0, MARK_FADE * Math.log(top / MARK_SEEN)) * HOUR, goneAt: now + MARK_FADE * Math.log(top / 0.01) * HOUR,
+    salved: salved(S, now), salvedTill: salved(S, now) ? S.flags.salve + SALVE_HOURS * HOUR : null };
+}
+// (told to show you; offered the cream, from Care; or asked for it themselves and you said yes)
+function checkMarks(S, now, o) {
+  advance(S, now, { present: true });
+  const x = o || {};
+  if (S.bond.status !== 'together') return { ok: false, reason: 'gone' };
+  if (asleep(S)) return { ok: false, reason: 'asleep' };
+  if (isOut(S)) return { ok: false, reason: 'out' };
+  if (busy(S)) return { ok: false, reason: S.activity.kind };
+  if (S.scene) return { ok: false, reason: 'scene' };
+  if (!marked(S)) return { ok: false, reason: 'noMarks' };
+  return withRng(S, rng => {
+    let a;
+    if (x.asked) a = 'asked';
+    else if (x.offer) { if (sulking(S)) return { ok: false, reason: 'sulking', text: line(S, 'care_refuse', rng) }; a = 'offer'; }
+    else {
+      a = ANSWERS.includes(S.flags.nextAnswer) ? S.flags.nextAnswer : answerOf(S, rng, true); S.flags.nextAnswer = null;
+      a = a === 'refuses' ? 'refuses' : a === 'attitude' || sulking(S) ? 'attitude' : 'does';
+    }
+    const out = { ok: true, answer: a };
+    if (a === 'refuses') {
+      const b = breach(S, rng, Rules.TOLD, 'caught', now, { deliberate: true, what: 'marks' }); b.knownAt = now;
+      const p = { id: uid(S, 'p'), kind: 'brat', act: 'deliberate', t: now, seen: now, breach: b.id, rule: Rules.TOLD.id, text: line(S, 'check_refuse', rng) };
+      S.pending.push(p); Memory.add(S.memory, now, 'brat', { act: 'deliberate' }, 0.35); out.brat = p.id; out.text = p.text;
+      return out;
+    }
+    if (a === 'attitude') { const m = ruleOfType(S, 'manners'); if (m) { const b = breach(S, rng, m, 'caught', now, { deliberate: true }); b.knownAt = now; out.breach = b.id; } }
+    out.text = a === 'asked' ? null : line(S, 'check_' + a, rng);
+    if (a === 'does' || a === 'attitude') {
+      if (!(now - S.flags.checkedAt < CHECK_AGAIN * HOUR)) { applyNeeds(S, { structure: 0.08, attention: 0.04 }); applyRel(S, { submission: 0.01, defiance: -0.01 }); }
+      S.flags.checkedAt = now;
+    }
+    out.report = marksReport(S, now); out.said = line(S, 'check_' + out.report.level, rng);
+    Memory.add(S.memory, now, 'marksCheck', { level: out.report.level, how: a }, 0.3);
+    return out;
+  });
+}
+// (the cream on: looked after; once until it's worn off, more of it's only more of it)
+function salveOn(S, now, x) {
+  const again = salved(S, now); S.flags.salve = now;
+  if (!again) { applyNeeds(S, { attention: 0.12 }); applyRel(S, { comfort: 0.02, resentment: -0.02 }); }
+  S.pending = S.pending.filter(p => !(p.kind === 'request' && p.what === 'salve'));
+  Memory.add(S.memory, now, 'salve', { asked: !!x.asked, during: !!x.during }, 0.35);
+  return again;
+}
+function salve(S, now, o) {
+  advance(S, now, { present: true });
+  const x = o || {};
+  if (S.bond.status !== 'together') return { ok: false, reason: 'gone' };
+  if (!marked(S)) return { ok: false, reason: 'noMarks' };
+  const again = salveOn(S, now, x);
+  return withRng(S, rng => ({ ok: true, again, until: now + SALVE_HOURS * HOUR, text: line(S, again ? 'salve_again' : 'salve_thanks', rng) }));
+}
+// (sore, not seen to, with you there, a while after: some ask, more readily the more they trust you, less the prouder or more defiant they
+// are. Not before their aftercare; not again for a few hours, if you said not now. Seen to, or gone, and the asking's dropped.)
+function askSalve(S, hours, t, present, ev) {
+  if (!sore(S, t) && S.pending.some(p => p.kind === 'request' && p.what === 'salve')) S.pending = S.pending.filter(p => !(p.kind === 'request' && p.what === 'salve'));
+  if (!present || !sore(S, t) || marksTop(S) < ASK_SALVE || asleep(S) || busy(S) || isOut(S) || S.ill || S.scene || sulking(S) || S.bond.status !== 'together') return;
+  if (S.pending.some(p => p.kind === 'request' || p.kind === 'aftercare') || (S.flags.afterWake || []).length) return;
+  if (t - (S.flags.markedAt || 0) < 45 * MIN || t - (S.flags.askedSalve || 0) < ASK_AGAIN * HOUR) return;
+  const R = S.rel, rate = 0.8 * (0.3 + R.comfort) * (1 - 0.7 * R.defiance) * (['overt', 'control'].includes(S.sub.style) ? 0.6 : 1);
+  // (a draw of its own for each step, so that whether they ask leaves the rest of their day as it would have been)
+  const r = Rng.create(((S.seed >>> 0) ^ Math.imul(Math.floor(t / STEP), 2654435761)) >>> 0);
+  if (!r.chance(1 - Math.exp(-rate * hours))) return;
+  S.flags.askedSalve = t;
+  const p = { id: uid(S, 'p'), kind: 'request', what: 'salve', t, text: line(S, 'askSalve', r) };
+  S.pending.push(p); ev.push({ t, type: 'request', what: 'salve', id: p.id, text: p.text });
+}
 // ── Aftercare: after a consequence (not a warning) ──
 // You answer them one way; then they're free, and for a few minutes after, a meal or a cuddle is eating with you, sitting with you (care).
 function aftercare(S, info, now) {
@@ -1569,7 +1665,7 @@ function termsSteps(S) { const r = lineRng(S); try { return Lines.terms(ctx(S, {
 // ── The sandbox (js/ui/app.js, ?sandbox): make something happen now, whatever the odds, the way it would have happened ──
 //   World.force(S, what, opts, now) → events. what: 'breach' { type, how: 'caught' | 'evidence' | 'confess' | 'hidden', deliberate }
 //   · 'trust' { implement: 'paddle' | 'belt' } (ready to talk about now)
-//   · 'brat' { act: 'sass' | 'deliberate' | 'mischief' | 'sulk', present } · 'request' · 'talk' { reason } · 'sleep' · 'wake'
+//   · 'brat' { act: 'sass' | 'deliberate' | 'mischief' | 'sulk', present } · 'request' { what: 'treat' | 'salve' } · 'talk' { reason } · 'sleep' · 'wake'
 //   · 'upLate' { what: 'tv' | 'games' | 'reading' (or what they'd choose) } · 'sneak' { what: 'tv' | 'games', present } (grounded, taken back)
 //   · 'out' { on: false, or hours, present } (off out, as if to work; or home)
 //   · 'checkin' (they page you from the phone on the wall)
@@ -1612,8 +1708,10 @@ function force(S, what, opts, now) {
       }
       case 'request': {
         S.pending = S.pending.filter(p => p.kind !== 'request');
-        const p = { id: uid(S, 'p'), kind: 'request', what: 'treat', t, text: line(S, 'askTreat', rng) };
-        S.pending.push(p); ev.push({ t, type: 'request', id: p.id, text: p.text }); break;
+        const w = o.what === 'salve' ? 'salve' : 'treat';
+        if (w === 'salve' && !marked(S)) throw new Error('No marks to put cream on.');
+        const p = { id: uid(S, 'p'), kind: 'request', what: w, t, text: line(S, w === 'salve' ? 'askSalve' : 'askTreat', rng) };
+        S.pending.push(p); ev.push({ t, type: 'request', what: w, id: p.id, text: p.text }); break;
       }
       case 'talk': {
         if (S.bond.status !== 'together') break;
@@ -1648,7 +1746,7 @@ function force(S, what, opts, now) {
       }
       case 'needs': for (const k of Needs.NEEDS) if (typeof o[k] === 'number') S.needs[k] = r3(c01(o[k])); break;
       case 'rel': for (const k of Object.keys(S.rel)) if (typeof o[k] === 'number') S.rel[k] = r3(c01(o[k])); break;
-      case 'marks': S.marks = {}; for (const k in o) if (typeof o[k] === 'number' && o[k] > 0) S.marks[k] = Math.min(1, o[k]); break;
+      case 'marks': S.marks = {}; for (const k in o) if (typeof o[k] === 'number' && o[k] > 0) S.marks[k] = Math.min(1, o[k]); if (marked(S)) S.flags.markedAt = t; break;
       case 'mess': S.room.mess = c01(+o.mess || 0); break;
       case 'chores': {
         const R = S.room;
@@ -1724,7 +1822,7 @@ function status(S) {
   return { t: S.clock.t, away: !!S.clock.away, bond: S.bond.status, activity: S.activity.kind, sulking: sulking(S),
     grounded: S.flags.groundedUntil > S.clock.t, needs: Object.assign({}, S.needs), mood: r3(Needs.mood(S.needs)), pressure: r3(P), bratty: P > Brat.THRESHOLD,
     rel: Object.assign({}, S.rel), known: known(S).map(b => b.id), evidence: S.evidence.filter(e => !e.gone).map(e => ({ id: e.id, kind: e.kind, found: e.found })),
-    pending: S.pending.map(p => ({ id: p.id, kind: p.kind, act: p.act })), marks: Object.keys(S.marks).length > 0, room: Object.assign({}, S.room),
+    pending: S.pending.map(p => ({ id: p.id, kind: p.kind, act: p.act, what: p.what })), marks: marked(S), sore: sore(S, S.clock.t), salved: marked(S) && salved(S, S.clock.t), room: Object.assign({}, S.room),
     pastime: S.pastime ? { what: S.pastime.what, at: S.pastime.at, until: S.pastime.until } : null,
     book: S.room.book ? { slot: S.room.book.slot, at: S.room.book.at, title: BOOKS[S.room.book.slot], read: S.room.book.read / S.room.book.of } : null,
     ill: !!S.ill, tuck: !!(S.flags.tuck && !S.flags.tuck.done && asleep(S) && S.clock.t <= S.flags.tuck.until),
@@ -1732,7 +1830,7 @@ function status(S) {
 }
 
 const api = { V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, create, advance, tick, setAway, care, chore, choreState, wake, tuckIn, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
-  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
+  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, SALVE_HOURS, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;
 })(typeof window !== 'undefined' ? window : globalThis);

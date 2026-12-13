@@ -7,7 +7,7 @@
 // down, turned away), is the portrait beside it (js/ui/spank.js). No sexual content: a seat, marks, and a person's reactions.
 //
 //   SceneView.frame(look, body, s) → { w, h, data, contact } (pure) · SceneView.create(canvas, { look, body }) → { draw(s) }
-//   s: { t, swing: { phase, t, side } | null, area, implement, soothe, clothes, marks, squirm, fight, covering, pinned, hits }
+//   s: { t, swing: { phase, t, side } | null, area, implement, soothe, salve (the cream, 0–1: its sheen), clothes, marks, squirm, fight, covering, pinned, hits }
 (function (root) {
 'use strict';
 const Pix = root.Pix || require('./pix.js');
@@ -189,6 +189,7 @@ function frame(look, body, s) {
   // head: on the cushion, face down and turned away
   head(P, L, a);
   const img = Pix.render(P, mats(L));
+  if (s.salve > 0.02) creamOn(P, img, a, s.salve);
   // ── your right hand, its shadow first ──
   const hand = handAt(a, s);
   shadow(img, hand);
@@ -285,6 +286,22 @@ function marks(P, a, mk) {
     // (slow at first, deepening steadily, and closing on its deepest only when they've been well marked)
     const amt = 0.88 * (1 - Math.exp(-1.6 * Math.pow(sum * blot, 1.25))) + grain * 0.06 * Math.min(1, sum * 1.5);
     if (amt > 0.015) P.tint(x, y, amt);
+  }
+}
+// The cream: a sheen over the seat and the sit spots where it's been rubbed in, a little lighter and cooler, with glints that catch the light
+// (fixed to the body, as the marks are). It doesn't touch the marks themselves: they're as red under it.
+function creamOn(P, img, a, amt) {
+  const k = Math.min(1, amt);
+  for (let y = a - 24; y <= a + 24; y++) for (let x = SX - 18; x < SX + 26; x++) {
+    if (x < 0 || y < 0 || x >= W || y >= H || !MARKABLE.includes(P.get(x, y))) continue;
+    const ry = y - a, side = ry < 0 ? -1 : 1, dx = (x - (SX + 2)) / 22, dy = (ry - side * 10) / 15, d = dx * dx + dy * dy;
+    if (d > 1) continue;
+    const i = (y * W + x) * 4, edge = Math.min(1, (1 - d) * 3), w = 0.09 * k * edge;
+    img[i] += (246 - img[i]) * w; img[i + 1] += (240 - img[i + 1]) * w; img[i + 2] += (238 - img[i + 2]) * w * 1.1;
+    // (the gloss: where the light already falls, high on each cheek, a soft wet shine broken into short streaks; elsewhere, the odd glint)
+    const hx = (x - (SX - 5)) / 11, hy = (ry - (side * 10 - 4)) / 5.5, hd = hx * hx + hy * hy, g = hash(Math.floor(x / 2) * 0.71, ry * 1.37 + 5);
+    const shine = hd < 1 ? (g > 0.55 ? 0.45 * (1 - hd) : 0) : g > 0.985 ? 0.4 : 0;
+    if (shine > 0 && edge > 0.4) { const v = shine * k; img[i] += (255 - img[i]) * v; img[i + 1] += (252 - img[i + 1]) * v; img[i + 2] += (250 - img[i + 2]) * v; }
   }
 }
 // Where your hand is, and how high: hovering over their seat; lifted (higher is bigger, and further from its shadow); waiting raised; coming

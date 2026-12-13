@@ -18,7 +18,7 @@
 //
 //   const c = Correction.create({ profile, rel, position: 'otk' | 'table' | 'worktop', implement, clothes: { top, bottoms, under }, marks, rng,
 //     voice: { react(key) → line | null, you(key) → line | null }, coverWaits })
-//   c.run(on?) · c.set({ pace, strength, side, area, soothe }) · c.implement(k) · c.implements() · c.dress({ top, bottoms, under })
+//   c.run(on?) · c.set({ pace, strength, side, area, soothe }) · c.cream(on) (lowering what's in the way first) · c.implement(k) · c.implements() · c.dress({ top, bottoms, under })
 //   · c.handDown() · c.takeHand() · c.end() · c.callWord() · c.update(dt) · c.on(fn)
 //   events: 'say' { who: 'you' | 'sub', key, text } · 'hit' {…} · 'cover' · 'pin' · 'break' · 'word' · 'end' (the result)
 //   read: c.distress() · c.band() · c.phase() → { key, label } · c.face() · c.fight() · c.agitation() · c.squirm() · c.defiance() · c.receptive
@@ -53,7 +53,7 @@ function create(opts) {
   const V = Object.assign({ react: () => null, you: () => null }, o.voice || {});
   const listeners = [], emit = (type, data) => listeners.forEach(f => f(type, data));
   const position = POSITIONS.includes(o.position) ? o.position : 'otk';
-  const st = { phase: 'turn', running: false, pace: 1, strength: 1, side: 'alt', nextSide: 'R', area: 'cheek', soothe: false, position,
+  const st = { phase: 'turn', running: false, pace: 1, strength: 1, side: 'alt', nextSide: 'R', area: 'cheek', soothe: false, cream: false, creamNext: false, position,
     implement: 'hand', word: false, swing: null, ending: null, act: null, t: 0 };
   const coverWaits = o.coverWaits !== false;
 
@@ -65,7 +65,7 @@ function create(opts) {
   const P = { pain: Pain.createPain(profile.pain), rel, hits: 0, peak: 0, said: {}, bandSeen: 0, blush: 0,
     wrig: wrig0 + (1 - wrig0) * 0.5 * rel.comfort, def0: clamp(rel.defiance + 0.5 * rel.resentment, 0, 1), def: 0, gain: { compliance: 0, resentment: 0 },
     rx: { fight: 1, ff: 1, A: 0, pride: 0, cover: null, coverEnd: null, pinOn: false, cool: 0, broke: 0, afterStill: 0, flick: 0, n: { covers: 0 } } };
-  P.def = P.def0;
+  P.def = P.def0; P.cream = 0; P.creamT = 0;      // (the cream: how much is on, for the sheen; and how long it's been worked in since the last smack)
   const clothes = Object.assign({ top: 'down', bottoms: 'up', under: 'up' }, o.clothes || {});
   const marks = {}; for (const k of SPOTS) marks[k] = c01(o.marks && o.marks[k]);
   const used = new Set();
@@ -160,7 +160,7 @@ function create(opts) {
     const mk = MARKS[imp] || MARKS.hand, other = sw.side === 'L' ? 'R' : 'L', km = st.strength * (1 - 0.6 * cu);
     mark(key, mk[0] * km); if (mk[1]) mark(st.area + other, mk[1] * km);
     for (const a of AREAS) if (a !== st.area) { mark(a + sw.side, imp === 'hand' ? mk[2] * st.strength : mk[2] * km); if (mk[3]) mark(a + other, mk[3] * km); }
-    P.hits++; P.peak = Math.max(P.peak, P.pain.distress()); P.rx.flick = 0.45;
+    P.hits++; P.peak = Math.max(P.peak, P.pain.distress()); P.rx.flick = 0.45; P.cream *= 0.4; P.creamT = 0;
     P.blush = Math.min(1, P.blush + 0.01 * st.strength * (0.5 + P.rel.desire) * (1 - 0.5 * cu));
     const broke = drain(hit.reaction);
     emit('hit', { side: sw.side, area: st.area, implement: imp, pain: hit.pain, reaction: hit.reaction, cushion: cu, distress: P.pain.distress(), band: BANDS[bandIndex()], hits: P.hits, broke });
@@ -206,26 +206,39 @@ function create(opts) {
     st.running = false; st.act = { t: 0, dur: DRESS_TIME * layers.length, to: next };
     emit('state'); return true;
   }
-  function acting(dt) { const A = st.act; if (!A) return; A.t += dt; if (A.t >= A.dur) { Object.assign(clothes, A.to); st.act = null; emit('state'); } }
+  function acting(dt) { const A = st.act; if (!A) return; A.t += dt; if (A.t >= A.dur) { Object.assign(clothes, A.to); st.act = null; if (st.creamNext) { st.creamNext = false; if (bare()) creamOn(); } emit('state'); } }
+  // ── The cream: on bare skin (lowering what's in the way first), rubbed in as soothing is; it takes the sting down faster. Worked in after the
+  // last smack, they're seen to (result.salve: World.salve's four hours' ease). ──
+  const bare = () => clothes.bottoms === 'down' && clothes.under === 'down';
+  function creamOn() { st.cream = true; st.soothe = false; st.running = false; if (!P.said.cream) { P.said.cream = 1; sayYou('salve_on'); later(1.2, () => { if (st.cream) saySub('salve_cool'); }); } }
+  function cream(on) {
+    if (st.phase !== 'turn' || st.word || (st.ending && st.ending.stage !== 'soothe')) return false;
+    if (!on) { st.cream = false; st.creamNext = false; emit('state'); return true; }
+    if (!P.hits) return false;
+    if (st.ending && !bare()) return false;
+    st.running = false; st.soothe = false;
+    if (bare()) creamOn(); else { st.creamNext = true; dress({ bottoms: 'down', under: 'down' }); }
+    emit('state'); return true;
+  }
 
   // ── The end: yours (you put down whatever's in your hand, soothe them with it, then dress them), or their word (it stops at once) ──
   function end() {
     if (st.phase !== 'turn' || st.ending || st.word) return false;
     const put = st.implement !== 'hand';
-    st.running = false; st.ending = { t: 0, stage: put ? 'put' : 'soothe' }; st.soothe = !put; emit('state'); return true;
+    st.running = false; st.ending = { t: 0, stage: put ? 'put' : 'soothe' }; st.soothe = !put && !st.cream; emit('state'); return true;
   }
   function ending(dt) {
     const E = st.ending; E.t += dt;
     if (E.stage === 'put' && E.t > 0.6 && !st.swing) {
-      st.implement = 'hand'; E.stage = 'soothe'; E.t = 0; st.soothe = true; emit('state');
-    } else if (E.stage === 'soothe' && E.t > 2.8 && !st.swing) {
-      st.soothe = false; E.stage = 'dress';
+      st.implement = 'hand'; E.stage = 'soothe'; E.t = 0; st.soothe = !st.cream; emit('state');
+    } else if (E.stage === 'soothe' && E.t > 2.8 && !st.swing && !st.creamNext && !st.act) {
+      st.soothe = false; st.cream = false; E.stage = 'dress';
       if (!dress({ top: 'down', bottoms: 'up', under: 'up' })) { st.ending = null; finish('done'); }
     } else if (E.stage === 'dress' && !st.act) { st.ending = null; finish('done'); }
   }
   function callWord() {
     if (st.word || st.phase !== 'turn') return false;
-    st.word = true; st.running = false; st.soothe = false; st.ending = null; st.act = null;
+    st.word = true; st.running = false; st.soothe = false; st.cream = false; st.creamNext = false; st.ending = null; st.act = null;
     P.gain.resentment += 0.12;      // (taken past what they could bear: over-correction is resented)
     emit('word', { word: profile.word }); saySub('word');
     later(0.9, () => finish('word'));
@@ -234,12 +247,12 @@ function create(opts) {
   let result = null;
   function finish(outcome) {
     if (result) return;
-    st.running = false; st.soothe = false; st.phase = 'done';
+    st.running = false; st.soothe = false; st.cream = false; st.phase = 'done';
     if (outcome === 'done') saySub('end');
     const pk = P.peak;
     result = { outcome, hits: P.hits, peak: r2(pk), band: BANDS[pk < 0.3 ? 0 : pk < 0.6 ? 1 : pk < 0.9 ? 2 : pk < 1 ? 3 : pk < Pain.PAIN.TOO_HARSH ? 4 : 5], position: st.position,
       defiance: { from: r2(P.def0), to: r2(P.def) }, compliance: r2(P.gain.compliance), resentment: r2(Math.min(1, P.gain.resentment)),
-      implements: [...used], marks: Object.assign({}, marks), duration: r2(st.t), covers: P.rx.n.covers, broke: !!P.said.yield };
+      implements: [...used], marks: Object.assign({}, marks), duration: r2(st.t), covers: P.rx.n.covers, broke: !!P.said.yield, salve: outcome === 'done' && P.creamT >= 1.5 };
     emit('end', result);
   }
 
@@ -253,6 +266,7 @@ function create(opts) {
     const onSkin = !!(st.swing && st.swing.phase === 'contact');
     P.pain.update(dt, onSkin);
     if (st.soothe && !st.swing) P.pain.soothe(dt * (1 + P.rel.comfort) * (1 - 0.5 * P.def));
+    if (st.cream && !st.swing) { P.pain.soothe(1.5 * dt * (1 + P.rel.comfort) * (1 - 0.5 * P.def)); P.cream = Math.min(1, P.cream + dt / 2); P.creamT += dt; }
     P.blush *= Math.exp(-dt / 150);
     P.rx.flick -= dt;
     react(dt);
@@ -267,7 +281,8 @@ function create(opts) {
     const R = P.rx;
     if (st.phase === 'done') return result && result.outcome === 'word' ? { key: 'word', label: `Stopped: ${profile.word}` } : { key: 'over', label: 'Over' };
     if (st.word) return { key: 'word', label: `Stopped: ${profile.word}` };
-    if (st.ending) return { key: 'ending', label: st.ending.stage === 'put' ? `Ending: the ${st.implement} down` : st.ending.stage === 'soothe' ? 'Ending: soothing' : 'Ending: dressing' };
+    if (st.ending) return { key: 'ending', label: st.ending.stage === 'put' ? `Ending: the ${st.implement} down` : st.ending.stage === 'soothe' ? (st.cream ? 'Ending: the cream' : 'Ending: soothing') : 'Ending: dressing' };
+    if (st.cream) return { key: 'cream', label: 'The cream' };
     if (st.act) return { key: 'dressing', label: 'Clothes' };
     if (!P.hits) return { key: 'placed', label: 'Placed' };
     if (R.cover && !R.cover.done) return { key: 'covering', label: 'Covering: a hand back over their seat' };
@@ -283,8 +298,8 @@ function create(opts) {
     let e = b === 0 ? 'calm' : FACE[Math.min(3, b - 1)];
     if (R.flick > 0) e = FACE[Math.min(3, b)];
     if (D >= Pain.PAIN.EDGE) e = R.flick > 0 || D >= Pain.PAIN.CRYING ? 'crying' : 'teary';
-    if (st.soothe && !st.swing && b <= 2) e = b === 0 || P.rel.desire > 0.35 ? 'shy' : 'teary';
-    if (P.def > 0.35 && b <= 3) e = st.soothe && !st.swing ? 'pout' : R.flick > 0 ? (b >= 2 ? 'gritted' : 'wince') : b >= 2 ? 'gritted' : 'defiant';
+    if ((st.soothe || st.cream) && !st.swing && b <= 2) e = b === 0 || P.rel.desire > 0.35 ? 'shy' : 'teary';
+    if (P.def > 0.35 && b <= 3) e = (st.soothe || st.cream) && !st.swing ? 'pout' : R.flick > 0 ? (b >= 2 ? 'gritted' : 'wince') : b >= 2 ? 'gritted' : 'defiant';
     if (R.broke > 0) e = 'crying';
     return e;
   }
@@ -292,14 +307,15 @@ function create(opts) {
   return {
     st, on: f => listeners.push(f), update, end, callWord, implement: k => implement(k), dress, handDown, takeHand,
     implements: () => Object.keys(WHERE).filter(allowed),
-    run(on) { if (on == null) on = !st.running; if (on && (!canRun() || st.soothe)) return false; st.running = !!on; emit('state'); return true; },
+    run(on) { if (on == null) on = !st.running; if (on && (!canRun() || st.soothe || st.cream || st.creamNext)) return false; st.running = !!on; emit('state'); return true; },
+    cream,
     set(v) {
       if (st.phase !== 'turn') return;
       if ('pace' in v) st.pace = clamp(+v.pace, 0.5, 2);
       if ('strength' in v) st.strength = clamp(+v.strength, 0.5, 1.5);
       if (['alt', 'L', 'R'].includes(v.side)) st.side = v.side;
       if (AREAS.includes(v.area)) st.area = v.area;
-      if ('soothe' in v && !st.ending && !st.word) { st.soothe = !!v.soothe; if (st.soothe) st.running = false; }
+      if ('soothe' in v && !st.ending && !st.word) { st.soothe = !!v.soothe; if (st.soothe) { st.running = false; st.cream = false; st.creamNext = false; } }
       emit('state');
     },
     distress: () => P.pain.distress(), band: () => BANDS[bandIndex()], harshAt: Pain.PAIN.TOO_HARSH, phase, face,
@@ -307,7 +323,7 @@ function create(opts) {
     get receptive() { return P.def < 0.2; }, get covering() { return !!(P.rx.cover && !P.rx.cover.done); }, get pinned() { return P.rx.pinOn; },
     get swing() { return st.swing ? { phase: st.swing.phase, t: st.swing.t, side: st.swing.side } : null; },
     get clothes() { return Object.assign({}, clothes); }, get marks() { return Object.assign({}, marks); }, get blush() { return P.blush; },
-    get hits() { return P.hits; }, get result() { return result; }, gains: () => Object.assign({}, P.gain),
+    get hits() { return P.hits; }, get creamed() { return P.cream; }, get result() { return result; }, gains: () => Object.assign({}, P.gain),
   };
 }
 

@@ -1,5 +1,5 @@
 // Subbi: the spanking, played: js/correction.js (Thorn's session, in 2D) with the close-up from above (js/ui/scene.js), their face beside it
-// (we can't see it from up here), what's said, and your controls: start and stop, soothe, the pace and how hard, which side, where, the hand
+// (we can't see it from up here), what's said, and your controls: start and stop, soothe, the cream, the pace and how hard, which side, where, the hand
 // or the hairbrush, their clothes, and ending it. A hand back over their seat waits for you: tell them to move it, or hold the wrist. Their
 // word stops everything at once, and nothing here can override it. Across your knee only.
 //
@@ -34,9 +34,11 @@ function open(o) {
     const hb = el('b', 'harsh'); hb.style.left = (c.harshAt / MAX * 100) + '%'; bar.append(hb, fill);
     dist.append(el('span', null, 'Them'), bar);
     const bandRow = el('div', 'lab'); bandRow.appendChild(bandLab);
-    const runB = btn('Spank', 'go big run', () => { if (c.st.soothe) c.set({ soothe: false }); c.run(); sync(); });
+    const runB = btn('Spank', 'go big run', () => { if (c.st.soothe) c.set({ soothe: false }); if (c.st.cream) c.cream(false); c.run(); sync(); });
     const sootheB = btn('Soothe', 'big', () => { c.set({ soothe: !c.st.soothe }); sync(); });
-    const two = el('div', 'two'); two.append(runB, sootheB);
+    // (the cream: on bare skin, so it lowers what's in the way; worked in after the last smack, it eases sitting on it for hours)
+    const creamB = btn('Cream', 'big', () => { c.cream(!(c.st.cream || c.st.creamNext)); sync(); }); creamB.title = 'Some cream on their marks';
+    const two = el('div', 'two three'); two.append(runB, sootheB, creamB);
     const stepper = (label, key, lo, hi, step, fmt) => {
       const box = el('div'), lab = el('div', 'lab', label), row = el('div', 'step'), v = el('span', 'v');
       const set = d => { c.set({ [key]: Math.round(Math.min(hi, Math.max(lo, c.st[key] + d)) * 100) / 100 }); sync(); };
@@ -82,15 +84,16 @@ function open(o) {
       if (type === 'say') { said.textContent = d.text; said.className = 'said panel' + (d.who === 'you' ? ' you' : ''); saidT = 2.6 + d.text.length / 40; }
       if (type === 'word') { word.innerHTML = ''; word.append(el('div', null, `“${o.word}.”`), el('small', null, 'Everything stops.')); word.classList.remove('hide'); }
       if (type === 'end') { result = d; setTimeout(close, d.outcome === 'word' ? 2600 : 1400); }
-      if (type === 'state' || type === 'cover' || type === 'pin') sync();
+      if (type === 'state' || type === 'cover' || type === 'pin' || (type === 'hit' && d.hits === 1)) sync();
     });
     let result = null, raf = 0, last = performance.now(), faceKey = '', T = 0;
     function sync() {
       runB.textContent = c.st.running ? 'Stop' : 'Spank'; runB.classList.toggle('on', c.st.running);
-      sootheB.classList.toggle('on', !!c.st.soothe);
+      sootheB.classList.toggle('on', !!c.st.soothe); creamB.classList.toggle('on', !!(c.st.cream || c.st.creamNext));
       const busy = c.st.phase !== 'turn' || !!c.st.ending || c.st.word;
       for (const b of ctl.querySelectorAll('button')) b.disabled = busy;
       pace.draw(); hard.draw(); segs.forEach(f => f()); drawClothes();
+      if (!c.hits) creamB.disabled = true;
       if (busy) for (const b of ctl.querySelectorAll('button')) b.disabled = true;
       cover.classList.toggle('hide', !c.covering);
     }
@@ -102,7 +105,7 @@ function open(o) {
       const f = c.face(), bl = c.blush > 0.3 ? 1 : 0, key = f + bl;
       if (key !== faceKey) { faceKey = key; const P = Figure.portrait(o.look, { body: o.body, expr: f, blush: !!bl }); Pix.toCanvas(P.data, P.w, P.h, face); }
       if (saidT > 0) { saidT -= dt; if (saidT <= 0) said.classList.add('gone'); }
-      V.draw({ t: T, swing: c.swing, area: c.st.area, implement: c.st.implement, soothe: c.st.soothe && !c.swing, clothes: c.clothes, marks: c.marks,
+      V.draw({ t: T, swing: c.swing, area: c.st.area, implement: c.st.implement, soothe: (c.st.soothe || c.st.cream) && !c.swing, salve: c.creamed, clothes: c.clothes, marks: c.marks,
         squirm: c.squirm(), fight: c.fight(), covering: c.covering, pinned: c.pinned, hits: c.hits });
       raf = requestAnimationFrame(frame);
     }

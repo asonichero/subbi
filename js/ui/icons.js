@@ -22,6 +22,7 @@ const ART = {
   bath: ['.kk......', 'k..k.....', '...k..c..', 'kkkkkkkkk', 'kwwwwwwwk', 'kwwwwwwwk', '.kwwwwwk.', '.k.kkk.k.'],
   talk: ['.kkkkkkk.', 'kwwwwwwwk', 'kwkwkwkwk', 'kwwwwwwwk', '.kwkkkkk.', '.kk......', '.k.......', '.........'],
   praise: ['....k....', '...kyk...', '..kyyyk..', 'kkyyyyykk', '.kyywyyk.', '..kyyyk..', '.kyykyyk.', '.kk...kk.'],
+  salve: ['.kkkkkkk.', '.kbbbbbk.', 'kkkkkkkkk', 'kwwwwwwwk', 'kwpppppwk', 'kwpwwwpwk', 'kwwwwwwwk', '.kkkkkkk.'],
   cuddle: ['.kk...kk.', 'krrk.krrk', 'krwrkrrrk', 'krrrrrrrk', '.krrrrrk.', '..krrrk..', '...krk...', '....k....'],
   play: ['kkkkk....', 'kwwwk....', 'kwrwkkkkk', 'kwwwkwwwk', 'kwrwkwkwk', 'kkkkkwwwk', '....kwkwk', '....kkkkk'],
   tidy: ['......kk.', '.....kNk.', '....kNk..', '...kNk...', '..kyk....', '.kyyyk...', 'kyYyYk...', 'kkkkk....'],

@@ -182,7 +182,7 @@ Each consequence has a weight: a warning, lines, corner time, early bed, lost pr
 - One that's too harsh for the breach, or given for nothing, builds resentment.
 - One that's too lenient fails to restore structure.
 
-Spankings are always across your knee. They're seen from above: your lap, them across it, and your hand, or whatever's in it, hovering over them. They run the ported correction with the hand and the hairbrush to start. The engine keeps Thorn's other positions (over the table, bent over the worktop), but the game doesn't offer them. Thorn keeps the paddle and the belt for standing positions; here, with only the one view, they're used across your knee too: the paddle by its short handle, the belt doubled over in your fist. Each comes only once there's trust (below). Marks fade over real hours, and for a while afterwards the sub's room sprite sits gingerly. The sub may also **ask** for a correction, to set guilt down. That's Thorn's guilt reason.
+Spankings are always across your knee. They're seen from above: your lap, them across it, and your hand, or whatever's in it, hovering over them. They run the ported correction with the hand and the hairbrush to start. The engine keeps Thorn's other positions (over the table, bent over the worktop), but the game doesn't offer them. Thorn keeps the paddle and the belt for standing positions; here, with only the one view, they're used across your knee too: the paddle by its short handle, the belt doubled over in your fist. Each comes only once there's trust (below). Marks fade over real hours, and while they're there the sub's room sprite sits gingerly, unless there's cream on (below). The sub may also **ask** for a correction, to set guilt down. That's Thorn's guilt reason.
 
 ### Trust, earned: the paddle and the belt
 In their terms, the paddle and the belt can be agreed **for later, once there's trust**. Neither is ever there from the start. `trust` in `js/world.js` decides when each can be raised.
@@ -200,6 +200,19 @@ In their terms, the paddle and the belt can be agreed **for later, once there's 
   - Attentive, absent on weekdays and working players: the paddle is ready at 14–22 days, and most say yes the first time; a few say not yet once or twice. The belt is ready at 28–42 days.
   - Unkind play never gets there: trust stays low, their feelings aren't warm, and there's never a calm fortnight.
   - Harsh play ends the arrangement first.
+
+### Their marks: looked at, and seen to
+Marks last a good while after a hard spanking, and that's kept: the cream doesn't fade them any faster. What it changes is how sitting down feels for a few hours, and that you can see how they're doing without putting them back over your knee.
+- **Sore.** While they're marked and there's no cream on, they're sore: they sit gingerly in the room, and the wince's tooltip says some cream would ease it.
+- **The cream.** Cream on eases it for four hours (`World.salve`, `SALVE_HOURS`), whatever the marks are doing. The first time since they were marked it's being looked after (attention, a little trust, a little less resentment); more while it's still working is only more of it. Marked again, they're sore again.
+- **During a spanking.** Once the first smack has landed, **Cream** sits beside Spank and Soothe. It's a hand that soothes with cream on: a cool word from them, a sheen over the skin, and the next smack takes most of it off. As it ends, cream on bare skin for a second and a half or more counts (`result.salve`), and the toast says sitting down will be easier for a few hours. In the ending it's only offered while they're still bare.
+- **A marks check.** While they're marked, tapping them offers "Let me see your marks". It's asking, not correcting:
+  - They may do as they're told, do it with attitude (a manners breach, if you have the rule), or refuse (a told-rule breach, and bratting to answer).
+  - Done, it's the dynamic kept up without a correction: structure, attention and a little submission, once every four hours.
+  - Over your knee for a look: clothes lowered, and a caption that says how the marks stand and when they'll be gone ("Still red across her cheeks and sit spots. They should have faded by tomorrow morning, and be tender a while after."): red, pink, faint, just a trace, or gone. Then **Put some cream on**, or **That's all**.
+- **From Care.** While they're marked, Care has **Cream**: the same look, cream on, without the asking. Not while they're sulking.
+- **They ask.** If you don't catch the winces, they may ask for some cream: a while after they were marked (45 minutes at least), while you're there and they're sore, readier the more they trust you and the less defiant they are, and less so for an overt or control brat. "Yes, come here" takes them over your knee for the look and the cream; "Not now" stings a little, and they won't ask again for three hours. Once seen to, or once the marks have gone, the asking's dropped.
+- Lately notes each check and each time cream went on, and *How to play* has a row on their marks.
 
 ### Doing well, shown
 Keeping a rule used to change only a number. Now:
@@ -274,7 +287,7 @@ There's no sexual content.
 - **Everything is drawn in code**, through one renderer (`js/ui/pix.js`): no image files.
 - **The UI** uses chunky pixel panels with notched corners and a pixel font. It's sized in whole UI pixels and laid out for one-thumb use.
   - Along the top: who they are, the time, the rules, what you know of them, away and the menu.
-  - Along the bottom: Feed (a meal, a snack, a treat), Care (a bath, praise, a cuddle), Play (whatever they like, where it's played) and Correct.
+  - Along the bottom: Feed (a meal, a snack, a treat), Care (a bath, praise, a cuddle, and cream while they're marked), Play (whatever they like, where it's played) and Correct.
   - Talking to them is tapping them, not a button. So are the chores: the bed, the sink, the mess and the plant. Their thought bubble is its own tap, for what it means.
 
 ## Milestones
@@ -367,7 +380,7 @@ A new player meets a sub with no idea what to do. So the first evening, after th
 6. **Correct:** deal with it. The step ends once nothing is left to answer for, which letting it go also does.
 7. **After:** a last chip says they live on while you're away; tapping it opens *How to play*.
 
-The ✕ on the chip skips the guide. The menu has the guide again, and *How to play*: one sheet that covers real time and Away, talking, their needs, the room, rules and catching, correcting and fit, their word, the notes over the room, and About them. While they're asleep or out at work, the chip says the guide carries on when they're up, or home. The guide isn't in the sandbox, and saves from before it don't start it.
+The ✕ on the chip skips the guide. The menu has the guide again, and *How to play*: one sheet that covers real time and Away, talking, their needs, the room, rules and catching, correcting and fit, their marks, their word, the notes over the room, and About them. While they're asleep or out at work, the chip says the guide carries on when they're up, or home. The guide isn't in the sandbox, and saves from before it don't start it.
 
 ## Open questions
 - **Art.** By default I'll draw the sprites in code as palette-indexed data. The pipeline will also take PNG sprite sheets (for example, Aseprite exports) if you'd rather bring in an artist later.

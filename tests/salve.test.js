@@ -1,0 +1,85 @@
+// Their marks, looked at and seen to (js/world.js): marks fade as they always have, and sitting on them stings till they're gone. Told to
+// show you, they let you, grumble, or refuse; the cream eases it for four hours without making the marks go sooner, there or as the spanking
+// ends; and sore, not seen to, with you there, they may ask for it.
+const test = require('node:test'), assert = require('node:assert/strict');
+globalThis.window = globalThis;
+const World = require('../js/world.js'), Rng = require('../js/rng.js'), Sim = require('../tools/simulate.js');
+const { HOUR, MIN } = World;
+const T0 = Date.UTC(2026, 0, 5, 12, 0);
+const make = seed => World.create({ now: T0, tz: 0, seed: seed || 3, title: 'Sir',
+  sub: { name: 'Robin', age: 27, pronouns: 'she', style: 'repetition', word: 'Lantern', reasons: ['habits'] },
+  rules: [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'manners' }] });
+const RED = { cheekL: 0.8, cheekR: 0.75, sitspotL: 0.6, sitspotR: 0.6, thighsL: 0.1, thighsR: 0.1 };
+const marked = (seed, mk) => { const S = make(seed); World.tick(S, T0 + MIN); World.force(S, 'marks', mk || RED, S.clock.t); return S; };
+
+test('sore till the marks have gone; the cream eases it for four hours, and the marks fade just the same', () => {
+  const A = marked(), B = marked(); let t = A.clock.t;
+  assert.equal(World.status(A).sore, true);
+  const r = World.salve(A, t); assert.ok(r.ok); assert.equal(r.until, t + World.SALVE_HOURS * HOUR);
+  assert.equal(World.status(A).sore, false); assert.equal(World.status(A).salved, true);
+  World.tick(A, t + 3 * HOUR); World.tick(B, t + 3 * HOUR);
+  assert.equal(World.status(A).sore, false, 'three hours on, still eased'); assert.deepEqual(A.marks, B.marks, 'the marks no different for it');
+  World.tick(A, t + 4.5 * HOUR); assert.equal(World.status(A).sore, true, 'worn off: sore again, while there are marks');
+  assert.equal(World.salve(make(), t).reason, 'noMarks', 'nothing to put it on');
+});
+
+test('a new spanking over the cream: sore again; cream as the spanking ends: seen to', () => {
+  for (const salve of [false, true]) {
+    const S = marked(4); World.salve(S, S.clock.t);
+    World.force(S, 'breach', { type: 'manners', how: 'caught' }, S.clock.t + 10 * MIN);
+    const { scene } = World.consequence(S, World.known(S).map(b => b.id), 'spanking', { implement: 'hand' }, S.clock.t + 10 * MIN);
+    const res = Sim.spank(S, scene, 0.9, 1, Rng.create(4)); res.salve = salve;
+    World.spanked(S, res, S.clock.t + 15 * MIN); S.clock.t += 15 * MIN;
+    assert.equal(World.status(S).sore, !salve, salve ? 'cream as it ended' : 'freshly marked over the cream');
+    if (salve) assert.ok(S.memory.log.some(e => e.type === 'salve' && e.d.during));
+  }
+});
+
+test('told to show you: they let you, and it settles them; grumbling is back-talk; refusing is a rule broken to your face', () => {
+  const S = marked(); let t = S.clock.t;
+  World.force(S, 'answer', { next: 'does' }); const st = S.needs.structure;
+  const r = World.checkMarks(S, t); assert.ok(r.ok); assert.equal(r.answer, 'does'); assert.ok(r.text && r.said);
+  assert.equal(r.report.level, 'red'); assert.deepEqual(r.report.where, ['cheeks', 'sit spots']);
+  assert.ok(r.report.seenTill > t + 20 * HOUR && r.report.seenTill < t + 30 * HOUR, 'red: visible for about a day');
+  assert.ok(S.needs.structure > st, 'it settles them');
+  // (again straight away: nothing more for it)
+  World.force(S, 'answer', { next: 'does' }); const st2 = S.needs.structure; World.checkMarks(S, t + MIN); assert.ok(S.needs.structure <= st2 + 1e-9);
+  // (with attitude: the manners rule; refused: the told rule, and bratting to deal with)
+  World.force(S, 'answer', { next: 'attitude' }); const a = World.checkMarks(S, t + 2 * MIN);
+  assert.equal(a.answer, 'attitude'); assert.equal(S.breaches.find(b => b.id === a.breach).type, 'manners');
+  World.force(S, 'answer', { next: 'refuses' }); const n = World.checkMarks(S, t + 3 * MIN);
+  assert.equal(n.answer, 'refuses'); assert.ok(!n.report, 'no look');
+  assert.ok(S.pending.some(p => p.id === n.brat)); assert.ok(S.breaches.some(b => b.type === 'told' && b.status === 'known'));
+  // (offered the cream, or asked for it: no question of refusing)
+  World.force(S, 'answer', { next: 'refuses' }); assert.equal(World.checkMarks(S, t + 4 * MIN, { offer: true }).answer, 'offer');
+  assert.equal(World.checkMarks(S, t + 5 * MIN, { asked: true }).answer, 'asked');
+});
+
+test('nothing to look at, or not now: no marks, asleep', () => {
+  const S = make(); World.tick(S, T0 + MIN); assert.equal(World.checkMarks(S, S.clock.t).reason, 'noMarks');
+  const N = marked(); N.marks = { cheekL: 1 }; World.advance(N, T0 + 14 * HOUR); assert.equal(N.activity.kind, 'asleep');
+  assert.equal(World.checkMarks(N, N.clock.t).reason, 'asleep');
+});
+
+test('how they look, as they fade: red, pink, faint, a trace, then gone', () => {
+  const S = marked(5, { cheekL: 0.9, cheekR: 0.9 }); const seen = [];
+  for (let h = 0; h < 40; h += 2) { World.tick(S, T0 + MIN + h * HOUR); const r = World.marksReport(S, S.clock.t); if (seen[seen.length - 1] !== r.level) seen.push(r.level); }
+  assert.deepEqual(seen, ['red', 'pink', 'faint', 'trace', 'none']);
+});
+
+test('sore and not seen to, with you there: they ask; not now, and they don’t ask again for a while; seen to, it’s dropped', () => {
+  const S = marked(6); Object.assign(S.rel, { comfort: 0.9, defiance: 0 });
+  let p = null, t = S.clock.t;
+  for (let i = 1; i <= 48 && !p; i++) { World.tick(S, t + i * 5 * MIN); p = S.pending.find(x => x.kind === 'request' && x.what === 'salve'); }
+  assert.ok(p, 'asked within four hours'); assert.ok(p.t - t >= 45 * MIN, 'not straight away'); assert.ok(p.text);
+  assert.equal(World.answer(S, p.id, false, S.clock.t).what, 'salve');
+  t = S.clock.t; for (let i = 1; i <= 30; i++) World.tick(S, t + i * 5 * MIN);
+  assert.ok(!S.pending.some(x => x.what === 'salve'), 'not again within a couple of hours');
+  // (asked again later, then seen to: the asking's done)
+  World.force(S, 'request', { what: 'salve' }, S.clock.t); assert.ok(S.pending.some(x => x.what === 'salve'));
+  World.checkMarks(S, S.clock.t, { asked: true }); World.salve(S, S.clock.t, { asked: true });
+  assert.ok(!S.pending.some(x => x.what === 'salve'));
+  // (gone without being seen to: dropped too)
+  World.force(S, 'request', { what: 'salve' }, S.clock.t); S.marks = {}; World.tick(S, S.clock.t + 5 * MIN);
+  assert.ok(!S.pending.some(x => x.what === 'salve'));
+});

@@ -246,7 +246,7 @@ function digest(evs, back, title, all) {
     if (e.type === 'checkin') { const m = S.inbox[S.inbox.length - 1]; notes.push(['pager', `${name()} paged you: “${m ? m.text : 'Morning.'}”`]); }
     if (e.type === 'confess') notes.push(['e_sweat', `${name()} owned up: “${e.text}”`]);
     if (e.type === 'brat' && e.text) notes.push([e.act === 'sulk' ? 'e_cloud' : 'e_anger', `“${e.text}”`]);
-    if (e.type === 'request') notes.push(['treat', `${name()} asked: “${e.text}”`]);
+    if (e.type === 'request') notes.push([e.what === 'salve' ? 'salve' : 'treat', `${name()} asked: “${e.text}”`]);
     if (e.type === 'fended' && n.fended === 1) notes.push(['meal', `${name()} made ${pr().themself} something to eat.`]);
     if (all && e.type === 'washed') notes.push(['bath', `${name()} had a wash.`]);
     if (all && e.type === 'nap' && n.nap === 1) notes.push(['e_zzz', `${name()} had a nap.`]);
@@ -302,7 +302,7 @@ function speedIcon(b) {
 function view() {
   const st = World.status(S);
   const P = S.pastime, B = S.room.book;
-  return { activity: S.activity.kind, sulking: st.sulking, marks: st.marks, mess: S.room.mess, dishes: S.room.dishes, moved: S.room.moved, bed: S.room.bed, plant: World.choreState(S).plant,
+  return { activity: S.activity.kind, sulking: st.sulking, marks: st.marks, sore: st.sore, mess: S.room.mess, dishes: S.room.dishes, moved: S.room.moved, bed: S.room.bed, plant: World.choreState(S).plant,
     doing: P ? P.what : null, doingAt: P ? P.at : null, readingInBed: !!(P && P.at === 'inBed'), book: B ? { slot: B.slot, at: B.at } : null,
     evidence: S.evidence.filter(e => !e.gone), localMin: World.localMin(Clock.now(), S.clock.tz), gone: S.bond.status === 'ended', scene: !!S.scene,
     mood: st.mood, low: Needs.low(S.needs)[0] || null, feeling: st.feeling, blush: false, ill: st.ill, tuckWait: st.tuck };
@@ -314,7 +314,7 @@ function events(evs) {
   for (const e of evs) {
     switch (e.type) {
       case 'brat': Sound.play('brat'); bubble(e.text, e.act === 'sulk' ? 'sulk' : e.act === 'mischief' ? 'smug' : 'defiant'); room.emote(e.act === 'sulk' ? 'e_cloud' : e.act === 'mischief' ? 'e_note' : 'e_anger', 2.4, BRAT_THOUGHT[e.act]); break;
-      case 'request': Sound.play('found'); bubble(e.text, 'shy'); room.emote('e_question', 2.4, 'Asking you for a treat.'); break;
+      case 'request': Sound.play('found'); bubble(e.text, 'shy'); room.emote('e_question', 2.4, e.what === 'salve' ? 'Asking you for some cream on their marks.' : 'Asking you for a treat.'); break;
       case 'confess': bubble(e.text, 'teary'); room.emote('e_sweat', 2, 'Owning up to something.'); break;
       case 'breach': if (e.how === 'caught') { Sound.play('caught'); room.emote('e_exclaim', 2, 'Caught in the act.'); const r = ruleOf(e.rule); toast(`Caught: ${r ? Rules.label(r) : 'a rule broken'}.`); if (e.first && r && r.type === 'treats') room.act('treat'); bubble(e.text || say('caught', { rule: r }), e.text ? 'smug' : 'shy'); } break;
       case 'upLate': if (e.text) bubble(e.text, 'defiant'); break;
@@ -407,7 +407,7 @@ function chips() {
   for (const p of S.pending) {
     if (p.kind === 'aftercare') chip('cuddle', 'Aftercare', () => aftercareFlow(p.id), 'hot');
     if (p.kind === 'brat') chip(p.act === 'sulk' ? 'e_cloud' : p.act === 'mischief' ? 'e_note' : 'e_anger', BRAT[p.act] || 'Bratting', () => bratFlow(p.id));
-    if (p.kind === 'request') chip('treat', 'Asking for a treat', () => requestFlow(p.id));
+    if (p.kind === 'request') chip(p.what === 'salve' ? 'salve' : 'treat', p.what === 'salve' ? 'Asking for some cream' : 'Asking for a treat', () => requestFlow(p.id));
   }
   for (const e of S.evidence.filter(x => !x.gone)) {
     const b = S.breaches.find(x => x.id === e.breach); if (!b || b.status !== 'unknown') continue;
@@ -456,18 +456,55 @@ function poke() {
   if (P && !sulk && a === 'idle' && P.what === 'drawing') return flow(drawingFlow);
   // (up late at one, it's past bedtime: no asking you to join)
   if (P && !sulk && JOIN[P.what]) return a === 'idle' ? flow(joinFlow) : bubble(say('busy_' + P.what), 'happy');
-  if (World.status(S).dayTalk && !(P && P.at === 'inBed')) return flow(talkMenu);
+  const st = World.status(S);
+  if ((st.dayTalk || st.marks) && !(P && P.at === 'inBed')) return flow(talkMenu);
   talkTo();
 }
-// Talking to them, free, a few hours since you last asked: how their day's been, or just a chat (talkTo).
+// Talking to them, free: a few hours since you last asked, how their day's been; while they've marks, a look at them; or just a chat (talkTo).
 async function talkMenu() {
   guideDone('talk');
-  const D = talker(); let chat = false;
+  const st = World.status(S), opts = [];
+  if (st.dayTalk) opts.push({ label: 'How’s your day been?', v: 'day' });
+  if (st.marks) opts.push({ label: 'Let me see your marks', v: 'marks' });
+  opts.push({ label: 'Just a chat', v: 'chat' });
+  const D = talker(); let v = null;
+  try { v = (await D.choose(opts)).v; if (v === 'day') await dayFlow(D); }
+  finally { D.close(); }
+  if (v === 'chat') talkTo(); else if (v === 'marks') await checkFlow({});
+}
+// Their marks: told to show you, offered the cream (Care), or asked for it (their request). A word first; then across your lap
+// (js/ui/check.js): how they look, and the cream if you put it on (straight away, offered or asked for); then up.
+const MARK_LEVEL = { red: 'Still red', pink: 'Pink now', faint: 'Faint now', trace: 'Barely a trace' };
+function whenLocal(t) {
+  const tz = S.clock.tz, d = World.dayOf(t, tz) - World.dayOf(Clock.now(), tz), m = World.localMin(t, tz);
+  if (d <= 0) return `about ${hhmm(Math.ceil(m / 30) * 30)}`;
+  const part = m < 12 * 60 ? 'morning' : m < 17 * 60 ? 'afternoon' : 'evening';
+  return d === 1 ? `tomorrow ${part}` : 'the day after tomorrow';
+}
+function marksCaption(R) {
+  const where = R.where.length ? ` across ${pr().their} ${andList(R.where)}` : '';
+  return R.level === 'trace' ? `${MARK_LEVEL.trace}${where}: nothing much to see, but still tender to sit on till ${whenLocal(R.goneAt)}.`
+    : `${MARK_LEVEL[R.level]}${where}. They should have faded by ${whenLocal(R.seenTill)}, and be tender a while after.`;
+}
+async function checkFlow(o) {
+  const x = o || {}, D = talker(); let r = null;
   try {
-    const o = await D.choose([{ label: 'How’s your day been?', v: 'day' }, { label: 'Just a chat', v: 'chat' }]);
-    if (o.v === 'chat') { chat = true; return; }
-    await dayFlow(D);
-  } finally { D.close(); if (chat) talkTo(); }
+    await D.line({ who: 'you', text: you(x.asked ? 'salve_yes' : x.offer ? 'salve_offer' : 'check_ask'), react: 'soft' });
+    r = World.checkMarks(S, Clock.now(), x); save(); refresh();
+    if (!r.ok) { if (r.text) await D.line({ who: 'sub', text: r.text, expr: 'sulk' }); else toast(REFUSED[r.reason] || 'Not now.'); r = null; return; }
+    if (r.answer === 'refuses') { await D.line({ who: 'sub', text: r.text, expr: 'defiant' }); toast('Refused to your face: a rule broken, and bratting to deal with.', 3400); r = null; return; }
+    if (r.text) await D.line({ who: 'sub', text: r.text, expr: r.answer === 'attitude' ? 'pout' : 'shy' });
+    if (r.breach) toast('That’s the manners rule broken.', 3000);
+  } finally { D.close(); }
+  if (!r) return;
+  const res = await MarksCheck.open({ look: S.sub.look, body: S.sub.body, marks: Object.assign({}, S.marks), caption: marksCaption(r.report), said: r.said,
+    expr: r.answer === 'attitude' ? 'pout' : 'shy', cream: !!(x.offer || x.asked), voice: { sub: k => say(k), you: k => you(k) }, scale: roomK });
+  if (res.salved) {
+    const s2 = World.salve(S, Clock.now(), { asked: !!x.asked });
+    if (s2.ok) { bubble(s2.text, 'tender'); toast(s2.again ? 'More cream: it was still working.' : 'That’ll ease sitting down for a few hours. The marks fade in their own time.', 3400); }
+  }
+  if (x.id && S.pending.some(p => p.id === x.id)) World.answer(S, x.id, true, Clock.now());
+  save(); refresh();
 }
 // How's your day been: what they've done, anything they need to tell you, and what's still to do (do it now, or make sure they do).
 const NOW = { tidy: ['Tidy up now', 'Tidy up now, please.'], dishes: ['Wash up now', 'Do the washing-up now, please.'], shower: ['Shower now', 'Go and have your shower now, please.'],
@@ -829,6 +866,7 @@ async function trustFlow(k) {
 }
 async function requestFlow(id) {
   const p = S.pending.find(x => x.id === id); if (!p) return;
+  if (p.what === 'salve') return salveAsked(p);
   const D = talker();
   try {
     await D.line({ who: 'sub', text: p.text, expr: 'shy' }, 'choices');
@@ -837,6 +875,19 @@ async function requestFlow(id) {
     await D.line({ who: 'sub', text: o.v ? 'Thank you!' : 'Okay.', expr: o.v ? 'happy' : 'pout' });
     if (o.v) room.act('treat');
   } finally { D.close(); }
+}
+// (asked for some cream on their marks: yes, and they're across your lap; not now, and they won't ask again for a while)
+async function salveAsked(p) {
+  const D = talker(); let yes = false;
+  try {
+    await D.line({ who: 'sub', text: p.text, expr: 'shy' }, 'choices');
+    yes = (await D.choose([{ label: 'Yes, come here', v: true }, { label: 'Not now', v: false }])).v;
+    if (!yes) {
+      World.answer(S, p.id, false, Clock.now()); save(); refresh();
+      await D.line({ who: 'you', text: you('salve_no'), react: 'soft' }); await D.line({ who: 'sub', text: say('askSalve_no') || 'Okay.', expr: 'pout' });
+    }
+  } finally { D.close(); }
+  if (yes) await checkFlow({ asked: true, id: p.id });
 }
 // After a spanking, before its aftercare: up from your lap, waiting; you add lines or corner time (aftercare when they're done), take their
 // privileges, send them straight to bed near their bedtime (aftercare in the morning), or end it there. → whether aftercare comes now.
@@ -898,7 +949,7 @@ function endWhy(r) {
 // Feeding them, looking after them, playing with them: a sheet each.
 // (talking to them is tapping them)
 const FEED = [['meal', 'Meal'], ['snack', 'Snack'], ['treat', 'Treat']], CARE = [['bath', 'Bath'], ['praise', 'Praise'], ['cuddle', 'Cuddle']];
-const REFUSED = { notLate: 'It’s not past their bedtime.', asleep: 'They’re asleep.', corner: 'They’re in the corner.', lines: 'They’re doing their lines.', gone: 'They’ve gone.', out: 'They’re at work.', poorly: 'They’re poorly, in bed. That can wait till they’re better.' };
+const REFUSED = { noMarks: 'There’s nothing left to see. The marks have gone.', scene: 'Not now.', notLate: 'It’s not past their bedtime.', asleep: 'They’re asleep.', corner: 'They’re in the corner.', lines: 'They’re doing their lines.', gone: 'They’ve gone.', out: 'They’re at work.', poorly: 'They’re poorly, in bed. That can wait till they’re better.' };
 // (playing with you happens where the game is)
 const PLAY_AT = { 'a film': { at: 'sofa', tv: true }, 'video games': { at: 'desk', pc: true }, cards: { at: 'table', prop: 'patience' }, drawing: { at: 'table', prop: 'drawing' },
   'a puzzle': { at: 'table', prop: 'jigsaw' }, 'a board game': { at: 'rugSit' } };
@@ -964,7 +1015,7 @@ function feedSheet() {
 }
 function careSheet() {
   if (modal || atWork()) return;
-  const sh = sheet('Look after them', body => { grid(body, CARE, k => { sh.close(); doCare(k); }); if (S.ill) body.appendChild(el('p', 'small', 'They’re poorly: a cuddle, or a talk, helps them get better. A bath can wait.')); lowNote(body); });
+  const sh = sheet('Look after them', body => { grid(body, World.status(S).marks ? CARE.concat([['salve', 'Cream']]) : CARE, k => { sh.close(); if (k === 'salve') flow(() => checkFlow({ offer: true })); else doCare(k); }); if (S.ill) body.appendChild(el('p', 'small', 'They’re poorly: a cuddle, or a talk, helps them get better. A bath can wait.')); lowNote(body); });
 }
 function playSheet() {
   if (modal || atWork()) return;
@@ -1065,6 +1116,7 @@ async function give(kind, ids, opts) {
       const out = World.spanked(S, res, Clock.now()); save(); refresh();
       if (res.outcome === 'word') toast(out.withdrawn ? `They used their word. It stopped, as it always will. ${cap(IMPL_NAME[out.withdrawn])} goes back to later, once there’s trust.` : `They used their word. It stopped, as it always will.`, 4200);
       else if (out.verdict === 'harsh') toast('That was harsh for what they’d done.', 3000);
+      else if (res.salve) toast('Cream on as it ended: sitting down will be easier for a few hours.', 3000);
       // (before aftercare, unless their word ended it: lines, corner time, privileges, bed, or end it there)
       if (res.outcome !== 'word' && !(await followFlow(out.aftercare))) return;
       await aftercareFlow(out.aftercare);
@@ -1163,7 +1215,7 @@ function lately() {
     if (e.type === 'kept') {
       const r = ruleOf(e.d.rule); if (!r || !KEPT[r.type]) continue;
       if (!run || run.from - e.t > 12 * World.HOUR) { run = { what: [], from: e.t, line: [null, Memory.ago(Clock.now() - e.t)] }; out.push(run.line); }
-      const w = KEPT[r.type](); if (!run.what.includes(w)) run.what.unshift(w);
+      const w = (KEPT[r.type] || (() => 'kept to a rule'))(); if (!run.what.includes(w)) run.what.unshift(w);
       run.line[0] = `Kept to the rules: ${andList(run.what)}.`; continue;
     }
     const d = diary(e); if (d) { out.push(d); run = null; }
@@ -1177,6 +1229,8 @@ function diary(e) {
     care: e.d.action === 'praise' ? 'You praised them.' : e.d.action === 'cuddle' ? 'A cuddle.' : e.d.action === 'play' ? 'You played together.' : e.d.action === 'meal' ? 'You made them a meal.' : null,
     consequence: `${Discipline.LABELS[e.d.kind] || 'A consequence'}${e.d.verdict === 'harsh' ? ' (harsh)' : e.d.verdict === 'unwarranted' ? ' (unfair)' : ''}.`,
     spanking: `A spanking${e.d.implement && e.d.implement !== 'hand' ? ' with ' + IMPL_NAME[e.d.implement] : ''}: ${e.d.hits} smacks${e.d.outcome === 'word' ? ', stopped by their word' : ''}.`,
+    marksCheck: e.d.how === 'does' || e.d.how === 'attitude' ? `You looked at their marks${e.d.how === 'attitude' ? ', to some grumbling' : ''}.` : null,
+    salve: e.d.during ? 'Cream on their marks, as the spanking ended.' : e.d.asked ? 'Cream on their marks: they asked.' : 'Cream on their marks.',
     trusted: `${cap(IMPL_NAME[e.d.implement] || 'It')}: they said yes.`, notYet: `${cap(IMPL_NAME[e.d.implement] || 'It')}: not yet, they said.`,
     withdrawn: `${cap(IMPL_NAME[e.d.implement] || 'It')} went back to later: they used their word with it.`, aftercare: 'Aftercare.', word: 'They used their word.',
     together: e.d.action === 'meal' ? 'You ate together, after.' : 'You sat together, after.', book: `Finished ${e.d.title}.`,
@@ -1239,6 +1293,7 @@ function helpSheet() {
       ['tidy', 'The room', `Tap the bed, the sink, the plant or any mess, to tell ${P.them} to see to it, or to do it yourself. ${cap(P.they)} might do it, or do it with attitude, later, by half, or not at all.`],
       ['rule', 'Rules', `Your rules are the list on the top row. ${cap(P.they)}’ll keep some and break some. You might catch ${P.them} at it, ${P.they} might own up, or there’ll be something to find (Look around, on the top row). Ask about it, and see if ${P.they}’${P.is === 'are' ? 're' : 's'} honest.`],
       ['warning', 'Correcting', `Anything to answer for is listed under Correct. Fit matters: too harsh, or for nothing, and ${P.they} resent${P.s} it; too soft, and it doesn’t land. Afterwards, aftercare.`],
+      ['salve', 'Their marks', `While there are any, tap ${name()} to look at them: yours to see, as much as to give. Cream eases sitting on them for a few hours (Care, or as the spanking ends); they fade in their own time. ${cap(P.they)} might ask for it.`],
       ['e_heart', 'Their word', 'It stops anything, at once. Nothing you do can override it. Needed too often, they’ll want to talk.'],
       ['e_exclaim', 'What needs you', 'Notes over the room: something to deal with, or to answer. Tap one to see to it.'],
       ['them', 'About them', `The first button on the top row: how things stand between you, what you’ve found out about ${P.them}, what’s happened lately, and what’s ahead.`],
@@ -1396,7 +1451,8 @@ function sandboxSheet() {
     const other = [['request', 'Ask for a treat', () => force('request')], ['sleep', 'Go to bed', () => force('sleep')], ['wake', 'Wake up', () => force('wake')], ['nap', 'Have a nap', () => force('nap')],
       ['upLate', 'Stay up late', () => force('upLate')], ['checkin', 'Page you', () => force('checkin')], ['out', S.activity.kind === 'out' ? 'Home from work' : 'Off to work',
         () => force('out', S.activity.kind === 'out' ? { on: false, present: SBX.here } : { hours: 8, present: SBX.here })], ['mess', 'Make a mess', () => force('mess', { mess: 0.8 })], ['tidy', 'Tidy the room', () => force('mess', { mess: 0 })],
-      ['marks', 'Fresh marks', () => force('marks', { cheekL: 0.7, cheekR: 0.7, sitspotL: 0.8, sitspotR: 0.8, thighsL: 0.3, thighsR: 0.3 })], ['clear', 'Clear the marks', () => force('marks', {})]];
+      ['marks', 'Fresh marks', () => force('marks', { cheekL: 0.7, cheekR: 0.7, sitspotL: 0.8, sitspotR: 0.8, thighsL: 0.3, thighsR: 0.3 })], ['clear', 'Clear the marks', () => force('marks', {})],
+      ['salve', 'Ask for cream', () => force('request', { what: 'salve' })]];
     body.appendChild(segOf(other.map(([k, l]) => [k, l]), () => false, k => { sh.close(); other.find(x => x[0] === k)[2](); }));
     // (the chores as they stand; and how they'll answer the next time they're told to do one)
     body.appendChild(el('div', 'group', 'Chores'));

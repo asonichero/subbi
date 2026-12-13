@@ -59,7 +59,11 @@ function visit(S, now, P, rng, log) {
     if (S.room.mess > 0.5) World.care(S, 'tidy', now);
   }
   for (const p of S.pending.filter(x => x.kind === 'brat')) World.handleBrat(S, p.id, P.deal === 'letGo' ? 'ignore' : { sass: 'firm', deliberate: 'firm', mischief: 'play', sulk: 'attention' }[p.act], now);
-  for (const p of S.pending.filter(x => x.kind === 'request')) World.answer(S, p.id, true, now);
+  // (asked for a treat: yes; asked for some cream on their marks: seen to)
+  for (const p of S.pending.filter(x => x.kind === 'request')) {
+    if (p.what === 'salve') { const c = World.checkMarks(S, now, { asked: true }); if (c.ok) World.salve(S, now, { asked: true }); else World.answer(S, p.id, false, now); }
+    else World.answer(S, p.id, true, now);
+  }
   for (const e of S.evidence.slice()) { World.find(S, e.id, now); if (S.evidence.includes(e)) { const a = World.ask(S, e.id, now); if (a && a.answer === 'denied') { const r = World.press(S, e.id, now); if (!r.shown) World.believe(S, e.id, now); } } }
   // (poorly: it keeps till they're better)
   const known = S.ill ? [] : World.known(S);

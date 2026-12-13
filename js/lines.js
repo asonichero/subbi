@@ -114,6 +114,21 @@ const SUB = {
     firstTest: ['Let’s see if you meant it.', 'Just seeing what you’ll do.', '…What? It’s only a little thing.'],
     firstTest_treats: ['Just the one biscuit. You didn’t see that.', 'Mm? It’s only a biscuit.', 'What? I was hungry.'],
     firstTest_manners: ['Oh, so you’re in charge now, are you?', 'Make me.', 'And what are you going to do about it?'],
+    // (their marks: told to show you, they let you, grumble, or won't; offered the cream, they take it; how they look, said as you look; the
+    // cream on; and asking for it themselves)
+    check_does: ['…Yes, {you}.', '…Okay. Here.', '…Do you have to? …Okay.', '…Be gentle.'],
+    check_attitude: ['Fine. Look, then.', 'Is this really necessary?', 'You did it. You know what it looks like.', '…Satisfied?'],
+    check_refuse: ['No. You’re not looking.', 'It’s fine. You don’t need to see.', 'No. Leave it.', 'I said it’s fine.'],
+    check_offer: ['…Yes please.', 'Would you? Thank you.', '…Please. It still stings.'],
+    check_red: ['Is it bad?', '…It still stings.', 'Don’t touch— oh. Okay.', 'I can feel how red it is.'],
+    check_pink: ['It’s not so bad now.', 'It only stings when I sit.', '…Is it going down?'],
+    check_faint: ['There’s hardly anything there now, is there?', 'It’s nearly gone.', 'It only aches a bit.'],
+    check_trace: ['There’s nothing to see, is there?', 'It’s gone. Mostly.', 'You can’t even tell, can you?'],
+    salve_cool: ['Oh— that’s cold.', 'Ah— cold. Cold.', '…Mm.', 'Ooh. Okay. Okay.'],
+    salve_thanks: ['…That’s better. Thank you.', 'Mm. Thank you, {you}.', 'That’s helping already. Thank you.', '…Thank you for looking after me.'],
+    salve_again: ['More? …Okay. Thank you.', 'Mm. Still nice.'],
+    askSalve: ['It still stings when I sit down. Would you put some cream on it?', 'Could you… put something on it? It’s still sore.', 'Can I have some cream on it? Sitting down’s no fun.', 'It still smarts, {you}. Would you see to it?'],
+    askSalve_no: ['…Okay.', 'Okay. I’ll live.', 'Fine. Later, then.'],
     // (the paddle or the belt, raised once there's trust: yes, or not yet)
     trust_yes: ['…Yes. I trust you. All right.', 'I wondered when you’d ask. Yes.', '…Okay. Yes. If it’s you, yes.', 'Yes. I’m scared of it, a bit. But yes.'],
     trust_notYet: ['Not yet. Can we wait a bit longer?', 'I don’t think I’m ready. Ask me again?', '…Can I have a bit longer? I’m not saying never.'],
@@ -328,6 +343,13 @@ const YOU = {
   paddle: ['The paddle now. Hold on.', 'Now the paddle. Stay down.', 'Hold on. The paddle.'],
   belt: ['The belt now. Hold on.', 'Now the belt. Stay where you are.', 'Hold on. The belt.'],
   hand: ['Just my hand now.', 'My hand again.'],
+  // (their marks: told to show you; offered the cream; asked for it; the cream on; done)
+  check_ask: ['Come here. Let me see.', 'Over my lap. I want to see how those marks are doing.', 'Come here, {name}. Let me have a look.'],
+  salve_offer: ['Come here. Let me put some cream on that.', 'Over my lap. Some cream will help.'],
+  salve_yes: ['Of course. Come here, over my lap.', 'Come here, then. Let’s see to it.'],
+  salve_no: ['Not now, {name}.', 'Later. Not now.'],
+  salve_on: ['Hold still. This will be cold.', 'Stay there. This will help.', 'Easy. Let me see to it.'],
+  check_done: ['There. Up you get.', 'All right. Up you get.', 'That’s you. Up.'],
   // (raising the paddle or the belt, agreed for later, once there's trust; and after, whatever they said)
   trust_ask: ['When we started, you said one day {impl} might be part of this. I think we might be there. What do you think?',
     'Can we talk about {impl}? You agreed to it for later, once you trusted me. I think we’re there. But it’s your call.'],

@@ -33,7 +33,7 @@
 //   A chore played (R.act 'makeBed', 'washUp', 'water', 'tidy') shows as it was till they've got there and done it: the mess, picked up a
 //   thing at a time. R.keep(thing, on?) holds one as it is before the world changes it ('bed' | 'dishes' | 'mess' | 'plant'; false lets it
 //   go, unplayed); R.fade() goes to black and back on a tidy room (tidying together).
-//   view: { activity ('poorly': a cold, in bed, awake; 'out': at work, out of the front door, and back in at it), sulking, marks, mess, dishes, bed, plant, moved, evidence: [{ id, kind, found }],
+//   view: { activity ('poorly': a cold, in bed, awake; 'out': at work, out of the front door, and back in at it), sulking, marks, sore (marks, not eased by cream), mess, dishes, bed, plant, moved, evidence: [{ id, kind, found }],
 //           localMin, gone, scene, doing, doingAt, readingInBed, tuckWait (in bed, the lamp on, to be tucked in), ill, book: { slot, at },
 //           mood, low (their lowest need, if it's low), feeling (their feelings for you: 'warm', 'hurt' or 'guarded') }
 (function (root) {
@@ -435,7 +435,7 @@ function create(cv) {
     if (V.doing && DO_AT[V.doing]) return goTo(DO_AT[V.doing](V.doingAt));
     if (st.wait <= 0 && !st.path.length) {
       // (marked: they'd rather stand)
-      const pool = V.marks ? ['window', 'kitchen', 'fridge', 'rug', 'plant', 'front', 'shelf'] : IDLE;
+      const pool = V.sore ? ['window', 'kitchen', 'fridge', 'rug', 'plant', 'front', 'shelf'] : IDLE;
       let next = pool[Math.floor(Math.random() * pool.length)]; if (next === st.spot) next = pool[(pool.indexOf(next) + 1) % pool.length];
       goTo(next); st.wait = 8 + Math.random() * 14;
     }
@@ -504,7 +504,7 @@ function create(cv) {
       if (V.activity === 'poorly') emote(coin ? 'e_sick' : 'e_cloud', 2, coin ? 'Poorly, in bed.' : 'Fed up of being ill.');
       else if (V.tuckWait) emote(coin ? 'e_dots' : 'e_heart', 1.8, 'In bed, waiting for you to say goodnight.');
       else if (V.sulking) emote('e_cloud', 2.2, 'Sulking: they want you to notice.');
-      else if (V.marks && st.pose === 'sit') emote('e_ouch', 1.2, 'Still sore from their spanking, sitting down.');
+      else if (V.sore && st.pose === 'sit') emote('e_ouch', 1.2, 'Still sore from their spanking, sitting down. Some cream would ease it.');
       else if (V.activity === 'corner') emote(coin ? 'e_dots' : 'e_sweat', 1.8, coin ? 'Facing the wall, waiting it out.' : 'Fidgeting in the corner.');
       else if (V.activity === 'lines') emote(coin ? 'e_dots' : 'e_sweat', 1.8, coin ? 'Working through their lines.' : 'Their hand’s getting tired.');
       else if (V.mood != null && V.mood < 0.25) emote(coin ? 'e_dots' : 'e_cloud', 1.8, LOW[V.low] || 'Feeling low.');
