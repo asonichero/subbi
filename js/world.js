@@ -180,9 +180,10 @@ function leaveEvidence(S, rng, rule, t, extra) {
   return b;
 }
 const known = S => S.breaches.filter(b => b.status === 'known');
-function kept(S, rule, t) {
+function kept(S, rule, t, ev) {
   rule.kept++; applyNeeds(S, { structure: 0.03 * Rules.severity(rule) });
   Memory.add(S.memory, t, 'kept', { rule: rule.id }, 0.15);
+  if (ev) ev.push({ t, type: 'kept', rule: rule.id });
 }
 
 // ── Their own time: the telly, a game at the desk, a book from the shelf ──
@@ -313,7 +314,7 @@ function wakeMin(S) {
 // tucked in)
 function goToSleep(S, t, rng) {
   stopPastime(S, t);
-  const over = S.needs.rest < 0.4 ? rng.int(0, 60) : 0;
+  const over = rng && S.needs.rest < 0.4 ? rng.int(0, 60) : 0;
   S.activity = { kind: 'asleep', since: t, wakeAt: nextAt(t, S.clock.tz, wakeMin(S)) + over * MIN };
   S.flags.earlyBed = null; S.flags.tuck = { from: t, until: t + TUCK_MINS * MIN, done: false };
 }
@@ -453,7 +454,7 @@ function bedtime(S, t, present, rng, ev) {
     ev.push({ t, type: 'upLate', breach: b.id, what, text: present ? line(S, 'deliberate', rng, { rule }) : null });
     return;
   }
-  if (rule && !early) kept(S, rule, t);
+  if (rule && !early) kept(S, rule, t, ev);
   goToSleep(S, t, rng); ev.push({ t, type: 'bed' });
   if (!early) readInBed(S, t);
 }
@@ -465,27 +466,27 @@ function dailyRules(S, m0, m1, t, day, present, rng, ev) {
     switch (rule.type) {
       case 'checkin':
         if (asleep(S) || rng.chance(Rules.chance(rule, c))) { outOfSight(S, rng, rule, t, false); ev.push({ t, type: 'breach', rule: rule.id }); }
-        else { kept(S, rule, t); S.inbox.push({ t, kind: 'checkin', text: line(S, 'greetMorning', rng) }); ev.push({ t, type: 'checkin' }); }
+        else { kept(S, rule, t, ev); S.inbox.push({ t, kind: 'checkin', text: line(S, 'greetMorning', rng) }); ev.push({ t, type: 'checkin' }); }
         break;
       case 'tidy':
-        if (S.room.mess < 0.35) { kept(S, rule, t); break; }
+        if (S.room.mess < 0.35) { kept(S, rule, t, ev); break; }
         if (rng.chance(Rules.chance(rule, c, { reminded: reminded(S, 'tidy', day) }))) { outOfSight(S, rng, rule, t, present); ev.push({ t, type: 'breach', rule: rule.id }); }
-        else { S.room.mess = 0.05; noteChore(S, 'tidy'); kept(S, rule, t); }
+        else { S.room.mess = 0.05; noteChore(S, 'tidy'); kept(S, rule, t, ev); }
         break;
       case 'chores': {
         // (nothing in the sink: kept. The more that's piled up, the less they want to start; reminded today, they can't have forgotten)
-        if (!S.room.dishes) { kept(S, rule, t); break; }
+        if (!S.room.dishes) { kept(S, rule, t, ev); break; }
         const p = Math.min(0.92, Rules.chance(rule, c, { reminded: S.flags.remindedDishes === day }) * (1 + 0.15 * Math.max(0, S.room.dishes - 2)));
         if (rng.chance(p)) { outOfSight(S, rng, rule, t, present); ev.push({ t, type: 'breach', rule: rule.id }); }
-        else { S.room.dishes = 0; noteChore(S, 'dishes'); kept(S, rule, t); ev.push({ t, type: 'washedUp' }); }
+        else { S.room.dishes = 0; noteChore(S, 'dishes'); kept(S, rule, t, ev); ev.push({ t, type: 'washedUp' }); }
         break;
       }
       case 'shower':
-        if (S.flags.washedDay === day) kept(S, rule, t);
+        if (S.flags.washedDay === day) kept(S, rule, t, ev);
         // (reminded of it today, and up and free: they can still have it, just in time; or choose not to)
         else if (reminded(S, 'shower', day) && S.activity.kind === 'idle' && !rng.chance(Rules.chance(rule, c, { reminded: true }))) {
           applyNeeds(S, { clean: 0.8 }); S.flags.washedDay = day; S.flags.willWash = true; today(S).washed = 'evening';
-          kept(S, rule, t); ev.push({ t, type: 'washed', text: line(S, 'self_wash', rng) });
+          kept(S, rule, t, ev); ev.push({ t, type: 'washed', text: line(S, 'self_wash', rng) });
         } else { outOfSight(S, rng, rule, t, present); ev.push({ t, type: 'breach', rule: rule.id }); }
         break;
     }
@@ -504,7 +505,7 @@ function hazardRules(S, hours, t, present, rng, ev) {
   } else if (present && !S.pending.some(p => p.kind === 'request') && rng.chance(1 - Math.exp(-0.3 * hours))) {
     // (keeping it, with you there: they ask)
     const p = { id: uid(S, 'p'), kind: 'request', what: 'treat', t, text: line(S, 'askTreat', rng) };
-    S.pending.push(p); kept(S, rule, t); ev.push({ t, type: 'request', id: p.id, text: p.text });
+    S.pending.push(p); kept(S, rule, t, ev); ev.push({ t, type: 'request', id: p.id, text: p.text });
   }
 }
 function brat(S, hours, t, present, rng, ev) {
@@ -797,9 +798,9 @@ function chores(S, t, hours, present, ev) {
 }
 function makeBed(S, t, rng, ev) {
   const R = S.room, rule = ruleOfType(S, 'bed');
-  if (R.bed === 'made') { if (rule) kept(S, rule, t); return; }
+  if (R.bed === 'made') { if (rule) kept(S, rule, t, ev); return; }
   if (rule) {
-    if (!rng.chance(Rules.chance(rule, ruleCtx(S)))) { R.bed = 'made'; kept(S, rule, t); noteChore(S, 'bed'); ev.push({ t, type: 'madeBed' }); return; }
+    if (!rng.chance(Rules.chance(rule, ruleCtx(S)))) { R.bed = 'made'; kept(S, rule, t, ev); noteChore(S, 'bed'); ev.push({ t, type: 'madeBed' }); return; }
     R.bed = rng.chance(0.3 + 0.4 * (1 - tidyOf(S))) ? 'half' : 'unmade';
     if (R.bed === 'half') ev.push({ t, type: 'madeBed', half: true });
     const b = leaveEvidence(S, rng, rule, t, { what: R.bed });
@@ -846,8 +847,10 @@ function choreDone(S, what) {
     : what === 'shower' ? S.flags.washedDay === dayOf(S.clock.t, S.clock.tz) : true;
 }
 // (done, or half done: the mess shoved about, half the washing-up, the duvet thrown over)
-function doChore(S, what, half) {
+function doChore(S, what, half, rng) {
   const R = S.room;
+  // (sent to bed, up past their bedtime: they go)
+  if (what === 'sleep') { goToSleep(S, S.clock.t, rng); return; }
   if (what === 'tidy') R.mess = half ? Math.min(R.mess, 0.3) : 0.05;
   else if (what === 'dishes') R.dishes = half ? Math.floor(R.dishes / 2) : 0;
   else if (what === 'bed') R.bed = half ? 'half' : 'made';
@@ -860,7 +863,7 @@ function doChore(S, what, half) {
 // against it); say "in a minute" (Drifts, mostly; tired, bored); do half and say it's done (Manages it, mostly); bargain for something
 // (Bargains); or refuse to your face (Argues, mostly; defiant, past bratting), which is bratting, and breaks Rules.TOLD there and then.
 const ANSWERS = ['does', 'attitude', 'later', 'half', 'bargain', 'refuses'];
-const THING = { tidy: 'the room', dishes: 'the washing-up', bed: 'the bed', plant: 'the plant', shower: 'my shower' };
+const THING = { tidy: 'the room', dishes: 'the washing-up', bed: 'the bed', plant: 'the plant', shower: 'my shower', sleep: 'bed' };
 function answerOf(S, rng, noBargain) {
   const R = S.rel, st = S.sub.style, P = pressure(S), c = R.compliance || 0;
   const w = [
@@ -881,13 +884,19 @@ function tell(S, what, now, o) {
     let a = o.deal === true ? 'deal' : ANSWERS.includes(S.flags.nextAnswer) ? S.flags.nextAnswer : answerOf(S, rng, o.deal === false);
     S.flags.nextAnswer = null; if (a === 'bargain' && o.deal === false) a = 'does';
     if (a === 'half' && what === 'shower') a = 'later';
+    // (sent to bed: there's no half of it, and no deal to be had; "five more minutes" is as near as they get)
+    if (what === 'sleep' && (a === 'half' || a === 'bargain' || a === 'deal')) a = 'later';
     out.answer = a;
     if (a === 'does' || a === 'deal' || a === 'attitude') {
-      doChore(S, what); out.did = true; S.told = (S.told || []).filter(x => x.what !== what);
+      doChore(S, what, false, rng); out.did = true; S.told = (S.told || []).filter(x => x.what !== what);
       applyNeeds(S, { structure: 0.02 }); Memory.add(S.memory, now, 'didAsked', { what }, 0.25);
       out.text = line(S, a === 'deal' ? 'tell_deal' : a === 'attitude' ? 'tell_attitude' : 'tell_does_' + what, rng, { fills });
       if (a === 'deal') S.flags.owed = { what: fills.want, until: now + OWED_HOURS * HOUR };
       if (a === 'attitude') { const m = ruleOfType(S, 'manners'); if (m) { const b = breach(S, rng, m, 'caught', now, { deliberate: true }); b.knownAt = now; out.breach = b.id; } }
+    } else if (a === 'later' && what === 'sleep') {
+      // (to the end of what they're at, and no further: a few minutes, then bed)
+      const A = S.activity; A.until = Math.min(A.until, now + rng.int(5, 15) * MIN); if (S.pastime) S.pastime.until = A.until;
+      out.text = line(S, 'tell_later_sleep', rng, { fills });
     } else if (a === 'later') {
       S.told = (S.told || []).filter(x => x.what !== what).concat([{ id: uid(S, 'k'), what, t: now, due: now + TOLD_MINS * MIN }]);
       out.text = line(S, 'tell_later', rng, { fills });
@@ -899,7 +908,7 @@ function tell(S, what, now, o) {
       out.want = fills.want; out.text = line(S, 'tell_bargain', rng, { fills });
     } else {
       const b = breach(S, rng, Rules.TOLD, 'caught', now, { deliberate: true, what }); b.knownAt = now;
-      const p = { id: uid(S, 'p'), kind: 'brat', act: 'deliberate', t: now, seen: now, breach: b.id, rule: Rules.TOLD.id, chore: what, text: line(S, 'tell_refuse', rng, { fills }) };
+      const p = { id: uid(S, 'p'), kind: 'brat', act: 'deliberate', t: now, seen: now, breach: b.id, rule: Rules.TOLD.id, chore: what, text: line(S, what === 'sleep' ? 'tell_refuse_sleep' : 'tell_refuse', rng, { fills }) };
       S.pending.push(p); Memory.add(S.memory, now, 'brat', { act: 'deliberate' }, 0.35); out.brat = p.id; out.text = p.text;
     }
     return out;
@@ -907,7 +916,7 @@ function tell(S, what, now, o) {
 }
 // (doing it with them: what tidying together has always been, attention and structure, wearing off if it's done again soon)
 function help(S, what, now) {
-  if (what === 'bed' || what === 'plant' || what === 'shower') throw new Error('That one’s theirs to do.');
+  if (what === 'bed' || what === 'plant' || what === 'shower' || what === 'sleep') throw new Error('That one’s theirs to do.');
   return withRng(S, rng => {
     if (sulking(S)) return { ok: false, reason: 'sulking', text: line(S, 'care_refuse', rng) };
     const since = S.last.tidy != null ? (now - S.last.tidy) / HOUR : Infinity, k = Needs.effect('tidy', since);
@@ -962,6 +971,7 @@ function chore(S, thing, how, now, opts) {
     if (busy(S)) return { ok: false, reason: S.activity.kind };
     if (S.ill && how !== 'ask' && how !== 'press') return { ok: false, reason: 'poorly' };
   }
+  if (thing === 'sleep' && (how !== 'tell' || S.activity.kind !== 'upLate')) return { ok: false, reason: 'notLate' };
   if (how === 'tell') return tell(S, thing, now, o);
   if (how === 'help') return help(S, thing, now);
   if (how === 'remind') return remind(S, thing, now);
@@ -1098,7 +1108,7 @@ function care(S, action, now, opts) {
     if (action === 'praise' && since < 0.5) key = 'care_praiseHollow';
     if (work) { key = 'care_praiseDrawing'; out.work = true; }
     if (joined) { key = 'care_playJoined'; out.joined = joined; }
-    if (action === 'praise' && Memory.recent(S.memory, now, 2 * HOUR, ['served', 'kept']).length) k *= 1.5;
+    if (action === 'praise' && Memory.recent(S.memory, now, 2 * HOUR, ['served', 'kept', 'didAsked']).length) k *= 1.5;
     applyNeeds(S, C.gives, k); S.last[action] = now;
     // (a bath you give them is their wash for the day: it keeps a shower rule as well as one they take themselves)
     if (action === 'bath') { S.flags.washedDay = dayOf(now, S.clock.tz); today(S).washed = 'bath'; }
@@ -1142,7 +1152,7 @@ function care(S, action, now, opts) {
 }
 function tellyAtMeal(S, rule, t, rng, out) {
   if (rng.chance(Rules.chance(rule, ruleCtx(S)))) { const b = breach(S, rng, rule, 'caught', t); b.knownAt = t; out.breach = b.id; }
-  else kept(S, rule, t);
+  else { kept(S, rule, t); out.kept = rule.id; }
 }
 
 // ── Bratting, answered ──
@@ -1497,6 +1507,20 @@ function force(S, what, opts, now) {
 }
 
 // ── For the room's display ──
+// Something to praise them for: a rule kept, or something done as you asked, in the last two hours and not praised since (praise then
+// counts for half as much again). Not asked for a treat (answering is its own thing) or gone to bed on time (they're asleep); not while
+// they're asleep, poorly or sulking.
+function praiseDue(S, now) {
+  if (S.bond.status !== 'together' || S.ill || asleep(S) || sulking(S) || S.activity.kind !== 'idle') return null;
+  const log = S.memory.log;
+  for (let i = log.length - 1; i >= 0; i--) {
+    const e = log[i]; if (now - e.t > 2 * HOUR) return null;
+    if (e.type === 'care' && e.d.action === 'praise') return null;
+    if (e.type === 'didAsked') return { what: e.d.what, t: e.t };
+    if (e.type === 'kept') { const r = ruleById(S, e.d.rule); if (r && !['treats', 'bedtime'].includes(r.type)) return { rule: r.id, type: r.type, t: e.t }; }
+  }
+  return null;
+}
 function status(S) {
   const P = pressure(S);
   return { t: S.clock.t, away: !!S.clock.away, bond: S.bond.status, activity: S.activity.kind, sulking: sulking(S),
@@ -1510,7 +1534,7 @@ function status(S) {
 }
 
 const api = { V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, create, advance, tick, setAway, care, chore, choreState, wake, tuckIn, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
-  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, status, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
+  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, status, praiseDue, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;
 })(typeof window !== 'undefined' ? window : globalThis);

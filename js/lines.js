@@ -178,6 +178,9 @@ const SUB = {
     confess_earlier: ['When you asked earlier, I said nothing. {Did}. I’m sorry.', 'I wasn’t honest before. {Did}.', 'I can’t sleep on it. {Did}.'],
     remind_day: ['I will.', 'I know. I won’t forget.', 'Yes, {you}.', 'It’s on my list.'],
     remind_daySass: ['I know. You don’t have to keep saying.', 'Yes. I can tell the time.', 'Noted. Again.'],
+    tell_does_sleep: ['Okay. Going.', 'Fine. Night, then.', '…Yes, {you}. Going now.'],
+    tell_later_sleep: ['Five more minutes. Just to the end of this.', 'I’m going. I’m nearly done.', 'In a minute. Really, a minute.'],
+    tell_refuse_sleep: ['No. I’m not tired.', 'It’s not even that late.', 'I’m staying up.', 'You can’t make me.'],
     tell_does_shower: ['Okay. Shower. Now.', 'Fine. Going.', 'On my way.'],
     // (an unmade bed, pointed out, before you ask them to make it)
     bed_unmade: ['I was going to.', 'It’s only a bed.', 'I overslept. Sort of.', '…Oh. Yes. That.'],

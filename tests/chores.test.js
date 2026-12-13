@@ -241,3 +241,37 @@ test('the save: one from before the chores (v3) opens, the sink a count, the bed
   assert.deepEqual(back.room.plant, { water: 1, health: 1, dead: 0, reminded: 0 }); assert.deepEqual(back.told, []);
   World.advance(back, T0 + 2 * DAY); assert.ok(World.choreState(back).plant);
 });
+
+test('sent to bed, up past their bedtime: they go, with attitude or not; five more minutes; or, naughty enough, they refuse to your face', () => {
+  const T = Date.UTC(2026, 0, 5, 23, 30);
+  const up = (next, seed) => { const S = make({}, seed); World.advance(S, T - 2 * HOUR); World.force(S, 'upLate', { what: 'tv' }); if (next) World.force(S, 'answer', { next }); return S; };
+  // (not up late: there's nothing to send them to bed for)
+  const E = make(); World.advance(E, T0 + HOUR); assert.deepEqual(World.chore(E, 'sleep', 'tell', E.clock.t), { ok: false, reason: 'notLate' });
+  // (they go: in bed, there to be tucked in, and done as you asked)
+  let S = up('does'), t = S.clock.t; assert.equal(S.activity.kind, 'upLate');
+  let r = World.chore(S, 'sleep', 'tell', t);
+  assert.equal(r.answer, 'does'); assert.ok(r.did && r.text); assert.equal(S.activity.kind, 'asleep'); assert.equal(S.pastime, null);
+  assert.ok(World.status(S).tuck, 'there to be tucked in'); assert.ok(S.memory.log.some(e => e.type === 'didAsked' && e.d.what === 'sleep'));
+  // (with attitude: they go, and the back-talk breaks your rule on manners)
+  S = up('attitude'); r = World.chore(S, 'sleep', 'tell', S.clock.t);
+  assert.equal(S.activity.kind, 'asleep'); assert.equal(S.breaches.find(b => b.id === r.breach).type, 'manners');
+  // (five more minutes, however they'd put it off: a quarter of an hour at most, then bed)
+  for (const next of ['later', 'half', 'bargain']) {
+    S = up(next); t = S.clock.t; r = World.chore(S, 'sleep', 'tell', t);
+    assert.equal(r.answer, 'later', next); assert.ok(r.text); assert.equal(S.activity.kind, 'upLate');
+    assert.ok(S.activity.until <= t + 15 * MIN); World.advance(S, t + 20 * MIN); assert.equal(S.activity.kind, 'asleep', next);
+  }
+  // (refused, to your face: bratting, and the rule on doing as they're asked broken; firm, and they go)
+  S = up('refuses'); t = S.clock.t; r = World.chore(S, 'sleep', 'tell', t);
+  assert.ok(r.brat && r.text); assert.equal(S.activity.kind, 'upLate');
+  const p = S.pending.find(x => x.id === r.brat); assert.equal(p.chore, 'sleep'); assert.equal(S.breaches.find(b => b.id === p.breach).rule, 'told');
+  const h = World.handleBrat(S, r.brat, 'firm', t); assert.equal(h.did, 'sleep'); assert.equal(S.activity.kind, 'asleep');
+  // (left to themselves, which they answer is up to them: the naughtier they are, the likelier no)
+  let no = { good: 0, naughty: 0 };
+  for (let seed = 1; seed <= 40; seed++) for (const k of ['good', 'naughty']) {
+    const W = up(null, seed); if (k === 'naughty') Object.assign(W.rel, { defiance: 0.9, submission: 0.05, compliance: 0 }); else Object.assign(W.rel, { defiance: 0, submission: 0.6, compliance: 0.6 });
+    if (World.chore(W, 'sleep', 'tell', W.clock.t).answer === 'refuses') no[k]++;
+  }
+  assert.ok(no.naughty > 5 && no.naughty > no.good, `refused: ${JSON.stringify(no)}`); assert.equal(no.good, 0);
+  assert.equal(World.chore(up(null), 'sleep', 'help', t).ok, false, 'it’s theirs to do, not yours');
+});
