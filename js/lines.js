@@ -5,7 +5,8 @@
 //
 // Fills: {name} theirs · {you} what they call you · {word} their safeword · {they} {them} {their} {theirs} {themself} and capitalised, with
 // {is} {has} {was} {s} {es} to agree with them · {did}, {Did}: what they did, in their words (ctx.rule) · {rule}: its label · {ago}: when it
-// last happened · {food}, {pastime}: once you know them · {chore}: the rule's · any of ctx.fills.
+// last happened · {food}, {pastime}: once you know them · {chore}: the rule's · any of ctx.fills, and each capitalised ({Together}). What they
+// remember comes in ctx.fills from js/world.js (recall), and BACK's lines say it back.
 //
 //   Lines.say(key, ctx) → a line or null · Lines.fill(text, ctx) → text or null · Lines.voice(ctx) → { react(key), you(key) } (js/correction.js)
 //   · Lines.terms(ctx) → steps (js/talk.js) · Lines.after(ctx, outcome, mood) → steps · Lines.did(rule, ctx)
@@ -48,11 +49,13 @@ function fills(ctx) {
     const d = did(ctx.rule, ctx); if (d) { F.did = d.charAt(0).toLowerCase() + d.slice(1); F.Did = cap(d); }
   }
   if (M && ctx.now != null) { const last = Memory.last(M, 'breach'); if (last) F.ago = Memory.ago(ctx.now - last.t); }
-  return Object.assign(F, ctx.fills || {});
+  return given(F, ctx.fills);
 }
+// (any fill given, capitalised as well, to start a sentence: {Together}, {Streak})
+function given(F, X) { X = X || {}; for (const k in X) { const K = cap(k); if (F[K] == null && X[K] == null && typeof X[k] === 'string') F[K] = cap(X[k]); } return Object.assign(F, X); }
 // (the text with its fills made, or null if one can't be)
 function fill(text, ctx) {
-  const F = ctx && ctx.profile ? fills(ctx) : Object.assign({}, ctx && ctx.fills);
+  const F = ctx && ctx.profile ? fills(ctx) : given({}, ctx && ctx.fills);
   let ok = true;
   const out = String(text).replace(/\{(\w+)\}/g, (m, k) => { if (F[k] == null) { ok = false; return m; } return F[k]; });
   return ok ? out : null;
@@ -367,8 +370,32 @@ const WORD_ASK = 'And a word. If it’s ever more than you can bear, you say it,
 const NAMES = { warning: 'a warning', lines: 'lines', corner: 'corner time', earlyBed: 'an early night', privileges: 'losing your privileges', spanking: 'my hand' };
 
 const style = ctx => (ctx.profile && SUB[ctx.profile.style] ? ctx.profile.style : 'any');
-// A line of theirs (their style's, or everyone's).
-function say(key, ctx) { const S = SUB[style(ctx)] || {}; return from(S[key] != null ? S[key] : SUB.any[key], ctx); }
+// ── Callbacks: what they remember, said back to you (the fills js/world.js's recall makes: {again} {nth} {streak} {together} {lastImpl}
+// {impl} {sameImpl} {harder} {nights} {milestone}). A line here needs its fills, so it's only said when there's something to remember; when there
+// is, it's tried first, half the time, before the line as usual. A key found only here (spankBefore, greetAnniv, greetAnnivGuarded) is
+// said only as a callback, or not at all. take: any consequence taken (take_lines, take_corner, …). ──
+const BACK = {
+  caught: ['{Did} again. I know. Same as {again}.', 'Oh no. That’s {nth} this fortnight, isn’t it?', 'Not again. Don’t say it’s {nth}.'],
+  confess: ['I have to tell you something. {Did}. Again. I know it was {again} as well.', '{Did}. That’s {nth} now. I don’t know why I keep doing it.'],
+  take: ['It’s {nth}, so I suppose I’ve earned it.', 'Same as {again}. Yes. All right.'],
+  spankBefore: ['Not {sameImpl} again. Please. I can still remember the last time.', 'Wait— {harder}? Last time it was only {lastImpl}.',
+    'I know. It’s {nth}. I knew this was coming.'],
+  greetMorning: ['Morning. That’s {milestone} without a rule broken, by the way.'],
+  greetDay: ['Hi. It’s been {milestone} since I broke a rule. Not that I’m counting.'],
+  greetEvening: ['Evening. That’s {milestone} now, and not a rule broken. Did you notice?'],
+  greetFond: ['There you are. {You}, it’s been {milestone} without a rule broken. I wanted you to know.'],
+  care_praise: ['Thank you. It’s been {streak}, you know. I’m trying.', 'You noticed? That’s {streak} now, and not a rule broken.'],
+  goodnight: ['That’s {nights} nights running. Night, {you}.', 'Night, {you}. That’s {nights} nights in a row you’ve tucked me in.'],
+  greetAnniv: ['It’s {together} today, {you}. Since I asked you.', 'Do you know what today is? {Together}. I’m glad it was you.', '{Together} today. It went quickly.'],
+  greetAnnivGuarded: ['It’s {together} today. I thought it would feel different by now.', '{Together}, today. I don’t know what I expected.'],
+};
+const BACK_CHANCE = 0.5;
+// A line of theirs (their style's, or everyone's), or now and then one of what they remember.
+function say(key, ctx) {
+  const S = SUB[style(ctx)] || {}, own = S[key] != null ? S[key] : SUB.any[key], B = BACK[key] || (own != null && /^take_/.test(key) ? BACK.take : null);
+  if (B) { const t = from(B, ctx); if (t && (own == null || (ctx.rng ? ctx.rng.next() : Math.random()) < BACK_CHANCE)) return t; }
+  return from(own, ctx);
+}
 const you = (key, ctx) => from(YOU[key], ctx);
 // (for js/correction.js)
 const voice = ctx => ({ react: key => say(key, ctx), you: key => you(key, ctx) });
@@ -411,7 +438,7 @@ function after(ctx, outcome, mood) {
   ];
 }
 
-const api = { SUB, YOU, APPROACH, AFTER, ASK, DID, say, you, voice, terms, after, fill, did, deal };
+const api = { SUB, YOU, APPROACH, AFTER, ASK, DID, BACK, say, you, voice, terms, after, fill, did, deal };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Lines = api;
 })(typeof window !== 'undefined' ? window : globalThis);

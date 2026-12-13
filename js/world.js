@@ -86,7 +86,52 @@ function create(o) {
 }
 // (the RNG for a call: from the save, and back into it after)
 function withRng(S, fn) { const r = Rng.create(1); r.state = S.rng; try { return fn(r); } finally { S.rng = r.state; } }
-const ctx = (S, extra) => Object.assign({ profile: S.sub, title: S.player.title, mem: S.memory, now: S.clock.t }, extra || {});
+const ctx = (S, extra) => { const x = extra || {}; return Object.assign({ profile: S.sub, title: S.player.title, mem: S.memory, now: S.clock.t }, x, { fills: Object.assign(recall(S, x), x.fills) }); };
+// ── What they remember, for what they say (js/lines.js, its callbacks): the same rule broken before, when, and how often in the last
+// fortnight ({again}, {nth}); how long since they broke any ({streak}, from three days; {milestone}, on the days worth remarking on); how
+// long you've been together ({together}, from a week); the implement last time, within three weeks, and this time's ({lastImpl}, {impl},
+// and {sameImpl} or {harder}); and nights running you've tucked them in ({nights}, on the nights worth remarking on). Each only when there's something to say: a line that needs one that isn't there is passed over. ──
+const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen'];
+const NTH = ['', 'the first time', 'the second time', 'the third time', 'the fourth time', 'the fifth time', 'the sixth time', 'the seventh time', 'the eighth time', 'the ninth time', 'the tenth time'];
+// (a run worth remarking on, not every day of it: three, five, a week, ten days, two weeks, three, four, then each month)
+const MILESTONE = n => [3, 5, 7, 10, 14, 21, 28].includes(n) || (n >= 30 && n % 30 === 0);
+const IMPL = { hand: 'your hand', hairbrush: 'the hairbrush', paddle: 'the paddle', belt: 'the belt' }, IMPL_ORDER = ['hand', 'hairbrush', 'paddle', 'belt'];
+// (days in words: three days, a week, two weeks, a month, two months, a year)
+function span(d) {
+  if (d < 7) return `${NUM[d]} day${d === 1 ? '' : 's'}`;
+  if (d < 28) return ['a week', 'two weeks', 'three weeks'][Math.floor(d / 7) - 1];
+  if (d < 365) { const m = Math.max(1, Math.round(d / 30.4)); return m === 1 ? 'a month' : m < 12 ? `${NUM[m]} months` : 'a year'; }
+  const y = Math.floor(d / 365); return y === 1 ? 'a year' : `${NUM[y] || y} years`;
+}
+function recall(S, x) {
+  const M = S.memory, t = S.clock.t, F = {};
+  if (!M || !S.created) return F;
+  const rule = x.rule;
+  if (rule && rule.type) {
+    const same = M.log.filter(e => e.type === 'breach' && e.d.type === rule.type && e.t <= t && t - e.t < 14 * DAY);
+    if (same.length >= 2) { const prev = same[same.length - 2]; if (t - prev.t >= HOUR) F.again = Memory.ago(t - prev.t); F.nth = NTH[same.length] || 'the umpteenth time'; }
+  }
+  let last = S.created; for (const e of M.log) if (e.type === 'breach' && e.t > last && e.t <= t) last = e.t;
+  for (const b of S.breaches) if (b.t > last && b.t <= t) last = b.t;
+  const clean = Math.floor((t - last) / DAY); if (clean >= 3) F.streak = span(clean); if (MILESTONE(clean)) F.milestone = span(clean);
+  const met = dayOf(t, S.clock.tz) - dayOf(S.created, S.clock.tz); if (met >= 7) F.together = span(met);
+  const sp = Memory.last(M, 'spanking', e => !!e.d.implement);
+  if (sp && t - sp.t < 21 * DAY) {
+    F.lastImpl = IMPL[sp.d.implement];
+    if (x.implement) { F.impl = IMPL[x.implement]; const a = IMPL_ORDER.indexOf(x.implement), b = IMPL_ORDER.indexOf(sp.d.implement); if (a === b) F.sameImpl = F.impl; else if (a > b) F.harder = F.impl; }
+  }
+  if (MILESTONE(S.flags.tuckStreak || 0)) F.nights = NUM[S.flags.tuckStreak] || String(S.flags.tuckStreak);
+  return F;
+}
+// (an anniversary of the day you met: a week, two weeks, three, then each month on its date, a year; null on any other day)
+function anniversary(S, t) {
+  if (!S.created) return null;
+  const tz = S.clock.tz, d = dayOf(t, tz) - dayOf(S.created, tz);
+  if (d === 7 || d === 14 || d === 21) return span(d);
+  const a = new Date(S.created - tz * 60e3), b = new Date(t - tz * 60e3);   // (local dates: tz is minutes behind UTC, as localMin has it)
+  if (d > 21 && a.getUTCDate() === b.getUTCDate()) { const m = (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + b.getUTCMonth() - a.getUTCMonth(); if (m >= 1) return m % 12 === 0 ? (m === 12 ? 'a year' : `${NUM[m / 12] || m / 12} years`) : m === 1 ? 'a month' : `${NUM[m] || m} months`; }
+  return null;
+}
 // (what's said draws on an Rng of its own, so which line comes up never changes what happens: the packs it deals from aren't in the save)
 function lineRng(S) { const r = Rng.create(1); r.state = S.lineRng || (S.seed ^ 0x5bd1e995); return r; }
 function line(S, key, _rng, extra) { const r = lineRng(S); try { return Lines.say(key, ctx(S, Object.assign({}, extra, { rng: r }))); } finally { S.lineRng = r.state; } }
@@ -1309,7 +1354,7 @@ function consequence(S, ids, kind, opts, now) {
   const sev = combined(S, bs), mainRule = bs.length ? ruleById(S, bs[0].rule) : null;
   if (kind === 'spanking') {
     if (o.implement && !Sub.allows(S.sub, 'spanking', o.implement)) throw new Error('That isn’t in your terms with them.');
-    S.scene = { kind, ids: bs.map(b => b.id), sev, rule: mainRule ? mainRule.id : null, t: now };
+    S.scene = { kind, ids: bs.map(b => b.id), sev, rule: mainRule ? mainRule.id : null, t: now, implement: o.implement || 'hand' };
     return { scene: { profile: S.sub, rel: Object.assign({}, S.rel), marks: Object.assign({}, S.marks), implement: o.implement || 'hand', position: o.position || 'otk', rule: mainRule } };
   }
   return withRng(S, rng => {
@@ -1325,7 +1370,7 @@ function consequence(S, ids, kind, opts, now) {
     if (F.verdict === 'unwarranted') Memory.add(S.memory, now, 'unfair', { kind }, 0.8);
     if (F.verdict === 'harsh') Memory.add(S.memory, now, 'harsh', { kind }, 0.6);
     Memory.add(S.memory, now, 'consequence', { kind, verdict: F.verdict }, 0.5);
-    const out = { verdict: F.verdict, diff: F.diff, weight: r3(w), severity: r3(sev), text: line(S, 'take_' + kind, rng) || line(S, 'warned', rng) };
+    const out = { verdict: F.verdict, diff: F.diff, weight: r3(w), severity: r3(sev), text: line(S, 'take_' + kind, rng, { rule: mainRule }) || line(S, 'warned', rng) };
     const after = { id: uid(S, 'p'), kind: 'aftercare', t: now, consequence: kind, weight: w, rule: mainRule ? mainRule.id : null, outcome: 'done', compliance: E.rel.compliance || 0 };
     switch (kind) {
       case 'warning': break;      // (said, and left there: no aftercare, and none needed)
@@ -1372,7 +1417,7 @@ function spanked(S, result, now) {
   if (word) Memory.add(S.memory, now, 'word', {}, 0.9);
   if (F.verdict === 'unwarranted') Memory.add(S.memory, now, 'unfair', { kind: 'spanking' }, 0.9);
   if (F.verdict === 'harsh') Memory.add(S.memory, now, 'harsh', { kind: 'spanking' }, 0.7);
-  Memory.add(S.memory, now, 'spanking', { verdict: F.verdict, hits: result.hits, peak: result.peak, outcome: result.outcome }, 0.7);
+  Memory.add(S.memory, now, 'spanking', { verdict: F.verdict, hits: result.hits, peak: result.peak, outcome: result.outcome, implement: sc.implement || 'hand' }, 0.7);
   const after = { id: uid(S, 'p'), kind: 'aftercare', t: now, consequence: 'spanking', weight: w, rule: sc.rule, outcome: result.outcome, compliance: result.compliance || 0,
     mood: word ? null : result.defiance.to > 0.35 ? 'unbroken' : null };
   S.pending.push(after);
@@ -1593,7 +1638,7 @@ function status(S) {
 }
 
 const api = { V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, create, advance, tick, setAway, care, chore, choreState, wake, tuckIn, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
-  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, atWork, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
+  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, atWork, recall, anniversary, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;
 })(typeof window !== 'undefined' ? window : globalThis);

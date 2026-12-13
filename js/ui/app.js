@@ -213,6 +213,12 @@ function greet(met) {
   if (a === 'out') return atWork();
   // (just met: the terms have been said, and this is the first moment after)
   if (met) { bubble(say('greetMet'), 'soft'); S.lastSeen = Clock.now(); return; }
+  // (the day you met, a week on, a month: said once that day, before anything else)
+  const ann = World.anniversary(S, Clock.now()), today = World.dayOf(Clock.now(), S.clock.tz);
+  if (ann && S.flags.anniv !== today) {
+    S.flags.anniv = today; const g = World.feeling(S) === 'guarded', l = say(g ? 'greetAnnivGuarded' : 'greetAnniv', { fills: { together: ann } });
+    if (l) { bubble(l, g ? 'sad' : 'happy'); room.emote(g ? 'e_cloud' : 'e_heart', 2.4, g ? 'It’s been a while. It isn’t how they hoped.' : `${cap(ann)} together, today.`); toast(`${cap(ann)} since you met.`, 3200); S.lastSeen = Clock.now(); save(); return; }
+  }
   // (sulking: whether it's showing or it's waiting for you to notice)
   const m = World.localMin(Clock.now(), S.clock.tz), sulk = S.flags.sulkUntil > S.clock.t || S.pending.some(p => p.kind === 'brat' && p.act === 'sulk');
   const awayFor = Clock.now() - (S.lastSeen || S.created);
@@ -309,7 +315,7 @@ function events(evs) {
       case 'brat': Sound.play('brat'); bubble(e.text, e.act === 'sulk' ? 'sulk' : e.act === 'mischief' ? 'smug' : 'defiant'); room.emote(e.act === 'sulk' ? 'e_cloud' : e.act === 'mischief' ? 'e_note' : 'e_anger', 2.4, BRAT_THOUGHT[e.act]); break;
       case 'request': Sound.play('found'); bubble(e.text, 'shy'); room.emote('e_question', 2.4, 'Asking you for a treat.'); break;
       case 'confess': bubble(e.text, 'teary'); room.emote('e_sweat', 2, 'Owning up to something.'); break;
-      case 'breach': if (e.how === 'caught') { Sound.play('caught'); room.emote('e_exclaim', 2, 'Caught in the act.'); const r = ruleOf(e.rule); toast(`Caught: ${r ? Rules.label(r) : 'a rule broken'}.`); bubble(say('caught'), 'shy'); } break;
+      case 'breach': if (e.how === 'caught') { Sound.play('caught'); room.emote('e_exclaim', 2, 'Caught in the act.'); const r = ruleOf(e.rule); toast(`Caught: ${r ? Rules.label(r) : 'a rule broken'}.`); bubble(say('caught', { rule: r }), 'shy'); } break;
       case 'upLate': if (e.text) bubble(e.text, 'defiant'); break;
       case 'fended': room.act('fend'); if (e.text) bubble(e.text, 'neutral'); break;
       case 'washed': room.act('wash'); toast(`${name()}’s gone for a wash.`); setTimeout(() => { if (e.text) bubble(e.text, 'happy'); }, 13000); break;
@@ -1022,7 +1028,8 @@ async function give(kind, ids, opts) {
     await D.line({ who: 'you', text: you(kind === 'warning' ? 'warn' : 'give_' + kind) || 'Come here.', react: kind === 'spanking' ? 'shy' : kind === 'warning' ? 'pout' : 'sad' });
     if (r.refused) { await D.line({ who: 'sub', text: r.text, expr: 'defiant' }); toast('They refused. That’s a breach of its own.', 3200); return; }
     if (r.scene) {
-      await D.line({ who: 'sub', text: say(S.rel.defiance > 0.5 ? 'plead' : 'first') || '…', expr: 'shy' });
+      // (what they remember of the last time, or the rule broken again; else a plea, or nothing much)
+      await D.line({ who: 'sub', text: say('spankBefore', { rule: r.scene.rule, implement: r.scene.implement }) || say(S.rel.defiance > 0.5 ? 'plead' : 'first') || '…', expr: 'shy' });
       D.close();
       const res = await Spank.open({ look: S.sub.look, body: S.sub.body, profile: r.scene.profile, rel: r.scene.rel, marks: r.scene.marks, implement: r.scene.implement,
         rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: Lines.voice(World.ctx(S, { rng: uiRng, rule: r.scene.rule })), name: name(), word: S.sub.word, scale: roomK });
@@ -1382,6 +1389,6 @@ function devTools() {
   document.body.appendChild(d);
 }
 
-root.App = { boot, Clock, get S() { return S; }, get room() { return room; } };
+root.App = { boot, Clock, events, save, get S() { return S; }, get room() { return room; } };
 addEventListener('DOMContentLoaded', boot);
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -196,7 +196,14 @@ Keeping a rule used to change only a number. Now:
 - **The event log.** Typed, timestamped events, each with a salience that fades over time: breaches, consequences, praise, gifts, neglect, firsts, a safeword used.
 - **Traits.** The personality sliders shift slowly with experience. Consistent care lowers defiance. Unfairness raises resentment, and resentment takes a long time to fade.
 - **What you learn about them.** Likes and dislikes (foods, activities, outfits) are revealed over time.
-- **Lines.** Each line can carry conditions and use fills from memory (`{lastBreach}`, `{daysSince:spanking}`, `{favouriteFood}`), so dialogue refers back to what actually happened.
+- **Lines.** Each line can carry conditions and use fills from memory (`{ago}`, `{food}`, `{pastime}`), so dialogue refers back to what actually happened.
+- **What they say back to you** (`recall` in `js/world.js`, `BACK` in `js/lines.js`). When there's something to remember, a line that says it is tried first, half the time, ahead of the usual one. A line that needs something that isn't there is passed over.
+  - **The same rule again.** When they last broke it, and which time this is in the last fortnight. Said when they're caught, when they own up, when they take a consequence, and before a spanking: "Not again. Don't say it's the fourth time."
+  - **A run without a rule broken.** Said in a greeting on the days worth remarking on (three, five, a week, ten days, two weeks, three, four, then each month): "It's been five days since I broke a rule. Not that I'm counting." When you praise them, any run from three days counts.
+  - **How long you've been together.** On the anniversary of the day you met (a week, two, three, then each month on its date, and a year), the first greeting that day says so, once. A toast goes with it. Guarded, it's a sadder line.
+  - **The implement last time,** within three weeks. Before a spanking with the same one: "Not the hairbrush again. Please." With a harder one: "Wait— the hairbrush? Last time it was only your hand."
+  - **Nights running tucked in,** at goodnight, on the nights worth remarking on.
+  - Any fill can open a sentence, capitalised (`{Together}`).
 
 ### Feelings
 Thorn's `desire` track, turned round. In Thorn it grows from nothing. Here the arrangement is one you agreed on together, so the sub comes with feelings for you, at 80%. What you do decides whether they keep. It's the one track that tells you how much harm you've done, apart from trust (`comfort`), which is earned and grows: trust can rise while feelings wear away, and a sub can do as they're told and still not like you much.
