@@ -16,7 +16,7 @@ const toBed = (S, t) => { World.advance(S, t); World.force(S, 'needs', { rest: 0
 const unknownBreach = (S, how) => { World.force(S, 'breach', { type: 'treats', how: how || 'evidence' }, S.clock.t); return S.breaches[S.breaches.length - 1]; };
 
 test('how’s your day been: what they’ve done, from the day itself, and nothing they’ve let slip; what’s still to do, by its time', () => {
-  const S = make(); free(S, T0 + 2 * HOUR);
+  const S = make(); free(S, T0 + 3 * HOUR);
   World.force(S, 'needs', { fed: 0.2, clean: 0.2 }, S.clock.t);
   World.care(S, 'meal', S.clock.t); World.care(S, 'bath', S.clock.t); World.force(S, 'mess', { mess: 0.8 }, S.clock.t); World.chore(S, 'tidy', 'help', S.clock.t);
   World.force(S, 'chores', { dishes: 3 }, S.clock.t); unknownBreach(S);
@@ -37,7 +37,7 @@ test('how’s your day been: what they’ve done, from the day itself, and nothi
 });
 
 test('still to do: the shower not had, the room by its time, what they said they’d do; and once the time’s gone, it isn’t still to do', () => {
-  const S = make(); free(S, T0 + 2 * HOUR);
+  const S = make(); free(S, T0 + 3 * HOUR);
   S.flags.washedDay = -1; World.force(S, 'mess', { mess: 0.8 }, S.clock.t); World.force(S, 'chores', { dishes: 0 }, S.clock.t);
   World.force(S, 'answer', { next: 'later' }); World.chore(S, 'bed', 'tell', S.clock.t);
   const r = World.dayTalk(S, S.clock.t), what = r.todo.map(x => x.what);

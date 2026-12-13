@@ -1,7 +1,7 @@
 // The world (js/world.js), the save (js/save.js), and the balance (tools/simulate.js): a sub's life on your clock.
 const test = require('node:test'), assert = require('node:assert/strict');
 globalThis.window = globalThis;
-const World = require('../js/world.js'), Save = require('../js/save.js'), Rng = require('../js/rng.js'), Correction = require('../js/correction.js'), Sim = require('../tools/simulate.js');
+const World = require('../js/world.js'), Save = require('../js/save.js'), Rng = require('../js/rng.js'), Correction = require('../js/correction.js'), Sim = require('../tools/simulate.js'), BratM = require('../js/brat.js');
 const { HOUR, DAY } = World;
 const T0 = Date.UTC(2026, 0, 5, 8, 0);      // (a Monday, eight in the morning, in UTC: tz 0)
 const make = (o, seed) => World.create(Object.assign({
@@ -343,23 +343,29 @@ test('the check-in: they page you, and it waits in the pager; the telly at meals
 // ── The balance: how each way of looking after them plays out over three weeks (tools/simulate.js) ──
 const quiet = fn => { const log = console.log; console.log = () => {}; try { return fn(); } finally { console.log = log; } };
 test('balance: steady, fair care keeps the arrangement, builds trust and brings bratting down, whatever their style', () => {
+  // (the harness is there for its visits only, as you would be: what they get up to in between, you don't see)
   for (const style of ['repetition', 'overt', 'charm', 'control']) {
-    const S = quiet(() => Sim.run('attentive', 21, style, 42));
-    assert.equal(S.bond.status, 'together', style); assert.ok(S.rel.comfort > 0.6, `${style} trust ${S.rel.comfort}`);
-    // (over the last week, not at the last midnight, which can catch them up late)
-    const week = S.daily.slice(-7).reduce((a, b) => a + b, 0) / 7;
-    assert.ok(week < 0.4, `${style} pressure ${week}`); assert.ok(S.rel.defiance < S.sub.meters.wilfulness, `${style} defiance`);
-    assert.ok(S.rel.resentment < 0.2, `${style} resentment ${S.rel.resentment}`);
+    let pressure = 0;
+    for (const seed of [42, 43, 44]) {
+      const S = quiet(() => Sim.run('attentive', 21, style, seed));
+      assert.equal(S.bond.status, 'together', style); assert.ok(S.rel.comfort > 0.6, `${style} trust ${S.rel.comfort}`);
+      // (over the last week, not at the last midnight, which can catch them up late; under the point where bratting starts)
+      const week = S.daily.slice(-7).reduce((a, b) => a + b, 0) / 7; pressure += week / 3;
+      assert.ok(week < BratM.THRESHOLD, `${style} pressure ${week}, seed ${seed}`); assert.ok(S.rel.defiance < S.sub.meters.wilfulness, `${style} defiance`);
+      assert.ok(S.rel.resentment < 0.2, `${style} resentment ${S.rel.resentment}`);
+    }
+    assert.ok(pressure < 0.35, `${style} pressure, over three: ${pressure}`);
   }
 });
 test('balance: neglect, harshness, unfairness and never holding them to anything each end it, after a talk', () => {
   // (a month's play is chaotic, one seed to the next: on most of three, within four weeks, and always after a talk)
-  for (const [policy, reason] of [['neglect', 'neglect'], ['harsh', 'harsh'], ['unfair', 'unfair'], ['lenient', 'slack']]) {
+  // (too harsh, and it's the harshness they name, or how it's worn away their feelings for you)
+  for (const [policy, reasons] of [['neglect', ['neglect']], ['harsh', ['harsh', 'hurt']], ['unfair', ['unfair']], ['lenient', ['slack']]]) {
     let ended = 0;
     for (const seed of [42, 43, 44]) {
       const S = quiet(() => Sim.run(policy, 28, 'overt', seed));
       if (S.bond.status !== 'ended') continue;
-      assert.equal(S.bond.reason, reason, `${policy}, seed ${seed}`); assert.ok(S.memory.log.some(e => e.type === 'talkRaised'), `${policy}: a talk first`);
+      assert.ok(reasons.includes(S.bond.reason), `${policy}, seed ${seed}: ${S.bond.reason}`); assert.ok(S.memory.log.some(e => e.type === 'talkRaised'), `${policy}: a talk first`);
       ended++;
     }
     assert.ok(ended >= 2, `${policy}: ended on ${ended} of 3`);

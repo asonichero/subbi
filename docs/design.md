@@ -257,7 +257,7 @@ There's no sexual content.
 - **The sandbox and the correction test** are for trying all this out (see the README). In the sandbox, `World.force` (`js/world.js`) makes anything happen through the engine's own paths: breaches, evidence, confessions, bratting, requests, talks, sleep and waking, the chores as they stand, and how they'll answer being told. So what you see there is what the game would do. A breach of the bed or washing-up rule left as evidence shows in the room: the bed unmade, a dish in the sink. Its clock is paused when it opens; the button by the time plays it in real time, at 5×, 10× or 20×. The sandbox's save is its own (`Save.SANDBOX`) and never touches the real one.
 
 ## Tuning: getting by on their own
-- **The balance test** used to check the brat pressure at the very end of a 28-day run. With pastimes keeping them up later, that moment can land at midnight while they're up late, when pressure is briefly at its highest. The test now checks the mean of the last week's daily readings (under 0.4) instead.
+- **The balance test** used to check the brat pressure at the very end of a 28-day run. With pastimes keeping them up later, that moment can land at midnight while they're up late, when pressure is briefly at its highest. The test then checked the mean of the last week's daily readings (under 0.4) instead. (It's changed again since: see "Tuning: the harness's presence".)
 - Across ten seeds and four styles under the attentive policy, breaches totalled 294, against 313 before they got by on their own. It isn't worse.
 
 ## Tuning: colds
@@ -265,16 +265,33 @@ There's no sexual content.
 - While they're poorly, neither the harness nor the game holds them to the rules, so a cold costs a day or two of rules being kept, and nothing broken.
 
 ## Tuning: feelings
-Over eight runs per way of looking after them (`tools/simulate.js`, four seeds by two styles):
+Over eight runs per way of looking after them (`tools/simulate.js`, four seeds by two styles, with the harness counting you present only while you're there: see "Tuning: the harness's presence"):
 
 | How they're looked after | Feelings for you |
 |---|---|
-| Attentive | Keep and deepen: about 87% at three weeks, 95% at eight. |
-| Busy on weekdays | Much the same: 96% at eight weeks. |
-| Unfair now and then (`unkind`: a consequence for nothing about one visit in ten, under 1.5 a week) | Wear slowly: 76% at two weeks, 64% at eight (the worst run 38%). Trust still grows, to 68%. That's the case this track is for. |
-| Unfair (three in ten visits) | 63% at a week, 31% by three weeks. The talk about unfairness usually comes first. |
-| Neglected | 80% to 65% in the six days before they leave. |
-| Harsh | Ends within days on harshness, at about 75%. |
+| Attentive | Keep and deepen: about 85% at a week, 89% at three weeks, all the way up by eight. |
+| Busy on weekdays | Hold where they started, at about 81%, for all eight weeks. |
+| Unfair now and then (`unkind`: a consequence for nothing about one visit in ten, under 1.5 a week) | Wear slowly: 77% at a week, 64% at three weeks, 38% at eight (the worst run 20%). Two runs in eight ended, one on unfairness and one on slack. That's the case this track is for. |
+| Unfair (three in ten visits) | 63% at a week, 52% at three weeks. Every run ends on unfairness, between 8 and 23 days in, with feelings at 32–47%. |
+| Neglected | They leave on neglect at about six days, with feelings at 64–70%. |
+| Harsh | Four in eight end on harshness within three to six days, at about 70%, and one at eleven days. The other three last three weeks or so, worn down to 5–13%, and one of those ends on hurt. |
+| Lenient | They end it on slack at 8–11 days, feelings untouched at 80%. |
+
+## Tuning: the harness's presence
+- **What was wrong.** The harness used to run the whole time between visits as if you were in the room (`World.tick`). So attention drained at the present rate all day, and nothing broken while you were out was left for you to find. It wasn't what playing looks like.
+- **Now** it catches up between visits the way the app does when it's opened (`World.advance` with `present: false`), and counts you present only for the ten minutes before each visit (`ARRIVE` in `tools/simulate.js`).
+- **What playing looks like, measured that way** (eight seeds, four weeks, visits at four times a day, plus evenings only):
+  - 0.3–0.7 breaches a day, and a correction about every other day;
+  - 68–95% of breaches dealt with;
+  - brat pressure at 0.1–0.3 a day with attentive care, 0.5–1.1 with evenings only.
+- **The balance test** now runs each style over three seeds. Every week's mean pressure must be under the brat threshold (0.5), and the overall mean under 0.35. A harsh run can end on hurt as well as harshness.
+
+## After the review
+- **Times** are picked from an hour and a minute list (in fives), not the browser's time box, which some locales cut off on a phone ("11:0…").
+- **Greetings** follow the time of day, with a night one from 22:00 to 05:00. While they're sulking there's no fond greeting. Just after you've met they open with one of their own ("So. Here we are.").
+- **"How’s your day been?"** waits until a few hours after you've met, as it already did after the last time you asked.
+- **The greeting card** sits low in the room if, at the top, it would cover the buttons.
+- **The status line** uses shorter words so it isn't cut off on a phone ("Waiting to be tucked in", "Up late with the telly").
 
 ## Open questions
 - **Art.** By default I'll draw the sprites in code as palette-indexed data. The pipeline will also take PNG sprite sheets (for example, Aseprite exports) if you'd rather bring in an artist later.

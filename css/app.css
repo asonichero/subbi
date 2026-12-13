@@ -77,7 +77,8 @@ label.field { display: block; margin-bottom: calc(var(--u) * 7); } label.field >
 .slider { display: grid; grid-template-columns: calc(var(--u) * 46) 1fr; gap: calc(var(--u) * 4); align-items: center; margin-bottom: calc(var(--u) * 4); }
 .slider small { grid-column: 2; margin-top: calc(var(--u) * -3); }
 .rulepick { display: grid; grid-template-columns: auto 1fr auto; gap: calc(var(--u) * 4); align-items: center; padding: calc(var(--u) * 3) 0; border-bottom: var(--u) solid var(--paper3); }
-.rulepick input[type=time] { width: calc(var(--u) * 46); }
+.timepick { display: inline-flex; align-items: center; gap: calc(var(--u) * 2); }
+.timepick select { width: auto; min-width: calc(var(--u) * 24); text-align: center; text-align-last: center; padding: calc(var(--u) * 3) calc(var(--u) * 3); }
 .check { width: calc(var(--u) * 13); height: calc(var(--u) * 13); background: #fffaf2; box-shadow: 0 0 0 var(--u) var(--ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
 .check.on::after { content: '✓'; color: var(--greenD); } .check.fixed { opacity: 0.6; cursor: default; }
 .foot { position: sticky; bottom: 0; padding: calc(var(--u) * 6) 0; display: flex; gap: calc(var(--u) * 6); justify-content: space-between; background: linear-gradient(transparent, var(--night) 30%); }
@@ -103,6 +104,7 @@ label.field { display: block; margin-bottom: calc(var(--u) * 7); } label.field >
 #bubble canvas { width: calc(var(--u) * 32); height: calc(var(--u) * 32); flex: none; background: #e8d0b0; box-shadow: 0 0 0 var(--u) var(--paper3); }
 #bubble .t { flex: 1; } #bubble .who { color: var(--coralD); display: block; }
 #bubble.gone { opacity: 0; pointer-events: none; }
+#bubble.inroom { top: auto; bottom: calc(var(--u) * 4); }
 /* what a thought over their head means: a small tooltip above its bubble */
 #tip { position: absolute; z-index: 3; max-width: calc(var(--u) * 110); padding: calc(var(--u) * 3) calc(var(--u) * 4); font-size: var(--f); line-height: var(--lh); pointer-events: none; transition: opacity 0.2s; }
 #tip.gone { opacity: 0; }

@@ -86,6 +86,7 @@ const SUB = {
     greetBack: ['You were gone ages.', 'Oh. You’re back. Finally.', 'I wondered when you’d turn up.'],
     greetFond: ['There you are. I was hoping you’d come.', 'Hi. I missed you, a bit.', '{You}. Good.'],
     greetSulk: ['Oh. It’s you.', '…Hi.', 'Hm.'],
+    greetMet: ['So. Here we are.', 'Okay. I’m glad it’s you.', '…Right. Where do I start?'],
     greetGuarded: ['Hello, {you}.', 'Oh. You’re here.', '…Hi. Did you need me for something?'],
     need_fed: ['I’m starving.', 'Is there anything to eat?', 'My stomach’s making noises.'],
     need_rest: ['I can barely keep my eyes open.', 'I’m so tired.', '*yawns*'],

@@ -668,9 +668,10 @@ function today(S) { if (!S.today) S.today = freshDay(S.clock.t); return S.today;
 function noteDid(S, what) { const T = today(S); if (!T.did.includes(what)) T.did.push(what); }
 function noteChore(S, what, withYou) { const T = today(S), c = T.chores.find(x => x.what === what); if (c) { if (withYou) c.with = true; } else T.chores.push({ what, with: !!withYou }); }
 const reminded = (S, what, day) => !!(S.flags.reminded && S.flags.reminded[what] === day);
+// (a few hours on from the last time you asked, or from when you met: there's a day to talk about)
 function canDayTalk(S, t) {
   const D = S.flags.dayTalk;
-  return S.bond.status === 'together' && S.activity.kind === 'idle' && !sulking(S) && !S.ill && !S.scene && !(D && t - D.at < DAY_TALK_GAP);
+  return S.bond.status === 'together' && S.activity.kind === 'idle' && !sulking(S) && !S.ill && !S.scene && t - (D ? D.at : S.created) >= DAY_TALK_GAP;
 }
 // (a time as they'd say it: nine, half seven, quarter to ten)
 const NUMS = ['twelve', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven'];

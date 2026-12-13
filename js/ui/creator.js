@@ -16,6 +16,20 @@ function seg(options, value, set) {
   const draw = () => { d.innerHTML = ''; for (const [v, label] of options) { const b = btn(label, v === value() ? 'on' : '', () => { set(v); draw(); }); d.appendChild(b); } };
   draw(); return d;
 }
+// (a time, on the 24-hour clock the rules are written in: hours, and minutes five apart. A phone's own time box shows a 12-hour time in
+// some places, and on a phone it was cut short)
+function timePick(value, set) {
+  const w = el('span', 'timepick'), h = el('select'), m = el('select'), two = n => String(n).padStart(2, '0');
+  h.setAttribute('aria-label', 'Hour'); m.setAttribute('aria-label', 'Minutes');
+  const [hh, mm] = (/^\d\d:\d\d$/.test(value || '') ? value : '00:00').split(':').map(Number);
+  for (let i = 0; i < 24; i++) h.appendChild(new Option(two(i)));
+  const mins = []; for (let i = 0; i < 60; i += 5) mins.push(i); if (!mins.includes(mm)) { mins.push(mm); mins.sort((a, b) => a - b); }
+  for (const i of mins) m.appendChild(new Option(two(i)));
+  h.value = two(hh); m.value = two(mm);
+  const fire = () => set(`${h.value}:${m.value}`); h.onchange = fire; m.onchange = fire;
+  w.append(h, el('b', null, ':'), m);
+  return w;
+}
 function check(on, fixed) { const c = el('span', 'check' + (on ? ' on' : '') + (fixed ? ' fixed' : '')); return c; }
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const DEFAULT_RULES = { bedtime: '23:00', checkin: '09:00', treats: null, bed: null, manners: null };
@@ -158,13 +172,13 @@ function open(root_, o) {
       c.onclick = () => { r.on = !r.on; c.classList.toggle('on', r.on); };
       const label = el('span', null, Rules.label(Object.assign({ type: r.type, params: Object.assign({}, T.params, r.time ? { time: r.time } : {}) })));
       row.append(c, label);
-      if (r.time) { const tm = el('input'); tm.type = 'time'; tm.value = r.time; tm.onchange = () => { if (/^\d\d:\d\d$/.test(tm.value)) { r.time = tm.value; label.textContent = Rules.label({ type: r.type, params: Object.assign({}, T.params, { time: r.time }) }); } }; row.appendChild(tm); } else row.appendChild(el('span'));
+      if (r.time) row.appendChild(timePick(r.time, v => { r.time = v; label.textContent = Rules.label({ type: r.type, params: Object.assign({}, T.params, { time: r.time }) }); }));
+      else row.appendChild(el('span'));
       p.appendChild(row);
     }
     if (!E) p.appendChild(el('small', null, 'Each rule can be made more or less strict once they’re settled in. Telling the truth, and taking a consequence once it’s given, always apply.'));
     p.appendChild(el('h2', null, 'Their day')).style.marginTop = 'calc(var(--u) * 10)';
-    const w = el('input'); w.type = 'time'; w.value = C.schedule.wake; w.onchange = () => { C.schedule.wake = w.value || '07:30'; };
-    const b = el('input'); b.type = 'time'; b.value = C.schedule.bed; b.onchange = () => { C.schedule.bed = b.value || '23:30'; };
+    const w = timePick(C.schedule.wake, v => { C.schedule.wake = v; }), b = timePick(C.schedule.bed, v => { C.schedule.bed = v; });
     const r = el('div', 'row stretch'); r.append(field('Usually up at', w), field('Usually in bed by', b)); p.appendChild(r);
   }
   // ── 6. Their terms ──
@@ -215,5 +229,5 @@ function open(root_, o) {
   }
   draw();
 }
-root.Creator = { open };
+root.Creator = { open, timePick };
 })(typeof window !== 'undefined' ? window : globalThis);

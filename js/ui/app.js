@@ -59,7 +59,9 @@ let bubbleT = 0;
 function bubble(text, expr) {
   const b = $('#bubble'); if (!b || !text) return;
   const P = Figure.portrait(S.sub.look, { body: S.sub.body, expr: expr || 'neutral' }); Pix.toCanvas(P.data, P.w, P.h, $('canvas', b));
-  $('.who', b).textContent = name(); $('.txt', b).textContent = text; b.classList.remove('gone');
+  $('.who', b).textContent = name(); $('.txt', b).textContent = text; b.classList.remove('gone', 'inroom');
+  // (below the room if there's space for it; if not, over the foot of the room, never over the buttons)
+  const a = $('#actions'); if (a && b.getBoundingClientRect().bottom > a.getBoundingClientRect().top - 2) b.classList.add('inroom');
   clearTimeout(bubbleT); bubbleT = setTimeout(() => b.classList.add('gone'), 4200 + text.length * 45);
 }
 
@@ -139,11 +141,11 @@ async function terms() {
   const D = talker();
   await Talk.play(World.termsSteps(S), D.io());
   D.close(); S.termsDone = true; save();
-  enter(false);
+  enter(false, { met: true });
 }
 
 // ═══ The room ═══
-function enter(back) {
+function enter(back, o) {
   const s = screen('room'); roomEl = s;
   const top = el('div'); top.id = 'top';
   const them = btn('', 'ibtn', () => themSheet()); them.appendChild(img('them'));
@@ -191,17 +193,20 @@ function enter(back) {
   digest(evs, back);
   save(); refresh();
   if (S.bond.status === 'ended') return ending();
-  setTimeout(() => greet(), 600);
+  setTimeout(() => greet(o && o.met), 600);
   requestAnimationFrame(loop);
 }
-function greet() {
+function greet(met) {
   if (!S || S.bond.status !== 'together') return;
   const a = S.activity.kind; if (a === 'asleep') return;
-  const m = World.localMin(Clock.now(), S.clock.tz), sulk = S.flags.sulkUntil > S.clock.t;
+  // (just met: the terms have been said, and this is the first moment after)
+  if (met) { bubble(say('greetMet'), 'soft'); S.lastSeen = Clock.now(); return; }
+  // (sulking: whether it's showing or it's waiting for you to notice)
+  const m = World.localMin(Clock.now(), S.clock.tz), sulk = S.flags.sulkUntil > S.clock.t || S.pending.some(p => p.kind === 'brat' && p.act === 'sulk');
   const awayFor = Clock.now() - (S.lastSeen || S.created);
   // (how they feel about you shows first: guarded, they keep you at arm's length; warm, now and then they're just glad you've come)
   const feel = World.feeling(S), key = sulk ? 'greetSulk' : feel === 'guarded' ? 'greetGuarded' : awayFor > 6 * World.HOUR ? 'greetBack'
-    : feel === 'warm' && Math.random() < 0.35 ? 'greetFond' : m < 720 ? 'greetMorning' : m < 1080 ? 'greetDay' : m < 1320 ? 'greetEvening' : 'greetNight';
+    : feel === 'warm' && Math.random() < 0.35 ? 'greetFond' : m < 300 || m >= 1320 ? 'greetNight' : m < 720 ? 'greetMorning' : m < 1080 ? 'greetDay' : 'greetEvening';
   bubble(say(key) || say('greetDay'), sulk ? 'sulk' : feel === 'guarded' ? 'sad' : 'happy'); S.lastSeen = Clock.now();
 }
 // (what happened while you were away: the notable parts)
@@ -317,6 +322,7 @@ function events(evs) {
 const DOING = { idle: null, asleep: 'Asleep', poorly: 'Poorly, in bed', upLate: 'Up late', corner: 'In the corner', lines: 'Writing lines', gone: 'Gone' };
 // (up past their bedtime, at something of their own)
 const UP_LATE = { tv: 'in front of the telly', games: 'playing a game', reading: 'reading', cards: 'playing patience', drawing: 'drawing', puzzle: 'doing a jigsaw' };
+const UP_LATE_SHORT = { tv: 'with the telly', games: 'gaming', reading: 'reading', cards: 'at patience', drawing: 'drawing', puzzle: 'at a jigsaw' };
 const UP_LATE_ICON = { tv: 'telly', games: 'play', reading: 'fun', cards: 'fun', drawing: 'fun', puzzle: 'fun' };
 // (their own time: what it says they're at)
 const PASTIME = { tv: () => 'Watching TV', games: () => 'Playing video games', reading: at => ({ sofa: 'Reading on the sofa', bed: 'Reading on the bed', table: 'Reading at the table', inBed: 'Reading in bed' }[at] || 'Reading'),
@@ -331,9 +337,9 @@ function refresh() {
   const left = S.activity.until ? Math.max(0, Math.ceil((S.activity.until - t) / World.MIN)) : 0;
   let doing = S.pastime && (S.activity.kind === 'idle' || S.pastime.at === 'inBed') ? PASTIME[S.pastime.what](S.pastime.at) : DOING[S.activity.kind] || null;
   if (doing && (S.activity.kind === 'corner' || S.activity.kind === 'lines')) doing += ` · ${left} min`;
-  if (S.activity.kind === 'upLate' && UP_LATE[S.activity.what]) doing += ', ' + UP_LATE[S.activity.what];
+  if (S.activity.kind === 'upLate' && UP_LATE_SHORT[S.activity.what]) doing += ' ' + UP_LATE_SHORT[S.activity.what];
   if (S.activity.kind === 'asleep' && S.activity.nap) doing = 'Napping';
-  else if (S.activity.kind === 'asleep' && World.status(S).tuck && !(S.pastime && S.pastime.at === 'inBed')) doing = 'In bed, waiting to be tucked in';
+  else if (S.activity.kind === 'asleep' && World.status(S).tuck && !(S.pastime && S.pastime.at === 'inBed')) doing = 'Waiting to be tucked in';
   const ra = room && room.st.act; if (ra && BATHROOM[ra.kind] && S.activity.kind === 'idle') doing = BATHROOM[ra.kind];
   if (!doing && S.flags.sulkUntil > S.clock.t) doing = 'Sulking';
   if (!doing && S.flags.groundedUntil > S.clock.t) doing = 'Grounded';
@@ -346,7 +352,7 @@ function refresh() {
 }
 function moodWord() {
   const md = Needs.mood(S.needs), P = World.pressure(S);
-  if (P > 0.7) return 'Restless, and spoiling for it';
+  if (P > 0.7) return 'Spoiling for trouble';
   if (P > 0.5) return 'Restless';
   return md > 0.75 ? 'Content' : md > 0.5 ? 'All right' : md > 0.3 ? 'A bit low' : 'Low';
 }
@@ -975,7 +981,7 @@ function rulesSheet() {
       const opt = el('div', 'row'); opt.style.marginTop = 'calc(var(--u) * 3)';
       const sg = el('div', 'seg'); for (const k of Object.keys(Rules.STRICT)) sg.appendChild(btn(cap(k), r.strictness === k ? 'on' : '', () => { World.editRule(S, r.id, { strictness: k }); save(); sh.redraw(); }));
       opt.appendChild(sg);
-      if (r.params && r.params.time) { const t = el('input'); t.type = 'time'; t.value = r.params.time; t.style.width = 'calc(var(--u) * 66)'; t.onchange = () => { try { World.editRule(S, r.id, { params: { time: t.value } }); save(); } catch (e) { toast(e.message); } }; opt.appendChild(t); }
+      if (r.params && r.params.time) opt.appendChild(Creator.timePick(r.params.time, v => { try { World.editRule(S, r.id, { params: { time: v } }); save(); sh.redraw(); } catch (e) { toast(e.message); } }));
       row.append(top, opt); l.appendChild(row);
     }
     body.appendChild(l);

@@ -39,7 +39,11 @@ const POLICY = {
   unkind: { visits: [8, 18], care: true, deal: 'fair', unfair: 0.1, aftercare: ['reassure'] },
   'absent-weekdays': { visits: [8, 21.5], care: true, deal: 'fair', aftercare: ALL, weekendOnly: [12.5, 18] },
 };
+// (you're there for the visit, not for the hours before it: the time since you last looked plays out without you, and you arrive a few
+// minutes before you do anything, as you would opening the app)
+const ARRIVE = 10 * World.MIN;
 function visit(S, now, P, rng, log) {
+  if (now - S.clock.t > ARRIVE) World.advance(S, now - ARRIVE, { present: false });
   World.tick(S, now);
   if (S.bond.status === 'ended') return;
   const st = World.status(S);
