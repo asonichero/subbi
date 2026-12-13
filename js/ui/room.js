@@ -517,9 +517,17 @@ function create(cv) {
     call: ['phone', 9, 'e_dots', 'Paging you.'] };
   // (o.tv: a meal with the telly on, against the rule)
   const CHORE_OF = { makeBed: 'bed', washUp: 'dishes', water: 'plant', tidy: 'mess' };
+  // (talking, praise, a cuddle, a snack or a treat: where they are, sitting or standing, no need to come over. Walking, they stop where they
+  // are; out of sight in the bathroom, they come out to the front.)
+  const HERE = { talk: 1, praise: 1, cuddle: 1, snack: 1, treat: 1 };
+  function here() {
+    if (st.spot === 'bathroom' || st.x > BATH.x - 12) return 'front';
+    if (st.path.length) { st.path = []; st.spot = 'here'; st.pose = 'stand'; st.dir = 'down'; }
+    return st.spot;
+  }
   function act(kind, secs, o) {
     const a = ACTS[kind], O = o || {}; if (!a) return;
-    const spot = SPOTS[O.at] ? O.at : a[0], chore = CHORE_OF[kind] || null;
+    const spot = SPOTS[O.at] ? O.at : HERE[kind] ? here() : a[0], chore = CHORE_OF[kind] || null;
     if (st.act && st.act.chore && st.act.chore !== chore) endAct();
     if (chore) keep(chore);
     st.act = { kind, spot, t: secs || a[1], tv: !!O.tv, pc: !!O.pc, prop: BITS[O.prop] ? O.prop : null, was: (st.view && st.view.doing) || null, chore, limit: 90 };
