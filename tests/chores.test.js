@@ -35,7 +35,7 @@ test('the bed: unmade when they get up; with a rule, made within the half hour o
   }
   assert.ok(made > 0 && left > 0 && half > 0, `made ${made}, half-made ${half}, left ${left} of ${wakes}`);
   // (no rule: no breach, and how often it's made is how tidy they are)
-  const count = n => { let m = 0; for (const seed of [1, 2, 3, 4, 5, 6]) { const S = make(tidy(n), seed); m += runFor(S, T0 + 6 * DAY).filter(e => e.type === 'madeBed' && !e.half).length; } return m; };
+  const count = n => { let m = 0; for (let seed = 1; seed <= 12; seed++) { const S = make(tidy(n), seed); m += runFor(S, T0 + 6 * DAY).filter(e => e.type === 'madeBed' && !e.half).length; } return m; };
   const neat = count(0.95), slob = count(0.05);
   assert.ok(neat > slob * 2, `tidy ${neat}, untidy ${slob}`);
   // (the moment they're up: unmade)

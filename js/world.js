@@ -293,6 +293,21 @@ function pastimeOptions(S, privileges, only) {
 }
 // (at a loose end: up, free, not sulking, and not waiting on you for aftercare or a talk)
 const atLooseEnd = (S, t) => S.activity.kind === 'idle' && !(S.flags.sulkUntil > t) && !S.scene && S.bond.status === 'together' && !S.pending.some(p => p.kind === 'aftercare');
+// (the morning shower, as it comes round: once they're up and free; a day that's gone by without it, it's gone too)
+function morningWash(S, t, ev) {
+  const at = S.flags.washAt; if (!at || t < at) return;
+  if (dayOf(at, S.clock.tz) !== dayOf(t, S.clock.tz) || S.flags.washedDay === dayOf(t, S.clock.tz)) { S.flags.washAt = null; return; }
+  if (!atLooseEnd(S, t) && !(S.activity.kind === 'idle' && S.pastime)) return;
+  S.flags.washAt = null; stopPastime(S, t, ev);
+  applyNeeds(S, { clean: 0.8 }); today(S).washed = 'morning'; showered(S, t, ev);
+  ev.push({ t, type: 'washed', morning: true });
+}
+// (washed today, however it came about: a shower rule's kept then, once, and not again when its time comes round, when they may be asleep)
+function showered(S, t, ev) {
+  const day = dayOf(t, S.clock.tz), rule = ruleOfType(S, 'shower');
+  S.flags.washedDay = day; S.flags.willWash = true;
+  if (rule && S.flags.showerKept !== day) { S.flags.showerKept = day; kept(S, rule, t, ev); }
+}
 function pastimes(S, t0, t1, present, ev) {
   const P = S.pastime;
   if (P) {
@@ -398,17 +413,19 @@ function doze(S, t, rng) {
 const usualWake = S => nextAt(S.activity.since, S.clock.tz, wakeMin(S));
 function wakeUp(S, t, rng, ev, woken) {
   S.activity = { kind: 'idle', since: t }; if (S.pastime) delete S.pastime.late;
-  S.room.bed = 'unmade'; S.flags.bedBy = t + BED_MINS * MIN; S.flags.tuck = null;
+  S.room.bed = 'unmade'; S.flags.bedBy = t + BED_MINS * MIN; S.flags.bedPlan = null; S.flags.tuck = null;
   const day = dayOf(t, S.clock.tz), shower = ruleOfType(S, 'shower');
   // (run down, they wake with a cold, or still have one: poorly, they stay in bed, unwashed, the bed theirs)
   const fell = fallIll(S, t, ev, woken);
-  if (S.ill) { S.activity.kind = 'poorly'; S.flags.bedBy = null; S.flags.willWash = false; S.today = freshDay(t); ev.push({ t, type: 'wake', washed: false, ill: true, fellIll: fell, woken: !!woken }); }
+  if (S.ill) { S.activity.kind = 'poorly'; S.flags.bedBy = null; S.flags.willWash = false; S.flags.washAt = null; S.today = freshDay(t); ev.push({ t, type: 'wake', washed: false, ill: true, fellIll: fell, woken: !!woken }); }
   else {
     // (whether they'll wash today: with a shower rule, as the rule decides; without, most days)
     S.flags.willWash = shower ? !rng.chance(Rules.chance(shower, ruleCtx(S))) : rng.chance(0.85);
-    if (S.flags.willWash) { applyNeeds(S, { clean: 0.8 }); S.flags.washedDay = day; }
-    S.today = freshDay(t); if (S.flags.willWash) S.today.washed = 'morning';
-    ev.push({ t, type: 'wake', washed: S.flags.willWash, woken: !!woken });
+    // (the shower's part of getting up: not the moment they wake, but a little after. Whether it's before the bed's made or after, the bed
+    // decides: js/world.js's planBed)
+    S.flags.washAt = S.flags.willWash ? t + 10 * MIN : null;
+    S.today = freshDay(t);
+    ev.push({ t, type: 'wake', woken: !!woken });
   }
   // (an early night's aftercare: the morning after it)
   for (const a of S.flags.afterWake || []) { a.t = t; a.morning = true; S.pending.push(a); ev.push({ t, type: 'aftercareDue', aftercare: a.id }); }
@@ -472,6 +489,7 @@ function step(S, t0, t1, present, rng, ev) {
   const TK = S.flags.tuck;
   if (TK && t1 > TK.until) { S.flags.tuck = null; if (!TK.done) { applyNeeds(S, { attention: -UNTUCKED }); S.flags.tuckStreak = 0; ev.push({ t: t1, type: 'untucked' }); } }
   // 1b. their own time
+  morningWash(S, t1, ev);
   pastimes(S, t0, t1, present, ev);
   // 2. needs
   { const P = S.pastime, at = P && P.at !== 'inBed';
@@ -490,7 +508,7 @@ function step(S, t0, t1, present, rng, ev) {
   if (S.flags.washedDay !== day && !S.flags.willWash && !ruleOfType(S, 'shower') && S.needs.clean < 0.5 && m1 >= WASH_FROM && atLooseEnd(S, t1) && !S.pastime) {
     pastRng(S, r => {
       if (!r.chance(1 - Math.exp(-(0.3 + 0.6 * (S.sub.traits.tidy == null ? 0.5 : S.sub.traits.tidy)) * hours))) return;
-      applyNeeds(S, { clean: 0.8 }); S.flags.washedDay = day; S.flags.willWash = true; today(S).washed = 'evening';
+      applyNeeds(S, { clean: 0.8 }); showered(S, t1, ev); today(S).washed = 'evening';
       ev.push({ t: t1, type: 'washed', text: line(S, 'self_wash', r) });
     });
   }
@@ -592,11 +610,13 @@ function judge(S, rule, t, day, present, rng, ev) {
         break;
       }
       case 'shower':
-        if (S.flags.washedDay === day) kept(S, rule, t, ev);
+        // (washed today: kept when they washed, or now if it wasn't)
+        // (asleep by then, it counts, but there's nothing to tell: they didn't shower in their sleep)
+        if (S.flags.washedDay === day) { if (S.flags.showerKept !== day) { S.flags.showerKept = day; kept(S, rule, t, asleep(S) ? [] : ev); } }
         // (reminded of it today, and up and free: they can still have it, just in time; or choose not to)
         else if (reminded(S, 'shower', day) && S.activity.kind === 'idle' && !rng.chance(Rules.chance(rule, c, { reminded: true }))) {
-          applyNeeds(S, { clean: 0.8 }); S.flags.washedDay = day; S.flags.willWash = true; today(S).washed = 'evening';
-          kept(S, rule, t, ev); ev.push({ t, type: 'washed', text: line(S, 'self_wash', rng) });
+          applyNeeds(S, { clean: 0.8 }); showered(S, t, ev); today(S).washed = 'evening';
+          ev.push({ t, type: 'washed', text: line(S, 'self_wash', rng) });
         } else { outOfSight(S, rng, rule, t, present); ev.push({ t, type: 'breach', rule: rule.id }); }
         break;
     }
@@ -738,7 +758,7 @@ function nurse(S, now) {
 }
 function recover(S, t, ev) {
   const I = S.ill, up = S.activity.kind === 'poorly'; S.ill = null; S.flags.wellAt = t;
-  if (up) { S.activity = { kind: 'idle', since: t }; S.flags.bedBy = t + BED_MINS * MIN; }
+  if (up) { S.activity = { kind: 'idle', since: t }; S.flags.bedBy = t + BED_MINS * MIN; S.flags.bedPlan = null; }
   // (what they'd done before, or while: a day from now to answer for it)
   for (const b of S.breaches) if (b.status === 'known') b.knownAt = t;
   let key = 'ill_better';
@@ -908,7 +928,11 @@ function freshPlant() { return { water: 1, health: 1, dead: 0, reminded: 0 }; }
 function chores(S, t, hours, present, ev) {
   const R = S.room, awake = !asleep(S) && S.activity.kind !== 'upLate' && !isOut(S);
   choreRng(S, rng => {
-    if (S.flags.bedBy && t >= S.flags.bedBy) { S.flags.bedBy = null; makeBed(S, t, rng, ev); }
+    // (the bed: made when they meant to, once they're free, and with a rule, by the half hour after they're up at the latest)
+    if (S.flags.bedBy) {
+      const P = S.flags.bedPlan || (S.flags.bedPlan = planBed(S, rng));
+      if (t >= P.at && !S.scene && !asleep(S) && !isOut(S) && (atLooseEnd(S, t) || t >= S.flags.bedBy)) { S.flags.bedBy = null; S.flags.bedPlan = null; makeBed(S, t, rng, ev, P.make); }
+    }
     plantStep(S, t, hours, awake, rng, ev);
     keepUp(S, t, hours, rng, ev);
     toldStep(S, t, hours, rng, ev);
@@ -965,17 +989,32 @@ function nextTime(S, rule, t, rng) { const I = S.flags.intent || (S.flags.intent
 const thinkAgain = (S, w) => { if (S.flags.intent) delete S.flags.intent[w === 'dishes' ? 'chores' : w]; };
 // (a breach over it not yet settled, of the rule or of doing what you asked: what's left undone is its proof)
 const owing = (S, type, what) => S.breaches.some(b => ['unknown', 'known'].includes(b.status) && (b.type === type || (b.rule === Rules.TOLD.id && b.what === what)));
-function makeBed(S, t, rng, ev) {
+// (as they get up: whether they'll make the bed, and when. With a rule, keeping it, a tidy, mindful sub sees to it in five or ten minutes, a
+// careless one nearer the half hour; meaning to let it go, it's left till the half hour's up. Without one, the tidier they are, the likelier
+// and the sooner. Made early, it's done before the shower, which waits for it; later, after the shower.)
+function planBed(S, rng) {
+  const rule = ruleOfType(S, 'bed'), up = S.flags.bedBy - BED_MINS * MIN, at = k => up + 5 * k * MIN;
+  let P;
+  if (rule) P = !rng.chance(Rules.chance(rule, ruleCtx(S)))
+    ? { make: 'made', at: at(clamp(1 + Math.round(4 * (1 - conscientious(S))) + rng.int(-1, 1), 1, 5)) }
+    : { make: rng.chance(0.3 + 0.4 * (1 - tidyOf(S))) ? 'half' : null, at: S.flags.bedBy };
+  else {
+    const make = rng.chance(0.2 + 0.6 * tidyOf(S)) ? 'made' : rng.chance(0.4) ? 'half' : null;
+    P = { make, at: make ? at(clamp(1 + Math.round(8 * (1 - tidyOf(S))) + rng.int(-1, 1), 1, 9)) : S.flags.bedBy };
+  }
+  const w = S.flags.washAt;
+  if (w && P.make) {
+    if (P.at <= up + 15 * MIN) { if (P.at > w - 5 * MIN) S.flags.washAt = P.at + 5 * MIN; }
+    else if (P.at < w + 15 * MIN) P.at = w + 15 * MIN;
+  }
+  return P;
+}
+function makeBed(S, t, rng, ev, make) {
   const R = S.room, rule = ruleOfType(S, 'bed');
   if (R.bed === 'made') { if (rule) kept(S, rule, t, ev); return; }
-  if (rule) {
-    if (!rng.chance(Rules.chance(rule, ruleCtx(S)))) { R.bed = 'made'; kept(S, rule, t, ev); noteChore(S, 'bed'); ev.push({ t, type: 'madeBed' }); return; }
-    R.bed = rng.chance(0.3 + 0.4 * (1 - tidyOf(S))) ? 'half' : 'unmade';
-    if (R.bed === 'half') ev.push({ t, type: 'madeBed', half: true });
-    const b = leaveEvidence(S, rng, rule, t, { what: R.bed });
-    ev.push({ t, type: 'breach', rule: rule.id, how: 'evidence', breach: b.id });
-  } else if (rng.chance(0.2 + 0.6 * tidyOf(S))) { R.bed = 'made'; noteChore(S, 'bed'); ev.push({ t, type: 'madeBed' }); }
-  else if (rng.chance(0.4)) { R.bed = 'half'; ev.push({ t, type: 'madeBed', half: true }); }
+  if (make === 'made') { R.bed = 'made'; if (rule) kept(S, rule, t, ev); noteChore(S, 'bed'); ev.push({ t, type: 'madeBed' }); return; }
+  if (make === 'half') { R.bed = 'half'; ev.push({ t, type: 'madeBed', half: true }); }
+  if (rule) { const b = leaveEvidence(S, rng, rule, t, { what: R.bed }); ev.push({ t, type: 'breach', rule: rule.id, how: 'evidence', breach: b.id }); }
 }
 // (not rounded: a step's change is smaller than the rounding)
 function plantStep(S, t, hours, awake, rng, ev) {
@@ -1001,7 +1040,7 @@ function toldStep(S, t, hours, rng, ev) {
     const drop = () => { S.told = S.told.filter(y => y !== x); };
     if (choreDone(S, x.what)) { drop(); continue; }
     if (!asleep(S) && !busy(S) && !isOut(S) && !S.scene && rng.chance(1 - Math.exp(-toldRate(S) * hours))) {
-      drop(); doChore(S, x.what); Memory.add(S.memory, t, 'didAsked', { what: x.what }, 0.2); ev.push({ t, type: 'didAsked', what: x.what }); continue;
+      drop(); doChore(S, x.what, false, null, ev); Memory.add(S.memory, t, 'didAsked', { what: x.what }, 0.2); ev.push({ t, type: 'didAsked', what: x.what }); continue;
     }
     if (t >= x.due) { drop(); const b = leaveEvidence(S, rng, Rules.TOLD, t, { what: x.what }); ev.push({ t, type: 'breach', rule: Rules.TOLD.id, how: 'evidence', breach: b.id }); }
   }
@@ -1016,7 +1055,7 @@ function choreDone(S, what) {
     : what === 'shower' ? S.flags.washedDay === dayOf(S.clock.t, S.clock.tz) : true;
 }
 // (done, or half done: the mess shoved about, half the washing-up, the duvet thrown over)
-function doChore(S, what, half, rng) {
+function doChore(S, what, half, rng, ev) {
   const R = S.room;
   // (sent to bed, up past their bedtime: they go)
   if (what === 'sleep') { goToSleep(S, S.clock.t, rng); return; }
@@ -1024,7 +1063,7 @@ function doChore(S, what, half, rng) {
   else if (what === 'dishes') R.dishes = half ? Math.floor(R.dishes / 2) : 0;
   else if (what === 'bed') R.bed = half ? 'half' : 'made';
   else if (what === 'plant' && !R.plant.dead) R.plant.water = 1;
-  else if (what === 'shower') { applyNeeds(S, { clean: 0.8 }); S.flags.washedDay = dayOf(S.clock.t, S.clock.tz); S.flags.willWash = true; today(S).washed = 'told'; }
+  else if (what === 'shower') { applyNeeds(S, { clean: 0.8 }); showered(S, S.clock.t, ev || []); today(S).washed = 'told'; }
   if (!half && what !== 'shower') noteChore(S, what);
   stopPastime(S, S.clock.t);
 }
@@ -1243,6 +1282,8 @@ function setAway(S, on, now) {
   if (S.flags.groundedUntil > since) S.flags.groundedUntil += gap;
   if (S.flags.sulkUntil > since) S.flags.sulkUntil += gap;
   if (S.flags.bedBy > since) S.flags.bedBy += gap;
+  if (S.flags.bedPlan && S.flags.bedPlan.at > since) S.flags.bedPlan.at += gap;
+  if (S.flags.washAt > since) S.flags.washAt += gap;
   for (const x of S.told || []) x.due += gap;
   if (S.room.plant && S.room.plant.reminded) S.room.plant.reminded += gap;
   if (S.flags.owed) S.flags.owed.until += gap;
@@ -1282,7 +1323,7 @@ function care(S, action, now, opts) {
     if (action === 'praise' && Memory.recent(S.memory, now, 2 * HOUR, ['served', 'kept', 'didAsked']).length) k *= 1.5;
     applyNeeds(S, C.gives, k); S.last[action] = now;
     // (a bath you give them is their wash for the day: it keeps a shower rule as well as one they take themselves)
-    if (action === 'bath') { S.flags.washedDay = dayOf(now, S.clock.tz); today(S).washed = 'bath'; }
+    if (action === 'bath') { showered(S, now, []); today(S).washed = 'bath'; }
     if (action === 'meal') today(S).meals++;
     if (work) { applyNeeds(S, { attention: 0.06, fun: 0.05 }); applyRel(S, { desire: 0.01 }); Memory.add(S.memory, now, 'drawingPraised', {}, 0.3); }
     if (joined) applyNeeds(S, { attention: 0.06 });
@@ -1861,7 +1902,7 @@ function force(S, what, opts, now) {
         else if (!S.ill) {
           startIll(S, t, rng.int(ILL_HOURS[0], ILL_HOURS[1]));
           if (S.activity.kind === 'idle') S.activity = { kind: 'poorly', since: t };
-          S.flags.bedBy = null; ev.push({ t, type: 'fellIll', text: line(S, 'ill_morning', rng) });
+          S.flags.bedBy = null; S.flags.bedPlan = null; ev.push({ t, type: 'fellIll', text: line(S, 'ill_morning', rng) });
         }
         break;
       case 'pastime': {

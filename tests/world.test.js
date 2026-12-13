@@ -596,3 +596,23 @@ test('at the table: their drawing, shown you and praised, and they carry on with
   // (joining needs them to be at it)
   const X = make(); assert.ok(!World.care(X, 'play', X.clock.t, { pastime: 'cards', joined: true }).joined);
 });
+
+test('the shower’s part of getting up, a little after they wake, and a shower rule is kept then, not at its time while they’re asleep', () => {
+  let before = 0, after = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const S = make({ rules: [{ type: 'shower' }] }, seed), rule = S.rules[0]; S.sub.traits.tidy = seed % 2 ? 0.95 : 0.3;
+    World.advance(S, T0 + 13.5 * HOUR, { present: true }); World.force(S, 'sleep', {}, S.clock.t);
+    const night = World.advance(S, T0 + 22 * HOUR, { present: false });
+    if (night.some(e => e.type === 'napEnd')) continue;      // (napping already, and up again from it: not the night's sleep)
+    assert.ok(!night.some(e => e.type === 'kept' || e.type === 'washed'), 'nothing while they sleep');
+    const morning = World.advance(S, T0 + 26 * HOUR, { present: false });
+    const wake = morning.find(e => e.type === 'wake'), wash = morning.find(e => e.type === 'washed'), bed = morning.find(e => e.type === 'madeBed');
+    if (!S.flags.willWash) continue;
+    assert.ok(wake && wash && wash.morning && wash.t >= wake.t + 10 * 60e3, 'not the moment they wake');
+    assert.ok(morning.some(e => e.type === 'kept' && e.rule === rule.id && e.t === wash.t), 'kept as they shower');
+    if (bed) (wash.t < bed.t ? before++ : after++);
+    const later = World.advance(S, T0 + 40 * HOUR, { present: false });
+    assert.ok(!later.some(e => e.type === 'kept' && e.rule === rule.id), 'not again at its time');
+  }
+  assert.ok(before && after, `before the bed ${before}, after it ${after}`);
+});

@@ -252,7 +252,7 @@ function digest(evs, back, title, all) {
     if (e.type === 'brat' && e.text) notes.push([e.act === 'sulk' ? 'e_cloud' : 'e_anger', `“${e.text}”`]);
     if (e.type === 'request') notes.push([e.what === 'salve' ? 'salve' : 'treat', `${name()} asked: “${e.text}”`]);
     if (e.type === 'fended' && n.fended === 1) notes.push(['meal', `${name()} made ${pr().themself} something to eat.`]);
-    if (all && e.type === 'washed') notes.push(['bath', `${name()} had a wash.`]);
+    if (all && e.type === 'washed') notes.push(['bath', e.morning ? `${name()} had a shower.` : `${name()} had a wash.`]);
     if (all && e.type === 'nap' && n.nap === 1) notes.push(['e_zzz', `${name()} had a nap.`]);
     if (e.type === 'served' && e.text) notes.push(['e_dots', e.text]);
     if (e.type === 'talk') notes.push(['e_exclaim', `${name()} wants to talk to you.`]);
@@ -329,10 +329,10 @@ function events(evs) {
       case 'breach': if (e.how === 'caught') { Sound.play('caught'); room.emote('e_exclaim', 2, 'Caught in the act.'); const r = ruleOf(e.rule); toast(`Caught: ${r ? Rules.label(r) : 'a rule broken'}.`); if (e.first && r && r.type === 'treats') room.act('treat'); bubble(e.text || say('caught', { rule: r }), e.text ? 'smug' : 'shy'); } break;
       case 'upLate': if (e.text) bubble(e.text, 'defiant'); break;
       case 'fended': room.act('fend'); if (e.text) bubble(e.text, 'neutral'); break;
-      case 'washed': room.act('wash'); toast(`${name()}’s gone for a wash.`); setTimeout(() => { if (e.text) bubble(e.text, 'happy'); }, 13000); break;
+      case 'washed': room.act('wash'); toast(e.morning ? `${name()}’s gone for a shower.` : `${name()}’s gone for a wash.`); setTimeout(() => { if (e.text) bubble(e.text, 'happy'); }, 13000); break;
       case 'nap': toast(`${name()}’s having a nap.`); if (e.text) bubble(e.text, 'sleepy'); break;
       case 'napEnd': room.emote('e_sparkle', 1.6, 'Up from their nap.'); break;
-      case 'wake': if (e.ill) break; Sound.play('wake'); room.emote('e_sparkle', 1.6, 'Awake, and up.'); if (e.washed) room.act('wash'); setTimeout(() => bubble(say('greetMorning'), 'sleepy'), 1200); break;
+      case 'wake': if (e.ill) break; Sound.play('wake'); room.emote('e_sparkle', 1.6, 'Awake, and up.'); setTimeout(() => bubble(say('greetMorning'), 'sleepy'), 1200); break;
       // (a cold: woken with one; over it)
       case 'fellIll': Sound.play('ill'); room.emote('e_sick', 2.4, 'Poorly: they’ve woken with a cold.'); toast(`${name()} isn’t well, and is staying in bed.`, 3200); if (e.text) bubble(e.text, 'sad'); break;
       case 'better': Sound.play('better'); room.emote(e.cared ? 'e_sparkle' : 'e_cloud', 2, e.cared ? 'Better, and glad you looked after them.' : 'Better, and they noticed you weren’t there.');
@@ -608,7 +608,7 @@ async function wakeFlow() {
     if (!r.ok) return toast('Let them sleep.');
     await D.line({ who: 'sub', text: r.text, expr: r.ill ? 'sad' : 'sleepy' });
     if (r.ill) { Sound.play('ill'); room.emote('e_sick', 2.4, 'Poorly: a cold.'); toast(`${name()}’s poorly, and staying in bed. Soup, a talk and a cuddle will help ${pr().them} get better.`, 3600); }
-    else { Sound.play('wake'); room.emote('e_sparkle', 1.6, 'Awake, and up.'); const w = r.events.find(e => e.type === 'wake'); if (w && w.washed) room.act('wash'); }
+    else { Sound.play('wake'); room.emote('e_sparkle', 1.6, 'Awake, and up.'); }
   } finally { D.close(); }
   // (anything else waking brought round: an early night's aftercare, owed this morning)
   const rest = r && r.ok ? r.events.filter(e => e.type !== 'wake' && e.type !== 'fellIll') : [];
