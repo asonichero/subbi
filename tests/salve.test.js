@@ -38,10 +38,13 @@ test('the tenderness after the marks goes sooner too: the cream brings both forw
   near((RB.seenTill - RA.seenTill) / HOUR, 4, 'faded from sight four hours sooner'); near((RB.goneAt - RA.goneAt) / HOUR, 4, 'and tender four hours less');
   World.tick(A, RB.goneAt - 2 * HOUR); World.tick(B, RB.goneAt - 2 * HOUR);
   assert.equal(World.status(A).marks, false, 'no longer tender'); assert.equal(World.status(B).sore, true, 'without it, still tender to sit on');
-  // (on later, once they've faded from sight and only the tenderness is left: it goes four hours sooner)
-  const C = marked(), D = marked(), tc = World.marksReport(C, t).seenTill + HOUR; World.tick(C, tc); World.tick(D, tc);
-  assert.equal(World.marksReport(C, tc).level, 'trace'); World.salve(C, tc);
-  near((World.marksReport(D, tc).goneAt - World.marksReport(C, tc).goneAt) / HOUR, 4, 'the tender end');
+  // (tender for a couple of hours after they've faded from sight, no more; cream on then, and it's over in half the time)
+  const C = marked(), D = marked(), seen = World.marksReport(C, t).seenTill;
+  near((World.marksReport(C, t).goneAt - seen) / HOUR, World.TENDER_AFTER, 'tender for two hours after');
+  const tc = seen + 0.5 * HOUR; World.tick(C, tc); World.tick(D, tc);
+  assert.equal(World.marksReport(C, tc).level, 'trace'); assert.equal(World.status(C).sore, true, 'nothing to see, still tender');
+  World.salve(C, tc); near((World.marksReport(C, tc).goneAt - tc) / HOUR, (World.TENDER_AFTER - 0.5) / 2, 'the rest of it in half the time');
+  World.tick(D, seen + World.TENDER_AFTER * HOUR + 10 * MIN); assert.equal(World.status(D).marks, false, 'and without it, gone two hours after');
 });
 
 test('a new spanking over the cream: sore again; cream as the spanking ends: seen to', () => {
@@ -84,7 +87,7 @@ test('nothing to look at, or not now: no marks, asleep', () => {
 
 test('how they look, as they fade: red, pink, faint, a trace, then gone', () => {
   const S = marked(5, { cheekL: 0.9, cheekR: 0.9 }); const seen = [];
-  for (let h = 0; h < 40; h += 2) { World.tick(S, T0 + MIN + h * HOUR); const r = World.marksReport(S, S.clock.t); if (seen[seen.length - 1] !== r.level) seen.push(r.level); }
+  for (let h = 0; h < 40; h += 0.5) { World.tick(S, T0 + MIN + h * HOUR); const r = World.marksReport(S, S.clock.t); if (seen[seen.length - 1] !== r.level) seen.push(r.level); }
   assert.deepEqual(seen, ['red', 'pink', 'faint', 'trace', 'none']);
 });
 
