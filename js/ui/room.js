@@ -27,7 +27,8 @@
 //   const R = RoomView.create(canvas) · R.set({ look, body }) · R.update(dt, view) · R.draw() · R.hit(x, y) (the canvas's pixels) → { kind, id }
 //   | { kind: 'emote', why, x, y } (the bubble's top middle, in the canvas's pixels) | null · R.act(kind, secs, { at, tv, pc, prop }) (a bit of care, played: where, with the telly on,
 //   the computer, or something on the table; or 'call': paging you; or 'wash', 'fend': their own)
-//   · R.emote(name, secs, why?) · R.hold(on) · R.SPOTS · R.NODES, R.EDGES, R.route (where they can walk) · RoomView.W, .H (the canvas),
+//   · R.emote(name, secs, why?) (from something happening: five seconds, and its meaning shows by itself, R.told() → { why, x, y } once)
+//   · R.hold(on) · R.SPOTS · R.NODES, R.EDGES, R.route (where they can walk) · RoomView.W, .H (the canvas),
 //   .TOP (how far above the room's 0 it reaches)
 //   R.hit also gives { kind: 'thing', id: 'bed'|'plant'|'sink'|'mess' }: a chore, tapped (with its evidence, if it's left any).
 //   A chore played (R.act 'makeBed', 'washUp', 'water', 'tidy') shows as it was till they've got there and done it: the mess, picked up a
@@ -497,7 +498,7 @@ function create(cv) {
     st.lastBook = bk; st.lastBookObj = V0.book ? { slot: V0.book.slot, at: V0.book.at } : null;
     behave(dt); move(dt);
     st.blink -= dt; if (st.blink < -4 - Math.random() * 3) st.blink = 0.14;
-    if (st.emote && !st.emote.held) { st.emote.t -= dt; if (st.emote.t <= 0) st.emote = null; }
+    if (st.emote && !st.emote.held) { st.emote.t -= dt; if (st.emote.t <= 0) { st.lastEmote = { why: st.emote.why, until: st.t + AFTER }; st.emote = null; } }
     // (now and then, how they feel shows)
     if (!st.emote && !st.path.length && !st.outside && Math.random() < dt / 9) {
       const V = st.view, coin = Math.random() < 0.5;
@@ -514,7 +515,15 @@ function create(cv) {
       else if (V.feeling === 'guarded' && Math.random() < 0.3) emote('e_dots', 1.6, 'Keeping their distance from you.');
     }
   }
-  function emote(name, secs, why) { st.emote = { name, t: secs || 1.6, max: secs || 1.6, why: why || MEANING[name] || '' }; }
+  // (long enough to catch: three and a half seconds at least; five for one that comes of something happening, whose meaning shows by
+  // itself (R.told). Gone, it can still be read for a while by tapping where it was.)
+  const AFTER = 15;
+  function emote(name, secs, why, told) {
+    const d = Math.max(told ? 5 : 3.5, secs || 1.6);
+    st.emote = { name, t: d, max: d, why: why || MEANING[name] || '', told: !!told }; st.lastEmote = null;
+  }
+  // (a thought that came of something happening, once it's up where it can be seen: what it means, and where, once)
+  function told() { const E = st.emote, B = st.emoteBox; if (!E || !E.told || !B || !E.why) return null; E.told = false; return { why: E.why, x: B[0] + B[2] / 2, y: B[1] + TOP }; }
   // (held up while you read what it means; let go, it fades as it would have, but not before a moment more)
   function hold(on) { if (st.emote) { st.emote.held = !!on; if (!on) st.emote.t = Math.max(st.emote.t, 0.6); } }
   // (a bit of care, played out: where it happens, for how long, and what they think of it)
@@ -616,16 +625,20 @@ function create(cv) {
     const phase = st.sparkle % 3.2;
     if (phase < 0.5) for (const e of ev) { const at = EVIDENCE_AT[e.kind]; if (!at) continue; const I = Icons.canvas('e_sparkle'); g.globalAlpha = phase < 0.25 ? 1 : 0.5; g.drawImage(I, at[0] - 2, at[1] - 5); g.globalAlpha = 1; }
     // the emote over their head (and where it is, to be tapped)
-    st.emoteBox = null;
+    st.emoteBox = null; st.headBox = null;
     const awakeInBed = V.activity === 'poorly' || !!V.tuckWait || !!V.readingInBed;
-    if (st.emote && !V.gone && !V.scene && !st.outside && (st.spot !== 'bed' || awakeInBed)) {
+    if (!V.gone && !V.scene && !st.outside && (st.spot !== 'bed' || awakeInBed)) {
       // (out of sight in the bathroom: their thought comes out of the doorway; in bed, over the pillow)
       const away = st.x > BATH.x, bedded = st.spot === 'bed';
       const ex = bedded ? 18 : away ? BATH.x - 12 : st.x - 5, ey = bedded ? 18 : away ? BATH.y0 - 24 : st.y - lift() - (st.pose === 'sit' ? 58 : st.pose === 'floor' ? 48 : 66);
+      // (where a thought would be: tapped there just after one's gone, it can still be read)
+      st.headBox = [Math.round(ex) - 1, Math.round(ey) - 2, 12, 12];
+      if (st.emote) {
       const I = Icons.canvas(st.emote.name); if (I) { const bob = st.emote.held ? 0 : Math.round(Math.sin(st.t * 6) * 0.6), x = Math.round(ex), y = Math.round(ey + bob);
         g.fillStyle = '#fbf6ec'; g.fillRect(x - 1, y - 1, I.width + 4, I.height + 2); g.fillRect(x, y - 2, I.width + 2, I.height + 4); g.fillStyle = '#3a2228';
         g.fillRect(x - 1, y - 2, 1, 1); g.drawImage(I, x + 1, y);
         st.emoteBox = [x - 1, y - 2, I.width + 4, I.height + 4]; }
+      }
     }
   }
   function sub() {
@@ -736,8 +749,10 @@ function create(cv) {
   function hit(px, cy) {
     const py = cy - TOP;
     // (the thought over their head, with room round it for a finger)
-    const B = st.emoteBox, pad = 5;
-    if (B && st.emote && px > B[0] - pad && px < B[0] + B[2] + pad && py > B[1] - pad && py < B[1] + B[3] + pad) return { kind: 'emote', why: st.emote.why, x: B[0] + B[2] / 2, y: B[1] + TOP };
+    const B = st.emoteBox, pad = 8, inside = b => b && px > b[0] - pad && px < b[0] + b[2] + pad && py > b[1] - pad && py < b[1] + b[3] + pad;
+    if (st.emote && inside(B)) return { kind: 'emote', why: st.emote.why, x: B[0] + B[2] / 2, y: B[1] + TOP };
+    const L = st.lastEmote, H = st.headBox;
+    if (!st.emote && L && L.why && st.t < L.until && inside(H)) return { kind: 'emote', why: `Just now: ${L.why}`, x: H[0] + H[2] / 2, y: H[1] + TOP, past: true };
     // (what's been left behind; a chore's own evidence is found by tapping the chore)
     for (const e of (st.view.evidence || []).filter(x => !x.found)) {
       const at = EVIDENCE_AT[e.kind]; if (!at || THING_OF[e.kind]) continue;
@@ -752,7 +767,7 @@ function create(cv) {
     for (const [id, [x0, y0, x1, y1]] of Object.entries(THINGS)) if (px >= x0 && px < x1 && py >= y0 && py < y1) return { kind: 'thing', id };
     return null;
   }
-  return { set, update, draw, hit, act, emote, hold, keep, fade, st, goTo, W, H, TOP };
+  return { set, update, draw, hit, act, emote: (n, s, w) => emote(n, s, w, true), told, hold, keep, fade, st, goTo, W, H, TOP };
 }
 
 const api = { create, SPOTS, NODES, EDGES, route, W, H, TOP, EVIDENCE_AT, THING_OF, MESS, PICK };

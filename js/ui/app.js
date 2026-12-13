@@ -283,6 +283,7 @@ function loop(now) {
   if (!room || !roomEl || !roomEl.isConnected) return;
   const dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now;
   room.update(dt, view()); room.draw();
+  { const T = room.told(); if (T) showTip(T, 3600); }
   const live = !modal && !S.clock.away && document.visibilityState === 'visible';
   // (the sandbox's clock, running: on by the frame, the world caught up to it at each tick)
   if (SANDBOX && SBX.speed && live && S.bond.status !== 'ended') SBX.t = Math.max(SBX.t, S.clock.t) + dt * 1000 * SBX.speed;
