@@ -392,7 +392,13 @@ function chips() {
   const box = $('#chips'); if (!box) return; box.innerHTML = '';
   // (a conversation runs as a flow; a sheet opens as it is, since a sheet won't open over a flow)
   const asSheet = f => Object.assign(() => f(), { sheet: true });
-  const chip = (icon, text, fn, cls) => { const c = el('button', 'chip' + (cls ? ' ' + cls : '')); c.type = 'button'; c.append(img(icon), el('span', null, text)); if (fn) c.addEventListener('click', () => (atWork() ? null : fn.sheet ? fn() : flow(fn))); box.appendChild(c); };
+  const chip = (icon, text, fn, cls, x) => {
+    const c = el(x ? 'div' : 'button', 'chip' + (cls ? ' ' + cls : '')); if (!x) c.type = 'button';
+    c.append(img(icon), el('span', x ? 'grow' : null, text)); if (fn) c.addEventListener('click', () => (atWork() ? null : fn.sheet ? fn() : flow(fn)));
+    // (one that can be put away: an ✕ of its own)
+    if (x) { c.setAttribute('role', 'button'); const b = el('button', 'x', '✕'); b.type = 'button'; b.title = x.label; b.setAttribute('aria-label', x.label); b.addEventListener('click', e => { e.stopPropagation(); x.fn(); }); c.appendChild(b); }
+    box.appendChild(c);
+  };
   guideChip(box);
   if (S.bond.status === 'talk') chip('e_exclaim', `${name()} needs to talk to you`, seriousTalk, 'urgent');
   if (World.status(S).tuck) chip('e_zzz', `Tuck ${name()} in`, tuckFlow, 'hot');
@@ -412,7 +418,8 @@ function chips() {
   if (known) chip('rule', known === 1 ? 'One thing to answer for' : `${known} things to answer for`, asSheet(correctSheet));
   // (a rule kept, or something done as you asked, not long ago: praise counts for more just now)
   const pd = World.praiseDue(S, Clock.now());
-  if (pd) chip('e_sparkle', `${cap(pd.what ? choreDid(pd.what) + ', as asked' : KEPT[pd.type]())}: praise ${pr().them}?`, asSheet(() => doCare('praise')));
+  if (pd) chip('e_sparkle', `${cap(pd.what ? choreDid(pd.what) + ', as asked' : (KEPT[pd.type] || (() => 'kept to a rule'))())}: praise ${pr().them}?`, asSheet(() => doCare('praise')), null,
+    { label: 'Not this time', fn: () => { World.hushPraise(S, Clock.now()); save(); chips(); } });
   if (S.room.hidden && !S.pending.some(p => p.kind === 'brat' && p.act === 'mischief')) chip('e_question', `${cap(S.room.hidden)} ${/s$/.test(S.room.hidden) ? 'have' : 'has'} gone missing`, async () => { toast(`No sign of ${S.room.hidden}. ${cap(pr().they)} might know.`); });
 }
 // What a thought means: a tooltip over the bubble, held up while it's read (for ms, or while it's pointed at).

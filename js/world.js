@@ -1699,20 +1699,26 @@ function force(S, what, opts, now) {
 }
 
 // ── For the room's display ──
-// Something to praise them for: a rule kept, or something done as you asked, in the last two hours and not praised since (praise then
-// counts for half as much again). Not asked for a treat (answering is its own thing) or gone to bed on time (they're asleep); not while
-// they're asleep, poorly or sulking.
+// A reminder to praise them: only once you've not praised them in a while (eight hours), and then for a rule kept, or something done as you
+// asked, in the last two hours (praise then counts for half as much again). Put away (World.hushPraise), it's not shown for as long again.
+// Not while there's something they still have to answer for, or bratting to deal with: one rule kept doesn't outweigh that. Not asked for a
+// treat (answering is its own thing) or gone to bed on time (they're asleep); not while they're asleep, poorly or sulking.
+const PRAISE_WHILE = 8;
 function praiseDue(S, now) {
   if (S.bond.status !== 'together' || S.ill || asleep(S) || sulking(S) || S.activity.kind !== 'idle') return null;
+  if (now < (S.flags.praiseHush || 0)) return null;
+  if (S.last.praise != null && now - S.last.praise < PRAISE_WHILE * HOUR) return null;
+  if (S.breaches.some(b => b.status === 'known') || S.pending.some(p => p.kind === 'brat')) return null;
   const log = S.memory.log;
   for (let i = log.length - 1; i >= 0; i--) {
-    const e = log[i]; if (now - e.t > 2 * HOUR) return null;
-    if (e.type === 'care' && e.d.action === 'praise') return null;
+    const e = log[i]; if (now - e.t > 2 * HOUR) break;
     if (e.type === 'didAsked') return { what: e.d.what, t: e.t };
     if (e.type === 'kept') { const r = ruleById(S, e.d.rule); if (r && !['treats', 'bedtime'].includes(r.type)) return { rule: r.id, type: r.type, t: e.t }; }
   }
   return null;
 }
+// (the prompt put away: not this time, and nothing more for a while)
+function hushPraise(S, now) { S.flags.praiseHush = now + PRAISE_WHILE * HOUR; return { until: S.flags.praiseHush }; }
 function status(S) {
   const P = pressure(S);
   return { t: S.clock.t, away: !!S.clock.away, bond: S.bond.status, activity: S.activity.kind, sulking: sulking(S),
@@ -1726,7 +1732,7 @@ function status(S) {
 }
 
 const api = { V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, create, advance, tick, setAway, care, chore, choreState, wake, tuckIn, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
-  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
+  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -14,7 +14,7 @@ Milestone 2, the vertical slice, is playable on a phone:
 - the terms conversation;
 - the room in real time: their day, needs and care, the rules being kept and broken, all four ways of catching and all four kinds of bratting;
 - the chores, seen to by tapping things in the room: the bed, the sink, the mess and the plant; done where they're done, item by item for the mess, or through a fade to black when you tidy together;
-- doing well, shown: the rules they kept while you were away in the summary, a chip to praise them for a rule just kept or something done as you asked (praise counts for more just then), and kept rules in Lately; and a hint, on coming back, that something in the room isn't right;
+- doing well, shown: the rules they kept while you were away in the summary, a reminder to praise them, if you haven't for a while, after a rule kept or something done as you asked (praise counts for more just then; an ✕ puts it away), and kept rules in Lately; and a hint, on coming back, that something in the room isn't right;
 - their needs explained: tap the bar of needs to see what each one is and what fills it;
 - talking it over: how their day's been (what they've done, anything they need to tell you, and what's still to do), and at bedtime, anything to tell you before they sleep; owning up when asked counts in their favour, and saying nothing that's later proved is a lie;
 - bedtime (tuck them in, and they sleep soundly), sending them to bed by tapping it when they're up past their bedtime (they can still refuse, if they're naughty enough), waking them from their usual time by tapping the bed, and colds (run down, they wake poorly, and get over it sooner for being looked after);
