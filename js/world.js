@@ -1403,6 +1403,21 @@ function finishConsequence(S, t, rng, ev) {
   Memory.add(S.memory, t, 'served', { kind: A.kind }, 0.3);
   ev.push({ t, type: 'served', kind: A.kind, text: line(S, A.kind === 'corner' ? 'corner_done' : 'lines_done', rng), aftercare: A.after.id });
 }
+// ── The first evening: they test you, once, with something small, in front of you (js/ui/app.js's guide: after you've looked after them,
+// they see whether you meant it). A treat taken without asking, if that's a rule; else back-talk, the room, the bed or the washing-up. Caught,
+// it's on the list to answer for, like any other. Never twice, and not at all if they're not free or none of those is a rule. ──
+const FIRST_TEST = ['treats', 'manners', 'tidy', 'bed', 'chores'];
+const firstTestRule = S => FIRST_TEST.map(k => ruleOfType(S, k)).find(Boolean) || null;
+function firstTest(S, now) {
+  advance(S, now, { present: true });
+  const rule = firstTestRule(S);
+  if (!rule || S.flags.firstTest || S.bond.status !== 'together' || asleep(S) || isOut(S) || busy(S) || S.ill || S.scene) return [];
+  return withRng(S, rng => {
+    S.flags.firstTest = now;
+    const b = breach(S, rng, rule, 'caught', now, { deliberate: false }); b.knownAt = now;
+    return [{ t: now, type: 'breach', rule: rule.id, how: 'caught', breach: b.id, first: true, text: line(S, 'firstTest_' + rule.type, rng) || line(S, 'firstTest', rng) }];
+  });
+}
 // ── Trust, earned: the paddle and the belt ──
 // Agreed in their terms for later (Sub.LATER: S.sub.limits.later), each comes into them only once there's trust enough, and only when they
 // say yes. It's ready to talk about after a while together and spankings seen through; with their trust in you (comfort) high enough,
@@ -1711,7 +1726,7 @@ function status(S) {
 }
 
 const api = { V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, create, advance, tick, setAway, care, chore, choreState, wake, tuckIn, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
-  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, atWork, recall, anniversary, trust, trustAhead, TRUST, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
+  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;
 })(typeof window !== 'undefined' ? window : globalThis);

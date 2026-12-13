@@ -110,6 +110,10 @@ const SUB = {
     care_talk: ['I like it when you just talk to me.', 'Mm. Tell me about your day.', 'I’m glad you asked.'],
     care_talkReading: ['Mm? Sorry— I was miles away. Hi.', 'Let me mark my page. Okay— hi.', 'I’ll finish the chapter after. What is it?'],
     care_praise: ['…Thank you.', 'Really? You mean it?', 'Oh. That’s nice to hear.'],
+    // (the first evening: testing you, with something small, in front of you)
+    firstTest: ['Let’s see if you meant it.', 'Just seeing what you’ll do.', '…What? It’s only a little thing.'],
+    firstTest_treats: ['Just the one biscuit. You didn’t see that.', 'Mm? It’s only a biscuit.', 'What? I was hungry.'],
+    firstTest_manners: ['Oh, so you’re in charge now, are you?', 'Make me.', 'And what are you going to do about it?'],
     // (the paddle or the belt, raised once there's trust: yes, or not yet)
     trust_yes: ['…Yes. I trust you. All right.', 'I wondered when you’d ask. Yes.', '…Okay. Yes. If it’s you, yes.', 'Yes. I’m scared of it, a bit. But yes.'],
     trust_notYet: ['Not yet. Can we wait a bit longer?', 'I don’t think I’m ready. Ask me again?', '…Can I have a bit longer? I’m not saying never.'],

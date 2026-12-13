@@ -357,6 +357,18 @@ A working player who comes home at six finds them a little short of attention, n
 - **The greeting card** sits low in the room if, at the top, it would cover the buttons.
 - **The status line** uses shorter words so it isn't cut off on a phone ("Waiting to be tucked in", "Up late with the telly").
 
+## The first evening, guided
+A new player meets a sub with no idea what to do. So the first evening, after the terms, has a guide: a chip over the room, one step at a time, each done by doing it, not by reading about it.
+1. **Talk:** tap them.
+2. **Needs:** tap the bars along the top.
+3. **Care:** praise them, or a cuddle (or anything from Feed, Care or Play).
+4. **Rules:** your rules are on the top row, and they'll test them.
+5. **The test:** about twenty seconds later (once they're free: not asleep, out, busy or ill), they break a small rule in front of you, in their own words. It's the treats rule if you have one (a treat taken without asking, and seen eaten); if not, manners, tidiness, the bed or a chore. With none of those, this step is skipped. It happens only once per sub (`World.firstTest`).
+6. **Correct:** deal with it. The step ends once nothing is left to answer for, which letting it go also does.
+7. **After:** a last chip says they live on while you're away; tapping it opens *How to play*.
+
+The ✕ on the chip skips the guide. The menu has the guide again, and *How to play*: one sheet that covers real time and Away, talking, their needs, the room, rules and catching, correcting and fit, their word, the notes over the room, and About them. While they're asleep or out at work, the chip says the guide carries on when they're up, or home. The guide isn't in the sandbox, and saves from before it don't start it.
+
 ## Open questions
 - **Art.** By default I'll draw the sprites in code as palette-indexed data. The pipeline will also take PNG sprite sheets (for example, Aseprite exports) if you'd rather bring in an artist later.
 - **Hosting.** Some static hosts' acceptable-use policies restrict adult content with nudity. Choose a host before the public release, including where the push server will run.

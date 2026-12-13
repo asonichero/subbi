@@ -150,8 +150,9 @@ async function terms() {
   const s = screen('room'); s.appendChild(el('div', 'center'));
   const D = talker();
   await Talk.play(World.termsSteps(S), D.io());
-  D.close(); S.termsDone = true; save();
-  enter(false, { met: true });
+  D.close(); S.termsDone = true;
+  if (!SANDBOX) S.flags.guide = { step: 'talk', since: Date.now() };
+  save(); enter(false, { met: true });
 }
 
 // ═══ The room ═══
@@ -288,7 +289,7 @@ function loop(now) {
     tickAt = now + 2000;
     const evs = World.tick(S, Clock.now());
     if (evs.length) events(evs);
-    refresh();
+    guideTick(); refresh();
     if (Date.now() - lastSave > 10000) save();
   }
   requestAnimationFrame(loop);
@@ -315,7 +316,7 @@ function events(evs) {
       case 'brat': Sound.play('brat'); bubble(e.text, e.act === 'sulk' ? 'sulk' : e.act === 'mischief' ? 'smug' : 'defiant'); room.emote(e.act === 'sulk' ? 'e_cloud' : e.act === 'mischief' ? 'e_note' : 'e_anger', 2.4, BRAT_THOUGHT[e.act]); break;
       case 'request': Sound.play('found'); bubble(e.text, 'shy'); room.emote('e_question', 2.4, 'Asking you for a treat.'); break;
       case 'confess': bubble(e.text, 'teary'); room.emote('e_sweat', 2, 'Owning up to something.'); break;
-      case 'breach': if (e.how === 'caught') { Sound.play('caught'); room.emote('e_exclaim', 2, 'Caught in the act.'); const r = ruleOf(e.rule); toast(`Caught: ${r ? Rules.label(r) : 'a rule broken'}.`); bubble(say('caught', { rule: r }), 'shy'); } break;
+      case 'breach': if (e.how === 'caught') { Sound.play('caught'); room.emote('e_exclaim', 2, 'Caught in the act.'); const r = ruleOf(e.rule); toast(`Caught: ${r ? Rules.label(r) : 'a rule broken'}.`); if (e.first && r && r.type === 'treats') room.act('treat'); bubble(e.text || say('caught', { rule: r }), e.text ? 'smug' : 'shy'); } break;
       case 'upLate': if (e.text) bubble(e.text, 'defiant'); break;
       case 'fended': room.act('fend'); if (e.text) bubble(e.text, 'neutral'); break;
       case 'washed': room.act('wash'); toast(`${name()}’s gone for a wash.`); setTimeout(() => { if (e.text) bubble(e.text, 'happy'); }, 13000); break;
@@ -392,6 +393,7 @@ function chips() {
   // (a conversation runs as a flow; a sheet opens as it is, since a sheet won't open over a flow)
   const asSheet = f => Object.assign(() => f(), { sheet: true });
   const chip = (icon, text, fn, cls) => { const c = el('button', 'chip' + (cls ? ' ' + cls : '')); c.type = 'button'; c.append(img(icon), el('span', null, text)); if (fn) c.addEventListener('click', () => (atWork() ? null : fn.sheet ? fn() : flow(fn))); box.appendChild(c); };
+  guideChip(box);
   if (S.bond.status === 'talk') chip('e_exclaim', `${name()} needs to talk to you`, seriousTalk, 'urgent');
   if (World.status(S).tuck) chip('e_zzz', `Tuck ${name()} in`, tuckFlow, 'hot');
   const tr = World.status(S).trust; if (tr) chip('e_heart', `Talk to ${name()} about ${IMPL_NAME[tr]}`, () => trustFlow(tr));
@@ -452,6 +454,7 @@ function poke() {
 }
 // Talking to them, free, a few hours since you last asked: how their day's been, or just a chat (talkTo).
 async function talkMenu() {
+  guideDone('talk');
   const D = talker(); let chat = false;
   try {
     const o = await D.choose([{ label: 'How’s your day been?', v: 'day' }, { label: 'Just a chat', v: 'chat' }]);
@@ -503,6 +506,7 @@ function talkTo() {
   const P = S.pastime, passive = !!P && P.at !== 'inBed' && !JOIN[P.what];
   const r = World.care(S, 'talk', Clock.now());
   if (!r.ok) { if (r.text) bubble(r.text, 'sulk'); else toast(REFUSED[r.reason] || 'Not now.'); save(); refresh(); return; }
+  guideDone('talk');
   if (low && low !== 'attention') { bubble(say('need_' + low), 'sad'); room.emote('e_dots', 1.4, LOW_THOUGHT[low]); }
   else bubble(passive && !sulk ? say('care_talkReading') || r.text : r.text, sulk ? 'soft' : 'happy');
   // (a book put down where they are, for a word, and picked up again after; free, they come over to you)
@@ -903,6 +907,7 @@ const NEED_HELP = {
 const needWord = v => (v < 0.2 ? 'Low' : v < 0.4 ? 'Getting low' : v > 0.8 ? 'Full' : 'Fine');
 function needsSheet() {
   if (modal) return;
+  guideDone('needs');
   sheet('Their needs', body => {
     const l = el('div', 'list needs');
     for (const k of Needs.NEEDS) {
@@ -974,7 +979,7 @@ function doCare(k, what) {
   const o = k === 'meal' ? { food: what } : k === 'play' ? { pastime: what } : {};
   const r = World.care(S, k, Clock.now(), o);
   if (!r.ok) { if (r.text) bubble(r.text, r.reason === 'sulking' ? 'sulk' : 'neutral'); else toast(r.reason === 'asleep' && S.pastime ? 'They’re in bed, reading. It’ll keep till morning.' : REFUSED[r.reason] || 'Not now.'); save(); refresh(); return; }
-  Sound.play(['meal', 'snack', 'treat'].includes(k) ? 'meal' : 'care');
+  Sound.play(['meal', 'snack', 'treat'].includes(k) ? 'meal' : 'care'); guideDone('care');
   room.act(k, null, k === 'play' ? PLAY_AT[r.pastime] : { tv: k === 'meal' && !!r.breach }); bubble(r.text, r.fav ? 'happy' : k === 'praise' ? 'shy' : k === 'cuddle' ? 'tender' : 'happy');
   if (r.nursed) nursedNote();
   if (r.fav) toast(`${cap(what)}: a favourite.`);
@@ -1182,6 +1187,59 @@ function awaySheet() {
     body.appendChild(btn(S.clock.away ? 'I’m back' : 'Go away for a while', 'go big wide', () => { sh.close(); setAway(!S.clock.away); }));
   });
 }
+// ═══ The first evening, guided ═══
+// A step at a time, each done by doing it: talk to them, look at their needs, look after them; then, a little while on, they test you with
+// something small in front of you (World.firstTest), and you deal with it. Skippable; again from the menu any time. Not in the sandbox.
+const GUIDE = ['talk', 'needs', 'care', 'rules', 'correct', 'after'];
+const GUIDE_TEXT = {
+  talk: () => `Tap ${name()} to talk to ${pr().them}.`,
+  needs: () => `The bars along the top are ${pr().their} needs. Tap them to see what each one is.`,
+  care: () => `Feed, Care and Play look after ${pr().them}. Try Care: praise, or a cuddle.`,
+  rules: () => `Your rules are the list on the top row. ${name()} will test them, sooner or later. Keep an eye on ${pr().them}.`,
+  correct: () => 'Caught. Tap Correct to deal with it. Keep it in proportion: it’s a small thing.',
+  after: () => `That’s the shape of it. ${name()} lives on while you’re away, so look in through the day. Tap here for how to play.`,
+};
+const guide = () => (S && S.flags.guide && !S.flags.guide.done ? S.flags.guide : null);
+function guideTo(step) { const G = guide(); if (!G) return; if (step === 'done') G.done = true; else { G.step = step; G.since = Date.now(); } save(); chips(); }
+function guideDone(step) { const G = guide(); if (G && G.step === step) guideTo(GUIDE[GUIDE.indexOf(step) + 1] || 'done'); }
+// (each tick: the test, once they've been looked after and a little while's gone by, if they're free; dealt with, once nothing's left to answer for)
+function guideTick() {
+  const G = guide(); if (!G) return;
+  if (G.step === 'rules' && Date.now() - (G.since || 0) > 20000 && free() && !modal && !S.ill) {
+    if (!World.firstTestRule(S) || S.flags.firstTest) return guideTo('after');
+    const evs = World.firstTest(S, Clock.now()); if (evs.length) { events(evs); guideTo('correct'); }
+  }
+  if (G.step === 'correct' && !S.breaches.some(b => b.status === 'known')) guideTo('after');
+}
+function guideChip(box) {
+  const G = guide(); if (!G || S.bond.status === 'ended') return;
+  const a = S.activity.kind, wait = ['talk', 'care', 'rules'].includes(G.step) && (a === 'asleep' || a === 'out');
+  const text = !wait ? GUIDE_TEXT[G.step]() : a === 'asleep' ? `${name()}’s asleep. The guide carries on when ${theyre()} up.` : `${name()}’s at work. The guide carries on when ${theyre()} home.`;
+  const c = el('div', 'chip guide'); c.append(img('e_question'), el('span', 'grow', text));
+  if (G.step === 'after') c.addEventListener('click', () => { guideTo('done'); helpSheet(); });
+  const x = el('button', 'x', '✕'); x.type = 'button'; x.title = G.step === 'after' ? 'Close the guide' : 'Skip the guide'; x.setAttribute('aria-label', x.title);
+  x.addEventListener('click', e => { e.stopPropagation(); const last = G.step === 'after'; guideTo('done'); if (!last) toast('Guide skipped. It’s in the menu, if you want it again.'); });
+  c.appendChild(x); box.appendChild(c);
+}
+// How to play: the whole of it, briefly (from the menu, and the guide's end).
+function helpSheet() {
+  sheet('How to play', body => {
+    const P = pr(), l = el('div', 'list needs help');
+    const rows = [
+      ['away', 'In real time', `${name()}’s day goes on whether you’re here or not: meals, a wash, ${P.their} own pastimes, bed. Look in through the day. Away, on the top row, stops ${P.their} clock while you can’t be there.`],
+      ['talk', 'Talking', `Tap ${name()} to talk to ${P.them}. A few hours on, you can ask how ${P.their} day’s been. Tap a thought over ${P.their} head to see what it means.`],
+      ['attention', 'Their needs', `The bars along the top: tap them to see what each one is and what fills it. Feed, Care and Play look after ${P.them}.`],
+      ['tidy', 'The room', `Tap the bed, the sink, the plant or any mess, to tell ${P.them} to see to it, or to do it yourself. ${cap(P.they)} might do it, or do it with attitude, later, by half, or not at all.`],
+      ['rule', 'Rules', `Your rules are the list on the top row. ${cap(P.they)}’ll keep some and break some. You might catch ${P.them} at it, ${P.they} might own up, or there’ll be something to find (Look around, on the top row). Ask about it, and see if ${P.they}’${P.is === 'are' ? 're' : 's'} honest.`],
+      ['warning', 'Correcting', `Anything to answer for is listed under Correct. Fit matters: too harsh, or for nothing, and ${P.they} resent${P.s} it; too soft, and it doesn’t land. Afterwards, aftercare.`],
+      ['e_heart', 'Their word', 'It stops anything, at once. Nothing you do can override it. Needed too often, they’ll want to talk.'],
+      ['e_exclaim', 'What needs you', 'Notes over the room: something to deal with, or to answer. Tap one to see to it.'],
+      ['them', 'About them', `The first button on the top row: how things stand between you, what you’ve found out about ${P.them}, what’s happened lately, and what’s ahead.`],
+    ];
+    for (const [ic, h, t] of rows) { const r = el('div', 'li'), x = el('div', 'grow'); x.append(el('b', null, h), el('small', null, t)); r.append(img(ic), x); l.appendChild(r); }
+    body.appendChild(l);
+  });
+}
 function menuSheet() {
   if (modal) return;
   sheet('Subbi', (body, sh) => {
@@ -1198,6 +1256,8 @@ function menuSheet() {
     row('Save a copy (export)', exportSave);
     row(SANDBOX ? 'Open a saved copy here (import)' : 'Open a saved copy (import)', importSave);
     row(Sound.on() ? 'Sound: on (tap to turn it off)' : 'Sound: off (tap to turn it on)', () => { Sound.set(!Sound.on()); sh.redraw(); });
+    row('How to play', () => { sh.close(); helpSheet(); });
+    if (!SANDBOX && S && S.bond.status === 'together') row('The first-evening guide, again', () => { sh.close(); S.flags.guide = { step: 'talk', since: Date.now() }; save(); chips(); });
     row('About, and your privacy', () => { sh.close(); aboutSheet(); });
     row(SANDBOX ? 'A new sandbox sub' : 'Start over', startOver);
     body.appendChild(l);
