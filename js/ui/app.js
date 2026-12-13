@@ -185,7 +185,7 @@ function enter(back, o) {
   // (the sandbox has no Away: its time stands still anyway, and its controls are in the menu)
   const away = SANDBOX ? null : btn('', 'ibtn', () => awaySheet()); if (away) { away.appendChild(img('away')); away.dataset.a = 'Away'; }
   const menu = btn('', 'ibtn', () => menuSheet()); menu.appendChild(img('menu')); menu.dataset.a = 'Menu';
-  const sound = btn('', 'ibtn', () => { Sound.set(!Sound.on()); soundIcon(sound); }); sound.dataset.a = 'Sound'; soundIcon(sound);
+  const sound = btn('', 'ibtn', () => { Sound.set(!Sound.on()); soundIcon(sound); }); sound.dataset.a = 'Sound'; soundIcon(sound); Sound.changed(() => soundIcon(sound));
   // (the sandbox: its clock, paused, playing, 5×, 10× or 20×, a tap moving it on)
   const speed = SANDBOX ? btn('', 'ibtn', () => { SBX.speed = SPEEDS[(SPEEDS.indexOf(SBX.speed) + 1) % SPEEDS.length]; speedIcon(speed); }) : null;
   SBX.t = 0; if (speed) { speed.dataset.a = 'Speed'; speedIcon(speed); }

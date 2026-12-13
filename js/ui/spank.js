@@ -23,7 +23,15 @@ function open(o) {
     const wrap = el('div'); wrap.id = 'scene';
     const view = el('div', 'view'), cv = el('canvas', 'main'), face = el('canvas', 'face'), phase = el('div', 'phase panel'), said = el('div', 'said panel gone');
     face.width = 48; face.height = 48;
-    view.append(cv, face, phase, said);
+    // (their state, top right, and the sound switch beside it: the smacks are heard, nothing else is, and never a voice)
+    const corner = el('div', 'corner'), snd = btn('', 'ibtn', () => { const S = root.Sound; if (S) S.set(!S.on()); sndIcon(); });
+    snd.dataset.a = 'Sound';
+    function sndIcon() {
+      const S = root.Sound, on = !!(S && S.on()); snd.innerHTML = ''; const i = el('img'); i.src = Icons.url(on ? 'sound' : 'mute', 1); i.alt = ''; snd.appendChild(i);
+      snd.title = on ? 'Sound’s on (tap to turn it off)' : 'Sound’s off (tap to turn it on)'; snd.setAttribute('aria-label', snd.title); snd.setAttribute('aria-pressed', String(on));
+    }
+    sndIcon(); corner.append(phase, snd);
+    view.append(cv, face, corner, said);
     const k = o.scale || 2; cv.style.width = SceneView.W * k / (devicePixelRatio || 1) + 'px'; cv.style.height = SceneView.H * k / (devicePixelRatio || 1) + 'px';
     const V = SceneView.create(cv, { look: o.look, body: o.body, hideMarks: !!o.hideMarks, still: !!o.still });
     // ── The controls ──
@@ -84,6 +92,7 @@ function open(o) {
       if (type === 'say') { said.textContent = d.text; said.className = 'said panel' + (d.who === 'you' ? ' you' : ''); saidT = 2.6 + d.text.length / 40; }
       if (type === 'word') { word.innerHTML = ''; word.append(el('div', null, `“${o.word}.”`), el('small', null, 'Everything stops.')); word.classList.remove('hide'); }
       if (type === 'end') { result = d; setTimeout(close, d.outcome === 'word' ? 2600 : 1400); }
+      if (type === 'hit' && root.Sound) root.Sound.impact(d.implement, { strength: d.strength, cushion: d.cushion });
       if (type === 'state' || type === 'cover' || type === 'pin' || (type === 'hit' && d.hits === 1)) sync();
     });
     let result = null, raf = 0, last = performance.now(), faceKey = '', T = 0;

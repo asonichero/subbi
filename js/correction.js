@@ -163,7 +163,7 @@ function create(opts) {
     P.hits++; P.peak = Math.max(P.peak, P.pain.distress()); P.rx.flick = 0.45; P.cream *= 0.4; P.creamT = 0;
     P.blush = Math.min(1, P.blush + 0.01 * st.strength * (0.5 + P.rel.desire) * (1 - 0.5 * cu));
     const broke = drain(hit.reaction);
-    emit('hit', { side: sw.side, area: st.area, implement: imp, pain: hit.pain, reaction: hit.reaction, cushion: cu, distress: P.pain.distress(), band: BANDS[bandIndex()], hits: P.hits, broke });
+    emit('hit', { side: sw.side, area: st.area, implement: imp, strength: st.strength, pain: hit.pain, reaction: hit.reaction, cushion: cu, distress: P.pain.distress(), band: BANDS[bandIndex()], hits: P.hits, broke });
     scripted();
   }
   function advance(dt) {

@@ -145,7 +145,15 @@ Tap them when they're free (or reading) and it's been three hours since you last
 - **A cold.** Every hour they spend run down (grubby, worn out, or, half as much, hungry) adds to the chance of waking with a cold; there's a small chance anyway. Cared for, it's about one in two months; neglected, about one a week. Poorly, they stay in bed, sitting up, tissues on the bedside table, for a day and a half to two days. The rules wait, bratting waits, and anything they have to answer for keeps till they're better; you can't correct them, and they're not up to a bath, a game or a chore. A meal is soup. Soup, a talk, a cuddle, or tucking them in, an hour apart, each bring the end three hours nearer (never under eighteen hours in all). Over it, they remember whether you looked after them: twice or more, and they're glad of it (trust, and their feelings for you deepen a little); not at all, and they mind (resentment, and it hurts their feelings). A week's grace follows before the next. It draws on a generator of its own, so the rest of the day plays out as it would have.
 
 ### Sound
-Short square-wave bleeps, made on the spot by the browser (no sound files): a tap on any button, the pager, being caught at something, bratting, a request, care and meals, a chore done, waking, goodnight, falling ill and getting better. It starts with your first tap (browsers insist), and the speaker on the top row, next to the menu, turns it off and on (crossed out when it's off); the choice is kept on the device.
+Short square-wave bleeps, made on the spot by the browser (no sound files): a tap on any button, the pager, being caught at something, bratting, a request, care and meals, a chore done, waking, goodnight, falling ill and getting better. In a correction, each smack is heard as it lands (besides the taps on its controls). There are no voices, ever. It's made the same way, from a burst of noise shaped to the implement with a low thump under it:
+- the hand, a broad, fleshy slap;
+- the hairbrush, sharper, with the wood's knock;
+- the paddle, flat and deep, and the loudest;
+- the belt, a thin, high crack with little body.
+
+It's louder the harder you go, and muffled through clothes (duller, and quieter). Each one's a touch different, so a run doesn't sound like a loop.
+
+It all starts with your first tap (browsers insist). The speaker on the top row, next to the menu, turns it off and on (crossed out when it's off). In a correction the same switch sits beside their state, in the top right. The choice is kept on the device.
 
 ### Brat pressure
 Brat pressure is a score built from the need deficits (mostly structure, attention and fun), plus defiance and resentment, minus submission and comfort. Left grubby adds up to 0.12 more. When it crosses a threshold, the sub starts bratting. Their personality weights which kind:
