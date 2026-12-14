@@ -239,6 +239,18 @@ const SUB = {
     suggest_sit: ['I don’t want to do anything. Can we just sit?', 'Could I just sit with you instead?', 'Can I just be with you for a bit?'],
     suggest_pushed: ['I said no.', 'I already said. Please.', 'Still no.', 'You asked. I said no.'],
     // (together, for a while: how long; a little thanks at the end of it, by what it was; five more minutes, asked, and given)
+    // (their drawings: all of it from the drawing itself: {subject}, what it is; {part}, the bit they weren't sure of. Brought to you,
+    // proud; shown when you ask, shy; on the go; your answer to it; and not now)
+    drawing_show: ['I finished it! It’s {subject}. Is it any good?', 'Look— {subject}. I’m actually quite pleased with it.', 'Ta-da. {Subject}. Even {part} came out okay.', 'I did {subject}. I wanted you to see it first.'],
+    drawing_showAgain: ['Another one. {Subject}. Fridge-worthy? Only if you want.', 'I did {subject}. I think it’s better than the last one.'],
+    drawing_showShy: ['It’s {subject}. It’s not very good.', 'Don’t laugh. It’s meant to be {subject}.', '{Part} went wrong. It’s {subject}, by the way.', 'I finished it. {Subject}. I’m not sure about {part}.'],
+    drawing_wip: ['It’s not finished. It’s going to be {subject}.', 'I’m stuck on {part}.', 'Don’t look yet! …Okay, you can look. It’s {subject}.', 'It’s {subject}. Well, it will be.'],
+    drawing_praiseProud: ['I know, right?', 'You think so? I worked really hard on {part}.', 'I’m keeping this one forever.', 'Thank you. I think it’s my best.'],
+    drawing_praiseShy: ['Really? I wasn’t sure about {part}.', 'You’re just saying that. …Are you?', 'Oh. Thank you. I might do another.', 'Even {part}? Okay. Okay!'],
+    drawing_praiseWip: ['You think? I’ll keep going, then.', 'Wait till you see it finished.', 'Okay. I’ll sort out {part}, then it’s done.'],
+    drawing_thanks: ['It’s for you. You can keep it.', 'I did it for you, really.', 'You can have it. If you want it.'],
+    drawing_fridge: ['On the fridge? Really?', 'The fridge! I’m famous.', 'You’re putting {subject} up? Okay, now I’m blushing.', 'It’s going on the fridge. My drawing. On the fridge.'],
+    drawing_later: ['Oh. Okay.', 'Later, then.', 'Fine. It’s not very good anyway.'],
     focus_ask_reading: ['How long shall I read for?', 'Will you sit with me while I read? How long for?', 'How long have I got?'],
     focus_ask_games: ['How long can I play for?', 'Stay while I play? How long for?', 'How long have I got?'],
     focus_ask_tv: ['How long have we got?', 'How long can we watch for?', 'Ooh. How long for?'],

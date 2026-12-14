@@ -341,8 +341,12 @@ const THING_OF = { unmadeBed: 'bed', halfBed: 'bed', toldBed: 'bed', toldPlant: 
 // (where the chores are, to be tapped: the bed, the plant, the sink and the worktop by it)
 const THINGS = { bed: [8, 28, 42, 104], plant: [166, 166, 189, 205], sink: [136, 22, 156, 48],
   // (and what there is to do: the telly, the computer, the shelf of books, the table)
-  tv: [82, 119, 106, 170], computer: [164, 104, 190, 165], shelf: [92, 0, 110, 15], table: [76, 80, 122, 104] };
+  tv: [82, 119, 106, 170], computer: [164, 104, 190, 165], shelf: [92, 0, 110, 15], table: [76, 80, 122, 104],
+  // (and the fridge, with their drawings on it)
+  fridge: [170, 9, 189, 76] };
 const BEDSIDE_BOOK = [43, 44, 57, 57];
+// (where their drawings go on the fridge: the top of the door, by the freezer's edge, low on the door)
+const FRIDGE_AT = [[175, 25], [180, 45], [174, 59]];
 // (where each pastime happens; a book's read on the sofa, the bed, or at the table) and how it shows, now and then, over their head
 const DO_AT = { tv: () => 'sofa', games: () => 'desk', reading: at => (at === 'bed' ? 'bedSit' : at === 'table' ? 'table' : 'sofa'),
   cards: () => 'table', drawing: () => 'table', puzzle: () => 'table' };
@@ -581,6 +585,12 @@ function create(cv) {
     const m = V.localMin || 720, [s1, s2] = sky(m);
     g.fillStyle = s2; g.fillRect(61, -1, 13, 13); g.fillRect(76, -1, 13, 13); g.fillStyle = s1; g.fillRect(61, 14, 13, 13); g.fillRect(76, 14, 13, 13);
     if (m < 300 || m >= 1290) { g.fillStyle = '#f8f0c8'; g.fillRect(82, 2, 3, 3); g.fillRect(65, 4, 1, 1); g.fillRect(70, 17, 1, 1); g.fillRect(86, 20, 1, 1); }
+    // their drawings on the fridge, each held up by a magnet: a scrap of paper, the colours it's mostly
+    (V.fridge || []).forEach(([c1, c2], i) => {
+      const [x, y] = FRIDGE_AT[i]; g.fillStyle = '#c8c0b0'; g.fillRect(x + 1, y + 1, 6, 7); g.fillStyle = '#f4ecd8'; g.fillRect(x, y, 6, 7);
+      g.fillStyle = c1; g.fillRect(x + 1, y + 2, 3, 3); g.fillRect(x + 2, y + 1, 2, 1); g.fillStyle = c2; g.fillRect(x + 2, y + 5, 3, 1); g.fillRect(x + 4, y + 3, 1, 2);
+      g.fillStyle = '#d04040'; g.fillRect(x + 2, y - 1, 2, 2);
+    });
     // the clock's hands
     const hr = (m / 60) % 12, a1 = hr / 12 * Math.PI * 2 - Math.PI / 2, a2 = (m % 60) / 60 * Math.PI * 2 - Math.PI / 2;
     g.fillStyle = '#3a2228'; for (let r = 0; r <= 3; r += 0.5) g.fillRect(Math.round(30 + Math.cos(a1) * r - 0.5), Math.round(1 + Math.sin(a1) * r - 0.5), 1, 1);

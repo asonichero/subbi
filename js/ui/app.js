@@ -267,6 +267,7 @@ function digest(evs, back, title, all) {
     if (all && e.type === 'out') notes.push(['away', `${name()} went to work.`]);
     if (all && e.type === 'home') notes.push(['away', `${name()} came home from work.`]);
     if (all && e.type === 'dozed') notes.push(['e_zzz', `${name()} dozed off.`]);
+    if (e.type === 'drawingDone') notes.push(['fun', e.proud ? `${name()} finished a drawing, and wants to show you.` : `${name()} finished a drawing.`]);
     if (e.type === 'focus' && !e.extra) notes.push(['fun', e.how === 'left' ? `You left ${name()} after ${e.mins} minute${e.mins === 1 ? '' : 's'} together: ${Math.round(e.f * 100)}% of the time.` : `${e.mins} minutes together.`]);
     if (all && e.type === 'bookDone') notes.push(['fun', `${name()} finished ${e.title}, and put it back on the shelf.`]);
     if (e.type === 'checkin') { const m = S.inbox[S.inbox.length - 1]; notes.push(['pager', `${name()} paged you: “${m ? m.text : 'Morning.'}”`]); }
@@ -338,7 +339,8 @@ function view() {
   return { activity: S.activity.kind, sulking: st.sulking, marks: st.marks, sore: st.sore, mess: S.room.mess, dishes: S.room.dishes, moved: S.room.moved, bed: S.room.bed, plant: World.choreState(S).plant,
     doing: P ? P.what : null, doingAt: P ? P.at : null, readingInBed: !!(P && P.at === 'inBed'), book: B ? { slot: B.slot, at: B.at } : null,
     evidence: S.evidence.filter(e => !e.gone), localMin: World.localMin(Clock.now(), S.clock.tz), gone: S.bond.status === 'ended', scene: !!S.scene,
-    mood: st.mood, low: Needs.low(S.needs)[0] || null, feeling: st.feeling, blush: false, ill: st.ill, tuckWait: st.tuck };
+    mood: st.mood, low: Needs.low(S.needs)[0] || null, feeling: st.feeling, blush: false, ill: st.ill, tuckWait: st.tuck,
+    fridge: (S.art ? S.art.fridge : []).map(d => Drawing.swatch(d)) };
 }
 // What happened just now, in front of you. (BRAT_THOUGHT: what their bratting means, in the bubble over their head.)
 const BRAT_THOUGHT = { sass: 'Cheeky, and testing you.', deliberate: 'Breaking a rule on purpose, to see what you’ll do.', mischief: 'Up to mischief: they’re bored.',
@@ -348,6 +350,7 @@ function events(evs) {
     switch (e.type) {
       case 'brat': Sound.play('brat'); if (e.playful) { bubble(e.text, 'smug'); room.emote('e_note', 2.4, 'Cheeky, in fun: seeing what you’ll do about it.'); break; }
         bubble(e.text, e.act === 'sulk' ? 'sulk' : e.act === 'mischief' ? 'smug' : 'defiant'); room.emote(e.act === 'sulk' ? 'e_cloud' : e.act === 'mischief' ? 'e_note' : 'e_anger', 2.4, BRAT_THOUGHT[e.act]); break;
+      case 'drawingDone': if (e.proud) { Sound.play('found'); room.emote('e_sparkle', 2.4, 'Finished a drawing, and pleased with it.'); } break;
       case 'focus': if (e.how === 'done') flow(() => focusDone(e)); else { wakeLock(false); focusSaid(e); } break;
       case 'request': Sound.play('found'); bubble(e.text, 'shy'); room.emote('e_question', 2.4, e.what === 'salve' ? 'Asking you for some cream on their marks.' : 'Asking you for a treat.'); break;
       case 'confess': bubble(e.text, 'teary'); room.emote('e_sweat', 2, 'Owning up to something.'); break;
@@ -443,6 +446,7 @@ function chips() {
   if (S.ill && S.bond.status === 'together') chip('e_sick', `${name()}’s poorly`, asSheet(poorlySheet));
   for (const p of S.pending) {
     if (p.kind === 'aftercare') chip('cuddle', 'Aftercare', () => aftercareFlow(p.id), 'hot');
+    if (p.kind === 'drawing') chip('e_heart', 'A drawing to show you', drawingFlow);
     if (p.kind === 'brat') chip(p.playful ? 'e_note' : p.act === 'sulk' ? 'e_cloud' : p.act === 'mischief' ? 'e_note' : 'e_anger', (p.playful ? PLAY : BRAT)[p.act] || 'Bratting', () => bratFlow(p.id));
     if (p.kind === 'request') chip(p.what === 'salve' ? 'salve' : 'treat', p.what === 'salve' ? 'Asking for some cream' : 'Asking for a treat', () => requestFlow(p.id));
   }
@@ -498,7 +502,7 @@ function poke() {
   if (a === 'asleep') { room.emote('e_zzz', 1.6, 'Napping.'); return toast(`${name()}’s having a nap.`); }
   if (a === 'corner' || a === 'lines') { room.emote('e_dots', 1.4, a === 'corner' ? 'Facing the wall, waiting it out.' : 'Working through their lines.'); return; }
   const P = S.pastime, sulk = S.flags.sulkUntil > S.clock.t;
-  if (P && !sulk && a === 'idle' && P.what === 'drawing') return flow(drawingFlow);
+  if (!sulk && a === 'idle' && World.drawingToShow(S)) return flow(drawingFlow);
   // (up late at one, it's past bedtime: no asking you to join)
   if (P && !sulk && JOIN[P.what]) return a === 'idle' ? flow(joinFlow) : bubble(say('busy_' + P.what), 'happy');
   const st = World.status(S);
@@ -659,18 +663,55 @@ function poorlySheet() {
     body.appendChild(l);
   });
 }
-// Their drawing, shown you: praise it, and they glow, and carry on; or not now.
+// Their drawing, shown you: one they've brought you, proud of it; one on the go; or one finished and not shown you yet, shy of it. What they
+// say is from the drawing itself, and it's held up for you to see. Finished: praise it, thank them for it, or put it on the fridge (full,
+// which comes down); on the go, praise it so far. Or not now.
+function drawingCard(d, progress) {
+  const box = el('div', 'note panel pic'), cv = el('canvas');
+  Drawing.paint(cv, d, { progress }); box.appendChild(cv);
+  box.appendChild(el('small', null, progress != null && progress < 1 ? 'Not finished yet.' : cap(World.DRAW[d.subject].thing) + '.'));
+  return box;
+}
 async function drawingFlow() {
+  const sh = World.drawingToShow(S); if (!sh) return;
+  const { d, mode } = sh, fills = { subject: World.DRAW[d.subject].thing, part: d.part };
   const D = talker();
   try {
-    await D.line({ who: 'sub', text: say('show_drawing'), expr: 'shy' }, 'choices');
-    const o = await D.choose([{ label: 'Praise it', v: true }, { label: 'Not now', v: false }]);
-    if (!o.v) { await D.line({ who: 'sub', text: 'Oh. Okay.', expr: 'pout' }); return; }
-    const r = World.care(S, 'praise', Clock.now(), { work: true });
-    await D.line({ who: 'you', text: 'That’s really good. I mean it.', react: 'shy' });
-    if (r.ok) { await D.line({ who: 'sub', text: r.text, expr: 'happy' }); room.emote('e_heart', 2, 'Proud of their drawing.'); }
-    else if (r.text) await D.line({ who: 'sub', text: r.text, expr: 'sulk' });
+    await D.line({ who: 'sub', text: mode === 'proud' ? sh.text : say(mode === 'wip' ? 'drawing_wip' : 'drawing_showShy', { fills }), expr: mode === 'proud' ? 'happy' : 'shy' }, 'choices');
+    const card = drawingCard(d, mode === 'wip' ? sh.progress : null);
+    const opts = mode === 'wip' ? [{ label: 'Praise it so far', v: 'praise' }, { label: 'Not now', v: 'later' }]
+      : [{ label: 'Praise it', v: 'praise' }, { label: `Thank ${pr().them} for it`, v: 'thanks' }, { label: 'Put it on the fridge', v: 'fridge' }, { label: 'Not now', v: 'later' }];
+    const o = await D.choose(opts, null, card);
+    let replace = null;
+    if (o.v === 'fridge' && World.art(S).fridge.length >= World.FRIDGE) {
+      const up = World.art(S).fridge.slice().sort((a, b) => a.up - b.up);
+      const c = await D.choose(up.map((x, i) => ({ label: `Take down ${World.DRAW[x.subject].thing}, up ${Memory.ago(Clock.now() - x.up)}${i === 0 ? ' (the oldest)' : ''}`, v: x.id }))
+        .concat([{ label: 'Leave the fridge as it is', v: null }]), null, 'The fridge is full: three drawings. Which comes down?');
+      if (!c.v) { o.v = 'praise'; } else replace = c.v;
+    }
+    if (o.v !== 'later') await D.line({ who: 'you', text: { praise: mode === 'wip' ? 'That’s coming on really well.' : 'That’s really good. I mean it.', thanks: 'Thank you. I love it.', fridge: 'This is going on the fridge.' }[o.v], react: 'shy' });
+    const r = World.drawingShown(S, d.id, o.v, Clock.now(), { replace });
+    if (!r.ok) { if (r.reason) toast(REFUSED[r.reason] || 'Not now.'); return; }
+    await D.line({ who: 'sub', text: r.text, expr: o.v === 'later' ? 'pout' : 'happy' });
+    if (o.v === 'later') return;
+    Sound.play('care'); room.emote('e_heart', 2, o.v === 'fridge' ? `${cap(pr().their)} drawing’s on the fridge.` : `Proud of ${pr().their} drawing.`);
+    if (r.down) toast(`${cap(World.DRAW[r.down].thing)} comes down, and goes in the drawer with the rest.`, 3000);
   } finally { D.close(); save(); refresh(); }
+}
+// (the fridge, tapped: their drawings on it, each with when it went up; one can come down)
+function fridgeSheet() {
+  const F = World.art(S).fridge;
+  sheet('The fridge', (body, sh) => {
+    if (!F.length) { body.appendChild(el('p', null, `Nothing on it yet. When ${name()} shows you a drawing, it could go up here: three at a time.`)); return; }
+    const grid = el('div', 'fridge');
+    for (const d of F) {
+      const cell = el('div', 'panel pic'), cv = el('canvas'); Drawing.paint(cv, d); cell.appendChild(cv);
+      cell.appendChild(el('small', null, `${cap(World.DRAW[d.subject].thing)}, up ${Memory.ago(Clock.now() - d.up)}.`));
+      cell.appendChild(btn('Take it down', 'small', () => { World.fridgeDown(S, d.id); save(); sh.close(); refresh(); toast('Taken down, and put in the drawer with the rest.'); }));
+      grid.appendChild(cell);
+    }
+    body.appendChild(grid);
+  });
 }
 // Asked to join them: yes, and it's a game with you, of what they were at, where it is (their own time gives way to it): at the telly or a
 // game, time together for as long as you choose (the focus timer); or not now.
@@ -781,6 +822,7 @@ const atWork = () => S.activity.kind === 'out' && (toast(`${name()}’s at work 
 async function thingFlow(id) {
   if (S.bond.status === 'ended') return;
   if (SUGGEST_AT[id]) return suggestSheet(id);
+  if (id === 'fridge') return fridgeSheet();
   // (its evidence, found)
   let known = 0;
   for (const e of S.evidence.filter(x => !x.gone && !x.found && RoomView.THING_OF[x.kind] === id)) { const f = World.find(S, e.id, Clock.now()); if (f && f.known) known++; }
@@ -1445,7 +1487,7 @@ function diary(e) {
     withdrawn: `${cap(IMPL_NAME[e.d.implement] || 'It')} went back to later: they used their word with it.`, aftercare: 'Aftercare.', word: 'They used their word.',
     together: e.d.action === 'meal' ? 'You ate together, after.' : 'You sat together, after.', book: `Finished ${e.d.title}.`,
     followUp: { lines: 'Lines, after a spanking.', corner: 'Corner time, after a spanking.', privileges: 'Privileges lost, after a spanking.', bed: 'Sent to bed, after a spanking.' }[e.d.kind],
-    excused: `You let it go: ${rule(e.d.rule)}.`, didAsked: `${cap(choreDid(e.d.what))}, as you asked.`, refused: 'They refused a consequence.', brat: e.d.playful ? 'Cheeky, in fun.' : { sass: 'Answered back.', deliberate: 'Broke a rule on purpose.', mischief: 'Mischief.', sulk: 'Sulked.' }[e.d.act], playAnswered: 'Cheek, answered: just what they were after.',
+    excused: `You let it go: ${rule(e.d.rule)}.`, didAsked: `${cap(choreDid(e.d.what))}, as you asked.`, refused: 'They refused a consequence.', brat: e.d.playful ? 'Cheeky, in fun.' : { sass: 'Answered back.', deliberate: 'Broke a rule on purpose.', mischief: 'Mischief.', sulk: 'Sulked.' }[e.d.act], playAnswered: 'Cheek, answered: just what they were after.', drawingPraised: 'You praised their drawing.', drawingGiven: 'They gave you a drawing.', drawingFridge: `Their drawing went on the fridge.`,
     talk: 'A serious talk. You listened.', talkRaised: 'They asked for a serious talk.', awayStart: 'You went away.', awayEnd: null, ended: 'They left.', lieWorked: null, unfair: null, harsh: null, kept: null, served: null, bratHandled: null, gotAway: null, slid: null, fended: 'Fended for themselves.',
   }[e.type];
   return t ? [t, ago] : null;
@@ -1726,6 +1768,9 @@ function sandboxSheet() {
     body.appendChild(el('div', 'group', 'Their own time'));
     const own = [['tv', 'Watch TV'], ['games', 'Play a game'], ['reading', 'Read a book'], ['cards', 'Patience'], ['drawing', 'Draw'], ['puzzle', 'A jigsaw'], ['', 'Stop']];
     body.appendChild(segOf(own, k => (S.pastime ? S.pastime.what : '') === k && !!k, k => { sh.close(); force('pastime', { what: k }); }));
+    body.appendChild(el('p', 'small', `Their drawing: skill ${Math.round(World.art(S).skill * 100)}%${World.art(S).wip ? `, ${World.DRAW[World.art(S).wip.subject].thing} on the go` : ''}. Finish one:`));
+    body.appendChild(segOf([['proud', 'Proud of it'], ['shy', 'Not sure of it']], () => false, k => { sh.close(); force('drawing', { proud: k === 'proud' }); }));
+    body.appendChild(segOf([['0.15', 'Rough'], ['0.5', 'Middling'], ['0.9', 'Good']], k => Math.abs(World.art(S).skill - +k) < 0.05, k => { force('drawing', { skill: +k, skillOnly: true }); sandboxSheet(); }));
     body.appendChild(el('div', 'group', 'A serious talk'));
     if (S.bond.status === 'talk') body.appendChild(el('p', 'small', 'They’ve asked for one already. It’s waiting for you in the room.'));
     else {

@@ -185,6 +185,12 @@ body.still *, body.still *::before, body.still *::after { animation: none !impor
 #talk .choices:empty { display: none; }
 #talk .choices .btn { justify-content: flex-start; text-align: left; min-height: calc(var(--u) * 24); }
 #talk .choices .note { padding: calc(var(--u) * 4) calc(var(--u) * 6); cursor: default; }
+/* (their drawing, held up: a sheet of paper, the crayon on it pixel for pixel) */
+.pic { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 2); text-align: center; }
+.pic canvas, #talk .pic canvas { width: calc(var(--u) * 80); height: calc(var(--u) * 96); image-rendering: pixelated; background: #f4ecd8; box-shadow: calc(var(--u) * 2) calc(var(--u) * 2) 0 var(--paper3); align-self: center; }
+.fridge { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 90), 1fr)); gap: calc(var(--u) * 6); }
+.fridge .pic { padding: calc(var(--u) * 4); }
+.fridge .pic canvas { width: calc(var(--u) * 60); height: calc(var(--u) * 72); }
 #talk .next { position: absolute; right: calc(var(--u) * 5); bottom: calc(var(--u) * 3); color: var(--coral); animation: nudge 1.1s infinite; visibility: hidden; }
 
 /* ── Toasts ── */

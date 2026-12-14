@@ -4,7 +4,7 @@
 // their face reacting to what you're saying (the line's `react`, or attentive). Lines type out; a tap finishes the line, the next goes on.
 //
 //   const D = Dialogue.create({ name, look, body }) · await D.line({ who, text, expr, react }, hold) · await D.choose(options, prompt, note) → option
-//   (note: a word to you, over the choices, that isn't theirs to say: that they're grounded, say)
+//   (note: a word to you, over the choices, that isn't theirs to say: that they're grounded, say; or an element: their drawing, held up)
 //   · D.io({ took }) (for Talk.play) · D.close() · await D.say(text, expr, who?) (a single line, then a tap)
 (function (root) {
 'use strict';
@@ -56,7 +56,7 @@ function create(who) {
     if (prompt && prompt.trim()) { them.box.classList.remove('listening'); them.txt.textContent = prompt; }
     return new Promise(res => {
       choices.innerHTML = '';
-      if (note) choices.appendChild(el('div', 'note panel small', note));
+      if (note) choices.appendChild(typeof note === 'string' ? el('div', 'note panel small', note) : note);
       for (const o of options) {
         const b = el('button', 'btn', o.label); b.addEventListener('click', e => { e.stopPropagation(); choices.innerHTML = ''; res(o); });
         choices.appendChild(b);

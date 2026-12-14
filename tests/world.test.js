@@ -716,3 +716,38 @@ test('together, for a while (the focus timer): the share of a game with you that
   const T = ready(4); World.suggest(T, 'cards', t, { agreed: true }); assert.equal(World.focusStart(T, 15, t).reason, 'nothing');
   const G = ready(5); G.flags.groundedUntil = t + 5 * HOUR; assert.equal(World.suggest(G, 'tv', t, { agreed: true }).reason, 'grounded'); assert.ok(World.suggest(G, 'tv', t, { agreed: true, together: true }).ok);
 });
+
+test('their drawings: they get better at it; one they’re proud of is brought to you; what they say is of the drawing; the fridge holds three', () => {
+  const MIN = World.MIN, t = T0 + 9 * HOUR, Lines = require('../js/lines.js');
+  const ready = seed => { const S = make({}, seed); World.advance(S, t, { present: true }); S.activity = { kind: 'idle', since: t }; S.pastime = null; S.pending = []; S.flags.sulkUntil = 0; for (const k in S.needs) S.needs[k] = 0.6; return S; };
+  // (drawing a while: their skill grows, and the drawing on the go with it)
+  const S = ready(1), A = World.art(S), s0 = A.skill;
+  assert.ok(World.suggest(S, 'drawing', t, { agreed: true }).ok); assert.ok(A.wip, 'a drawing on the go');
+  const subj = A.wip.subject, part = A.wip.part; assert.ok(World.DRAW[subj].parts.includes(part));
+  World.tick(S, t + 30 * MIN); World.force(S, 'pastime', { what: null }, t + 30 * MIN);
+  assert.ok(A.skill > s0, 'a little better for it'); assert.ok(!A.wip || A.wip.subject === subj, 'the same drawing, carried on');
+  // (finished, proud: brought to you, and what they say is of that drawing; not proud, it waits to be asked about)
+  World.force(S, 'drawing', { proud: true, subject: 'plant' }, t + HOUR);
+  const p = S.pending.find(x => x.kind === 'drawing'); assert.ok(p, 'brought to show you');
+  const sh = World.drawingToShow(S); assert.equal(sh.mode, 'proud'); assert.equal(sh.d.subject, 'plant');
+  assert.ok(/plant/.test(p.text), `it’s the plant they drew: ${p.text}`);
+  const r = World.drawingShown(S, sh.d.id, 'praise', t + HOUR);
+  assert.ok(r.ok && r.text); assert.ok(!S.pending.some(x => x.kind === 'drawing'), 'shown, it’s done with');
+  const Q = ready(2); World.force(Q, 'drawing', { proud: false, subject: 'cat' }, t); assert.ok(!Q.pending.some(x => x.kind === 'drawing'));
+  assert.equal(World.drawingToShow(Q).mode, 'shy');
+  // (the fridge: three, and a fourth only with one taken down, the one you choose)
+  const F = ready(3), up = [];
+  for (const s of ['plant', 'cat', 'house', 'flowers']) {
+    World.force(F, 'drawing', { proud: true, subject: s }, t + up.length * HOUR); const d = World.drawingToShow(F).d; up.push(d.id);
+    const x = World.drawingShown(F, d.id, 'fridge', t + up.length * HOUR);
+    if (up.length <= World.FRIDGE) assert.ok(x.ok); else assert.equal(x.reason, 'full');
+  }
+  assert.equal(World.art(F).fridge.length, 3);
+  const y = World.drawingShown(F, up[3], 'fridge', t + 5 * HOUR, { replace: up[1] });
+  assert.ok(y.ok); assert.equal(y.down, 'cat'); assert.deepEqual(World.art(F).fridge.map(d => d.subject).sort(), ['flowers', 'house', 'plant']);
+  World.fridgeDown(F, up[0]); assert.equal(World.art(F).fridge.length, 2);
+  // (not now is allowed, and nothing worse than a pout)
+  const N = ready(4); World.force(N, 'drawing', { proud: true }, t); const b = N.breaches.length;
+  assert.ok(World.drawingShown(N, World.drawingToShow(N).d.id, 'later', t).ok); assert.equal(N.breaches.length, b);
+  assert.ok(Lines);
+});

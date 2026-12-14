@@ -113,9 +113,20 @@ While they're grounded, giving them a treat, or a film or video game to play wit
 
 Tapping them while they're at something:
 - **Cards, a video game, a jigsaw or the telly**: they ask you to join them. That's all it is: join (play, where the game is, and their own game ends there), or don't. It isn't talk, and it isn't care unless you join.
-- **A drawing**: they show it to you. Praise it and it's praise, and a little more (they remember it); they carry on drawing.
+- **A drawing**: they show it to you, held up, as far as it's got. Praise it so far and it's praise, and a little more (they remember it); they carry on drawing. Finished drawings are below.
 - **A book**: they put it down where they are, without getting up, say a word to you (it's talk, and care), and pick it back up after.
 - **Nothing of their own**: they come over and talk, as any time. Three hours or more since you last asked, you can ask how their day's been instead (below).
+
+### Their drawings
+Each drawing is a record: what it's of, the part they weren't sure of, how good it is and how proud they are, and everything they say about it comes from that record ("It's the plant. I couldn't get the pot right."). They draw what's around them (the plant, the window, the telly) or what they imagine (a cat, some flowers, a house by the sea), never people: you're unseen. It's drawn on screen as they'd draw it: a hidden skill, from a little to a fair bit by the seed, rises with time spent drawing, so early ones wobble, the crayon misses the lines and leaves gaps, and later ones are steadier, shaded and signed. The part they weren't sure of is rubbed out and gone over.
+
+A drawing takes a few sittings (half an hour to a hundred minutes of drawing). Finished, if they're proud of it (how good it is, give or take, and more so the more they want you and the more playful they are), they bring it to you: a chip, "A drawing to show you", for six hours. If not, it waits until you tap them at the table. What you can say:
+- **Praise it**: it's praise, and a little more.
+- **Thank them for it**: it's yours now; attention, and a little warmth.
+- **Put it on the fridge**: the most of the three. The fridge holds three; full, you choose which comes down (the oldest first in the list, with when each went up), or leave it as it is. Tap the fridge to see what's on it, and take one down.
+- **Not now**: they pout, and that's all. It isn't a breach, and they don't hold it against you.
+
+The fridge's drawings show on its door in the room, each a scrap of paper with a magnet. What they remember of it (your praise, the fridge) comes back in Lately. In the sandbox, the panel finishes a drawing (proud of it or not) and sets their skill (rough, middling or good).
 
 ### Getting by on their own
 Without you, they look after themselves a little, never as well as you would:

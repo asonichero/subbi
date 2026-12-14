@@ -369,6 +369,7 @@ function startPastime(S, what, at, t, mins, rng, ev) {
     if (!S.room.book) S.room.book = { slot: rng.int(0, BOOKS.length - 1), read: 0, of: rng.int(BOOK_MINS[0], BOOK_MINS[1]) };
     S.room.book.at = 'reading';
   }
+  if (what === 'drawing' && !art(S).wip) art(S).wip = newDrawing(S, rng, t);
   S.pastime = { what, at, since: t, until: t + mins * MIN };
   if (S.activity.kind === 'idle') noteDid(S, what);
   if (ev) ev.push({ t, type: 'pastime', what, at });
@@ -376,6 +377,7 @@ function startPastime(S, what, at, t, mins, rng, ev) {
 // (stopped, or done: a book finished goes back on the shelf; one that isn't, on the bedside table)
 function stopPastime(S, t, ev) {
   const P = S.pastime; if (!P) return; S.pastime = null; S.flags.pastimeEnd = t;
+  if (P.what === 'drawing') drew(S, t, Math.max(0, Math.min(t, P.until) - P.since) / MIN, ev);
   if (P.what === 'reading' && S.room.book) {
     const B = S.room.book; B.read = Math.round(B.read + Math.max(0, Math.min(t, P.until) - P.since) / MIN);
     if (B.read >= B.of) { S.room.book = null; Memory.add(S.memory, t, 'book', { title: BOOKS[B.slot] }, 0.25); if (ev) ev.push({ t, type: 'bookDone', title: BOOKS[B.slot] }); }
@@ -387,6 +389,96 @@ function stopPastime(S, t, ev) {
 function readInBed(S, t) {
   const B = S.room.book; if (!B || B.at !== 'bedside') return;
   pastRng(S, rng => { if (rng.chance(0.6)) { B.at = 'reading'; S.pastime = { what: 'reading', at: 'inBed', since: t, until: t + rng.int(10, 35) * MIN }; } });
+}
+
+// ── Their drawings ──
+// A drawing is a record (S.art.wip while it's on the go, then S.art.list): what it's of, the part they weren't sure of, how good it came
+// out (q: their skill, which grows with every minute they draw, and the day's luck), and how proud they are of it. Everything said about it
+// comes from the record, and js/ui/drawing.js draws it from the same. It takes a few sittings. Finished and proud of it, they bring it to
+// you (a request: S.pending kind 'drawing', for six hours); otherwise it waits till you ask, or tap them. Your answer: praise it, thank them
+// for it (it's yours to keep), or put it on the fridge, the most of all. The fridge holds three; full, one comes down first. Not now, and
+// they're a little let down.
+//   S.art: { skill, n, wip, list: [drawing], fridge: [drawing] } · a drawing: { id, subject, part, q, pride, mins, need, seed, t, status }
+//   (status: 'new', then 'praised' | 'given' | 'fridge' | 'declined')
+const DRAW = {
+  plant: { thing: 'the plant', parts: ['the leaves', 'the pot'], mins: [40, 80], w: 1 },
+  window: { thing: 'the window', parts: ['the curtains', 'the stars'], mins: [40, 90], w: 1 },
+  cat: { thing: 'a cat', parts: ['its paws', 'the tail'], mins: [30, 70], w: 0.8 },
+  telly: { thing: 'the telly', parts: ['the aerial', 'the screen'], mins: [30, 60], w: 0.6 },
+  flowers: { thing: 'some flowers', parts: ['the petals', 'the vase'], mins: [30, 70], w: 0.8 },
+  house: { thing: 'a house by the sea', parts: ['the waves', 'the roof'], mins: [50, 100], w: 0.7 },
+};
+const FRIDGE = 3, PROUD = 0.6, SHOW_HOURS = 6, SKILL_PER_MIN = 0.0005;
+function art(S) {
+  if (!S.art) { const h = Math.abs(Math.sin((S.seed || 1) * 12.9898) * 43758.5453) % 1; S.art = { skill: r3(0.15 + 0.3 * h), n: 0, wip: null, list: [], fridge: [] }; }
+  return S.art;
+}
+function newDrawing(S, rng, t) {
+  const A = art(S), subject = rng.weighted(Object.entries(DRAW).map(([k, D]) => [k, D.w])), D = DRAW[subject];
+  return { id: 'd' + (++A.n), subject, part: rng.pick(D.parts), q: null, pride: null, mins: 0, need: rng.int(D.mins[0], D.mins[1]), seed: rng.int(1, 2 ** 30), t, status: 'new' };
+}
+// (drawn for a while: their skill grows with it, and the drawing on the go gets on; done, it's finished)
+function drew(S, t, mins, ev) {
+  const A = art(S); if (!A.wip || mins <= 0) return;
+  A.skill = r3(Math.min(0.95, A.skill + SKILL_PER_MIN * mins)); A.wip.mins = Math.round(A.wip.mins + mins);
+  if (A.wip.mins >= A.wip.need) pastRng(S, rng => finishDrawing(S, t, rng, ev));
+}
+function finishDrawing(S, t, rng, ev, force) {
+  const A = art(S), d = A.wip; if (!d) return null; A.wip = null;
+  const play = S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful;
+  d.q = r3(c01(0.1 + 0.85 * A.skill + (rng.next() - 0.5) * 0.24));
+  d.pride = r3(force && force.proud != null ? (force.proud ? 0.85 : 0.3) : c01(d.q + (rng.next() - 0.5) * 0.5 + 0.1 * (S.rel.desire - 0.5) + 0.05 * (play - 0.5)));
+  d.done = t; d.mins = Math.max(d.mins, d.need);
+  A.list = [d].concat(A.list).slice(0, 8);
+  const proud = d.pride >= PROUD && S.bond.status === 'together';
+  if (proud) { S.pending = S.pending.filter(p => p.kind !== 'drawing'); S.pending.push({ id: uid(S, 'p'), kind: 'drawing', drawing: d.id, t, text: line(S, A.fridge.length ? 'drawing_showAgain' : 'drawing_show', rng, { fills: drawFills(d) }) }); }
+  if (ev) ev.push({ t, type: 'drawingDone', id: d.id, proud, subject: d.subject });
+  return d;
+}
+const drawFills = d => ({ subject: DRAW[d.subject].thing, part: d.part });
+// (the one they'd show you now: one they brought you; or, tapped, the one on the go, or one finished and not yet shown you)
+function drawingToShow(S) {
+  const A = art(S), p = S.pending.find(x => x.kind === 'drawing'), d = p && A.list.find(x => x.id === p.drawing);
+  if (d) return { d, mode: 'proud', text: p.text };
+  if (S.pastime && S.pastime.what === 'drawing' && A.wip) return { d: A.wip, mode: 'wip', progress: Math.min(0.95, A.wip.mins / A.wip.need) };
+  const n = A.list.find(x => x.status === 'new');
+  return n ? { d: n, mode: 'shy' } : null;
+}
+function drawingShown(S, id, how, now, opts) {
+  advance(S, now, { present: true });
+  const A = art(S), o = opts || {}, wip = A.wip && A.wip.id === id, d = wip ? A.wip : A.list.find(x => x.id === id);
+  if (!d) return { ok: false, reason: 'gone' };
+  if (S.bond.status !== 'together') return { ok: false, reason: 'gone' };
+  if (asleep(S)) return { ok: false, reason: 'asleep' };
+  if (isOut(S)) return { ok: false, reason: 'out' };
+  if (wip && how !== 'praise' && how !== 'later') throw new Error('It isn’t finished.');
+  if (how === 'fridge' && A.fridge.length >= FRIDGE && !A.fridge.some(x => x.id === o.replace)) return { ok: false, reason: 'full' };
+  return withRng(S, rng => {
+    const out = { ok: true, how, id, subject: d.subject }, fills = drawFills(d), proud = d.pride != null && d.pride >= PROUD;
+    S.pending = S.pending.filter(p => !(p.kind === 'drawing' && p.drawing === id));
+    if (how === 'later') { if (!wip) d.status = 'declined'; applyNeeds(S, { attention: -0.02 }); out.text = line(S, 'drawing_later', rng); return out; }
+    if (how === 'fridge') {
+      if (o.replace) { const old = A.fridge.find(x => x.id === o.replace); A.fridge = A.fridge.filter(x => x.id !== o.replace); if (old) out.down = old.subject; }
+      A.list = A.list.filter(x => x !== d); d.status = 'fridge'; d.up = now; A.fridge.push(d);
+      applyNeeds(S, { attention: 0.12, fun: 0.05, structure: 0.02 }); applyRel(S, { desire: 0.02, comfort: 0.01 });
+      Memory.add(S.memory, now, 'drawingFridge', { subject: fills.subject }, 0.4); out.text = line(S, 'drawing_fridge', rng, { fills });
+    } else if (how === 'thanks') {
+      d.status = 'given'; applyNeeds(S, { attention: 0.08, fun: 0.02 }); applyRel(S, { desire: 0.01 });
+      Memory.add(S.memory, now, 'drawingGiven', { subject: fills.subject }, 0.3); out.text = line(S, 'drawing_thanks', rng, { fills });
+    } else {
+      const since = S.last.praise != null ? (now - S.last.praise) / HOUR : Infinity;
+      applyNeeds(S, Needs.CARE.praise.gives, Needs.effect('praise', since)); applyNeeds(S, { attention: 0.06, fun: 0.05 }); applyRel(S, { desire: 0.01 }); S.last.praise = now;
+      if (!wip) d.status = 'praised';
+      Memory.add(S.memory, now, 'drawingPraised', { subject: fills.subject }, 0.3);
+      out.text = line(S, wip ? 'drawing_praiseWip' : proud ? 'drawing_praiseProud' : 'drawing_praiseShy', rng, { fills });
+    }
+    return out;
+  });
+}
+// (taken down from the fridge: kept, with the rest)
+function fridgeDown(S, id) {
+  const A = art(S), d = A.fridge.find(x => x.id === id); if (!d) return false;
+  A.fridge = A.fridge.filter(x => x !== d); d.status = 'praised'; A.list = [d].concat(A.list).slice(0, 8); return true;
 }
 
 // ── Something to do, suggested ──
@@ -616,6 +708,7 @@ function step(S, t0, t1, present, rng, ev) {
   const hours = (t1 - t0) / HOUR, tz = S.clock.tz, m0 = localMin(t0, tz), m1 = localMin(t1, tz), day = dayOf(t1, tz);
   S.clock.t = t1;
   if (S.focus) focusStep(S, t0, t1, present, rng, ev);
+  if (S.pending.length && S.pending.some(p => p.kind === 'drawing' && t1 - p.t > SHOW_HOURS * HOUR)) S.pending = S.pending.filter(p => !(p.kind === 'drawing' && t1 - p.t > SHOW_HOURS * HOUR));
   // 1. their day: sleep and waking
   const A = S.activity;
   if (A.kind === 'asleep') { if (t1 >= A.wakeAt) { if (A.nap) napEnd(S, t1, ev); else wakeUp(S, t1, rng, ev); } }
@@ -2014,6 +2107,11 @@ function force(S, what, opts, now) {
         if (o.playful && act === 'sulk') throw new Error('Sulking isn’t done in fun.');
         bratAct(S, act, t, o.present !== false, rng, ev, !!o.playful); break;
       }
+      case 'drawing': {
+        const A = art(S); if (o.skill != null) A.skill = c01(o.skill); if (o.skillOnly) break;
+        if (!A.wip) A.wip = newDrawing(S, rng, t); if (o.subject && DRAW[o.subject]) { A.wip.subject = o.subject; A.wip.part = rng.pick(DRAW[o.subject].parts); }
+        A.wip.mins = A.wip.need; finishDrawing(S, t, rng, ev, { proud: o.proud }); break;
+      }
       case 'request': {
         S.pending = S.pending.filter(p => p.kind !== 'request');
         const w = o.what === 'salve' ? 'salve' : 'treat';
@@ -2137,7 +2235,7 @@ function status(S) {
     wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, trust: trustReady(S), dayTalk: canDayTalk(S, S.clock.t), feeling: feeling(S) };
 }
 
-const api = { V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, chore, choreState, wake, tuckIn, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+const api = { V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, chore, choreState, wake, tuckIn, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, SALVE_HOURS, SALVE_HEAL, TENDER_AFTER, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;

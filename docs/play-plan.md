@@ -47,12 +47,13 @@ My additions, to settle when it's built:
 - They remember results ("you beat me at Snap three times running").
 - Left unfinished, a mini-game gives half the attention a finished one does.
 
-## Drawings
+## Drawings (built)
 - Each drawing is a record: what it's of, how good it is, the part they're unsure of, and how proud they are. Every line about it comes from that record (they draw the plant, so they don't fret about the hands).
 - A proud sub brings it to you when it's finished, instead of waiting until you check on them.
 - Drawings are drawn on screen. Your answers: praise, thank them, or put it on the fridge.
 - The fridge holds three. When it's full you choose which comes down, with the oldest suggested.
 - A hidden skill improves with practice, so early drawings are rough and later ones better. They remember ("the one you put on the fridge").
+- Never people: you have no avatar, so they draw what's around them (the plant, the window, the telly) or what they imagine (a cat, some flowers, a house by the sea).
 
 ## Dynamic play
 - **Maintenance:** a regular slot set as a ritual alongside the rules (say, Sunday evening). It meets their need for structure and is never scored as punishment; aftercare still follows. Subs who need structure get restless if it's skipped.
@@ -65,7 +66,7 @@ My additions, to settle when it's built:
 - One shared framework for every activity: who can start it, which needs it meets, its mood limit, how it's refused, how long it lasts, its room animation, its conversation, and what they remember.
 - Order:
   1. tapping the TV, computer and bookshelf, and saying no from low mood (done);
-  2. drawings and the fridge;
+  2. drawings and the fridge (done);
   2a. joining them as a focus timer (done);
   3. Snap, with cheating;
   4. the dynamic play menu, with maintenance;
