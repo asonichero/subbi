@@ -51,7 +51,7 @@ test('aftercare plays through the talk engine: their opening by outcome, one of 
   const p = profile({ style: 'control' }), rule = Rules.make('bedtime', {}), ctx = { profile: p, title: 'Sir', rng: Rng.create(1), rule };
   const steps = Lines.after(ctx, 'done'), said = [], took = [], offered = [];
   await Talk.play(steps, { line: async s => said.push(s.text), choose: async opts => { offered.push(opts.map(o => o.label)); return opts.find(o => o.label === 'Say why it mattered'); }, took: o => took.push(o.approach || 'end') });
-  assert.deepEqual(offered, [['Reassure them', 'Say why it mattered', 'Ask how they are']], 'one choice of three, and nothing after it');
+  assert.deepEqual(offered, [['Reassure {them}', 'Say why it mattered', 'Ask how {they} {is}']], 'one choice of three, and nothing after it');
   assert.deepEqual(took, ['explain']);
   assert.ok(said.some(t => /whole next day goes wrong/.test(t)), 'why it mattered: the rule’s own reason');
   assert.ok(said.some(t => /Nobody’s ever offered to take it off me/.test(t)), 'their reply, in their style');
@@ -105,4 +105,11 @@ test('aftercare: Thorn’s gains, more for a heavier consequence, slower near th
   const high = Discipline.aftercare(p, Object.assign({}, rel, { comfort: 0.9 }), { weight: 2.6, outcome: 'done', approaches: ['reassure'] });
   assert.ok(high.delta.comfort < big.delta.comfort / 2);
   assert.equal(Discipline.TOGETHER.minutes, 5); assert.ok(Discipline.TOGETHER.meal.fed > 0 && Discipline.TOGETHER.cuddle.attention > 0);
+});
+
+test('what the app says about them, in their pronouns: she, he or they, the verb agreeing', () => {
+  const Sub = require('../js/sub.js'), t = '{Theyre} asleep. {They} need{s} you; {they} {dont} mind. {Their} word is {theirs}. {They} go{es} to bed when {they} {is} tired, and {theyve} been up. {name} stays.';
+  assert.equal(Sub.pn(t, { pronouns: 'she' }), 'She’s asleep. She needs you; she doesn’t mind. Her word is hers. She goes to bed when she is tired, and she’s been up. {name} stays.');
+  assert.equal(Sub.pn(t, { pronouns: 'he' }), 'He’s asleep. He needs you; he doesn’t mind. His word is his. He goes to bed when he is tired, and he’s been up. {name} stays.');
+  assert.equal(Sub.pn(t, { pronouns: 'they' }), 'They’re asleep. They need you; they don’t mind. Their word is theirs. They go to bed when they are tired, and they’ve been up. {name} stays.');
 });

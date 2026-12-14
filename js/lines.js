@@ -505,9 +505,9 @@ const YOU = {
 };
 // (aftercare: your three ways of answering them, Thorn's: you choose one)
 const APPROACH = [
-  { id: 'reassure', label: 'Reassure them', you: ['It’s done. It stays done. You’re all right, and so are we.', 'Come here. It’s over, and nobody’s going anywhere.'] },
+  { id: 'reassure', label: 'Reassure {them}', you: ['It’s done. It stays done. You’re all right, and so are we.', 'Come here. It’s over, and nobody’s going anywhere.'] },
   { id: 'explain', label: 'Say why it mattered' },
-  { id: 'ask', label: 'Ask how they are', you: ['Talk to me. How are you, really?', 'Breathe first. Then tell me where you are.'] },
+  { id: 'ask', label: 'Ask how {they} {is}', you: ['Talk to me. How are you, really?', 'Breathe first. Then tell me where you are.'] },
 ];
 const AFTER = {
   any: {

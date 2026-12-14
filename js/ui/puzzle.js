@@ -9,7 +9,9 @@
 (function (root) {
 'use strict';
 const { Puzzle, Figure, Pix, Icons } = root;
-function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = pn(text); return e; }
+// (the sub's pronouns in what's shown: js/sub.js's Sub.pn)
+const pn = t => (root.Sub && root.Sub.pn ? root.Sub.pn(t) : t);
 const btn = (label, cls, fn) => { const b = el('button', 'btn' + (cls ? ' ' + cls : ''), label); b.type = 'button'; if (fn) b.addEventListener('click', fn); return b; };
 const W = 64, P = 16, M = 3, INK = '#3a2228', BOARD = '#c8a878', SEAM = '#b08e62';
 
@@ -154,7 +156,7 @@ function open(o) {
     function setFace(e) { if (e === faceNow) return; faceNow = e; const F = Figure.portrait(o.look, { body: o.body, expr: e }); Pix.toCanvas(F.data, F.w, F.h, face); }
     function line(text, e) {
       if (e) setFace(e); if (!text) return;
-      said.textContent = text; said.classList.remove('gone'); clearTimeout(saidT); saidT = setTimeout(() => said.classList.add('gone'), 1800);
+      said.textContent = pn(text); said.classList.remove('gone'); clearTimeout(saidT); saidT = setTimeout(() => said.classList.add('gone'), 1800);
     }
     function drawBoard() {
       const g = board.getContext('2d'), src = pictureData(name).cv;

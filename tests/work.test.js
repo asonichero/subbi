@@ -17,8 +17,8 @@ test('their day, checked: weekdays by default; work after they’re up, and over
   assert.deepEqual(make(WORK).schedule.work, { from: '09:00', to: '17:00', days: [1, 2, 3, 4, 5] });
   assert.equal(make(null).schedule.work, null);
   assert.throws(() => make({ from: '17:00', to: '09:00' }), /finish after it starts/);
-  assert.throws(() => make({ from: '06:00', to: '14:00' }), /before they’re up/);
-  assert.throws(() => make({ from: '14:00', to: '22:30' }), /an hour or more before their bedtime/);
+  assert.throws(() => make({ from: '06:00', to: '14:00' }), /before {theyre} up/);
+  assert.throws(() => make({ from: '14:00', to: '22:30' }), /an hour or more before {their} bedtime/);
   assert.throws(() => make({ from: '09:00', to: '17:00', days: [] }), /Which days/);
   // (changed later: on, and off again)
   const S = make(null); World.editSub(S, { schedule: { work: WORK } }, MON + HOUR); assert.equal(S.schedule.work.to, '17:00');

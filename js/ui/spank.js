@@ -9,7 +9,9 @@
 (function (root) {
 'use strict';
 const { Correction, SceneView, Figure, Pix, Icons } = root;
-function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = pn(text); return e; }
+// (the sub's pronouns in what's shown: js/sub.js's Sub.pn)
+const pn = t => (root.Sub && root.Sub.pn ? root.Sub.pn(t) : t);
 const btn = (label, cls, fn) => { const b = el('button', 'btn' + (cls ? ' ' + cls : ''), label); b.type = 'button'; if (fn) b.addEventListener('click', fn); return b; };
 const AREAS = [['cheek', 'Cheeks'], ['sitspot', 'Sit spots'], ['thighs', 'Thighs']];
 const SIDES = [['alt', 'Both'], ['L', 'Left'], ['R', 'Right']];
@@ -41,12 +43,12 @@ function open(o) {
     const MAX = c.harshAt * 1.05;
     for (const at of [0.3, 0.6, 0.9, 1]) { const b = el('b'); b.style.left = (at / MAX * 100) + '%'; bar.appendChild(b); }
     const hb = el('b', 'harsh'); hb.style.left = (c.harshAt / MAX * 100) + '%'; bar.append(hb, fill);
-    dist.append(el('span', null, 'Them'), bar);
+    dist.append(el('span', null, '{Them}'), bar);
     const bandRow = el('div', 'lab'); bandRow.appendChild(bandLab);
     const runB = btn('Spank', 'go big run', () => { if (c.st.soothe) c.set({ soothe: false }); if (c.st.cream) c.cream(false); c.run(); sync(); });
     const sootheB = btn('Soothe', 'big', () => { c.set({ soothe: !c.st.soothe }); sync(); });
     // (the cream: on bare skin, so it lowers what's in the way; worked in after the last smack, it eases sitting on it for hours)
-    const creamB = btn('Cream', 'big', () => { c.cream(!(c.st.cream || c.st.creamNext)); sync(); }); creamB.title = 'Some cream on their marks';
+    const creamB = btn('Cream', 'big', () => { c.cream(!(c.st.cream || c.st.creamNext)); sync(); }); creamB.title = pn('Some cream on {their} marks');
     const two = el('div', 'two three'); two.append(runB, sootheB, creamB);
     const stepper = (label, key, lo, hi, step, fmt) => {
       const box = el('div'), lab = el('div', 'lab', label), row = el('div', 'step'), v = el('span', 'v');
@@ -69,7 +71,7 @@ function open(o) {
     const implS = seg('With', () => (o.swats ? [o.implement || 'hand'] : c.implements()).map(k => [k, IMPL[k]]), () => c.st.implement, v => c.implement(v));
     // (clothes: the bottoms and the underwear, as they are; the underwear can't come down with the bottoms still up. The top stays down: it
     // comes to just above their seat)
-    const clothes = el('div'), cl = el('div', 'seg'); clothes.append(el('div', 'lab', 'Their clothes'), cl);
+    const clothes = el('div'), cl = el('div', 'seg'); clothes.append(el('div', 'lab', '{Their} clothes'), cl);
     const drawClothes = () => {
       const C = c.clothes; cl.innerHTML = '';
       cl.appendChild(btn(C.bottoms === 'up' ? (skirt ? 'Lift skirt' : 'Lower bottoms') : (skirt ? 'Skirt down' : 'Pull bottoms up'), '', () => { c.dress({ bottoms: C.bottoms === 'up' ? 'down' : 'up' }); sync(); }));
@@ -82,8 +84,8 @@ function open(o) {
     // ── A hand back over their seat: the choice covers the controls (it's all you can do till it's dealt with), and leaves the view clear
     // to see it; their word, over the view ──
     const cover = el('div', 'cover panel hide');
-    cover.append(el('b', null, 'A hand back over their seat.'), el('small', null, 'It waits for you.'),
-      btn('Tell them to move it', 'go big wide', () => { c.handDown(); sync(); }), btn('Hold their wrist', 'big wide', () => { c.takeHand(); sync(); }));
+    cover.append(el('b', null, 'A hand back over {their} seat.'), el('small', null, 'It waits for you.'),
+      btn('Tell {them} to move it', 'go big wide', () => { c.handDown(); sync(); }), btn('Hold {their} wrist', 'big wide', () => { c.takeHand(); sync(); }));
     const word = el('div', 'word panel hide'); view.append(word);
     const deck = el('div', 'deck'); deck.append(ctl, cover);
     wrap.append(view, deck); document.body.appendChild(wrap);
@@ -91,7 +93,7 @@ function open(o) {
     // ── What's said ──
     let saidT = 0;
     c.on((type, d) => {
-      if (type === 'say') { said.textContent = d.text; said.className = 'said panel' + (d.who === 'you' ? ' you' : ''); saidT = 2.6 + d.text.length / 40; }
+      if (type === 'say') { said.textContent = pn(d.text); said.className = 'said panel' + (d.who === 'you' ? ' you' : ''); saidT = 2.6 + d.text.length / 40; }
       if (type === 'word') { word.innerHTML = ''; word.append(el('div', null, `“${o.word}.”`), el('small', null, 'Everything stops.')); word.classList.remove('hide'); }
       if (type === 'end') { result = d; setTimeout(close, d.outcome === 'word' ? 2600 : 1400); }
       if (type === 'hit' && root.Sound) root.Sound.impact(d.implement, { strength: d.strength, cushion: d.cushion });
@@ -113,7 +115,7 @@ function open(o) {
       const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
       if (!result) c.update(dt);
       const D = c.distress(); fill.style.width = Math.min(100, D / MAX * 100) + '%'; bandLab.textContent = c.band()[0].toUpperCase() + c.band().slice(1);
-      const ph = c.phase(); phase.textContent = o.swats && !['over', 'word', 'ending'].includes(ph.key) ? `Forfeit: ${Math.min(o.swats, c.hits)} of ${o.swats}` : ph.label;
+      const ph = c.phase(); phase.textContent = pn(o.swats && !['over', 'word', 'ending'].includes(ph.key) ? `Forfeit: ${Math.min(o.swats, c.hits)} of ${o.swats}` : ph.label);
       const f = c.face(), bl = c.blush > 0.3 ? 1 : 0, key = f + bl;
       if (key !== faceKey) { faceKey = key; const P = Figure.portrait(o.look, { body: o.body, expr: f, blush: !!bl }); Pix.toCanvas(P.data, P.w, P.h, face); }
       if (saidT > 0) { saidT -= dt; if (saidT <= 0) said.classList.add('gone'); }

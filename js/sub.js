@@ -16,7 +16,7 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), c01 = x => clamp(+x || 0
 const REASONS = {
   guilt: 'to set guilt down',
   habits: 'to build better habits',
-  behaviour: 'to change how they behave',
+  behaviour: 'to change how {they} behave{s}',
   release: 'to stop being in charge for a while',
 };
 // How they resist, after Thorn's four: Rose drifts (repetition), Niamh argues (overt), Saskia bargains (charm), Bethan manages it (control).
@@ -26,13 +26,13 @@ const STYLES = {
   repetition: { label: 'Drifts', about: 'Not rebellion but repetition: forgets, dawdles, gets distracted, turns up late with a flat battery.',
     resist: { overt: 0.3, covert: 0.2 }, meters: { wilfulness: 0.3, compliance: 0.45, mindfulness: 0.3 }, forget: 0.3,
     brat: { sass: 0.7, deliberate: 0.6, mischief: 1.3, sulk: 0.8 } },
-  overt: { label: 'Argues', about: 'Argues out loud: it’s unfair, you’re being dramatic, they were just about to. Proud until they aren’t.',
+  overt: { label: 'Argues', about: 'Argues out loud: it’s unfair, you’re being dramatic, {they} {was} just about to. Proud until {they} {isnt}.',
     resist: { overt: 0.6, covert: 0.25 }, meters: { wilfulness: 0.6, compliance: 0.35, mindfulness: 0.3 }, forget: 0.1,
     brat: { sass: 1.5, deliberate: 1.2, mischief: 0.9, sulk: 0.8 } },
-  charm: { label: 'Bargains', about: 'Charm and excuses: bargains, jokes, promises, tries to talk their way out, and sulks when it doesn’t work.',
+  charm: { label: 'Bargains', about: 'Charm and excuses: bargains, jokes, promises, tries to talk {their} way out, and sulks when it doesn’t work.',
     resist: { overt: 0.35, covert: 0.5 }, meters: { wilfulness: 0.45, compliance: 0.4, mindfulness: 0.35 }, forget: 0.15,
     brat: { sass: 1.2, deliberate: 0.8, mischief: 1.2, sulk: 0.7 } },
-  control: { label: 'Manages it', about: 'Holds everything together: apologises, talks themself through it, and keeps it in until they can’t.',
+  control: { label: 'Manages it', about: 'Holds everything together: apologises, talks {themself} through it, and keeps it in until {they} can’t.',
     resist: { overt: 0.4, covert: 0.55 }, meters: { wilfulness: 0.4, compliance: 0.6, mindfulness: 0.65 }, forget: 0.05,
     brat: { sass: 0.6, deliberate: 0.5, mischief: 0.5, sulk: 1.4 } },
 };
@@ -72,7 +72,7 @@ function create(input, rng) {
   const age = Math.floor(+I.age);
   if (!(age >= 18)) throw new Error('A sub must be an adult: 18 or over.');
   const word = text(I.word, 24); if (!word) throw new Error('A sub needs a safeword.');
-  if (word.toLowerCase() === name.toLowerCase()) throw new Error('The safeword can’t be their name.');
+  if (word.toLowerCase() === name.toLowerCase()) throw new Error('The safeword can’t be {their} name.');
   const style = STYLES[I.style] ? I.style : 'repetition', S = STYLES[style];
   const pronouns = PRONOUNS[I.pronouns] ? I.pronouns : 'they', body = I.body === 'm' ? 'm' : 'f';
   const reasons = (Array.isArray(I.reasons) ? I.reasons : []).filter(k => REASONS[k]);
@@ -136,8 +136,27 @@ function grow(p, rel, r) {
 // (js/world.js).)
 const startRel = p => ({ submission: 0.1, desire: FEELINGS_START, comfort: 0.3, defiance: p.meters.wilfulness, resentment: 0, compliance: r3(0.5 * p.meters.compliance) });
 
+// What the app says about them, in their pronouns (Sub.pn): {they} {them} {their} {theirs} {themself}, capitalised by the first letter
+// ({They}…); {theyre} {theyve} {theyll} {theyd}; and the verb after them agreeing: {s} (keep{s}), {es} (go{es}), {is} {was} {has} {does}
+// {dont} {isnt} {wasnt} {hasnt}. Anything else in braces is left as it is. The app sets whose they are (Sub.speakOf); before there's anyone,
+// it's they.
+let speaking = null;
+function speakOf(sub) { speaking = sub ? pronouns(sub) : null; }
+function pn(text, sub) {
+  if (typeof text !== 'string' || text.indexOf('{') < 0) return text;
+  const P = sub ? pronouns(sub) : speaking || PRONOUNS.they, one = P.is === 'is';
+  const T = { they: P.they, them: P.them, their: P.their, theirs: P.theirs, themself: P.themself,
+    theyre: P.they + (one ? '’s' : '’re'), theyve: P.they + (one ? '’s' : '’ve'), theyll: P.they + '’ll', theyd: P.they + '’d',
+    s: P.s, es: P.es, is: P.is, was: P.was, has: P.has, does: one ? 'does' : 'do', dont: one ? 'doesn’t' : 'don’t', isnt: one ? 'isn’t' : 'aren’t',
+    wasnt: one ? 'wasn’t' : 'weren’t', hasnt: one ? 'hasn’t' : 'haven’t' };
+  return text.replace(/\{([A-Za-z]+)\}/g, (m, k) => {
+    const lo = k[0].toLowerCase() + k.slice(1), v = T[lo];
+    return v == null ? m : k === lo ? v : v[0].toUpperCase() + v.slice(1);
+  });
+}
+
 const api = { REASONS, STYLES, CONSEQUENCES, IMPLEMENTS, LATER, DEFAULT_LIMITS, FEELINGS, FEELINGS_START, FOODS, PASTIMES, APPROACHES, PRONOUNS, LOOK, LOOK_STYLES, look,
-  create, pronouns, allows, wriggle, grow, startRel };
+  create, pronouns, speakOf, pn, allows, wriggle, grow, startRel };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Sub = api;
 })(typeof window !== 'undefined' ? window : globalThis);

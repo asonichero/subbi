@@ -356,7 +356,7 @@ const LEFT_ON_TABLE = { lateCards: 'cards', lateDrawing: 'drawing', latePuzzle: 
 const DO_EMOTES = {
   tv: { e_note: 'Enjoying the telly.', e_heart: 'Loving this programme.', e_dots: 'Following the plot.', e_exclaim: 'Something’s happened on the telly!' },
   games: { e_exclaim: 'A tricky bit of the game.', e_sparkle: 'Winning!', e_note: 'Getting into the game.', e_anger: 'Losing, and cross about it.', e_sweat: 'Nearly there…' },
-  reading: { e_dots: 'Lost in the book.', e_heart: 'A lovely bit of the book.', e_question: 'A twist they didn’t see coming.', e_sweat: 'A tense chapter.' },
+  reading: { e_dots: 'Lost in the book.', e_heart: 'A lovely bit of the book.', e_question: 'A twist {they} didn’t see coming.', e_sweat: 'A tense chapter.' },
   cards: { e_dots: 'Working out the next move.', e_sparkle: 'It’s coming out!', e_anger: 'Stuck again.', e_note: 'Laying out another game.' },
   drawing: { e_dots: 'Concentrating on the drawing.', e_heart: 'Pleased with how it’s going.', e_sweat: 'Stuck on a tricky bit.', e_sparkle: 'Nearly finished.' },
   puzzle: { e_question: 'Hunting for a piece.', e_sparkle: 'Found the piece!', e_dots: 'Sorting the edges.', e_sweat: 'All this sky looks the same.' },
@@ -364,8 +364,8 @@ const DO_EMOTES = {
 // (what a thought means, when nothing more particular is known; and feeling low, by the need that's lowest)
 const MEANING = { e_heart: 'Happy with you.', e_anger: 'Cross.', e_dots: 'Thinking.', e_exclaim: 'Surprised.', e_question: 'Wondering about something.', e_zzz: 'Sleepy.',
   e_note: 'Content.', e_sweat: 'Flustered.', e_tear: 'Upset.', e_sparkle: 'Pleased.', e_cloud: 'Gloomy.', e_ouch: 'Sore.', e_munch: 'Eating.', e_sick: 'Feeling poorly.' };
-const LOW = { fed: 'Feeling low: they’re hungry.', rest: 'Feeling low: they’re tired.', clean: 'Feeling low: they could do with a wash.',
-  attention: 'Feeling low: they’re missing you.', structure: 'Feeling low: things feel slack, and they need you to hold them to something.', fun: 'Feeling low: they’re bored.' };
+const LOW = { fed: 'Feeling low: {theyre} hungry.', rest: 'Feeling low: {theyre} tired.', clean: 'Feeling low: {they} could do with a wash.',
+  attention: 'Feeling low: {theyre} missing you.', structure: 'Feeling low: things feel slack, and {they} need{s} you to hold {them} to something.', fun: 'Feeling low: {theyre} bored.' };
 // (the book in their hands: where, from their feet, by where they're reading)
 const HOLD = { sofa: [6, -22], table: [6, -22], bedSit: [-3, -25] };
 // (what the screens show: the telly's colours, the game's)
@@ -512,15 +512,15 @@ function create(cv) {
       const V = st.view, coin = Math.random() < 0.5;
       if (V.activity === 'poorly') emote(coin ? 'e_sick' : 'e_cloud', 2, coin ? 'Poorly, in bed.' : 'Fed up of being ill.');
       else if (V.tuckWait) emote(coin ? 'e_dots' : 'e_heart', 1.8, 'In bed, waiting for you to say goodnight.');
-      else if (V.sulking) emote('e_cloud', 2.2, 'Sulking: they want you to notice.');
-      else if (V.sore && st.pose === 'sit') emote('e_ouch', 1.2, 'Still sore from their spanking, sitting down. Some cream would ease it.');
+      else if (V.sulking) emote('e_cloud', 2.2, 'Sulking: {they} want{s} you to notice.');
+      else if (V.sore && st.pose === 'sit') emote('e_ouch', 1.2, 'Still sore from {their} spanking, sitting down. Some cream would ease it.');
       else if (V.activity === 'corner') emote(coin ? 'e_dots' : 'e_sweat', 1.8, coin ? 'Facing the wall, waiting it out.' : 'Fidgeting in the corner.');
-      else if (V.activity === 'lines') emote(coin ? 'e_dots' : 'e_sweat', 1.8, coin ? 'Working through their lines.' : 'Their hand’s getting tired.');
+      else if (V.activity === 'lines') emote(coin ? 'e_dots' : 'e_sweat', 1.8, coin ? 'Working through {their} lines.' : '{Their} hand’s getting tired.');
       else if (V.mood != null && V.mood < 0.25) emote(coin ? 'e_dots' : 'e_cloud', 1.8, LOW[V.low] || 'Feeling low.');
       else if (V.doing && DO_EMOTES[V.doing] && !st.errand && Math.random() < 0.45) { const E = Object.entries(DO_EMOTES[V.doing]), [n, why] = E[Math.floor(Math.random() * E.length)]; emote(n, 1.6, why); }
       else if (V.feeling === 'warm' && Math.random() < 0.3) emote('e_heart', 1.6, 'Fond of you.');
-      else if (V.feeling === 'hurt' && Math.random() < 0.25) emote('e_cloud', 1.6, 'Still hurt by how you’ve treated them.');
-      else if (V.feeling === 'guarded' && Math.random() < 0.3) emote('e_dots', 1.6, 'Keeping their distance from you.');
+      else if (V.feeling === 'hurt' && Math.random() < 0.25) emote('e_cloud', 1.6, 'Still hurt by how you’ve treated {them}.');
+      else if (V.feeling === 'guarded' && Math.random() < 0.3) emote('e_dots', 1.6, 'Keeping {their} distance from you.');
     }
   }
   // (long enough to catch: three and a half seconds at least; five for one that comes of something happening, whose meaning shows by
@@ -537,7 +537,7 @@ function create(cv) {
   // (a bit of care, played out: where it happens, for how long, and what they think of it)
   const ACTS = { meal: ['table', 24, 'e_munch', 'Eating.'], snack: ['front', 6, 'e_munch', 'Having a snack.'], treat: ['front', 6, 'e_heart', 'Pleased with the treat.'],
     bath: ['bathroom', 22, 'e_note', 'Enjoying the bath.'], wash: ['bathroom', 12, 'e_note', 'Having a wash.'],
-    fend: ['fridge', 8, 'e_munch', 'Making themselves something to eat.'], talk: ['front', 8, 'e_dots', 'Talking with you.'], praise: ['front', 5, 'e_sparkle', 'Glowing from your praise.'],
+    fend: ['fridge', 8, 'e_munch', 'Making {themself} something to eat.'], talk: ['front', 8, 'e_dots', 'Talking with you.'], praise: ['front', 5, 'e_sparkle', 'Glowing from your praise.'],
     cuddle: ['front', 7, 'e_heart', 'Happy in your arms.'], play: ['rugSit', 22, 'e_note', 'Having fun with you.'], tidy: ['rug', 12, 'e_sweat', 'Tidying up.'],
     makeBed: ['bedMake', 6, 'e_sweat', 'Making the bed.'], washUp: ['kitchen', 8, 'e_sweat', 'Washing up.'], water: ['plant', 3, 'e_note', 'Watering the plant.'],
     call: ['phone', 9, 'e_dots', 'Paging you.'] };

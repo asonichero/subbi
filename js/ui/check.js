@@ -7,7 +7,9 @@
 (function (root) {
 'use strict';
 const { SceneView, Figure, Pix } = root;
-function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = pn(text); return e; }
+// (the sub's pronouns in what's shown: js/sub.js's Sub.pn)
+const pn = t => (root.Sub && root.Sub.pn ? root.Sub.pn(t) : t);
 const btn = (label, cls, fn) => { const b = el('button', 'btn' + (cls ? ' ' + cls : ''), label); b.type = 'button'; if (fn) b.addEventListener('click', fn); return b; };
 const LAYER = 0.5, CREAM = 3.2;
 
@@ -26,7 +28,7 @@ function open(o) {
     ctl.append(cap, row);
     const deck = el('div', 'deck'); deck.appendChild(ctl);
     wrap.append(view, deck); document.body.appendChild(wrap);
-    const say = (who, text, secs) => { if (!text) return; said.textContent = text; said.className = 'said panel' + (who === 'you' ? ' you' : ''); S.saidT = secs || 2.4 + text.length / 40; };
+    const say = (who, text, secs) => { if (!text) return; said.textContent = pn(text); said.className = 'said panel' + (who === 'you' ? ' you' : ''); S.saidT = secs || 2.4 + text.length / 40; };
     function buttons(list) { row.innerHTML = ''; row.className = list.length > 1 ? 'two' : ''; for (const [label, cls, fn] of list) row.appendChild(btn(label, 'big wide ' + (cls || ''), fn)); }
     // (a layer at a time, a moment each)
     function dress(to, then) { const layers = ['bottoms', 'under'].filter(x => clothes[x] !== to[x]); S.act = { t: 0, dur: LAYER * Math.max(1, layers.length), to, then }; buttons([]); }

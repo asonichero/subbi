@@ -8,7 +8,10 @@
 (function (root) {
 'use strict';
 const Sub = root.Sub, Rules = root.Rules, Figure = root.Figure, Pix = root.Pix, Lines = root.Lines, Icons = root.Icons;
-function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = pn(text); return e; }
+// (the sub's pronouns in what's shown: js/sub.js's Sub.pn, as chosen here, once they are)
+let chosen = null;
+const pn = t => (root.Sub && root.Sub.pn ? root.Sub.pn(t, { pronouns: chosen && chosen.pronouns }) : t);
 const btn = (label, cls, fn) => { const b = el('button', 'btn' + (cls ? ' ' + cls : ''), label); b.type = 'button'; if (fn) b.addEventListener('click', fn); return b; };
 const field = (label, input) => { const l = el('label', 'field'); l.append(el('span', null, label), input); return l; };
 function seg(options, value, set) {
@@ -36,7 +39,7 @@ const DEFAULT_RULES = { bedtime: '23:00', checkin: '09:00', treats: null, bed: n
 const TITLES = ['Sir', 'Ma’am', 'Miss', 'Boss'];
 const FEEL = [['slowly', 'Slowly'], ['usual', 'In time'], ['easily', 'Easily']];
 const TOL = [[0.3, 'Low'], [0.5, 'Middling'], [0.7, 'High']];
-const TRAITS = [['needy', 'Needs you', 'How much they need your attention'], ['playful', 'Playful', 'How quickly they get bored'], ['appetite', 'Appetite', 'How often they’re hungry'], ['tidy', 'Tidy', 'How tidy they keep things']];
+const TRAITS = [['needy', 'Needs you', 'How much {they} need{s} your attention'], ['playful', 'Playful', 'How quickly {they} get{s} bored'], ['appetite', 'Appetite', 'How often {theyre} hungry'], ['tidy', 'Tidy', 'How tidy {they} keep{s} things']];
 
 // (who they are now, to change: from the world)
 function fromWorld(S) {
@@ -56,6 +59,7 @@ function open(root_, o) {
     schedule: { wake: '07:30', bed: '23:30', work: null },
     limits: { consequences: Sub.CONSEQUENCES.slice(), implements: ['hand', 'hairbrush'], later: [] },
   };
+  chosen = C;
   let step = 0;
   const STEPS = E ? [who, looks, nature, why, house, terms] : [who, looks, nature, why, house, terms, review];
   const page = el('div', 'screen'); root_.innerHTML = ''; root_.appendChild(page);
@@ -102,13 +106,13 @@ function open(root_, o) {
   }
   function check_(s) {
     if (s === 0) {
-      if (!C.name.trim()) return 'They need a name.';
-      const a = Math.floor(+C.age); if (!(a >= 18)) return 'They must be an adult: 18 or over.'; if (a > 120) return 'That isn’t an age.';
+      if (!C.name.trim()) return '{They} need{s} a name.';
+      const a = Math.floor(+C.age); if (!(a >= 18)) return '{They} must be an adult: 18 or over.'; if (a > 120) return 'That isn’t an age.';
     }
     if (s === 3 && !C.reasons.length) return 'Choose at least one reason.';
-    if (s === 4 && !C.title.trim()) return 'What do they call you?';
+    if (s === 4 && !C.title.trim()) return 'What do {they} call{s} you?';
     if (s === 4) try { root.World.schedule(C.schedule); } catch (e) { return e.message; }
-    if (s === 5) { if (!C.word.trim()) return 'They need a safeword.'; if (C.word.trim().toLowerCase() === C.name.trim().toLowerCase()) return 'The safeword can’t be their name.'; }
+    if (s === 5) { if (!C.word.trim()) return '{They} need{s} a safeword.'; if (C.word.trim().toLowerCase() === C.name.trim().toLowerCase()) return 'The safeword can’t be {their} name.'; }
     return null;
   }
   // ── 1. Who they are ──
@@ -123,7 +127,7 @@ function open(root_, o) {
   }
   // ── 2. How they look ──
   function looks(p) {
-    p.appendChild(el('h2', null, 'How they look'));
+    p.appendChild(el('h2', null, 'How {they} look{s}'));
     p.appendChild(preview());
     const sw = (label, list, key) => {
       const d = el('div', 'swatches');
@@ -142,23 +146,23 @@ function open(root_, o) {
   }
   // ── 3. What they're like ──
   function nature(p) {
-    p.appendChild(el('h2', null, 'How they resist'));
+    p.appendChild(el('h2', null, 'How {they} resist{s}'));
     for (const [k, S] of Object.entries(Sub.STYLES)) {
       const b = btn('', 'card' + (C.style === k ? ' on' : ''), () => { C.style = k; draw(); });
       b.append(el('b', null, S.label), el('span', null, S.about)); p.appendChild(b);
     }
-    p.appendChild(el('h2', null, 'What they’re like'));
+    p.appendChild(el('h2', null, 'What {theyre} like'));
     for (const [k, label, about] of TRAITS) {
       const r = el('input'); r.type = 'range'; r.min = 0; r.max = 100; r.value = Math.round(C.traits[k] * 100); r.oninput = () => { C.traits[k] = r.value / 100; };
       const d = el('div', 'slider'); d.append(el('span', null, label), r, el('small', null, about)); p.appendChild(d);
     }
-    p.appendChild(field('How readily they forgive you', seg(FEEL, () => C.feelings, v => { C.feelings = v; })));
-    p.appendChild(field('How much they can take', seg(TOL, () => C.tolerance, v => { C.tolerance = v; })));
+    p.appendChild(field('How readily {they} forgive{s} you', seg(FEEL, () => C.feelings, v => { C.feelings = v; })));
+    p.appendChild(field('How much {they} can take', seg(TOL, () => C.tolerance, v => { C.tolerance = v; })));
   }
   // ── 4. Why they asked ──
   function why(p) {
-    p.appendChild(el('h2', null, 'Why they asked you'));
-    p.appendChild(el('p', null, 'They came to you. Why? (One or more.)'));
+    p.appendChild(el('h2', null, 'Why {they} asked you'));
+    p.appendChild(el('p', null, '{They} came to you. Why? (One or more.)'));
     for (const [k, label] of Object.entries(Sub.REASONS)) {
       const on = C.reasons.includes(k), b = btn('', 'card' + (on ? ' on' : ''), () => { C.reasons = on ? C.reasons.filter(x => x !== k) : C.reasons.concat(k); draw(); });
       b.append(el('b', null, label.charAt(0).toUpperCase() + label.slice(1)), el('span', null, '“' + Lines.ASK[k][0] + '”')); p.appendChild(b);
@@ -169,7 +173,7 @@ function open(root_, o) {
     p.appendChild(el('h2', null, 'You'));
     const t = el('input'); t.type = 'text'; t.maxLength = 24; t.value = C.title; t.oninput = () => { C.title = t.value; };
     const q = el('div', 'seg'); for (const x of TITLES) q.appendChild(btn(x, '', () => { C.title = x; t.value = x; }));
-    p.append(field('What they call you', t), q);
+    p.append(field('What {they} call{s} you', t), q);
     if (!E) p.appendChild(el('h2', null, 'House rules')).style.marginTop = 'calc(var(--u) * 10)';
     for (const r of C.rules) {
       const T = Rules.TYPES[r.type], row = el('div', 'rulepick'), c = check(r.on);
@@ -180,8 +184,8 @@ function open(root_, o) {
       else row.appendChild(el('span'));
       p.appendChild(row);
     }
-    if (!E) p.appendChild(el('small', null, 'Each rule can be made more or less strict once they’re settled in. Telling the truth, and taking a consequence once it’s given, always apply.'));
-    p.appendChild(el('h2', null, 'Their day')).style.marginTop = 'calc(var(--u) * 10)';
+    if (!E) p.appendChild(el('small', null, 'Each rule can be made more or less strict once {theyre} settled in. Telling the truth, and taking a consequence once it’s given, always apply.'));
+    p.appendChild(el('h2', null, '{Their} day')).style.marginTop = 'calc(var(--u) * 10)';
     const w = timePick(C.schedule.wake, v => { C.schedule.wake = v; }), b = timePick(C.schedule.bed, v => { C.schedule.bed = v; });
     const r = el('div', 'row stretch'); r.append(field('Usually up at', w), field('Usually in bed by', b)); p.appendChild(r);
     // (out at work on weekdays, as you are: nothing happens at home while they're gone, and they miss you more slowly)
@@ -190,13 +194,13 @@ function open(root_, o) {
     wr.append(wc, el('span', 'grow', 'Out at work on weekdays')); p.appendChild(wr);
     if (W) {
       const r2 = el('div', 'row stretch'); r2.append(field('From', timePick(W.from, v => { W.from = v; })), field('Till', timePick(W.to, v => { W.to = v; }))); p.appendChild(r2);
-      p.appendChild(el('small', null, 'While they’re at work, nothing happens at home, and they miss you more slowly. A rule that comes due then is seen to when they’re home; the morning check-in, they make from work.'));
+      p.appendChild(el('small', null, 'While {theyre} at work, nothing happens at home, and {they} miss{es} you more slowly. A rule that comes due then is seen to when {theyre} home; the morning check-in, {they} make{s} from work.'));
     }
   }
   // ── 6. Their terms ──
   function terms(p) {
-    p.appendChild(el('h2', null, 'Their terms'));
-    p.appendChild(el('p', null, 'What they agree to, when they break a rule. Nothing outside this can be given.'));
+    p.appendChild(el('h2', null, '{Their} terms'));
+    p.appendChild(el('p', null, 'What {they} agree{s} to, when {they} break{s} a rule. Nothing outside this can be given.'));
     const L = C.limits;
     for (const k of Sub.CONSEQUENCES) {
       const fixed = k === 'warning', on = L.consequences.includes(k), row = el('div', 'li'), c = check(on || fixed, fixed);
@@ -218,15 +222,15 @@ function open(root_, o) {
           else L.implements = L.implements.concat(k);
           draw();
         };
-        const label = { hand: 'Your hand', hairbrush: 'A hairbrush', paddle: 'A paddle', belt: 'A belt' }[k] + (later ? (now ? ' (they said yes, once there was trust)' : ' (later, once there’s trust)') : '');
+        const label = { hand: 'Your hand', hairbrush: 'A hairbrush', paddle: 'A paddle', belt: 'A belt' }[k] + (later ? (now ? ' ({they} said yes, once there was trust)' : ' (later, once there’s trust)') : '');
         row.append(c, el('span', 'grow', label)); p.appendChild(row);
       }
-      p.appendChild(el('small', null, 'Agreed for later, the paddle and the belt come into it only once there’s trust between you, and only if they say yes when you ask. If they use their word with one, it goes back to later.'));
+      p.appendChild(el('small', null, 'Agreed for later, the paddle and the belt come into it only once there’s trust between you, and only if {they} say{s} yes when you ask. If {they} use{s} {their} word with one, it goes back to later.'));
     }
-    p.appendChild(el('h2', null, 'Their word')).style.marginTop = 'calc(var(--u) * 8)';
+    p.appendChild(el('h2', null, '{Their} word')).style.marginTop = 'calc(var(--u) * 8)';
     const w = el('input'); w.type = 'text'; w.maxLength = 24; w.value = C.word; w.placeholder = 'e.g. Lantern'; w.oninput = () => { C.word = w.value; };
-    p.appendChild(field('Their safeword', w));
-    p.appendChild(el('small', null, 'If it’s ever too much, they say it and everything stops at once. Nothing you do can override it. If they need it too often, they’ll want to talk.'));
+    p.appendChild(field('{Their} safeword', w));
+    p.appendChild(el('small', null, 'If it’s ever too much, {they} say{s} it and everything stops at once. Nothing you do can override it. If {they} need{s} it too often, {theyll} want to talk.'));
   }
   // ── 7. All of it ──
   function review(p) {
@@ -234,10 +238,10 @@ function open(root_, o) {
     p.appendChild(preview());
     const kv = el('div', 'kv'), add = (k, v) => kv.append(el('span', null, k), el('span', null, v));
     add('Age', String(Math.floor(+C.age))); add('Resists by', Sub.STYLES[C.style].label.toLowerCase()); add('Asked you', C.reasons.map(k => Sub.REASONS[k]).join('; '));
-    add('Calls you', C.title); add('Rules', C.rules.filter(r => r.on).length + ' of them'); add('Their word', C.word);
+    add('Calls you', C.title); add('Rules', C.rules.filter(r => r.on).length + ' of them'); add('{Their} word', C.word);
     p.appendChild(kv);
     p.appendChild(el('p', null, '')).style.marginTop = 'calc(var(--u) * 6)';
-    p.appendChild(el('small', null, 'Next: they ask you, and you set out the terms together. It all starts from there, on your clock, in real time.'));
+    p.appendChild(el('small', null, 'Next: {they} ask{s} you, and you set out the terms together. It all starts from there, on your clock, in real time.'));
   }
   function finish(err) {
     const input = {

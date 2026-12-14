@@ -179,7 +179,7 @@ function editSub(S, o, now) {
     pain: { tolerance: I.tolerance != null ? I.tolerance : P.pain.tolerance, resilience: P.pain.resilience },
     feelings: I.feelings != null ? I.feelings : P.feelings.rate, word: pick('word'), limits: pick('limits'), prefs: P.prefs });
   const title = o && o.title != null ? String(o.title).trim().slice(0, 24) : S.player.title;
-  if (!title) throw new Error('What do they call you?');
+  if (!title) throw new Error('What do {they} call{s} you?');
   const sched = Object.assign({}, S.schedule);
   for (const k of ['wake', 'bed']) if (o && o.schedule && o.schedule[k] != null) {
     if (!/^\d{1,2}:\d{2}$/.test(o.schedule[k])) throw new Error('A time is hh:mm.'); sched[k] = o.schedule[k];
@@ -209,11 +209,11 @@ function schedule(o) {
   if (!W) return out;
   for (const k of ['from', 'to']) if (!/^\d{1,2}:\d{2}$/.test(W[k] || '')) throw new Error('A time is hh:mm.');
   const days = Array.isArray(W.days) ? W.days.filter(d => d >= 0 && d <= 6) : [1, 2, 3, 4, 5];
-  if (!days.length) throw new Error('Which days do they work?');
+  if (!days.length) throw new Error('Which days do {they} work{s}?');
   const from = Rules.minutesOf(W.from), to = Rules.minutesOf(W.to), wake = Rules.minutesOf(o.wake), bedM = Rules.minutesOf(o.bed), bed = bedM < 6 * 60 ? bedM + 1440 : bedM;
   if (to <= from) throw new Error('Work has to finish after it starts.');
-  if (from < wake) throw new Error('Work can’t start before they’re up.');
-  if (to > bed - 60) throw new Error('Work has to finish an hour or more before their bedtime.');
+  if (from < wake) throw new Error('Work can’t start before {theyre} up.');
+  if (to > bed - 60) throw new Error('Work has to finish an hour or more before {their} bedtime.');
   out.work = { from: W.from, to: W.to, days: Array.from(new Set(days)).sort() };
   return out;
 }
@@ -1741,7 +1741,7 @@ function answerOf(S, rng, noBargain) {
   return rng.weighted(w.filter(([, v]) => v > 0));
 }
 function tell(S, what, now, o) {
-  if (what === 'plant') throw new Error('The plant: remind them, or water it yourself.');
+  if (what === 'plant') throw new Error('The plant: remind {them}, or water it yourself.');
   return withRng(S, rng => {
     const out = { ok: true, what }, fills = { thing: THING[what], Thing: THING[what][0].toUpperCase() + THING[what].slice(1), want: S.sub.prefs.pastime || 'a film' };
     if (sulking(S)) { out.ok = false; out.reason = 'sulking'; out.text = line(S, 'care_refuse', rng); return out; }
@@ -1780,7 +1780,7 @@ function tell(S, what, now, o) {
 }
 // (doing it with them: what tidying together has always been, attention and structure, wearing off if it's done again soon)
 function help(S, what, now) {
-  if (what === 'bed' || what === 'plant' || what === 'shower' || what === 'sleep') throw new Error('That one’s theirs to do.');
+  if (what === 'bed' || what === 'plant' || what === 'shower' || what === 'sleep') throw new Error('That one’s {theirs} to do.');
   return withRng(S, rng => {
     if (sulking(S)) return { ok: false, reason: 'sulking', text: line(S, 'care_refuse', rng) };
     const since = S.last.tidy != null ? (now - S.last.tidy) / HOUR : Infinity, k = Needs.effect('tidy', since);
@@ -1792,7 +1792,7 @@ function help(S, what, now) {
 }
 // (reminded: of the washing-up rule, today, so it can't slip their mind; of the plant, to keep it watered, which is asking them)
 function remind(S, what, now) {
-  if (what !== 'dishes' && what !== 'plant') throw new Error('Nothing to remind them of.');
+  if (what !== 'dishes' && what !== 'plant') throw new Error('Nothing to remind {them} of.');
   return withRng(S, rng => {
     if (what === 'dishes') { S.flags.remindedDishes = dayOf(now, S.clock.tz); thinkAgain(S, 'dishes'); } else S.room.plant.reminded = now;
     const sass = rng.chance(clamp(0.3 * S.rel.defiance + 0.4 * Math.max(0, pressure(S) - 0.45), 0, 0.5) * (S.sub.style === 'overt' ? 1.5 : 1));
@@ -2135,14 +2135,14 @@ function combined(S, bs) {
 const severity = (S, ids) => r3(combined(S, (ids || []).map(id => S.breaches.find(b => b.id === id && b.status === 'known')).filter(Boolean)));
 function consequence(S, ids, kind, opts, now) {
   advance(S, now, { present: true });
-  if (S.ill) throw new Error('They’re poorly. It’ll keep till they’re better.');
-  if (isOut(S)) throw new Error('They’re at work. It’ll keep till they’re home.');
-  if (!Sub.allows(S.sub, kind)) throw new Error('That isn’t in your terms with them.');
+  if (S.ill) throw new Error('{Theyre} poorly. It’ll keep till {theyre} better.');
+  if (isOut(S)) throw new Error('{Theyre} at work. It’ll keep till {theyre} home.');
+  if (!Sub.allows(S.sub, kind)) throw new Error('That isn’t in your terms with {them}.');
   if (kind !== 'warning') stopPastime(S, now);
   const o = opts || {}, bs = (ids || []).map(id => S.breaches.find(b => b.id === id && b.status === 'known')).filter(Boolean);
   const sev = combined(S, bs), mainRule = bs.length ? ruleById(S, bs[0].rule) : null;
   if (kind === 'spanking') {
-    if (o.implement && !Sub.allows(S.sub, 'spanking', o.implement)) throw new Error('That isn’t in your terms with them.');
+    if (o.implement && !Sub.allows(S.sub, 'spanking', o.implement)) throw new Error('That isn’t in your terms with {them}.');
     S.scene = { kind, ids: bs.map(b => b.id), sev, rule: mainRule ? mainRule.id : null, t: now, implement: o.implement || 'hand' };
     return { scene: { profile: S.sub, rel: Object.assign({}, S.rel), marks: Object.assign({}, S.marks), implement: o.implement || 'hand', position: o.position || 'otk', rule: mainRule } };
   }
@@ -2539,12 +2539,12 @@ function force(S, what, opts, now) {
         Memory.add(S.memory, t, 'talkRaised', { reason: why }, 0.9); ev.push({ t, type: 'talk', reason: why, text }); break;
       }
       case 'checkin': {
-        if (S.activity.kind !== 'idle') throw new Error('They’re not free.');
+        if (S.activity.kind !== 'idle') throw new Error('{Theyre} not free.');
         S.inbox.push({ t, kind: 'checkin', text: line(S, 'greetMorning', rng) }); ev.push({ t, type: 'checkin' }); break;
       }
       case 'sleep': if (!asleep(S)) { goToSleep(S, t, rng); ev.push({ t, type: 'bed' }); } break;
       case 'wake': if (S.activity.nap) napEnd(S, t, ev); else if (asleep(S) || S.activity.kind === 'upLate') wakeUp(S, t, rng, ev); break;
-      case 'nap': if (S.activity.kind !== 'idle') throw new Error('They’re not free.'); nap(S, t, rng, ev); break;
+      case 'nap': if (S.activity.kind !== 'idle') throw new Error('{Theyre} not free.'); nap(S, t, rng, ev); break;
       case 'upLate': {
         const rule = ruleOfType(S, 'bedtime');
         const what = stayUp(S, t, rng.int(40, 90), true, rng, ev, PASTIMES[o.what] ? o.what : null);
@@ -2578,14 +2578,14 @@ function force(S, what, opts, now) {
       case 'out':
         if (o.on === false) { if (isOut(S)) comeHome(S, t, !!o.present, rng, ev); }
         else if (S.activity.kind === 'idle' && !S.ill) goOut(S, t, !!o.present, rng, ev, t + (o.hours || 8) * HOUR);
-        else throw new Error('They’re not free.');
+        else throw new Error('{Theyre} not free.');
         break;
       case 'answer': S.flags.nextAnswer = ANSWERS.includes(o.next) ? o.next : null; break;
       // (the paddle or the belt, ready to talk about now: agreed for later first, if it wasn't)
       case 'trust': {
         const k = o.implement, L = S.sub.limits; if (!TRUST[k]) throw new Error('No such implement: ' + k);
-        if (!L.consequences.includes('spanking')) throw new Error('A spanking isn’t in their terms.');
-        if (L.implements.includes(k)) throw new Error('That’s already in their terms.');
+        if (!L.consequences.includes('spanking')) throw new Error('A spanking isn’t in {their} terms.');
+        if (L.implements.includes(k)) throw new Error('That’s already in {their} terms.');
         if (!(L.later || []).includes(k)) L.later = (L.later || []).concat(k);
         S.flags.trustForce = k; break;
       }
@@ -2602,8 +2602,8 @@ function force(S, what, opts, now) {
         stopPastime(S, t, ev);
         if (!o.what) break;
         const D = PASTIMES[o.what]; if (!D) throw new Error('No such pastime: ' + o.what);
-        if (D.privilege && S.flags.groundedUntil > t) throw new Error('Not without their privileges.');
-        if (S.activity.kind !== 'idle') throw new Error('They’re not free.');
+        if (D.privilege && S.flags.groundedUntil > t) throw new Error('Not without {their} privileges.');
+        if (S.activity.kind !== 'idle') throw new Error('{Theyre} not free.');
         pastRng(S, r => startPastime(S, o.what, D.at.includes(o.at) ? o.at : r.pick(D.at), t, o.mins || r.int(D.mins[0], D.mins[1]), r, ev));
         break;
       }

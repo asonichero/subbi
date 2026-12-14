@@ -26,7 +26,7 @@ const FORFEITS = {
   swats3: { who: 'them', n: 3, text: 'Three swats, after.' }, swats5: { who: 'them', n: 5, text: 'Five swats, after.' },
   miss: { text: 'Miss a turn: nose to the wall.' }, back: { text: 'Back three squares.' },
   manners: { who: 'them', text: 'Ask properly for every roll, till the end.' }, nice: { who: 'them', text: 'Say something nice about the other player.' },
-  cuddle: { who: 'you', text: 'A cuddle, after.' }, praise: { who: 'you', text: 'Tell them something you like about them, after.' },
+  cuddle: { who: 'you', text: 'A cuddle, after.' }, praise: { who: 'you', text: 'Tell {them} something you like about {them}, after.' },
 };
 const DECK = { them: ['swats3', 'swats5', 'miss', 'back', 'manners', 'swats3'], themNoSwats: ['miss', 'back', 'manners', 'nice'], you: ['cuddle', 'praise', 'miss', 'back'] };
 

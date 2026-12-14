@@ -8,7 +8,9 @@
 (function (root) {
 'use strict';
 const { Snap, Figure, Pix, Icons } = root;
-function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = pn(text); return e; }
+// (the sub's pronouns in what's shown: js/sub.js's Sub.pn)
+const pn = t => (root.Sub && root.Sub.pn ? root.Sub.pn(t) : t);
 const btn = (label, cls, fn) => { const b = el('button', 'btn' + (cls ? ' ' + cls : ''), label); b.type = 'button'; if (fn) b.addEventListener('click', fn); return b; };
 
 // ── The cards: 24×32, cream, a picture each; the back red, with a lattice ──
@@ -89,7 +91,7 @@ function open(o) {
     function setFace(e) { if (e === faceNow) return; faceNow = e; const P = Figure.portrait(o.look, { body: o.body, expr: e }); Pix.toCanvas(P.data, P.w, P.h, face); }
     function line(text, e) {
       if (e) setFace(e); if (!text) return;
-      said.textContent = text; said.classList.remove('gone'); clearTimeout(saidT); saidT = setTimeout(() => said.classList.add('gone'), 1800);
+      said.textContent = pn(text); said.classList.remove('gone'); clearTimeout(saidT); saidT = setTimeout(() => said.classList.add('gone'), 1800);
     }
     function render() {
       const nt = G.them.length, ny = G.you.length;

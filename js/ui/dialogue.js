@@ -9,7 +9,9 @@
 (function (root) {
 'use strict';
 const Pix = root.Pix, Figure = root.Figure;
-function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = pn(text); return e; }
+// (the sub's pronouns in what's shown: js/sub.js's Sub.pn)
+const pn = t => (root.Sub && root.Sub.pn ? root.Sub.pn(t) : t);
 // (a card: who's speaking, what they say, and the arrow to go on)
 function card(cls, who) {
   const box = el('div', 'box panel ' + cls), left = el('div'), name = el('div', 'who' + (cls === 'you' ? ' you' : ''), who), txt = el('div', 'txt'), next = el('div', 'next', '▸');
@@ -45,7 +47,7 @@ function create(who) {
       them.box.classList.add('listening'); me.box.style.display = '';
       reactT = setTimeout(() => face(step.react || 'concerned'), Math.min(700, 12 * (step.text || '').length));
     } else { them.box.classList.remove('listening'); me.box.style.display = 'none'; face(step.expr || who.expr); }
-    await type(c, step.text || '…');
+    await type(c, pn(step.text) || '…');
     if (you) { clearTimeout(reactT); face(step.react || 'concerned'); }
     if (hold === 'choices') return;
     c.next.style.visibility = 'visible';
@@ -53,7 +55,7 @@ function create(who) {
     c.next.style.visibility = 'hidden';
   }
   function choose(options, prompt, note) {
-    if (prompt && prompt.trim()) { them.box.classList.remove('listening'); them.txt.textContent = prompt; }
+    if (prompt && prompt.trim()) { them.box.classList.remove('listening'); them.txt.textContent = pn(prompt); }
     return new Promise(res => {
       choices.innerHTML = '';
       if (note) choices.appendChild(typeof note === 'string' ? el('div', 'note panel small', note) : note);

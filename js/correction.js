@@ -285,7 +285,7 @@ function create(opts) {
     if (st.cream) return { key: 'cream', label: 'The cream' };
     if (st.act) return { key: 'dressing', label: 'Clothes' };
     if (!P.hits) return { key: 'placed', label: 'Placed' };
-    if (R.cover && !R.cover.done) return { key: 'covering', label: 'Covering: a hand back over their seat' };
+    if (R.cover && !R.cover.done) return { key: 'covering', label: 'Covering: a hand back over {their} seat' };
     if (R.broke > 0) return { key: 'breaking', label: 'Breaking' };
     if (P.def0 > 0.05 && P.def >= 0.2) return R.pride > 0.35 ? { key: 'pride', label: 'Pride: holding it in' } : { key: 'defiance', label: 'Defiance' };
     if (R.fight < 0.3) return { key: 'spent', label: 'Spent: time to wind down' };

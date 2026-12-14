@@ -186,7 +186,7 @@ test('told to do it now: they do it, with attitude, in a minute, by half, for so
   assert.equal(S.breaches.find(b => b.id === p.breach).rule, 'told');
   const h = World.handleBrat(S, r.brat, 'firm', t); assert.equal(h.did, 'dishes'); assert.equal(S.room.dishes, 0);
   // (you can't tell them to see to the plant; the bed's theirs to make)
-  assert.throws(() => World.chore(S, 'plant', 'tell', t), /remind them/);
+  assert.throws(() => World.chore(S, 'plant', 'tell', t), /remind {them}/);
   assert.throws(() => World.chore(S, 'bed', 'help', t), /theirs/);
   World.force(S, 'chores', { mess: 0.8 }); r = World.chore(S, 'tidy', 'help', t); assert.ok(r.ok && S.room.mess < 0.2);
   World.force(S, 'sleep', {}, t); assert.deepEqual(World.chore(S, 'dishes', 'tell', t), { ok: false, reason: 'asleep' });
