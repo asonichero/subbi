@@ -1740,7 +1740,7 @@ function care(S, action, now, opts) {
     if (action === 'play' && out.pastime === 'drawing') out.drawing = drawWithYou(S, now, rng);
     // (answering bratting through care: play for mischief)
     if (action === 'play') { const m = S.pending.find(p => p.kind === 'brat' && p.act === 'mischief'); if (m) { resolveBrat(S, m, 'play', now); S.room.hidden = null; S.room.moved = false; } }
-    out.text = out.text || line(S, key, rng, { fav: out.fav, fills: favKey && out[favKey] ? { [favKey]: out[favKey] } : {} });
+    out.text = out.text || line(S, key, rng, { fav: out.fav, fills: work && art(S).wip ? drawFills(art(S).wip) : favKey && out[favKey] ? { [favKey]: out[favKey] } : {} });
     out.effect = k;
     Memory.add(S.memory, now, 'care', { action }, 0.2);
     return out;

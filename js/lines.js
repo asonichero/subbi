@@ -142,7 +142,7 @@ const SUB = {
     busy_reading: ['Just let me finish this chapter.', 'Mm? Sorry— miles away. It’s good, this.', 'One more chapter.', 'You can read over my shoulder, if you like.'],
     busy_readingBed: ['Just to the end of the chapter. Promise.', 'Two more pages.', 'I’m nearly asleep anyway. Nearly.'],
     busy_cards: ['Red seven on the black eight… there.', 'This one never comes out. Never.', 'Patience. Ha.'],
-    busy_drawing: ['Don’t look yet. It’s not finished.', 'Hold still— no, carry on.', 'The hands are the hard bit.'],
+    busy_drawing: ['Don’t look yet. It’s not finished.', 'Hold still— no, carry on.', 'I keep going over the same bit.'],
     busy_puzzle: ['I’ve lost a bit of sky. Have you seen it?', 'Edges first. Everyone knows that.', 'It’s nearly a whole cow.'],
     // (at something of their own, when you come over: a drawing shown you; a game, asking you to join)
     show_drawing: ['Look— I drew the window. Is it any good?', 'Don’t laugh. It’s you. Sort of.', 'I’ve been at this all afternoon. What do you think?', 'It’s the plant. Well. It’s meant to be.'],
@@ -153,7 +153,7 @@ const SUB = {
     care_play: ['Yes! Let’s.', 'Finally. I’m bored stiff.', { t: '{pastime}? Yes!', if: c => c.fav }],
     care_playFav: ['Oh— {pastime}. That’s my favourite.', 'I love {pastime}. How did you know?'],
     care_playJoined: ['Yes! Budge up.', 'Really? Okay— you’ll lose, you know.', 'Finally, someone to play with.'],
-    care_praiseDrawing: ['You think so? I’ll put it on the fridge.', 'Really? I wasn’t sure about the hands.', '…I’ll do you a better one tomorrow.', 'You can keep it. If you want.'],
+    care_praiseDrawing: ['You think so? I’ll put it on the fridge.', 'Really? I wasn’t sure about {part}.', '…I’ll do you a better one tomorrow.', 'You can keep it. If you want.'],
     care_tidy: ['Okay. Together, though.', 'Fine. It is a mess.'],
     care_refuse: ['Not now.', 'I don’t want to.', 'Leave me alone.'],
     // (chores: asked to do one now, and how they answer; done with you; reminded; the plant, asked about. {thing}, {Thing}: the chore, {want}:

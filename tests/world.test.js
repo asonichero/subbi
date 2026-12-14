@@ -581,7 +581,10 @@ test('at the table: their drawing, shown you and praised, and they carry on with
   const Lines = require('../js/lines.js');
   const D = make(); World.force(D, 'pastime', { what: 'drawing', mins: 60 }); const before = clone(D);
   const r = World.care(D, 'praise', D.clock.t, { work: true });
-  assert.ok(r.ok && r.work && Lines.SUB.any.care_praiseDrawing.includes(r.text)); assert.equal(D.pastime.what, 'drawing', 'still at it');
+  // (what they say is of the drawing on the go: the bit they weren't sure of is its own, not anything they might have drawn once)
+  const wip = World.art(D).wip, fit = x => x.replace('{part}', wip.part);
+  assert.ok(r.ok && r.work && Lines.SUB.any.care_praiseDrawing.map(fit).includes(r.text), r.text); assert.equal(D.pastime.what, 'drawing', 'still at it');
+  for (let i = 0; i < 8; i++) { const x = World.care(clone(before), 'praise', before.clock.t + i * 30 * World.MIN, { work: true }).text; assert.ok(!/\{|hands/.test(x), x); }
   const plain = clone(before); World.care(plain, 'praise', plain.clock.t);
   assert.ok(D.needs.attention > plain.needs.attention && D.needs.fun > plain.needs.fun, 'more than praise out of nowhere');
   assert.ok(D.memory.log.some(e => e.type === 'drawingPraised'));

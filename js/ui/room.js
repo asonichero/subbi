@@ -358,7 +358,7 @@ const DO_EMOTES = {
   games: { e_exclaim: 'A tricky bit of the game.', e_sparkle: 'Winning!', e_note: 'Getting into the game.', e_anger: 'Losing, and cross about it.', e_sweat: 'Nearly there…' },
   reading: { e_dots: 'Lost in the book.', e_heart: 'A lovely bit of the book.', e_question: 'A twist they didn’t see coming.', e_sweat: 'A tense chapter.' },
   cards: { e_dots: 'Working out the next move.', e_sparkle: 'It’s coming out!', e_anger: 'Stuck again.', e_note: 'Laying out another game.' },
-  drawing: { e_dots: 'Concentrating on the drawing.', e_heart: 'Pleased with how it’s going.', e_sweat: 'The hands are the hard bit.', e_sparkle: 'Nearly finished.' },
+  drawing: { e_dots: 'Concentrating on the drawing.', e_heart: 'Pleased with how it’s going.', e_sweat: 'Stuck on a tricky bit.', e_sparkle: 'Nearly finished.' },
   puzzle: { e_question: 'Hunting for a piece.', e_sparkle: 'Found the piece!', e_dots: 'Sorting the edges.', e_sweat: 'All this sky looks the same.' },
 };
 // (what a thought means, when nothing more particular is known; and feeling low, by the need that's lowest)
