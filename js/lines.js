@@ -270,6 +270,8 @@ const SUB = {
     drawing_showAgain: ['Another one. {Subject}. Fridge-worthy? Only if you want.', 'I did {subject}. I think it’s better than the last one.'],
     drawing_showShy: ['It’s {subject}. It’s not very good.', 'Don’t laugh. It’s meant to be {subject}.', '{Part} went wrong. It’s {subject}, by the way.', 'I finished it. {Subject}. I’m not sure about {part}.'],
     drawing_wip: ['It’s not finished. It’s going to be {subject}.', 'I’m stuck on {part}.', 'Don’t look yet! …Okay, you can look. It’s {subject}.', 'It’s {subject}. Well, it will be.'],
+    drawing_wipWithYou: ['That’s as far as I got. It’s going to be {subject}.', 'It’s getting there. {Subject}, see?', 'I’m stuck on {part}. Next time.', 'Not done yet. But look: {subject}, nearly.'],
+    drawing_doneWithYou: ['Done! {Subject}. Is it any good?', 'Finished. {Subject}. I’m actually quite pleased with it.', 'There. {Subject}. Even {part} came out okay.', 'I finished it with you watching. {Subject}. What do you think?'],
     drawing_praiseProud: ['I know, right?', 'You think so? I worked really hard on {part}.', 'I’m keeping this one forever.', 'Thank you. I think it’s my best.'],
     drawing_praiseShy: ['Really? I wasn’t sure about {part}.', 'You’re just saying that. …Are you?', 'Oh. Thank you. I might do another.', 'Even {part}? Okay. Okay!'],
     drawing_praiseWip: ['You think? I’ll keep going, then.', 'Wait till you see it finished.', 'Okay. I’ll sort out {part}, then it’s done.'],

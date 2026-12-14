@@ -408,7 +408,7 @@ const DRAW = {
   flowers: { thing: 'some flowers', parts: ['the petals', 'the vase'], mins: [30, 70], w: 0.8 },
   house: { thing: 'a house by the sea', parts: ['the waves', 'the roof'], mins: [50, 100], w: 0.7 },
 };
-const FRIDGE = 3, PROUD = 0.6, SHOW_HOURS = 6, SKILL_PER_MIN = 0.0005;
+const FRIDGE = 3, PROUD = 0.6, SHOW_HOURS = 6, SKILL_PER_MIN = 0.0005, WITH_YOU_MINS = 45;
 function art(S) {
   if (!S.art) { const h = Math.abs(Math.sin((S.seed || 1) * 12.9898) * 43758.5453) % 1; S.art = { skill: r3(0.15 + 0.3 * h), n: 0, wip: null, list: [], fridge: [] }; }
   return S.art;
@@ -435,10 +435,26 @@ function finishDrawing(S, t, rng, ev, force) {
   if (ev) ev.push({ t, type: 'drawingDone', id: d.id, proud, subject: d.subject });
   return d;
 }
+// (drawing with you, from Play: a sitting's worth on the one on the go (a new one, if there isn't), and with you beside them they come on
+// twice as fast. Finished, it's finished there and then; either way, it's shown you once they're done at the table.)
+function drawWithYou(S, t, rng) {
+  const A = art(S); if (!A.wip) A.wip = newDrawing(S, rng, t);
+  const d = A.wip;
+  A.skill = r3(Math.min(0.95, A.skill + 2 * SKILL_PER_MIN * WITH_YOU_MINS)); d.mins = Math.round(d.mins + WITH_YOU_MINS);
+  if (d.mins >= d.need) finishDrawing(S, t, rng, null);
+  return d.id;
+}
 const drawFills = d => ({ subject: DRAW[d.subject].thing, part: d.part });
 // (the one they'd show you now: one they brought you; or, tapped, the one on the go, or one finished and not yet shown you)
-function drawingToShow(S) {
-  const A = art(S), p = S.pending.find(x => x.kind === 'drawing'), d = p && A.list.find(x => x.id === p.drawing);
+// (given one, that one: the one on the go, or one finished and not yet shown you, as proud of it as they are)
+function drawingToShow(S, id) {
+  const A = art(S);
+  if (id) {
+    if (A.wip && A.wip.id === id) return { d: A.wip, mode: 'wip', progress: Math.min(0.95, A.wip.mins / A.wip.need) };
+    const q = A.list.find(x => x.id === id), pp = S.pending.find(x => x.kind === 'drawing' && x.drawing === id);
+    return !q || q.status !== 'new' ? null : pp ? { d: q, mode: 'proud', text: pp.text } : { d: q, mode: 'shy' };
+  }
+  const p = S.pending.find(x => x.kind === 'drawing'), d = p && A.list.find(x => x.id === p.drawing);
   if (d) return { d, mode: 'proud', text: p.text };
   if (S.pastime && S.pastime.what === 'drawing' && A.wip) return { d: A.wip, mode: 'wip', progress: Math.min(0.95, A.wip.mins / A.wip.need) };
   const n = A.list.find(x => x.status === 'new');
@@ -1721,6 +1737,7 @@ function care(S, action, now, opts) {
     if (action === 'play' && O && out.pastime === O.what && now <= O.until) { S.flags.owed = null; applyNeeds(S, { attention: 0.06, fun: 0.05 }); out.owed = true; key = 'care_playOwed'; }
     if (action === 'tidy') S.room.mess = c01(S.room.mess - 0.6);
     if (action === 'play' && out.pastime) { const T = today(S); if (!T.played.includes(out.pastime)) T.played.push(out.pastime); }
+    if (action === 'play' && out.pastime === 'drawing') out.drawing = drawWithYou(S, now, rng);
     // (answering bratting through care: play for mischief)
     if (action === 'play') { const m = S.pending.find(p => p.kind === 'brat' && p.act === 'mischief'); if (m) { resolveBrat(S, m, 'play', now); S.room.hidden = null; S.room.moved = false; } }
     out.text = out.text || line(S, key, rng, { fav: out.fav, fills: favKey && out[favKey] ? { [favKey]: out[favKey] } : {} });

@@ -692,12 +692,15 @@ function drawingCard(d, progress) {
   box.appendChild(el('small', null, progress != null && progress < 1 ? 'Not finished yet.' : cap(World.DRAW[d.subject].thing) + '.'));
   return box;
 }
-async function drawingFlow() {
-  const sh = World.drawingToShow(S); if (!sh) return;
+// (drawn with you, from Play: shown you once they're done at the table, however far it's got)
+async function drawingFlow(o) {
+  const withYou = !!(o && o.withYou), sh = World.drawingToShow(S, o && o.id); if (!sh) return;
   const { d, mode } = sh, fills = { subject: World.DRAW[d.subject].thing, part: d.part };
   const D = talker();
   try {
-    await D.line({ who: 'sub', text: mode === 'proud' ? sh.text : say(mode === 'wip' ? 'drawing_wip' : 'drawing_showShy', { fills }), expr: mode === 'proud' ? 'happy' : 'shy' }, 'choices');
+    const said = withYou ? say({ proud: 'drawing_doneWithYou', wip: 'drawing_wipWithYou', shy: 'drawing_showShy' }[mode], { fills })
+      : mode === 'proud' ? sh.text : say(mode === 'wip' ? 'drawing_wip' : 'drawing_showShy', { fills });
+    await D.line({ who: 'sub', text: said, expr: mode === 'proud' ? 'happy' : 'shy' }, 'choices');
     const card = drawingCard(d, mode === 'wip' ? sh.progress : null);
     const opts = mode === 'wip' ? [{ label: 'Praise it so far', v: 'praise' }, { label: 'Not now', v: 'later' }]
       : [{ label: 'Praise it', v: 'praise' }, { label: `Thank ${pr().them} for it`, v: 'thanks' }, { label: 'Put it on the fridge', v: 'fridge' }, { label: 'Not now', v: 'later' }];
@@ -717,6 +720,17 @@ async function drawingFlow() {
     Sound.play('care'); room.emote('e_heart', 2, o.v === 'fridge' ? `${cap(pr().their)} drawing’s on the fridge.` : `Proud of ${pr().their} drawing.`);
     if (r.down) toast(`${cap(World.DRAW[r.down].thing)} comes down, and goes in the drawer with the rest.`, 3000);
   } finally { D.close(); save(); refresh(); }
+}
+// (drawing with you: once they're done at the table, they hold it up. Something else in the meantime and it waits: brought you if
+// they're proud of it, or till you tap them.)
+function afterDrawing(id) {
+  const mine = room.st.act, give = Date.now() + 120000;
+  const iv = setInterval(() => {
+    if (room.st.act === mine && mine && Date.now() < give) return;
+    if (modal && Date.now() < give) return;
+    clearInterval(iv);
+    if (room.st.act === mine || !room.st.act) if (!modal && World.drawingToShow(S, id)) flow(() => drawingFlow({ id, withYou: true }));
+  }, 400);
 }
 // (the fridge, tapped: their drawings on it, each with when it went up; one can come down)
 function fridgeSheet() {
@@ -1368,6 +1382,7 @@ function doCare(k, what) {
   if (!r.ok) { if (r.text) bubble(r.text, r.reason === 'sulking' ? 'sulk' : 'neutral'); else toast(r.reason === 'asleep' && S.pastime ? 'They’re in bed, reading. It’ll keep till morning.' : REFUSED[r.reason] || 'Not now.'); save(); refresh(); return; }
   Sound.play(['meal', 'snack', 'treat'].includes(k) ? 'meal' : 'care'); guideDone('care');
   room.act(k, null, k === 'play' ? PLAY_AT[r.pastime] : { tv: k === 'meal' && !!r.breach }); bubble(r.text, r.fav ? 'happy' : k === 'praise' ? 'shy' : k === 'cuddle' ? 'tender' : 'happy');
+  if (r.drawing) afterDrawing(r.drawing);
   if (r.nursed) nursedNote();
   if (r.fav) toast(`${cap(what)}: a favourite.`);
   if (r.owed) toast('You’ve kept your end of the deal.');

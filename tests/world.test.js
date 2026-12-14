@@ -750,6 +750,16 @@ test('their drawings: they get better at it; one they’re proud of is brought t
   const N = ready(4); World.force(N, 'drawing', { proud: true }, t); const b = N.breaches.length;
   assert.ok(World.drawingShown(N, World.drawingToShow(N).d.id, 'later', t).ok); assert.equal(N.breaches.length, b);
   assert.ok(Lines);
+  // (drawing with you, from Play: a sitting on the one on the go (a new one if there isn't), twice as quick to come on, and theirs to show
+  // you after: how far it's got, or finished; a second sitting gets further, and in the end it's done)
+  const W = ready(5), WA = World.art(W), w0 = WA.skill;
+  const g = World.care(W, 'play', t, { pastime: 'drawing' }); assert.ok(g.ok && g.drawing, 'a drawing, from drawing with you');
+  assert.ok(WA.skill - w0 > 2 * 0.0005 * 40, 'they come on quicker with you');
+  let shown = World.drawingToShow(W, g.drawing); assert.ok(shown && shown.d.id === g.drawing, 'and it’s there to show you');
+  let n = 1;
+  while (shown.mode === 'wip' && n < 4) { assert.ok(shown.progress > 0 && shown.progress < 1); const h = World.care(W, 'play', t + n * HOUR, { pastime: 'drawing' }); assert.equal(h.drawing, g.drawing, 'the same one, carried on'); shown = World.drawingToShow(W, g.drawing); n++; }
+  assert.notEqual(shown.mode, 'wip', 'finished, in a few sittings at most'); assert.ok(!WA.wip);
+  assert.ok(World.drawingShown(W, g.drawing, 'thanks', t + n * HOUR).ok); assert.equal(World.drawingToShow(W, g.drawing), null, 'shown, it’s done with');
 });
 
 test('bratting in fun, answered later: it’s owed a day, and they know it’s coming; come back to it and you meant it; let it lapse, a let-down', () => {
