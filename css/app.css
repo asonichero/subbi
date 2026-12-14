@@ -271,6 +271,8 @@ body.still *, body.still *::before, body.still *::after { animation: none !impor
 #snapview .pile.fan canvas.under { transform: translate(calc(var(--u) * -27), 0) rotate(-16deg); }
 #snapview .pile.fan canvas.over { transform: translate(calc(var(--u) * 27), 0) rotate(16deg); }
 #snapview .ctl, #puzzleview .ctl, #raceview .ctl { width: min(100% - var(--u) * 8, calc(var(--u) * 202)); display: flex; gap: calc(var(--u) * 5); padding: calc(var(--u) * 5) 0; }
+/* (Snap: the buttons right under the table, the two together centred in the space below the top, so Snap! is in reach of a thumb) */
+#snapview .table { margin: auto 0 0; } #snapview .ctl { margin-bottom: auto; }
 #snapview .ctl .snap { flex: 2; font-size: 1.35em; padding-top: calc(var(--u) * 7); padding-bottom: calc(var(--u) * 7); }
 #snapview .ctl .cheat, #puzzleview .ctl .cheat, #raceview .ctl .cheat { flex: 1; }
 #snapview .ctl .btn:disabled, #puzzleview .ctl .btn:disabled, #raceview .ctl .btn:disabled { opacity: 0.45; }
