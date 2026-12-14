@@ -773,3 +773,49 @@ test('bratting in fun, answered later: it’s owed a day, and they know it’s c
   const E = make({}, 3); World.advance(E, T0 + HOUR, { present: true }); World.force(E, 'brat', { act: 'sass' }, E.clock.t);
   const x = E.pending.find(v => v.kind === 'brat'); assert.equal(World.handleBrat(E, x.id, 'later', E.clock.t), null);
 });
+
+test('Snap: a game with you; left unfinished, half the attention; a cheat in fun is one breach, answered now or later; in earnest, caught, a breach in full', () => {
+  const Snap = require('../js/snap.js'), Discipline = require('../js/discipline.js'), Rules = require('../js/rules.js'), t = T0 + 9 * HOUR;
+  const ready = (seed, o) => { const S = make({}, seed); World.advance(S, t, { present: true }); S.activity = { kind: 'idle', since: t }; S.pastime = null; S.pending = []; S.flags.sulkUntil = 0; S.flags.suggestNo = null; for (const k in S.needs) S.needs[k] = 0.6; Object.assign(S.rel, o || {}); return S; };
+  // (you: quick on real ones, and you call out a cheat when you see it, or not)
+  const play = (S, g, o) => {
+    const G = Snap.create(g); o = o || {};
+    while (!G.over && (o.stop == null || G.turns < o.stop)) {
+      const f = Snap.flip(G); if (!f) break;
+      if (G.race) Snap.claim(G, G.race.real && G.race.them > 420 && !o.hold ? 'you' : 'them');
+      if (f.who === 'them' && f.cheat && o.call) Snap.accuse(G);
+      World.snapProgress(S, Snap.result(G));
+    }
+    return Snap.result(G);
+  };
+  // (a whole game: play, and they're at the table with you while it lasts)
+  const S = ready(1), go = World.snapStart(S, t); assert.ok(go.ok && go.game && go.text); assert.equal(S.pastime.what, 'cards'); assert.ok(S.snap);
+  const a0 = S.needs.attention, f0 = S.needs.fun, res = play(S, go.game), out = World.snapEnd(S, res, t + 4 * 60e3);
+  assert.ok(out.finished && out.lines.length, 'something said about how it went'); assert.equal(S.snap, null); assert.equal(S.pastime, null);
+  const fullAtt = S.needs.attention - a0; assert.ok(fullAtt > 0.1 && S.needs.fun > f0);
+  assert.equal(S.games.snap.played, 1);
+  // (left halfway, by closing the app: half the attention)
+  const H = ready(1), gh = World.snapStart(H, t); const a1 = H.needs.attention; play(H, gh.game, { stop: 12 });
+  const ev = World.advance(H, t + 60e3, { present: false }), e = ev.find(x => x.type === 'snap');
+  assert.ok(e && !e.finished); assert.equal(H.snap, null);
+  assert.ok(Math.abs((H.needs.attention - a1) - fullAtt / 2) < 0.05, `about half: ${(H.needs.attention - a1).toFixed(3)} of ${fullAtt.toFixed(3)}`);
+  // (in fun, caught: one breach, in fun, and bratting in fun to answer: later's allowed)
+  const P = ready(2); P.flags.snapForce = 'playful'; const gp = World.snapStart(P, t); assert.equal(gp.game.mode, 'playful');
+  const rp = play(P, gp.game, { call: true }); assert.ok(rp.cheats.length >= 1 && rp.cheats.every(c => c.caught));
+  const op = World.snapEnd(P, rp, t + 5 * 60e3); assert.ok(op.brat && op.breach);
+  const bp = P.breaches.filter(b => b.rule === 'playfair'); assert.equal(bp.length, 1, 'one, whatever the count'); assert.ok(bp[0].playful && bp[0].status === 'known');
+  assert.ok(Discipline.severity(bp[0], Rules.PLAYFAIR, {}) < Discipline.severity({ deliberate: true }, Rules.PLAYFAIR, {}));
+  assert.ok(World.handleBrat(P, op.brat, 'later', t + 6 * 60e3).later, 'deferred, like any cheek in fun');
+  // (in fun, never caught: they own up after)
+  const Q = ready(2); Q.flags.snapForce = 'playful'; const gq = World.snapStart(Q, t); const oq = World.snapEnd(Q, play(Q, gq.game), t + 5 * 60e3);
+  assert.equal(Q.breaches.find(b => b.id === oq.breach).how, 'confessed');
+  // (in earnest, caught: a breach in full, and denied; not caught: nothing to show for it)
+  const M = ready(3, { resentment: 0.6, defiance: 0.6 }); M.flags.snapForce = 'malicious'; const gm = World.snapStart(M, t);
+  const rm = play(M, gm.game, { call: true }); assert.ok(rm.cheats.length >= 1, 'behind, they cheat');
+  const om = World.snapEnd(M, rm, t + 5 * 60e3); assert.ok(om.mean && om.breach && !om.brat);
+  assert.ok(M.breaches.find(b => b.id === om.breach).deliberate);
+  // (low: no, and it isn't naughty)
+  const L = ready(4); for (const k in L.needs) L.needs[k] = 0.1; let noes = 0; const b0 = L.breaches.length;
+  for (let i = 0; i < 10; i++) { L.flags.suggestNo = null; const r = World.snapStart(L, t + i * 60e3); if (!r.ok) noes++; else World.snapEnd(L, { finished: false, turns: 0 }, t + i * 60e3); }
+  assert.ok(noes >= 7, `low, mostly no: ${noes}/10`); assert.equal(L.breaches.length, b0, 'saying no isn’t naughty');
+});

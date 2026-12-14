@@ -30,7 +30,7 @@ const DID = {
   bedtime: 'I stayed up', checkin: 'I didn’t check in', treats: 'I took a treat without asking', tidy: 'I left the room in a state',
   manners: 'I spoke to you like that', telly: 'I had the telly on through dinner', chores: 'I didn’t do the {chore}', shower: 'I skipped my shower',
   honesty: 'I lied to you', defied: 'I walked out of my consequence', bed: 'I didn’t make my bed', told: 'I didn’t do what you asked',
-  grounded: 'I had the telly or a game on while I was grounded',
+  grounded: 'I had the telly or a game on while I was grounded', playfair: 'I cheated at Snap',
 };
 const did = (rule, ctx) => (rule ? fill(DID[rule.type] || 'I broke a rule', Object.assign({}, ctx, { rule: null, fills: Object.assign({}, rule.params || {}, ctx && ctx.fills) })) : null);
 
@@ -220,6 +220,27 @@ const SUB = {
     sulk: ['Fine.', 'Whatever.', 'I’m fine.', 'Don’t.'],
     // (bratting in fun: cheek aimed at being caught, from a sub who trusts you; js/world.js's playful)
     play_sass: ['Make me.', 'Or what, {You}?', 'Is that your stern voice? Do it again.', 'Mm, no. Don’t think I will.', 'Bet you won’t do anything about it.', 'You’re very bossy today.'],
+    // (Snap: yes to a game; how they take winning, losing or a draw; a run of either; you held back; a cheat in fun, caught or owned up; in
+    // earnest, caught and denied. And in the game: their snap, yours, a slip of theirs, a snap of yours on cards that don't match, called out.)
+    snap_yes: ['Go on then. Prepare to lose.', 'Snap? You’re on.', 'I’m very fast, I’ll have you know.', 'Deal them, then.'],
+    snap_won: ['I won! Good game.', 'Ha! That was close.', 'I won. Again?'],
+    snap_gloat: ['Ha! Too slow, {You}.', 'I won. I’d like that noted.', 'And the champion is… me.', 'Did you even want to win?'],
+    snap_lost: ['You win. Good game.', 'Fair enough. You were quick.', 'Next time.'],
+    snap_sore: ['That doesn’t count. I wasn’t ready.', 'Best of three?', 'Hmph. You were lucky.', 'I let you win. Obviously.'],
+    snap_draw: ['A draw! Nobody wins.', 'Even. Rematch?'],
+    snap_runWon: ['That’s {n} in a row. Admit it, I’m better at this.', '{N} on the trot. Just saying.'],
+    snap_runLost: ['You’ve beaten me {n} times running.', '{N} in a row. How are you so quick?'],
+    snap_letWin: ['Were you letting me win?', 'You let me win. Didn’t you.', 'You weren’t even trying for those.'],
+    snap_caughtFun: ['Fine. I cheated. {Times}, actually.', 'Okay, okay. I might have cheated. {Times}.', 'It was worth a try. What are you going to do about it?'],
+    snap_confess: ['I cheated. {Times}. You didn’t even notice.', 'Confession: I wasn’t playing fair. {Times}.', 'You didn’t catch me. I cheated {times}.'],
+    snap_caughtMean: ['I didn’t cheat. You’re just slow.', 'Whatever. It’s only a game.', 'Prove it.'],
+    snap_inSnap: ['Snap!', 'Mine!', 'Ha! Snap!'],
+    snap_inYours: ['Ugh.', 'Too quick.', 'Hmph.', 'How?'],
+    snap_inCaughtFun: ['Ha! Fine. Have them.', 'Worth a try.', 'Caught. Rats.'],
+    snap_inCaughtMean: ['I didn’t!', 'Fine. Take them.', 'Whatever.'],
+    snap_inWrong: ['I didn’t! Honestly.', 'Hey! I’m playing fair.', 'Rude.'],
+    snap_inSlip: ['Oops. They don’t match, do they.', 'Ah. No. Those aren’t the same.'],
+    snap_inYourFalse: ['Ha! Those don’t match!', 'Nope! Mine.', 'Too keen, {You}.'],
     // (in fun, and you said later: what they say to it; tapped later, what they say then; and if later never came)
     play_later: ['Promise?', 'I’ll hold you to that.', 'How much later?', 'Is that a threat, {You}?', 'I’ll be waiting.'],
     play_owed: ['Is it later yet?', 'You said later…', 'So. About earlier.', 'I’ve been waiting, you know.'],

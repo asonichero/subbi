@@ -13,7 +13,7 @@
 //
 //   Rules.TYPES · Rules.make(type, { params, strictness, label }, t) · Rules.label(rule) · Rules.severity(rule) · Rules.chance(rule, ctx)
 //   · Rules.due(rule, fromMin, toMin) · Rules.temptation(rule, ctx) · Rules.dealt(rule) · Rules.slid(rule) · Rules.missed(rule)
-//   · Rules.evidence(rule, what) · Rules.HONESTY · Rules.DEFIED · Rules.GROUNDED · Rules.TOLD · Rules.BUILT_IN (by id)
+//   · Rules.evidence(rule, what) · Rules.HONESTY · Rules.DEFIED · Rules.GROUNDED · Rules.TOLD · Rules.PLAYFAIR · Rules.BUILT_IN (by id)
 // Rules.chance(rule, ctx, { reminded }): reminded of it today, they can't forget it, only choose not to.
 (function (root) {
 'use strict';
@@ -90,7 +90,10 @@ const TOLD = { id: 'told', type: 'told', label: 'When you’re asked, you do it'
     plant: { kind: 'toldPlant', text: 'The plant’s dry again, after you reminded them to keep it watered.', proof: 1, hours: 72, hide: 0 },
     shower: { kind: 'toldShower', text: 'The towel’s still dry, and you asked them to have a shower.', proof: 1, hours: 16, hide: 0 } },
   why: 'When I ask you to do something, you do it. Not later, not half of it. If I have to ask twice, it isn’t yours any more.' };
-const BUILT_IN = { honesty: HONESTY, defied: DEFIED, grounded: GROUNDED, told: TOLD };
+// (and at a game with you: playing fair. Broken in fun, it's cheek to be caught; in earnest, it's cheating to win, and they deny it)
+const PLAYFAIR = { id: 'playfair', type: 'playfair', label: 'Play fair', severity: 1, builtIn: true,
+  why: 'A game’s only worth playing if we both play it straight. Cheat to win, and you’ve won nothing.' };
+const BUILT_IN = { honesty: HONESTY, defied: DEFIED, grounded: GROUNDED, told: TOLD, playfair: PLAYFAIR };
 
 let seq = 0;
 function make(type, opts, t) {
@@ -138,7 +141,7 @@ const dealt = r => { r.consistency = c01(r.consistency + (1 - r.consistency) * 0
 const slid = r => { r.consistency = c01(r.consistency * 0.7); return r; };
 const missed = r => { r.consistency = c01(r.consistency * 0.88); return r; };
 
-const api = { TYPES, STRICT, HONESTY, DEFIED, GROUNDED, TOLD, BUILT_IN, evidence, make, label, type, severity, grace, minutesOf, due, temptation, chance, dealt, slid, missed, fill };
+const api = { TYPES, STRICT, HONESTY, DEFIED, GROUNDED, TOLD, PLAYFAIR, BUILT_IN, evidence, make, label, type, severity, grace, minutesOf, due, temptation, chance, dealt, slid, missed, fill };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Rules = api;
 })(typeof window !== 'undefined' ? window : globalThis);

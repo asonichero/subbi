@@ -117,6 +117,23 @@ Tapping them while they're at something:
 - **A book**: they put it down where they are, without getting up, say a word to you (it's talk, and care), and pick it back up after.
 - **Nothing of their own**: they come over and talk, as any time. Three hours or more since you last asked, you can ask how their day's been instead (below).
 
+### Snap, with you
+Tap the table and choose *Play Snap with them*, pick cards from the Play sheet, or join them at their patience. They can say no from a low mood or a sulk, and that isn't naughty; when they've asked you to join, it's yes.
+
+The game (`js/snap.js`, and `js/ui/snap.js` for the table): twenty-four picture cards, six each of a cup, the moon, a cat and a leaf, dealt twelve each. You tap your cards to turn one onto the pile; they turn theirs after a beat. When the top two match, the first to snap takes the pile; snap on two that don't and the pile's theirs. When the cards are all turned, whoever's taken more wins. How quick they are comes from how they are: about 0.6 s rested and happy (a fair match for a person), slower tired (an easy win). A playful sub now and then snaps on two that don't match, by mistake.
+
+**Cheating.** Each game they play fair, cheat in fun, or cheat in earnest:
+- **In fun** comes from the same urge as bratting in fun, and spends it, so it isn't extra cheek: once or twice a game, whatever the score. Getting caught is the point.
+- **In earnest** comes from resentment and defiance: when they're behind, up to three times.
+
+Every cheat shows, so catching it is up to you: a **peek** (the corner of their top card lifts toward them before they turn it, and they snap at once), **two at once** (the first slid under the pile, its edge showing, their cards down by two, so the second lands on a match), or a **false snap** (the two cards fanned as they grab the pile: they don't match). *Cheat!* calls out the turn they've just had, until you turn your next card. Caught, what they took by it comes back to you. Called on a fair turn, you were wrong: in fun they laugh it off; otherwise it stings a little (resentment).
+
+**After.** What it gave them: a game with you, as play. Left unfinished (Stop, or the app closed for more than a few seconds), half the attention, and the fun by how much was played. Then what they say: how they take winning or losing (the more wilful and playful, the more they gloat or sulk: "Best of three?"), a run of three or more either way ("You've beaten me four times running"), and, if you held back on matches you had time for and they won, whether you let them win.
+
+**A cheat in fun** is one breach of *Play fair* (always in force, severity 1), whatever the count, raised after the game: caught ("Fine. I cheated. Twice, actually."), or owned up to if you missed it ("You didn't catch me."). It's bratting in fun to answer: firm, play along, deal with it later, or ignore; and lightly, as anything in fun is. **A cheat in earnest, caught**, is a breach in full, on the list, and they deny it ("Prove it."). Not caught, they've got away with it.
+
+In the sandbox, the panel sets how they'll play the next game: as they are, fair, cheeky or mean.
+
 ### Their drawings
 Each drawing is a record: what it's of, the part they weren't sure of, how good it is and how proud they are, and everything they say about it comes from that record ("It's the plant. I couldn't get the pot right."). They draw what's around them (the plant, the window, the telly) or what they imagine (a cat, some flowers, a house by the sea), never people: you're unseen. It's drawn on screen as they'd draw it: a hidden skill, from a little to a fair bit by the seed, rises with time spent drawing, so early ones wobble, the crayon misses the lines and leaves gaps, and later ones are steadier, shaded and signed. The part they weren't sure of is rubbed out and gone over.
 

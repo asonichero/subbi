@@ -34,6 +34,8 @@ My additions, to settle when it's built:
 - **Not possible in a web app:** blocking other apps, or a countdown on the lock screen.
 
 ## Mini-games
+Snap is built (docs/design.md, *Snap, with you*): fair, in fun or in earnest; a clue for every cheat; one in-fun breach per game, raised after, and answerable later like any bratting in fun.
+
 - Snap and Go Fish, plus:
   - **Cheat** ("I Doubt It"): the game is lying, so catching them is the game;
   - **Pairs**: easy to draw, and peeking is the natural cheat;
@@ -68,6 +70,6 @@ My additions, to settle when it's built:
   1. tapping the TV, computer and bookshelf, and saying no from low mood (done);
   2. drawings and the fridge (done);
   2a. joining them as a focus timer (done);
-  3. Snap, with cheating;
+  3. Snap, with cheating (done);
   4. the dynamic play menu, with maintenance;
   5. role play last.
