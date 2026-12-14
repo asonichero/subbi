@@ -856,11 +856,17 @@ function puzzleGap(S, answer, now) {
 // what's owed is settled: their swats over your knee (as play: no verdict, nothing on the list; their word stops it, as ever), or let off;
 // yours paid, or not.
 const RACE_TURNS = 20;
+// (sour: real attitude, not play: resentment, defiance past a new sub's, a mood gone flat. It declines house rules, and pays a forfeit with
+// backchat. Sour and hoping a spanking will set them right (short of structure, with spanking in their terms), they'll take house rules all the same.)
+const SOUR = 0.3;
+const sourness = S => c01(1.6 * S.rel.resentment + 0.4 * Math.max(0, S.rel.defiance - 0.5) + 0.5 * Math.max(0, 0.6 - Needs.mood(S.needs)));
+const hopingForIt = S => S.needs.structure < 0.45 && Sub.allows(S.sub, 'spanking') && feeling(S) !== 'guarded';
 function racePlainWhy(S, now) {
   if (sore(S, now) && now - (S.flags.markedAt || 0) < 12 * HOUR) return 'sore';
   if (Memory.since(S.memory, 'spanking', now) < 3 * HOUR) return 'sore';
   if (Memory.since(S.memory, 'word', now) < DAY) return 'word';
   if (feeling(S) !== 'warm') return 'hurt';
+  if (sourness(S) >= SOUR) return hopingForIt(S) ? null : 'sour';
   if (Needs.mood(S.needs) < 0.45) return 'low';
   return null;
 }
@@ -870,11 +876,13 @@ function raceStart(S, now, o) {
   return withRng(S, rng => {
     const no = tableGameNo(S, now, o, 'a board game', 'a board game', rng); if (no) return no;
     const mode = gameMode(S, S.flags.raceForce, rng), why = racePlainWhy(S, now), tr = S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful;
-    const A = S.flags.raceAsk, ask = !why && (A === true || (A == null && fondness(S) > 0.15 && rng.chance(c01(0.1 + 0.4 * tr + 0.5 * (S.flags.playUrge || 0)))));
+    // (sour and hoping it'll set them right: they may ask for house rules themselves, flatly)
+    const sour = !why && sourness(S) >= SOUR;
+    const A = S.flags.raceAsk, ask = !why && (A === true || (A == null && (fondness(S) > 0.15 && rng.chance(c01(0.1 + 0.4 * tr + 0.5 * (S.flags.playUrge || 0))) || sour && rng.chance(0.5))));
     stopPastime(S, now);
     S.race = { since: now, mode, rules: null, asked: ask, turns: 0 };
     const swats = Sub.allows(S.sub, 'spanking');
-    return { ok: true, text: line(S, ask ? 'race_askHouse' : 'race_yes', rng), ask, plain: why, game: { seed: rng.int(1, 2 ** 30), mode, swats } };
+    return { ok: true, text: line(S, ask ? (sour ? 'race_askHouseSour' : 'race_askHouse') : 'race_yes', rng), ask, sour, plain: why, game: { seed: rng.int(1, 2 ** 30), mode, swats } };
   });
 }
 // (the rules, chosen: house rules they'd rather not, and it's plain, said kindly; and it's not naughty)
@@ -925,7 +933,7 @@ function raceOver(S, res, t, rng, ev) {
   if (res.wrong && mode !== 'playful') applyRel(S, { resentment: 0.01 * Math.min(2, res.wrong) });
   // (what's owed, to settle now: only with you here, and only under house rules)
   const O = res.owed;
-  if (!ev && rules === 'house' && O && (O.swats > 0 || (O.you && O.you.length))) S.raceOwed = out.owed = { swats: O.swats || 0, you: (O.you || []).slice(), t };
+  if (!ev && rules === 'house' && O && (O.swats > 0 || (O.you && O.you.length))) S.raceOwed = out.owed = { swats: O.swats || 0, you: (O.you || []).slice(), t, lost: fin && res.winner === 'you', mode };
   else S.raceOwed = null;
   if (ev) ev.push(Object.assign({ t, type: 'race' }, out));
   return out;
@@ -938,8 +946,20 @@ function raceSettle(S, what, now) {
     const out = { ok: true, what, text: null };
     if (what === 'swats') {
       if (!(O.swats > 0) || !Sub.allows(S.sub, 'spanking')) return { ok: false };
-      S.scene = { kind: 'forfeit', n: O.swats, t: now, implement: 'hand' };
-      return Object.assign(out, { n: O.swats, profile: S.sub, rel: Object.assign({}, S.rel), marks: Object.assign({}, S.marks), implement: 'hand' });
+      // (how they'll take it. Sour, more so having lost, or after a mean game: attitude, a grumble or more than one, and past two it's yours
+      // to call; hoping it'd set them right, a little less. Warm, fond and playful, and not sore: they may want more than the die said, and
+      // "forget" to count one, or two.)
+      const a = c01(sourness(S) + (O.lost ? 0.2 : 0) + (O.mode === 'malicious' ? 0.15 : 0) - (hopingForIt(S) ? 0.1 : 0));
+      let attitude = 0, more = 0;
+      if (rng.chance(c01(2 * (a - 0.2)))) attitude = 2 + (rng.chance(a) ? 1 : 0);
+      else if (rng.chance(c01(1.5 * (a - 0.1)))) attitude = 1;
+      const pl = S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful;
+      if (!attitude && a < 0.2 && feeling(S) === 'warm' && fondness(S) > 0 && pl > 0.45 && !sore(S, now)) {
+        const w = c01(0.2 + 0.6 * fondness(S) + 0.8 * (pl - 0.5) + 0.5 * (S.flags.playUrge || 0));
+        if (rng.chance(w)) more = 1 + (O.swats > 2 && rng.chance(w * 0.5) ? 1 : 0);
+      }
+      S.scene = { kind: 'forfeit', n: O.swats, t: now, implement: 'hand', attitude, more };
+      return Object.assign(out, { n: O.swats, attitude, more, profile: S.sub, rel: Object.assign({}, S.rel), marks: Object.assign({}, S.marks), implement: 'hand' });
     }
     if (what === 'letOff') { out.text = line(S, S.rel.desire >= WARM && (S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful) > 0.55 ? 'race_letOffAw' : 'race_letOff', rng); O.swats = 0; }
     else if (what === 'cuddle' || what === 'praise') {
@@ -952,21 +972,34 @@ function raceSettle(S, what, now) {
   });
 }
 // (the swats given: as play, so no verdict and nothing settled; marks as any spanking leaves them. Too hard for a forfeit, and it stings
-// more than the swats. Their word: it stopped, as it always will, and that's all.)
+// more than the swats. Their word: it stopped, as it always will, and that's all. res.forfeit (js/ui/spank.js): a count missed and called
+// out, and it's more, as they wanted; missed and let go, and they noticed you didn't. Attitude let go by, they got away with it, a little;
+// called, the forfeit's off, and what's left owed with it: a rule broken (no back-talk, if it's one of yours; else playing fair), known,
+// to answer for as a real correction.)
 function raceSwatted(S, res, now) {
   const sc = S.scene; if (!sc || sc.kind !== 'forfeit') return null;
-  S.scene = null; if (S.raceOwed) { S.raceOwed.swats = 0; if (!S.raceOwed.you.length) S.raceOwed = null; }
+  const F = res.forfeit || {};
+  S.scene = null; if (S.raceOwed) { S.raceOwed.swats = 0; if (F.called || !S.raceOwed.you.length) S.raceOwed = null; }
   const word = res.outcome === 'word';
   S.marks = Object.assign({}, res.marks); for (const k in S.marks) if (!(S.marks[k] >= MARK_GONE)) delete S.marks[k];
   if (marked(S)) S.flags.markedAt = now;
   if (res.salve && marked(S)) salveOn(S, now, { during: true });
   return withRng(S, rng => {
-    const out = { word, tooHard: false, text: null };
+    const out = { word, tooHard: false, text: null, more: false, unnoticed: false, sour: false, called: false, breach: null };
     if (word) { Memory.add(S.memory, now, 'word', { forfeit: true }, 0.9); return out; }
     out.tooHard = (res.peak || 0) >= 0.9;
-    if (out.tooHard) { applyRel(S, { comfort: -0.02, resentment: 0.015 }); out.text = line(S, 'race_swatTooHard', rng); }
-    else { applyNeeds(S, { fun: 0.05, attention: 0.05 }); applyRel(S, { submission: 0.005, comfort: 0.005, desire: feeling(S) === 'warm' ? 0.01 : 0 }); out.text = line(S, 'race_swatAfter', rng); }
-    Memory.add(S.memory, now, 'forfeit', { n: sc.n, hits: res.hits, tooHard: out.tooHard }, 0.4);
+    if (F.called) {
+      const m = ruleOfType(S, 'manners'), b = breach(S, rng, m || Rules.PLAYFAIR, 'caught', now, { deliberate: true, game: 'race', forfeit: true }); b.knownAt = now;
+      applyRel(S, { defiance: 0.01 }); out.called = true; out.breach = b.id; out.rule = b.rule; out.text = line(S, 'race_attitude', rng);
+    } else if (out.tooHard) { applyRel(S, { comfort: -0.02, resentment: 0.015 }); out.text = line(S, 'race_swatTooHard', rng); }
+    else if (F.attitude > 0) { applyNeeds(S, { attention: 0.03 }); applyRel(S, { defiance: 0.005 * Math.min(3, F.attitude) }); out.sour = true; out.text = line(S, 'race_swatSour', rng); }
+    else {
+      const x = F.extra || 0;
+      applyNeeds(S, { fun: 0.05 + 0.02 * x, attention: 0.05 }); applyRel(S, { submission: 0.005, comfort: 0.005, desire: (feeling(S) === 'warm' ? 0.01 : 0) + 0.005 * x });
+      out.more = x > 0; out.unnoticed = !x && F.forgot > 0 && F.missed > 0;
+      out.text = line(S, out.more ? 'race_swatMore' : out.unnoticed ? 'race_swatUnnoticed' : 'race_swatAfter', rng);
+    }
+    Memory.add(S.memory, now, 'forfeit', { n: sc.n, hits: res.hits, tooHard: out.tooHard, extra: F.extra || 0, attitude: F.attitude || 0, called: !!F.called }, 0.4);
     return out;
   });
 }

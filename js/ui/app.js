@@ -824,11 +824,12 @@ async function puzzleFlow(o) {
 }
 // The race game, on the rug with you (js/ui/race.js): asked, as Snap. Then the rules, yours to choose (they may ask for house rules; they
 // may ask to keep it plain, and that's not naughty). Then the game; then what they say, and a miscount as Snap's cheating; then settling
-// up: their swats over your knee, as play (counted, and it ends by itself; their word stops it, as ever), or let off; yours, paid or not.
+// up: their swats over your knee, as play (one smack a tap, and they count; their word stops it, as ever), or let off; yours, paid or not.
+// Sour, and they pay with attitude; call it, and it's a real correction: the Correct sheet, with it on the list.
 const RACE_FACE = { race_won: 'happy', race_gloat: 'smug', race_lost: 'happy', race_sore: 'pout', race_caughtMean: 'defiant' };
 const PRAISE_SAID = ['You’re clever, you know that?', 'I like the way you laugh.', 'You make the evenings better.'];
-function forfeitVoice(n) {
-  const ctx = World.ctx(S, { rng: uiRng }), base = Lines.voice(ctx), K = { start: 'race_swatStart', first: 'race_swatFirst', end: 'race_swatEnd' };
+function forfeitVoice(n, sour) {
+  const ctx = World.ctx(S, { rng: uiRng }), base = Lines.voice(ctx), K = sour ? { start: 'race_swatStartSour', end: 'race_swatEndSour' } : { start: 'race_swatStart', end: 'race_swatEnd' };
   return { react: k => (K[k] ? Lines.say(K[k], ctx) : ['word', 'soothe', 'salve_cool'].includes(k) ? base.react(k) : null),
     you: k => (String(k).startsWith('place') ? `Forfeits are forfeits. ${cap(RaceView.NUM[n] || String(n))}, and count them.` : base.you(k)) };
 }
@@ -840,9 +841,9 @@ async function raceFlow(o) {
     save(); refresh(); return;
   }
   room.act('play', null, PLAY_AT['a board game']); save(); refresh();
-  let D = talker(), rules = 'plain';
+  let D = talker(), rules = 'plain', correctNext = false;
   try {
-    await D.line({ who: 'sub', text: r.text, expr: r.ask ? 'smug' : 'happy' }, 'choices');
+    await D.line({ who: 'sub', text: r.text, expr: r.sour ? 'pout' : r.ask ? 'smug' : 'happy' }, 'choices');
     const note = r.game.swats ? 'House rules: forfeit squares. {Their} swats are paid after, over your knee, as play; {their} word stops it, as ever.' : 'House rules: forfeit squares. {Their} terms don’t include a spanking, so there are no swats among {them}.';
     const house = { label: 'House rules', v: 'house' }, plain = { label: 'Plain rules', v: 'plain' };
     const c = await D.choose(r.ask ? [house, plain] : [plain, house], null, note);
@@ -867,21 +868,30 @@ async function raceFlow(o) {
       const n = O.swats, words = RaceView.NUM[n] || String(n);
       await D.line({ who: 'you', text: `Settling up. That’s ${words} swats you owe me.`, react: 'shy' });
       await D.line({ who: 'sub', text: say('race_owe'), expr: 'shy' }, 'choices');
-      const c = await D.choose([{ label: 'Over my knee, then', v: 'swats' }, { label: 'I’ll let you off', v: 'letOff' }], null, `${cap(words)} swats, with the hand, as play: no verdict, nothing on the list. {Their} word stops it, as ever.`);
+      const c = await D.choose([{ label: 'Over my knee, then', v: 'swats' }, { label: 'I’ll let you off', v: 'letOff' }], null, `${cap(words)} swats, one at a time with the hand, and {they} count{s} them. As play: nothing on the list. {Their} word stops it, as ever.`);
       if (c.v === 'letOff') { const l = World.raceSettle(S, 'letOff', Clock.now()); save(); await D.line({ who: 'you', text: 'Go on. I’ll let you off.', react: 'happy' }); if (l && l.text) await D.line({ who: 'sub', text: l.text, expr: 'smug' }); }
       else {
         const sc = World.raceSettle(S, 'swats', Clock.now()); save();
         if (sc && sc.ok) {
           D.close();
           const sres = await Spank.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: sc.profile, rel: sc.rel, marks: sc.marks, implement: 'hand',
-            rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: forfeitVoice(sc.n), name: name(), word: S.sub.word, scale: roomK, swats: sc.n });
+            rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: forfeitVoice(sc.n, sc.attitude > 0), name: name(), word: S.sub.word, scale: roomK,
+            forfeit: { n: sc.n, more: sc.more, attitude: sc.attitude, say: (k, f) => say(k, { fills: f }) } });
           const sw = World.raceSwatted(S, sres, Clock.now()); save(); refresh();
           D = talker();
           if (sw && sw.word) { toast('{They} used {their} word. It stopped, as it always will. Nothing more is owed.', 4200); await D.line({ who: 'you', text: 'All right. It’s stopped. Come here.', react: 'soft' }); }
-          else if (sw) {
+          else if (sw && sw.called) {
+            // (their attitude, called: the forfeit's off, and it's on the list; the Correct sheet next)
+            await D.line({ who: 'sub', text: sw.text, expr: 'defiant' });
+            const R = S.rules.find(x => x.id === sw.rule) || Rules.BUILT_IN[sw.rule];
+            toast(`That’s attitude, not a forfeit: “${R ? Rules.label(R) : 'a rule'}”, broken. It’s on the list: a real correction now.`, 4200);
+            correctNext = true;
+          } else if (sw) {
             await D.line({ who: 'you', text: 'All right?', react: 'soft' });
-            await D.line({ who: 'sub', text: sw.text, expr: sw.tooHard ? 'hurt' : 'shy' });
+            await D.line({ who: 'sub', text: sw.text, expr: sw.tooHard ? 'hurt' : sw.more ? 'smug' : sw.unnoticed || sw.sour ? 'pout' : 'shy' });
             if (sw.tooHard) toast('That was harder than a forfeit should be: it stung more than the swats.', 3600);
+            else if (sw.unnoticed) toast('{They} missed a count, and you let it go: {they} wanted one more.', 3200);
+            else if (sw.sour) toast('{They} paid it with attitude, and you let it go.', 3000);
           }
         }
       }
@@ -900,7 +910,7 @@ async function raceFlow(o) {
       }
       if (!S.raceOwed) break;
     }
-  } finally { D.close(); save(); refresh(); }
+  } finally { D.close(); save(); refresh(); if (correctNext) setTimeout(correctSheet, 300); }
 }
 async function joinFlow() {
   const what = S.pastime && JOIN[S.pastime.what]; if (!what) return;
@@ -1553,7 +1563,7 @@ function correctSheet() {
         const r = ruleOf(b.rule);
         const row = el('div', 'li'), c = el('span', 'check' + (sel.has(b.id) ? ' on' : ''));
         c.addEventListener('click', () => { sel.has(b.id) ? sel.delete(b.id) : sel.add(b.id); sh.redraw(); });
-        const t = el('div', 'grow'); t.append(el('div', null, r ? Rules.label(r) : 'A rule'), el('small', null, [b.playful ? 'in fun, to see what you’d do' : null, b.deliberate ? 'on purpose' : null, b.ownedAsked ? 'owned up when you asked' : HOW[b.how] || b.how, Memory.ago(Clock.now() - (b.knownAt || b.t))].filter(Boolean).join(' · ')));
+        const t = el('div', 'grow'); t.append(el('div', null, r ? Rules.label(r) : 'A rule'), el('small', null, [b.forfeit ? 'attitude, paying a forfeit' : null, b.playful ? 'in fun, to see what you’d do' : null, b.deliberate ? 'on purpose' : null, b.ownedAsked ? 'owned up when you asked' : HOW[b.how] || b.how, Memory.ago(Clock.now() - (b.knownAt || b.t))].filter(Boolean).join(' · ')));
         row.append(c, t, btn('Let it go', 'quiet', () => flow(async () => { const x = World.letGo(S, b.id, Clock.now()); sh.close(); if (x) bubble(x.text, 'shy'); })));
         l.appendChild(row);
       }

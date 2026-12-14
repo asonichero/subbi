@@ -1,8 +1,8 @@
 // Subbi: the race game, the game itself (the same for the same seed). A board of forty squares, a die, a counter each, off the board to
 // start. You take turns to roll and move on that many; past the fortieth is home, and first home wins. Land at the foot of a shortcut
 // and you go up it; at the top of a slip and you slide down it. The same board for plain rules and house rules; house rules add the
-// forfeit squares: land on one and you draw a forfeit, from your deck or theirs. Theirs: swats, paid after (only if their terms allow a
-// spanking), a turn missed, nose to the wall, back three, asking properly for every roll till the end, or something nice said about you.
+// forfeit squares: land on one and you draw a forfeit, from your deck or theirs. Theirs: swats, paid after, as many as the die said on
+// the roll that landed them there (only if their terms allow a spanking), a turn missed, nose to the wall, back three, asking properly for every roll till the end, or something nice said about you.
 // Yours: a cuddle, after, something you like about them, after, a turn missed, back three.
 //
 // Miscounting, on their turn only (js/ui/race.js shows it): the die says one thing and they move another, to land on a shortcut, or
@@ -23,12 +23,13 @@ const N = 40;
 const JUMPS = { 4: 14, 9: 20, 21: 31, 28: 35, 17: 7, 26: 15, 33: 23, 38: 29 };
 const FORFEIT_AT = [6, 11, 16, 19, 24, 30, 36];
 const FORFEITS = {
-  swats3: { who: 'them', n: 3, text: 'Three swats, after.' }, swats5: { who: 'them', n: 5, text: 'Five swats, after.' },
+  swats: { who: 'them', swats: true, text: 'Swats, after: as many as the die said.' },
   miss: { text: 'Miss a turn: nose to the wall.' }, back: { text: 'Back three squares.' },
   manners: { who: 'them', text: 'Ask properly for every roll, till the end.' }, nice: { who: 'them', text: 'Say something nice about the other player.' },
   cuddle: { who: 'you', text: 'A cuddle, after.' }, praise: { who: 'you', text: 'Tell {them} something you like about {them}, after.' },
 };
-const DECK = { them: ['swats3', 'swats5', 'miss', 'back', 'manners', 'swats3'], themNoSwats: ['miss', 'back', 'manners', 'nice'], you: ['cuddle', 'praise', 'miss', 'back'] };
+const COUNT = ['', 'One swat', 'Two swats', 'Three swats', 'Four swats', 'Five swats', 'Six swats'];
+const DECK = { them: ['swats', 'swats', 'miss', 'back', 'manners', 'swats'], themNoSwats: ['miss', 'back', 'manners', 'nice'], you: ['cuddle', 'praise', 'miss', 'back'] };
 
 function create(o) {
   o = o || {};
@@ -46,12 +47,12 @@ const keep = (G, r) => { G.rs = r.state; };
 const other = who => (who === 'you' ? 'them' : 'you');
 const isForfeit = (G, sq) => G.rules === 'house' && FORFEIT_AT.includes(sq);
 
-// (a forfeit drawn: from the top of their deck, shuffled again when it runs out)
-function draw(G, who, r) {
+// (a forfeit drawn: from the top of their deck, shuffled again when it runs out. Swats: as many as the roll that landed them there)
+function draw(G, who, r, roll) {
   const D = G.decks[who];
   if (!D.length) G.decks[who] = r.shuffle(who === 'you' ? DECK.you : G.swats ? DECK.them : DECK.themNoSwats);
   const kind = G.decks[who].pop(), F = FORFEITS[kind], out = { who, kind, text: F.text };
-  if (F.n) { G.owed.swats += F.n; out.n = F.n; }
+  if (F.swats) { const n = Math.max(1, Math.min(6, roll || 1)); G.owed.swats += n; out.n = n; out.text = `${COUNT[n]}, after: what the die said.`; }
   else if (kind === 'miss') G.miss[who] = true;
   else if (kind === 'back') { out.from = G.pos[who]; G.pos[who] = Math.max(0, G.pos[who] - 3); out.to = G.pos[who]; }
   else if (kind === 'manners') G.manners = true;
@@ -60,12 +61,12 @@ function draw(G, who, r) {
   return out;
 }
 // (where a move ends: home, or up a shortcut or down a slip, or a forfeit)
-function land(G, who, sq, r) {
+function land(G, who, sq, r, roll) {
   const out = { to: sq, jump: null, forfeit: null, home: false };
   if (sq >= N) { G.pos[who] = N; out.to = N; out.home = true; G.over = true; G.winner = who; return out; }
   G.pos[who] = sq;
   if (JUMPS[sq] != null) { out.jump = { from: sq, to: JUMPS[sq], up: JUMPS[sq] > sq }; G.pos[who] = out.to = JUMPS[sq]; return out; }
-  if (isForfeit(G, sq)) out.forfeit = draw(G, who, r);
+  if (isForfeit(G, sq)) out.forfeit = draw(G, who, r, roll);
   out.to = G.pos[who];
   return out;
 }
@@ -105,7 +106,7 @@ function roll(G) {
     cheat = { real: from + n, delta, how: G.mode === 'playful' ? 'brazen' : 'subtle', caught: false, turn: G.turns };
     G.cheats.push(cheat);
   }
-  const steps = n + delta, L = land(G, who, from + steps, r);
+  const steps = n + delta, L = land(G, who, from + steps, r, n);
   // (their move, open to Count! till the next roll: a miscount or not)
   if (cheat) cheat.drew = L.forfeit;
   if (who === 'them') G.window = { cheat, from, roll: n };
@@ -121,7 +122,7 @@ function accuse(G) {
     // (undo what the miscount drew: a forfeit's swats or turn, and home)
     if (G.over && G.winner === 'them') { G.over = false; G.winner = null; G.next = 'you'; }
     const d = W.cheat.drew; if (d) { if (d.n) G.owed.swats -= d.n; if (d.kind === 'miss') G.miss.them = false; G.forfeits.pop(); }
-    const L = land(G, 'them', W.cheat.real, r); keep(G, r);
+    const L = land(G, 'them', W.cheat.real, r, W.roll); keep(G, r);
     return { caught: true, from: W.from, to: L.to, jump: L.jump, forfeit: L.forfeit, home: L.home };
   }
   G.wrong++;

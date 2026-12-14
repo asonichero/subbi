@@ -112,7 +112,7 @@ function open(o) {
       draw(); paintDie(die, V.face);
       score.textContent = `You: ${V.pos.you} · ${o.name}: ${V.pos.them}`;
       const O = G.owed, bits = [];
-      if (O.swats) bits.push(`${o.name} owes ${NUM[Math.min(12, O.swats)] || O.swats} swats`);
+      if (O.swats) bits.push(`${o.name} owes ${NUM[O.swats] || O.swats} swats`);
       if (O.you.length) bits.push(`you owe ${O.you.map(k => (k === 'cuddle' ? 'a cuddle' : 'a compliment')).join(' and ')}`);
       owed.textContent = bits.length ? bits.join('; ') + '.' : '';
       const mine = G.next === 'you' && !busy && !closed && !G.over;
@@ -158,9 +158,9 @@ function open(o) {
     }
     async function forfeit(f) {
       showCard(f); play('brat'); render();
-      const k = f.who === 'you' ? 'race_inYouForfeit' : { swats3: 'race_inSwats', swats5: 'race_inSwats', miss: 'race_inMiss', back: 'race_inBack', manners: 'race_inManners', nice: 'race_inNice' }[f.kind];
+      const k = f.who === 'you' ? 'race_inYouForfeit' : { swats: 'race_inSwats', miss: 'race_inMiss', back: 'race_inBack', manners: 'race_inManners', nice: 'race_inNice' }[f.kind];
       await wait(600); if (closed) return;
-      line(say(k), f.who === 'you' ? 'smug' : f.kind === 'nice' ? 'shy' : f.kind.startsWith('swats') ? 'shy' : 'pout', 2200);
+      line(say(k), f.who === 'you' ? 'smug' : f.kind === 'nice' ? 'shy' : f.kind === 'swats' ? 'shy' : 'pout', 2200);
       if (f.kind === 'back') { await wait(500); V.pos[f.who] = f.from; await walk(f.who, f.from, f.to - f.from, false); }
       await wait(1300);
     }

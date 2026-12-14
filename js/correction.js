@@ -17,8 +17,8 @@
 // rather than respond (no sexual content).
 //
 //   const c = Correction.create({ profile, rel, position: 'otk' | 'table' | 'worktop', implement, clothes: { top, bottoms, under }, marks, rng,
-//     voice: { react(key) → line | null, you(key) → line | null }, coverWaits })
-//   c.run(on?) · c.set({ pace, strength, side, area, soothe }) · c.cream(on) (lowering what's in the way first) · c.implement(k) · c.implements() · c.dress({ top, bottoms, under })
+//     voice: { react(key) → line | null, you(key) → line | null }, coverWaits, covers (false: no hand back over their seat) })
+//   c.run(on?) · c.strike() (one smack) · c.stop() (up they get, as it is) · c.set({ pace, strength, side, area, soothe }) · c.cream(on) (lowering what's in the way first) · c.implement(k) · c.implements() · c.dress({ top, bottoms, under })
 //   · c.handDown() · c.takeHand() · c.end() · c.callWord() · c.update(dt) · c.on(fn)
 //   events: 'say' { who: 'you' | 'sub', key, text } · 'hit' {…} · 'cover' · 'pin' · 'break' · 'word' · 'end' (the result)
 //   read: c.distress() · c.band() · c.phase() → { key, label } · c.face() · c.fight() · c.agitation() · c.squirm() · c.defiance() · c.receptive
@@ -55,7 +55,7 @@ function create(opts) {
   const position = POSITIONS.includes(o.position) ? o.position : 'otk';
   const st = { phase: 'turn', running: false, pace: 1, strength: 1, side: 'alt', nextSide: 'R', area: 'cheek', soothe: false, cream: false, creamNext: false, position,
     implement: 'hand', word: false, swing: null, ending: null, act: null, t: 0 };
-  const coverWaits = o.coverWaits !== false;
+  const coverWaits = o.coverWaits !== false, covers = o.covers !== false;
 
   // ── Who: their pain, where they are with you, and what they bring to it (Thorn's setRel) ──
   const c01 = x => clamp(+x || 0, 0, 1), rel0 = o.rel || {};
@@ -112,7 +112,7 @@ function create(opts) {
     const free = !st.ending && !st.act && st.phase === 'turn' && !st.word && R.ff > 0.4 && R.cool <= 0 && !R.cover;
     const w = dfy * (1 - 0.6 * sub);
     // (Subbi; Thorn: 0.1 a second. The scene's quicker here, so the window for it is shorter, and they reach back sooner in it.)
-    if (free && dfy > 0.25 && D > 0.3 && otk && !R.pinOn && coverReady() && rng.chance(dt * 0.25 * w)) startCover();
+    if (covers && free && dfy > 0.25 && D > 0.3 && otk && !R.pinOn && coverReady() && rng.chance(dt * 0.25 * w)) startCover();
     if (R.cover) {
       const c = R.cover; c.t += dt;
       if (!c.said && !c.held && c.t > 0.5) { c.said = true; sayYou(R.n.covers >= 2 ? 'pin' : 'hands'); }
@@ -308,6 +308,10 @@ function create(opts) {
     st, on: f => listeners.push(f), update, end, callWord, implement: k => implement(k), dress, handDown, takeHand,
     implements: () => Object.keys(WHERE).filter(allowed),
     run(on) { if (on == null) on = !st.running; if (on && (!canRun() || st.soothe || st.cream || st.creamNext)) return false; st.running = !!on; emit('state'); return true; },
+    // (one smack, on its own: lifted, held, and brought down, then the hand back)
+    strike() { if (st.running || st.swing || st.soothe || st.cream || st.creamNext || !canStrike()) return false; return startSwing(); },
+    // (stopped where it is, and up they get: no soothing, no dressing; the outcome is 'stopped')
+    stop() { if (st.phase !== 'turn' || st.word || result) return false; st.ending = null; st.act = null; st.swing = null; finish('stopped'); return true; },
     cream,
     set(v) {
       if (st.phase !== 'turn') return;

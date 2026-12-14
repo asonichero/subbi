@@ -921,6 +921,67 @@ test('the race game with you: plain or house rules, asked for or kept plain; for
   World.advance(U, t + 2 * HOUR, { present: false }); assert.ok(!U.race && !U.raceOwed);
 });
 
+test('forfeit swats: as many as the die said; how they take it (playful, wanting more, or sour, with attitude) and what calling it does', () => {
+  const Race = require('../js/race.js'), Rules = require('../js/rules.js'), t = T0 + 9 * HOUR;
+  // (the die: a forfeit's swats are the roll that landed them there)
+  let seen = 0;
+  for (let seed = 1; seed < 400 && seen < 6; seed++) {
+    const G = Race.create({ seed, mode: 'fair', rules: 'house', swats: true });
+    while (!G.over) { const r = Race.roll(G); if (r && r.forfeit && r.forfeit.kind === 'swats' && r.who === 'them' && !r.cheat) { seen++; assert.equal(r.forfeit.n, r.roll, 'the roll decides'); } }
+  }
+  assert.ok(seen >= 3, 'some swats drawn');
+  const WARMREL = { comfort: 0.85, submission: 0.75, desire: 0.95, defiance: 0.05, resentment: 0 };
+  const owed = (seed, rel, needs, o) => {
+    const S = make({}, seed); Object.assign(S.rel, rel); World.advance(S, t, { present: true }); S.activity = { kind: 'idle', since: t }; S.pastime = null; S.pending = []; S.flags.sulkUntil = 0;
+    for (const k in S.needs) S.needs[k] = needs; World.force(S, 'race', { mode: (o && o.mode) || 'fair' }); World.raceStart(S, t, { joined: true }); S.race.rules = 'house';
+    World.raceEnd(S, { finished: true, winner: (o && o.winner) || 'them', mode: (o && o.mode) || 'fair', rules: 'house', cheats: [], owed: { swats: 4, you: ['cuddle'] }, turns: 20 }, t + 3 * World.MIN);
+    return S;
+  };
+  // (warm, fond and playful: some want more, and "forget" a count; none of them sour)
+  let more = 0;
+  for (let seed = 1; seed < 30; seed++) {
+    const S = owed(seed, WARMREL, 0.8); S.sub.traits.playful = 0.9;
+    const sc = World.raceSettle(S, 'swats', t + 4 * World.MIN); assert.ok(sc.ok && sc.n === 4); assert.equal(sc.attitude, 0, 'warm: no attitude');
+    if (sc.more) more++;
+    World.raceSwatted(S, { outcome: 'done', hits: 4, peak: 0.3, marks: {} }, t + 5 * World.MIN);
+  }
+  assert.ok(more > 3, 'some want more: ' + more);
+  // (a count missed and called out: one more, as they wanted, and they grin; missed and let go: they noticed you didn't)
+  const M = owed(40, WARMREL, 0.8); World.raceSettle(M, 'swats', t + 4 * World.MIN);
+  const f0 = M.needs.fun, mw = World.raceSwatted(M, { outcome: 'done', hits: 5, peak: 0.3, marks: {}, forfeit: { counted: 4, total: 5, extra: 1, forgot: 1, missed: 0, attitude: 0, called: false } }, t + 5 * World.MIN);
+  assert.ok(mw.more && mw.text && !mw.called); assert.ok(M.needs.fun > f0);
+  const U = owed(41, WARMREL, 0.8); World.raceSettle(U, 'swats', t + 4 * World.MIN);
+  const uw = World.raceSwatted(U, { outcome: 'done', hits: 4, peak: 0.3, marks: {}, forfeit: { counted: 4, total: 4, extra: 0, forgot: 1, missed: 1, attitude: 0, called: false } }, t + 5 * World.MIN);
+  assert.ok(uw.unnoticed && !uw.more);
+  // (sour: resentful and flat, they'd keep it plain; hoping a spanking will set them right (short of structure), house rules all the same)
+  const SOURREL = { comfort: 0.6, submission: 0.5, desire: 0.8, defiance: 0.5, resentment: 0.3 };
+  const P = make({}, 50); Object.assign(P.rel, SOURREL); World.advance(P, t, { present: true }); P.activity = { kind: 'idle', since: t }; P.pastime = null; P.flags.sulkUntil = 0; for (const k in P.needs) P.needs[k] = 0.8;
+  const pr = World.raceStart(P, t, { joined: true }); assert.equal(pr.plain, 'sour'); assert.equal(World.raceRules(P, 'house', t).declined, 'sour');
+  World.raceEnd(P, { finished: false, turns: 0, cheats: [] }, t + World.MIN);
+  P.needs.structure = 0.3; const ph = World.raceStart(P, t + 10 * World.MIN, { joined: true }); assert.ok(!ph.plain, 'hoping it’ll help'); assert.equal(World.raceRules(P, 'house', t + 10 * World.MIN).rules, 'house');
+  World.raceEnd(P, { finished: false, turns: 0, cheats: [] }, t + 11 * World.MIN);
+  // (sour, having lost: attitude, often enough to call)
+  let tipped = 0;
+  for (let seed = 60; seed < 90; seed++) {
+    const S = owed(seed, SOURREL, 0.8, { winner: 'you' }); S.needs.structure = 0.3;
+    const sc = World.raceSettle(S, 'swats', t + 4 * World.MIN); assert.ok(sc.ok); assert.equal(sc.more, 0, 'sour: no bids for more');
+    if (sc.attitude >= 2) tipped++;
+    World.raceSwatted(S, { outcome: 'done', hits: 4, peak: 0.3, marks: {} }, t + 5 * World.MIN);
+  }
+  assert.ok(tipped > 5, 'sour and lost: attitude worth calling, often: ' + tipped);
+  // (attitude let go: they got away with it, a little; called: the forfeit's off, what's owed with it, and a rule broken, known, to answer for)
+  const G = owed(91, SOURREL, 0.8, { winner: 'you' }); G.needs.structure = 0.3; World.raceSettle(G, 'swats', t + 4 * World.MIN);
+  const d0 = G.rel.defiance, gw = World.raceSwatted(G, { outcome: 'done', hits: 4, peak: 0.3, marks: {}, forfeit: { counted: 4, total: 4, extra: 0, forgot: 0, missed: 1, attitude: 2, called: false } }, t + 5 * World.MIN);
+  assert.ok(gw.sour && !gw.called && !gw.breach); assert.ok(G.rel.defiance > d0);
+  const C = owed(92, SOURREL, 0.8, { winner: 'you' }); C.needs.structure = 0.3; C.rules = C.rules.filter(r => r.type !== 'manners'); World.raceSettle(C, 'swats', t + 4 * World.MIN);
+  const cw = World.raceSwatted(C, { outcome: 'stopped', hits: 2, peak: 0.3, marks: {}, forfeit: { counted: 1, total: 4, extra: 0, forgot: 0, missed: 0, attitude: 2, called: true } }, t + 5 * World.MIN);
+  assert.ok(cw.called && cw.breach && cw.text); assert.ok(!C.raceOwed, 'the forfeit’s off, and the cuddle with it');
+  const b = C.breaches.find(x => x.id === cw.breach); assert.ok(b && b.status === 'known' && b.forfeit && b.deliberate); assert.equal(b.type, 'playfair', 'no back-talk rule: playing fair');
+  const K = owed(93, SOURREL, 0.8, { winner: 'you' }); if (!K.rules.some(r => r.type === 'manners')) K.rules.push(Rules.make('manners', {})); World.raceSettle(K, 'swats', t + 4 * World.MIN);
+  const kw = World.raceSwatted(K, { outcome: 'stopped', hits: 2, peak: 0.3, marks: {}, forfeit: { counted: 1, total: 4, attitude: 2, called: true } }, t + 5 * World.MIN);
+  assert.equal(K.breaches.find(x => x.id === kw.breach).type, 'manners', 'with no back-talk among the rules: that one');
+});
+
 test('bratting in fun, answered later: it’s owed a day, and they know it’s coming; come back to it and you meant it; let it lapse, a let-down', () => {
   const FOND = { comfort: 0.85, submission: 0.75, desire: 0.95, defiance: 0.05, resentment: 0 };
   const ready = seed => { const S = make({ rules: [{ type: 'manners' }] }, seed); Object.assign(S.rel, FOND); World.advance(S, T0 + HOUR, { present: true }); World.force(S, 'brat', { act: 'sass', playful: true }, S.clock.t); return S; };

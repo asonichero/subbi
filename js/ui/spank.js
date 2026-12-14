@@ -3,8 +3,12 @@
 // or the hairbrush, their clothes, and ending it. A hand back over their seat waits for you: tell them to move it, or hold the wrist. Their
 // word stops everything at once, and nothing here can override it. Across your knee only.
 //
-//   Spank.open({ look, body, profile, rel, marks, implement, clothes?, rng, voice, name, word, swats? }) → Promise<result> (js/correction.js's result)
-//   (swats: a forfeit, as play: counted in the corner, and it ends by itself on the last; That’s enough ends it sooner)
+//   Spank.open({ look, body, profile, rel, marks, implement, clothes?, rng, voice, name, word, forfeit? }) → Promise<result> (js/correction.js's result)
+//   (forfeit { n, more, attitude, say(key, fills) → line }: a forfeit from the race game, as play, with none of the controls above: one smack a tap,
+//   with the hand, and they count each one aloud. More than the die said, and they may "forget" one (more: how many times); it only sticks if you
+//   call it out, and then that one doesn't count, and it's one more. Sour, and they count with attitude, or mutter instead of counting (attitude:
+//   how many times); after two, you can call that, and stop: it's a real correction now. The result has forfeit { counted, total, extra, forgot,
+//   missed, attitude, called })
 //   (clothes: how they start; dressed unless it says otherwise: the correction test's)
 (function (root) {
 'use strict';
@@ -19,8 +23,11 @@ const IMPL = { hand: 'Hand', hairbrush: 'Hairbrush', paddle: 'Paddle', belt: 'Be
 
 function open(o) {
   return new Promise(resolve => {
-    const c = Correction.create({ profile: o.profile, rel: o.rel, position: 'otk', implement: o.implement || 'hand', clothes: Object.assign({ top: 'down', bottoms: 'up', under: 'up' }, o.clothes),
-      marks: o.marks, rng: o.rng, voice: o.voice, coverWaits: true });
+    const FF = o.forfeit || null;
+    const F = FF ? { total: Math.max(1, FF.n | 0), counted: 0, extra: 0, forgot: 0, missed: 0, attitude: 0, called: false, done: false, pending: null, since: 9, q: [],
+      attLeft: FF.attitude | 0, moreLeft: FF.more | 0, face: null, faceT: 0 } : null;
+    const c = Correction.create({ profile: o.profile, rel: o.rel, position: 'otk', implement: FF ? 'hand' : o.implement || 'hand', clothes: Object.assign({ top: 'down', bottoms: 'up', under: 'up' }, o.clothes),
+      marks: o.marks, rng: o.rng, voice: o.voice, coverWaits: true, covers: !FF });
     const skirt = (o.look && o.look.bottomsStyle) === 'skirt';
     // ── The view ──
     const wrap = el('div'); wrap.id = 'scene';
@@ -67,8 +74,7 @@ function open(o) {
     };
     const areaS = seg('Where', () => AREAS, () => c.st.area, v => c.set({ area: v }));
     const sideS = seg('Which side', () => SIDES, () => c.st.side, v => c.set({ side: v }));
-    // (a forfeit is paid with the hand: no other implement on offer)
-    const implS = seg('With', () => (o.swats ? [o.implement || 'hand'] : c.implements()).map(k => [k, IMPL[k]]), () => c.st.implement, v => c.implement(v));
+    const implS = seg('With', () => c.implements().map(k => [k, IMPL[k]]), () => c.st.implement, v => c.implement(v));
     // (clothes: the bottoms and the underwear, as they are; the underwear can't come down with the bottoms still up. The top stays down: it
     // comes to just above their seat)
     const clothes = el('div'), cl = el('div', 'seg'); clothes.append(el('div', 'lab', '{Their} clothes'), cl);
@@ -80,7 +86,13 @@ function open(o) {
       cl.appendChild(u);
     };
     const endB = btn('That’s enough', 'good wide', () => { c.end(); sync(); });
-    ctl.append(dist, bandRow, two, two2, areaS, sideS, implS, clothes, endB);
+    // (a forfeit: one smack a tap, and their count; calling out a missed one; their attitude, once it's more than a grumble; and enough)
+    const countL = el('div', 'count'), smackB = btn('Smack', 'go big wide', () => { if (c.strike()) sync(); });
+    const callB = btn('Call out the count', 'big wide', () => callOut()), attB = btn('That’s attitude', 'big wide', () => callAttitude());
+    callB.title = 'No count, no swat: it doesn’t count, and it’s one more'; attB.title = pn('Stop the forfeit there: {their} attitude is a real correction now');
+    const attBox = el('div', 'att hide'); attBox.append(attB, el('small', null, 'Stop the forfeit there. It’s a real correction now.'));
+    if (F) ctl.append(dist, bandRow, countL, smackB, callB, attBox, endB);
+    else ctl.append(dist, bandRow, two, two2, areaS, sideS, implS, clothes, endB);
     // ── A hand back over their seat: the choice covers the controls (it's all you can do till it's dealt with), and leaves the view clear
     // to see it; their word, over the view ──
     const cover = el('div', 'cover panel hide');
@@ -97,11 +109,66 @@ function open(o) {
       if (type === 'word') { word.innerHTML = ''; word.append(el('div', null, `“${o.word}.”`), el('small', null, 'Everything stops.')); word.classList.remove('hide'); }
       if (type === 'end') { result = d; setTimeout(close, d.outcome === 'word' ? 2600 : 1400); }
       if (type === 'hit' && root.Sound) root.Sound.impact(d.implement, { strength: d.strength, cushion: d.cushion });
-      if (type === 'hit' && o.swats && d.hits >= o.swats && !paid) { paid = true; c.run(false); setTimeout(() => { c.end(); sync(); }, 700); }
+      if (type === 'hit' && F) counted();
       if (type === 'state' || type === 'cover' || type === 'pin' || (type === 'hit' && d.hits === 1)) sync();
     });
-    let result = null, raf = 0, last = performance.now(), faceKey = '', T = 0, paid = false;
+    let result = null, raf = 0, last = performance.now(), faceKey = '', T = 0;
+    // ── The count ──
+    const NUM = ['nought', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen',
+      'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+    const num = n => NUM[n] || String(n);
+    const R = () => (o.rng ? o.rng.next() : Math.random());
+    // (a line, a beat after: theirs or yours; and the face it's said with, for a moment)
+    const speak = (who, key, fills, after, face) => F.q.push({ who, key, fills, t: after == null ? 0.35 : after, face });
+    function show(x) {
+      const text = x.text || FF.say(x.key, x.fills || {}); if (!text) return;
+      said.textContent = pn(text); said.className = 'said panel' + (x.who === 'you' ? ' you' : ''); saidT = 2.2 + text.length / 40;
+      if (x.face) { F.face = x.face; F.faceT = 1.8; }
+    }
+    function sour() { F.attitude++; }
+    // (each smack as it lands: their count; or the one before, caught up, if it went uncounted and you let it; or attitude; or, wanting more, nothing)
+    function counted() {
+      F.since = 0;
+      const left = F.total - F.counted;
+      if (F.pending) {
+        const m = F.pending; F.pending = null; F.missed++; F.counted = Math.min(F.total, F.counted + 2);
+        speak('sub', m.sour ? 'race_countLateSour' : 'race_countLate', { missed: num(F.counted - 1), num: num(F.counted) }, null, m.sour ? 'defiant' : null);
+        if (m.sour) sour();
+      } else if (F.attLeft > 0 && R() < F.attLeft / left) {
+        F.attLeft--; sour();
+        if (left > 1 && R() < 0.5) { F.pending = { sour: true }; speak('sub', 'race_skipSour', {}, null, 'defiant'); }
+        else { F.counted++; speak('sub', 'race_countSour', { num: num(F.counted) }, null, 'defiant'); }
+      } else if (F.moreLeft > 0 && (F.counted > 0 || F.total === 1) && c.distress() < 0.6 && R() < F.moreLeft / left) {
+        F.moreLeft--; F.forgot++; F.pending = { sour: false }; F.face = 'smug'; F.faceT = 2.5;
+      } else { F.counted++; speak('sub', F.counted >= F.total ? 'race_countLast' : 'race_count', { num: num(F.counted) }); }
+      sync();
+    }
+    // (you call out the missed count: that one doesn't count, so it's one more; in fun they grin at it, sour they mutter)
+    function callOut() {
+      if (!F.pending || F.since < 0.6 || F.done) return;
+      const m = F.pending; F.pending = null; F.total++; F.extra++;
+      speak('you', 'race_remind', {}, 0); speak('sub', m.sour ? 'race_remindedSour' : 'race_reminded', {}, 1.1, m.sour ? 'defiant' : 'smug');
+      if (m.sour) sour();
+      sync();
+    }
+    // (their attitude, called: it stops there, as it is, and it's a real correction now)
+    function callAttitude() {
+      if (F.attitude < 2 || F.called || F.done) return;
+      F.called = true; F.q = []; show({ who: 'you', key: 'race_called' });
+      setTimeout(() => { c.stop(); sync(); }, 900); sync();
+    }
+    function forfeitStep(dt) {
+      F.since += dt; if (F.faceT > 0 && (F.faceT -= dt) <= 0) F.face = null;
+      if (F.q.length && (F.q[0].t -= dt) <= 0) { show(F.q.shift()); sync(); }
+      // (a missed count you let go by: they catch up on their own, after a moment)
+      if (F.pending && F.since > 4 && !c.swing && !F.called) {
+        const m = F.pending; F.pending = null; F.missed++; F.counted++;
+        speak('sub', m.sour ? 'race_countSelfSour' : 'race_countSelf', { num: num(F.counted) }, 0, m.sour ? 'defiant' : null); sync();
+      }
+      if (!F.done && !F.called && F.counted >= F.total && !F.pending && !F.q.length && !c.swing) { F.done = true; setTimeout(() => { c.end(); sync(); }, 600); }
+    }
     function sync() {
+      if (F) return syncF();
       runB.textContent = c.st.running ? 'Stop' : 'Spank'; runB.classList.toggle('on', c.st.running);
       sootheB.classList.toggle('on', !!c.st.soothe); creamB.classList.toggle('on', !!(c.st.cream || c.st.creamNext));
       const busy = c.st.phase !== 'turn' || !!c.st.ending || c.st.word;
@@ -111,19 +178,34 @@ function open(o) {
       if (busy) for (const b of ctl.querySelectorAll('button')) b.disabled = true;
       cover.classList.toggle('hide', !c.covering);
     }
+    function syncF() {
+      const busy = c.st.phase !== 'turn' || !!c.st.ending || c.st.word, off = busy || F.done || F.called;
+      // (Smack: one at a time, when the last has landed and been counted; calling out the count: only for one they didn't count)
+      smackB.disabled = off || !!c.swing || F.q.length > 0 || (!!F.pending && F.since < 0.6);
+      callB.disabled = off || !F.pending || F.since < 0.6;
+      attBox.classList.toggle('hide', F.attitude < 2); attB.disabled = off;
+      endB.disabled = busy || F.called;
+      const t = `Counted ${F.counted} of ${F.total}` + (F.extra ? ` · ${F.extra === 1 ? 'one' : num(F.extra)} added back` : '');
+      if (countL.textContent !== t) countL.textContent = t;
+    }
     function frame(now) {
       const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
-      if (!result) c.update(dt);
+      if (!result) { c.update(dt); if (F) forfeitStep(dt); }
+      if (F && !result) syncF();
       const D = c.distress(); fill.style.width = Math.min(100, D / MAX * 100) + '%'; bandLab.textContent = c.band()[0].toUpperCase() + c.band().slice(1);
-      const ph = c.phase(); phase.textContent = pn(o.swats && !['over', 'word', 'ending'].includes(ph.key) ? `Forfeit: ${Math.min(o.swats, c.hits)} of ${o.swats}` : ph.label);
-      const f = c.face(), bl = c.blush > 0.3 ? 1 : 0, key = f + bl;
+      const ph = c.phase(); phase.textContent = pn(F && !['over', 'word', 'ending'].includes(ph.key) ? (F.called ? 'Attitude' : `Forfeit: ${F.counted} of ${F.total}`) : ph.label);
+      const f = F && F.face && !c.st.word ? F.face : c.face(), bl = c.blush > 0.3 ? 1 : 0, key = f + bl;
       if (key !== faceKey) { faceKey = key; const P = Figure.portrait(o.look, { body: o.body, expr: f, blush: !!bl }); Pix.toCanvas(P.data, P.w, P.h, face); }
       if (saidT > 0) { saidT -= dt; if (saidT <= 0) said.classList.add('gone'); }
       V.draw({ t: T, swing: c.swing, area: c.st.area, implement: c.st.implement, soothe: (c.st.soothe || c.st.cream) && !c.swing, salve: c.creamed, clothes: c.clothes, marks: c.marks,
         squirm: c.squirm(), fight: c.fight(), covering: c.covering, pinned: c.pinned, hits: c.hits });
       raf = requestAnimationFrame(frame);
     }
-    function close() { cancelAnimationFrame(raf); wrap.remove(); resolve(result); }
+    function close() {
+      cancelAnimationFrame(raf); wrap.remove();
+      if (F && result) result.forfeit = { counted: F.counted, total: F.total, extra: F.extra, forgot: F.forgot, missed: F.missed, attitude: F.attitude, called: F.called };
+      resolve(result);
+    }
     sync(); raf = requestAnimationFrame(frame);
   });
 }

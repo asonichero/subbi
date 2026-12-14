@@ -164,11 +164,13 @@ Pick *A board game* from the Play sheet. They can say no as they can to Snap. Yo
 The game (`js/race.js`, and `js/ui/race.js` for the board): our own race board of forty squares, back and forth in five rows, with green shortcuts up and red slips back, and a die. You roll, they roll; first home wins. About twenty turns.
 
 **Plain or house rules.** Before you start, you choose. Some days they ask for house rules themselves ("House rules, though. Yes?"), from fondness and playfulness, and you can still say plain. Under house rules, seven squares carry a star: land on one and you draw a forfeit, read out on a card.
-- **Theirs:** three or five swats, after; miss a turn; back three; ask nicely before every roll for a while ("Can I roll, please, {you}?"); something nice about you.
+- **Theirs:** swats, after, as many as the die said on the roll that landed them there (one to six); miss a turn; back three; ask nicely before every roll for a while ("Can I roll, please, {you}?"); something nice about you.
 - **Yours:** a cuddle, after; something you like about them, after; miss a turn; back three.
 - **No swats** if their terms don't include a spanking: their deck has none.
 
-They can turn house rules down, and that isn't naughty: it's them telling you how they are. They do if they're sore (marked, or spanked in the last few hours), if they used their word in the last day, if they're hurt rather than warm, or if they're low.
+They can turn house rules down, and that isn't naughty: it's them telling you how they are. They do if they're sore (marked, or spanked in the last few hours), if they used their word in the last day, if they're hurt rather than warm, if they're sour, or if they're low.
+
+**Sour** is real attitude, not play: resentment, defiance past a new sub's, and a mood gone flat. Sour, they'd keep it plain ("Plain. I'm not in the mood for your house rules."), unless they're hoping a spanking will set them right: short of structure, with spanking in their terms, and not guarded with you. Then they take house rules all the same, and may ask for them, flatly ("House rules. Whatever happens, happens.").
 
 **Miscounting.** As Snap and the jigsaw, they play fair, in fun or in earnest. They cheat by counting their move wrong:
 - **in fun** (brazenly): they count aloud, one square at a time, and the last number's a fib ("One, two, three… four!"), to land on a shortcut or dodge a slip or a star;
@@ -179,7 +181,11 @@ They can turn house rules down, and that isn't naughty: it's them telling you ho
 **After.** As Snap: a game with you, as play; stopped partway, half the attention. They remember wins and losses, and whether it was house rules. A miscount in fun is one breach of *Play fair*, raised after (caught, or owned up to with a grin) and answered like bratting in fun, now or later; in earnest and caught, a breach in full.
 
 **Settling up.** Under house rules, what's owed is paid after, theirs first:
-- **Swats:** "Settling up. That's three swats you owe me." Over your knee, with the hand (no other implement on offer), as play: no verdict, nothing on the list, no aftercare. The scene counts them ("Forfeit: 2 of 3") and ends itself at the last. Their word stops it, as ever, and nothing more is owed. Too hard, and it stings more than the swats. Or let them off.
+- **Swats:** "Settling up. That's six swats you owe me." Over your knee, with the hand, as play: no verdict, nothing on the list, no aftercare. Or let them off. It isn't the full scene: there's their distress bar, the count, and four buttons.
+  - **Smack:** one smack a tap, and only once the last has landed and been counted. They count each aloud ("Three. Ow.", "Five, Sir."). It ends itself once the count's made.
+  - **Wanting more.** Warm, fond and playful, not sore, and not sour, they may want more than the die said, and "forget" to count one, or two: nothing's said after the smack. *Call out the count* ("I didn't hear a count. That one doesn't count.") and that one doesn't count, so it's one more ("Counted 2 of 5 · one added back"); they grin ("Did I forget? Silly me."), and after, they've had what they wanted. Let it go by, with the next smack or a few seconds' quiet, and they catch it up themselves ("…Three. Four."): the total stands, and after, they mention you didn't notice. *Call out the count* is greyed out while they keep the count.
+  - **Sour.** Sour, more so having lost the game or after playing it mean, and less so hoping it'd help, they pay it with attitude: a count with a dig ("Four. Happy now?"), or a mutter instead of a count ("I'm not counting."), which you can call out like any missed count, and which they answer with more ("Fine. Whatever."). A grumble's just that. After two, *That's attitude* appears: it stops the forfeit there, and it's a real correction now. Whatever else was owed goes with it; it's a breach of *No back-talk* if that's one of your rules, else of *Play fair*, known, on purpose, and the Correct sheet opens with it on the list ("attitude, paying a forfeit"). Let the attitude go by, and they got away with it, a little (defiance).
+  - **That's enough** ends it sooner. Their word stops it, as ever, and nothing more is owed. Too hard, and it stings more than the swats.
 - **Yours:** the cuddle, or something you like about them (three to choose from), or *Not now*, which they mind a little.
 
 Anything still owed is let go if you leave, or the app closes.

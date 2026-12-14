@@ -222,6 +222,10 @@ body.still *, body.still *::before, body.still *::after { animation: none !impor
 #scene .step { display: flex; align-items: center; gap: calc(var(--u) * 3); } #scene .step .v { flex: 1; text-align: center; color: var(--gold); }
 #scene .cover { position: absolute; inset: calc(var(--u) * 4); z-index: 2; display: flex; flex-direction: column; justify-content: center; gap: calc(var(--u) * 6); padding: calc(var(--u) * 8); text-align: center; }
 #scene .cover b { font-weight: normal; color: var(--red); } #scene .cover small { color: var(--woodD); margin-bottom: calc(var(--u) * 4); }
+/* (a forfeit: the count, and the call on their attitude once it's offered) */
+#scene .count { color: var(--paper); text-align: center; font-size: 1.15em; }
+#scene .att { display: flex; flex-direction: column; gap: calc(var(--u) * 2); } #scene .att.hide { display: none; }
+#scene .att .btn { background: var(--red); color: #fff8ee; } #scene .att small { color: #c8a8a0; text-align: center; }
 #scene .word { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); padding: calc(var(--u) * 6) calc(var(--u) * 10); color: var(--red); text-align: center; }
 #scene .run.on { background: #f8b0a0; }
 #scene .caption { padding: calc(var(--u) * 4) calc(var(--u) * 6); } #scene .caption.hide { display: none; }
