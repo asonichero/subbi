@@ -148,7 +148,7 @@ function open(o) {
     document.body.appendChild(wrap);
 
     // what's shown: the pile as it stands on screen (a step behind the game, while their turn plays out), the piece you've picked, theirs
-    const V = { pile: G.pile.slice(), sel: null, lift: null, taking: null, ghost: null };
+    const V = { pile: G.pile.slice(), sel: null, lift: null, taking: null, ghost: null }, slots = G.pile.slice();
     const pieces = {}; for (let i = 0; i < Puzzle.N; i++) pieces[i] = pieceCanvas(name, i, T);
     let closed = false, busy = false, turnT = null, saidT = null, faceNow = null, held = 0;
     function setFace(e) { if (e === faceNow) return; faceNow = e; const F = Figure.portrait(o.look, { body: o.body, expr: e }); Pix.toCanvas(F.data, F.w, F.h, face); }
@@ -168,8 +168,10 @@ function open(o) {
       if (V.ghost) { const { piece, slot } = V.ghost, x = (slot % 4) * P, y = Math.floor(slot / 4) * P; g.globalAlpha = 0.8; g.drawImage(src, (piece % 4) * P, Math.floor(piece / 4) * P, P, P, x, y, P, P); g.globalAlpha = 0.3; g.fillStyle = '#d84a4a'; g.fillRect(x, y, P, P); g.globalAlpha = 1; }
     }
     function drawPile() {
+      // (each piece where it was dealt; one taken leaves its place empty, and one caught comes back to it)
       pile.innerHTML = '';
-      for (const i of V.pile) {
+      for (const i of slots) {
+        if (!V.pile.includes(i)) { pile.appendChild(el('div', 'piece out')); continue; }
         const b = el('button', 'piece' + (V.sel === i ? ' sel' : '') + (V.lift === i ? ' lift' : '') + (V.taking === i ? ' taking' : ''));
         b.type = 'button'; b.dataset.i = i; b.style.rotate = `${((i * 37) % 11) - 5}deg`; b.setAttribute('aria-label', 'A piece'); b.appendChild(pieces[i]); b.addEventListener('click', () => pick(i));
         pile.appendChild(b);

@@ -248,8 +248,9 @@ body.still *, body.still *::before, body.still *::after { animation: none !impor
 #snapview .who .status, #puzzleview .who .status { color: var(--gold); min-height: 1.3em; }
 #snapview .said, #puzzleview .said { width: min(100% - var(--u) * 8, calc(var(--u) * 202)); padding: calc(var(--u) * 2) calc(var(--u) * 5); text-align: center; transition: opacity 0.3s; }
 #snapview .said.gone, #puzzleview .said.gone { opacity: 0; }
-#snapview .table, #puzzleview .table { position: relative; width: min(100% - var(--u) * 8, calc(var(--u) * 202)); flex: 1 1 auto; min-height: 0; margin-top: calc(var(--u) * 3);
-  background: #9a6a42; box-shadow: inset 0 0 0 var(--u) #5a3a22, inset 0 0 0 calc(var(--u) * 3) #b07e52; display: flex; flex-direction: column; align-items: center; justify-content: space-around; padding: calc(var(--u) * 4) 0; overflow: hidden; }
+/* (the table: as tall as what's on it, and no taller, centred in the space between the top and the buttons, as the room is) */
+#snapview .table, #puzzleview .table { position: relative; width: min(100% - var(--u) * 8, calc(var(--u) * 202)); flex: 0 1 auto; min-height: 0; margin: auto 0;
+  background: #9a6a42; box-shadow: inset 0 0 0 var(--u) #5a3a22, inset 0 0 0 calc(var(--u) * 3) #b07e52; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 8); padding: calc(var(--u) * 8) 0; overflow: hidden; }
 #snapview canvas.card { width: calc(var(--u) * 44); height: calc(var(--u) * 59); image-rendering: pixelated; display: block; }
 #snapview .stack { position: relative; width: calc(var(--u) * 44); height: calc(var(--u) * 59); padding: 0; border: 0; background: none; }
 #snapview .stack canvas { position: absolute; left: 0; top: 0; }
@@ -270,11 +271,13 @@ body.still *, body.still *::before, body.still *::after { animation: none !impor
 #snapview .ctl .cheat, #puzzleview .ctl .cheat { flex: 1; }
 #snapview .ctl .btn:disabled, #puzzleview .ctl .btn:disabled { opacity: 0.45; }
 /* The jigsaw, at the table: the frame (four by four, cardboard where a piece is still to go), the pile under it, each piece cut to shape */
-#puzzleview .table { justify-content: flex-start; gap: calc(var(--u) * 6); padding: calc(var(--u) * 7) calc(var(--u) * 4); }
+#puzzleview .table { gap: calc(var(--u) * 6); padding: calc(var(--u) * 7) calc(var(--u) * 4); }
 #puzzleview canvas.board { width: min(100%, calc(var(--u) * 160), 46vh); aspect-ratio: 1; flex: none; image-rendering: pixelated; box-shadow: 0 0 0 var(--u) var(--ink), 0 0 0 calc(var(--u) * 3) #6a4a30; }
 #puzzleview canvas.board.go { cursor: pointer; box-shadow: 0 0 0 var(--u) var(--ink), 0 0 0 calc(var(--u) * 3) var(--gold); }
-#puzzleview .pile { display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: calc(var(--u) * 1); min-height: 0; overflow: auto; }
-#puzzleview .piece { width: calc(var(--u) * 29); height: calc(var(--u) * 29); padding: 0; border: 0; background: none; transition: transform 0.25s, opacity 0.6s; }
+/* (the pile: two rows of eight, each piece keeping its place, so the table stays the same height as the pile goes down) */
+#puzzleview .pile { display: grid; grid-template-columns: repeat(8, 1fr); gap: var(--u); width: 100%; flex: none; }
+#puzzleview .piece { width: 100%; height: auto; aspect-ratio: 1; padding: 0; border: 0; background: none; transition: transform 0.25s, opacity 0.6s; }
+#puzzleview .piece.out { visibility: hidden; pointer-events: none; }
 #puzzleview .piece canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
 #puzzleview .pile.go .piece { cursor: pointer; }
 #puzzleview .piece.sel { transform: translateY(calc(var(--u) * -3)); filter: drop-shadow(0 0 calc(var(--u) * 2) var(--gold)); }
