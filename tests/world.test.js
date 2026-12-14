@@ -905,7 +905,7 @@ test('the race game with you: plain or house rules, asked for or kept plain; for
   for (let seed = hr.game.seed; ; seed++) { HG = Race.create(Object.assign({}, hr.game, { seed, rules: 'house' })); hres = play(HG); if (hres.owed.swats > 0) break; }
   const ho = World.raceEnd(H, hres, t + 3 * World.MIN); assert.ok(ho.owed && ho.owed.swats === hres.owed.swats && H.raceOwed);
   const sc = World.raceSettle(H, 'swats', t + 4 * World.MIN); assert.ok(sc.ok && sc.n === hres.owed.swats && H.scene && H.scene.kind === 'forfeit');
-  const before = H.breaches.length, sw = World.raceSwatted(H, { outcome: 'done', hits: sc.n, peak: 0.4, marks: { cheek: 0.2 } }, t + 6 * World.MIN);
+  const before = H.breaches.length, sw = World.raceSwatted(H, { outcome: 'done', hits: sc.n, peak: 0.4, marks: { cheek: 0.4 } }, t + 6 * World.MIN);
   assert.ok(!sw.word && !sw.tooHard && sw.text); assert.ok(!H.scene && H.marks.cheek > 0); assert.equal(H.breaches.length, before, 'play: nothing on the list');
   assert.ok(!H.pending.some(p => p.kind === 'aftercare'), 'and no verdict to answer for');
   // (marked and sore, they'd rather keep it plain next time: and that's that)

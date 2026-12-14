@@ -981,8 +981,7 @@ function raceSwatted(S, res, now) {
   const F = res.forfeit || {};
   S.scene = null; if (S.raceOwed) { S.raceOwed.swats = 0; if (F.called || !S.raceOwed.you.length) S.raceOwed = null; }
   const word = res.outcome === 'word';
-  S.marks = Object.assign({}, res.marks); for (const k in S.marks) if (!(S.marks[k] >= MARK_GONE)) delete S.marks[k];
-  if (marked(S)) S.flags.markedAt = now;
+  setMarks(S, res.marks, now);
   if (res.salve && marked(S)) salveOn(S, now, { during: true });
   return withRng(S, rng => {
     const out = { word, tooHard: false, text: null, more: false, unnoticed: false, sour: false, called: false, breach: null };
@@ -2323,8 +2322,7 @@ function spanked(S, result, now) {
   const bs = sc.ids.map(id => S.breaches.find(b => b.id === id)).filter(Boolean);
   const w = Discipline.weight('spanking', { result }), word = result.outcome === 'word';
   const F = word ? { verdict: 'word', diff: 0 } : Discipline.fit(w, sc.sev);
-  S.marks = Object.assign({}, result.marks); for (const k in S.marks) if (!(S.marks[k] >= MARK_GONE)) delete S.marks[k];
-  if (marked(S)) S.flags.markedAt = now;
+  setMarks(S, result.marks, now);
   applyRel(S, Discipline.afterSpanking(result).rel);
   // (cream on, as it ended: seen to)
   if (result.salve && marked(S)) salveOn(S, now, { during: true });
@@ -2400,13 +2398,24 @@ function letGo(S, id, now) {
 // spanking ends: for four hours it eases sitting on them, and the marks fade twice as fast; the tenderness is what's left of them once
 // they've faded from sight, so it goes sooner too; and being looked after counts. More before it's worn off keeps it working four hours
 // from then. Sore, and not seen to, with you there, they may ask you for it (a request: World.answer).
-// (seen till they're under MARK_SEEN; tender to sit on for TENDER_AFTER hours more, and then gone)
+// (seen till they're under MARK_SEEN; tender to sit on for TENDER_AFTER hours more, and then gone. Tender only if they were left at MARK_SORE
+// or more: lighter (a handful of swats over their clothes), it's a flush that fades, and that's all: no sitting gingerly, no asking for cream)
+const MARK_SORE = 0.25;
 const MARK_FADE = 8, MARK_SEEN = 0.05, TENDER_AFTER = 2, MARK_GONE = MARK_SEEN * Math.exp(-TENDER_AFTER / MARK_FADE), SALVE_HOURS = 4, SALVE_HEAL = 2, ASK_SALVE = 0.2, CHECK_AGAIN = 4, ASK_AGAIN = 3;
 const MARK_AREAS = { cheek: 'cheeks', sitspot: 'sit spots', thighs: 'thighs' };
 const marked = S => Object.keys(S.marks || {}).length > 0;
 const marksTop = S => Object.values(S.marks || {}).reduce((m, v) => Math.max(m, v), 0);
 const salved = (S, t) => { const v = S.flags.salve; return v != null && v >= (S.flags.markedAt || 0) && t - v < SALVE_HOURS * HOUR; };
-const sore = (S, t) => marked(S) && !salved(S, t);
+// (tender: set as they're marked; a save from before it, as it was then, tender while marked)
+const tender = S => marked(S) && S.flags.tender !== false;
+const sore = (S, t) => tender(S) && !salved(S, t);
+// (marked by a spanking: what's left of any before, with these. Tender if these reach MARK_SORE, or what was there before was, and still is)
+function setMarks(S, marks, now) {
+  const was = tender(S);
+  S.marks = Object.assign({}, marks); for (const k in S.marks) if (!(S.marks[k] >= MARK_GONE)) delete S.marks[k];
+  if (marked(S)) S.flags.markedAt = now;
+  S.flags.tender = marked(S) && (was || marksTop(S) >= MARK_SORE);
+}
 // (how much of a step the cream was working for, in hours: from when it went on, if that was since they were marked, for four hours)
 const creamHours = (S, t0, t1) => { const v = S.flags.salve; if (v == null || v < (S.flags.markedAt || 0)) return 0; return Math.max(0, Math.min(t1, v + SALVE_HOURS * HOUR) - Math.max(t0, v)) / HOUR; };
 // (hours from now till a mark at v has faded to x: twice as fast for what's left of the cream, then as ever)
@@ -2421,7 +2430,7 @@ function marksReport(S, now) {
   if (!(top > 0)) return { level: 'none', where: [], top: 0, salved: false };
   const level = top >= 0.6 ? 'red' : top >= 0.3 ? 'pink' : top >= MARK_SEEN ? 'faint' : 'trace';
   const where = Object.keys(MARK_AREAS).filter(a => Math.max(M[a + 'L'] || 0, M[a + 'R'] || 0) >= Math.max(MARK_SEEN, 0.4 * top) || (top < MARK_SEEN && (M[a + 'L'] || M[a + 'R']))).map(a => MARK_AREAS[a]);
-  return { level, where, top: r3(top), seenTill: now + fadeHours(S, now, top, MARK_SEEN) * HOUR, goneAt: now + fadeHours(S, now, top, MARK_GONE) * HOUR,
+  return { level, where, top: r3(top), tender: tender(S), seenTill: now + fadeHours(S, now, top, MARK_SEEN) * HOUR, goneAt: now + fadeHours(S, now, top, MARK_GONE) * HOUR,
     salved: salved(S, now), salvedTill: salved(S, now) ? S.flags.salve + SALVE_HOURS * HOUR : null };
 }
 // (told to show you; offered the cream, from Care; or asked for it themselves and you said yes)
@@ -2610,7 +2619,7 @@ function force(S, what, opts, now) {
       }
       case 'needs': for (const k of Needs.NEEDS) if (typeof o[k] === 'number') S.needs[k] = r3(c01(o[k])); break;
       case 'rel': for (const k of Object.keys(S.rel)) if (typeof o[k] === 'number') S.rel[k] = r3(c01(o[k])); if (typeof o.play === 'number') S.flags.playUrge = r3(c01(o.play)); break;
-      case 'marks': S.marks = {}; for (const k in o) if (typeof o[k] === 'number' && o[k] > 0) S.marks[k] = Math.min(1, o[k]); if (marked(S)) S.flags.markedAt = t; break;
+      case 'marks': { const M = {}; for (const k in o) if (typeof o[k] === 'number' && o[k] > 0) M[k] = Math.min(1, o[k]); setMarks(S, M, t); break; }
       case 'mess': S.room.mess = c01(+o.mess || 0); break;
       case 'chores': {
         const R = S.room;
@@ -2694,7 +2703,7 @@ function status(S) {
 }
 
 const api = { again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceProgress, raceEnd, raceSettle, raceSwatted, chore, choreState, wake, tuckIn, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
-  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, SALVE_HOURS, SALVE_HEAL, TENDER_AFTER, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
+  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_AFTER, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;
 })(typeof window !== 'undefined' ? window : globalThis);

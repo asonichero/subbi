@@ -32,6 +32,17 @@ test('sore till the marks have gone; the cream eases it for four hours, and they
   assert.equal(World.salve(make(), t).reason, 'noMarks', 'nothing to put it on');
 });
 
+test('light, and nothing lingers: a handful of swats over their clothes leaves a flush that fades, not a seat sore to sit on', () => {
+  const L = marked(4, { cheekL: 0.09, cheekR: 0.08 }), t = L.clock.t, R = World.marksReport(L, t);
+  assert.ok(R.level === 'faint' && !R.tender); assert.equal(World.status(L).sore, false, 'not sore');
+  assert.ok(World.MARK_SORE > 0.09 && World.MARK_SORE <= 0.3, 'the line: under pink');
+  // (and light on top of tender: still tender, while the marks last)
+  const T = marked(5, { cheekL: 0.4 }); assert.equal(World.status(T).sore, true);
+  World.force(T, 'marks', { cheekL: 0.12 }, t); assert.equal(World.status(T).sore, true, 'what was there before still is');
+  // (an old save, from before the line: as it was, tender while marked)
+  const O = marked(6, { cheekL: 0.1 }); delete O.flags.tender; assert.equal(World.status(O).sore, true);
+});
+
 test('the tenderness after the marks goes sooner too: the cream brings both forward', () => {
   const A = marked(), B = marked(), t = A.clock.t; World.salve(A, t);
   const RA = World.marksReport(A, t), RB = World.marksReport(B, t);

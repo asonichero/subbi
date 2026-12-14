@@ -560,6 +560,8 @@ function marksCaption(R) {
   const where = R.where.length ? ` across ${pr().their} ${andList(R.where)}` : '';
   // (both when they'll have faded from sight and when they'll stop being tender: the cream, while it's working, brings both sooner)
   const they = R.salved ? 'With the cream still working, they' : 'They', seen = whenLocal(R.seenTill), gone = whenLocal(R.goneAt);
+  // (a light one: a flush that fades, and no tenderness after)
+  if (!R.tender) return R.level === 'trace' ? `${MARK_LEVEL.trace}${where}, and nothing to feel: it was light.` : `${MARK_LEVEL[R.level]}${where}. ${they} should have faded by ${seen}, and it was light: nothing tender after.`;
   if (R.level === 'trace') return `${MARK_LEVEL.trace}${where}: nothing much to see, but ${R.salved ? 'with the cream still working, ' : ''}tender to sit on till ${gone}.`;
   return `${MARK_LEVEL[R.level]}${where}. ${seen === gone ? `${they} should have faded, and stopped being tender, by ${seen}.` : `${they} should have faded by ${seen}, and stopped being tender by ${gone}.`}`;
 }
