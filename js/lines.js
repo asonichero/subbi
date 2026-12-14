@@ -238,6 +238,17 @@ const SUB = {
     suggest_mood_clean: ['I feel grubby. I can’t settle.', 'I need a wash before I do anything.'],
     suggest_sit: ['I don’t want to do anything. Can we just sit?', 'Could I just sit with you instead?', 'Can I just be with you for a bit?'],
     suggest_pushed: ['I said no.', 'I already said. Please.', 'Still no.', 'You asked. I said no.'],
+    // (together, for a while: how long; a little thanks at the end of it, by what it was; five more minutes, asked, and given)
+    focus_ask_reading: ['How long shall I read for?', 'Will you sit with me while I read? How long for?', 'How long have I got?'],
+    focus_ask_games: ['How long can I play for?', 'Stay while I play? How long for?', 'How long have I got?'],
+    focus_ask_tv: ['How long have we got?', 'How long can we watch for?', 'Ooh. How long for?'],
+    focus_join: ['Course. Come here.', 'Yes! Sit with me.', 'Budge up, then. I mean, I’ll budge up.', 'I was hoping you would.'],
+    focus_done_reading: ['That was nice. Thanks for staying.', 'I got loads read with you there.', 'Thanks for sitting with me.'],
+    focus_done_games: ['Thanks for sitting with me.', 'Did you see that bit? That was all me.', 'That was fun. Thank you.'],
+    focus_done_tv: ['That was nice.', 'Thanks for watching with me.', 'I like this. Us, on the sofa.'],
+    focus_more: ['Just five more minutes?', 'Five more minutes? Please?', 'Can we have five more minutes?', 'Aw. Five more minutes?'],
+    focus_moreYes: ['Yay.', 'Thank you!', 'Best.'],
+    focus_moreNo: ['Okay. Fair enough.', 'Aw. Okay.', 'Worth a try.'],
     // (owning up, or not)
     confess: ['I need to tell you something. {Did}.', 'Can I tell you something? {Did}. I’m sorry.', 'I can’t keep it in. {Did}.'],
     deny: ['What? No. I didn’t.', 'That wasn’t me.', 'I don’t know what you mean.'],

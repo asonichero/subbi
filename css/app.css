@@ -96,6 +96,14 @@ label.field { display: block; margin-bottom: calc(var(--u) * 7); } label.field >
 #needs img { width: calc(var(--u) * 9); }
 #needs .meter { width: 100%; height: calc(var(--u) * 3); }
 #stage { position: relative; flex: none; align-self: center; margin: auto 0; }
+/* (with them, for a while: the room dimmed, the bar along its foot) */
+body.focusing #roomcv { filter: brightness(0.55) saturate(0.8); transition: filter 1s; }
+#focus { position: absolute; left: calc(var(--u) * 4); right: calc(var(--u) * 4); bottom: calc(var(--u) * 4); z-index: 3; padding: calc(var(--u) * 3) calc(var(--u) * 5); display: flex; flex-direction: column; gap: calc(var(--u) * 3); }
+#focus .row { display: flex; align-items: center; gap: calc(var(--u) * 4); }
+#focus .lab { flex: 1; } #focus .left { color: var(--coralD); font-variant-numeric: tabular-nums; }
+#focus .btn.small { min-height: 0; padding: calc(var(--u) * 1) calc(var(--u) * 5); }
+#focus .meter { height: calc(var(--u) * 4); background: #d8c8b0; box-shadow: 0 0 0 var(--u) var(--ink); }
+#focus .meter i { display: block; height: 100%; width: 0; background: var(--coral); }
 #stage canvas { display: block; }
 #tools { position: absolute; right: calc(var(--u) * 4); top: calc(var(--u) * 4); display: flex; gap: calc(var(--u) * 4); z-index: 2; }
 #chips { position: absolute; left: calc(var(--u) * 4); right: calc(var(--u) * 4); top: calc(var(--u) * 4); display: flex; flex-direction: column; gap: calc(var(--u) * 5); align-items: flex-start; pointer-events: none; }

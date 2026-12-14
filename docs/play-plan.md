@@ -16,7 +16,9 @@ Planning notes, not yet built. Your ideas, with additions.
 - A low sub could offer something smaller instead: "Can we just sit?"
 - Asking again after a no builds a little resentment, so taking no for an answer is rewarded.
 
-## Joining them: a focus timer
+## Joining them: a focus timer (built)
+Settled: the focus timer is every pastime you start or join at the telly, the computer or a book. The table's pastimes stay as mini-games: left unfinished, they give half the attention.
+
 Suggesting a pastime (built) has them do it on their own. Joining them is a focus session, like Hank Green's Focus Friend: the time you spend with them in the app is time you're focused.
 - **Reading or a game:** they ask how long they'll read or play for, and your answer is the session's length.
 - **The telly:** a film is too long to keep the app open for, so it's a prompt to watch the telly together for a set time that you choose.
@@ -29,7 +31,6 @@ My additions, to settle when it's built:
 - **Leaving:** the browser says when the page goes out of view, so switching apps can end the session. A grace of a few seconds would forgive an accidental swipe.
 - **The view:** a calm, dimmed room during the session, to save battery.
 - **The end:** the timer keeps to the clock even if the phone sleeps. A chime plays at the end, but only with the app open: a web app can't alert you when it's closed without a server, and Subbi sends nothing anywhere.
-- **Open question:** does joining replace the instant Play for these pastimes, or sit beside it? And do the table's pastimes (patience, drawing, the jigsaw) join the same way?
 - **Not possible in a web app:** blocking other apps, or a countdown on the lock screen.
 
 ## Mini-games
@@ -44,6 +45,7 @@ My additions, to settle when it's built:
 - Each cheat leaves a clue on screen (a glance at your hand, a count that doesn't add up), so catching it is your skill, not a dice roll.
 - Traits show in winning and losing: a competitive sub as a sore loser or a gloating winner. You can choose to let them win.
 - They remember results ("you beat me at Snap three times running").
+- Left unfinished, a mini-game gives half the attention a finished one does.
 
 ## Drawings
 - Each drawing is a record: what it's of, how good it is, the part they're unsure of, and how proud they are. Every line about it comes from that record (they draw the plant, so they don't fret about the hands).
@@ -64,7 +66,7 @@ My additions, to settle when it's built:
 - Order:
   1. tapping the TV, computer and bookshelf, and saying no from low mood (done);
   2. drawings and the fridge;
-  2a. joining them as a focus timer (whenever suits: it builds on step 1);
+  2a. joining them as a focus timer (done);
   3. Snap, with cheating;
   4. the dynamic play menu, with maintenance;
   5. role play last.

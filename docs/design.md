@@ -83,11 +83,13 @@ They pick what they like more often: their favourite pastime if it's a film, vid
 Staying up past bedtime is at something of their own too: what they were already at, or what they'd choose (a book on the sofa or at the table; the telly or a game only with their privileges, or if they're really naughty, which breaks their grounding as well). It leaves the signs of what: a blanket on the sofa and the telly on standby, the computer left on with a game paused, a cold mug on the table and the bookmark well on, a game of patience half done, pencils and a new drawing, or the jigsaw a good deal further on. Only a book read in bed keeps the bedtime rule. Up late at the telly or a game, the room's lights are out and the screen's the only light; with a book, the lights are on.
 
 #### Suggesting something
-You can suggest something for them to do, on their own, by tapping it in the room:
-- **the telly**, for a film (one and a half to two hours) or a show (half an hour or so);
+You can suggest something for them to do by tapping it in the room:
+- **the telly**, to watch it with them;
 - **the computer**, for a game;
 - **the shelf**, for one of its four books, or **the book on the bedside table**, to carry on with it (how far through it they are is shown);
 - **the table**, for patience, some drawing, or the jigsaw.
+
+If they're already at the telly, a game or a book, the same tap offers to join them.
 
 It's a suggestion, not an order, so no is an answer, and never a breach:
 - **Low.** The lower their mood (mostly their lowest need), the likelier they can't face anything. They say why: worn out, hungry, feeling grubby, or just not up to it. If it's you they're short of and they trust you, they may ask to just sit with you instead: sitting with them is a cuddle.
@@ -95,7 +97,17 @@ It's a suggestion, not an order, so no is an answer, and never a breach:
 - **Something else.** If it's not something they're fond of, they may ask to do what they'd rather. Agreeing starts it, and they're grateful.
 - **Pushed.** Asking again within half an hour of a no costs a little (resentment up, trust down), and they say they've said no.
 
-Taken up, whatever they were at is put down and they go to it; a different book from the shelf replaces the one on the go. It gives a little attention (you thought of them), more if it's their favourite. Grounded, the telly and the computer aren't offered: the sheet says when the grounding ends. While they're asleep, out, in the corner, writing lines or up past bedtime, the sheet says so instead. Joining them is kept for later.
+Taken up, whatever they were at is put down and they go to it; a different book from the shelf replaces the one on the go. While they're asleep, out, in the corner, writing lines or up past bedtime, the sheet says so instead. The table's pastimes they do on their own (they're to become mini-games to play with them).
+
+#### Together, for a while (the focus timer)
+The telly, a game or a book, started or joined by you, is time together, for as long as you choose: the idea is that you're focused on your own thing, with them, the way a focus timer works. It's the same from the room, from *Play* (a film, or video games), and when they ask you to join them.
+- **How long.** They ask how long they'll read or play for, or how long you'll watch the telly with them: 15, 25 or 45 minutes, or an hour. A film's too long to keep the app open for, so the telly's for a set time too.
+- **The bar.** The room dims and a bar along its foot fills as the time passes, with the time left and a *Stop* button. The screen's kept on where the browser allows it (the Screen Wake Lock API: Android, Safari, and iPhone home-screen apps from iOS 18.4); it's asked for again whenever you come back.
+- **What it gives.** The share of a game with you that you stayed for: all of it for the whole time, half for half. Their favourite's extra and a deal kept count as they do for a game with you, the deal only if you stayed at least half.
+- **Leaving.** Stopping, closing the app, or another app opened for more than ten seconds ends it, at the time you went. They carry on by themselves, and it isn't naughty: it's only less. Come back to the app, and it says how far you got.
+- **With you, they stay.** Nothing of their own takes them off it (a nap, a wash, turning in early), but bedtime's deadline still comes, and if they go to bed or stay up then, it ends there.
+- **The end.** A chime, and their thanks. Enjoying it, they may ask for five more minutes (likelier with their favourite, the more playful they are, or the more they've missed you). Saying no is fine, and staying on adds nothing.
+- **Grounded.** A film or a game with you is still yours to give: you're reminded first.
 
 While they're grounded, giving them a treat, or a film or video game to play with you, asks you first: a short reminder of when the grounding ends and what it took away, with no warning attached. It's still yours to give. When they ask you for a treat, the same reminder sits over yes and no. A meal, a bath, a game with you, tidying, or any consequence but a warning stops what they're at, and a book they were reading goes on the bedside table. These choices draw on a generator of their own, so the rest of the day plays out as it would have.
 

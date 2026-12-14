@@ -678,3 +678,41 @@ test('something to do, suggested: taken up when they’re well, and no’s allow
   // (asleep: not now)
   const Z = make({}, 5); World.advance(Z, T0 + 18 * HOUR); Z.activity = { kind: 'asleep', since: T0 + 18 * HOUR }; assert.equal(World.suggest(Z, 'tv', T0 + 18 * HOUR).reason, 'asleep');
 });
+
+test('together, for a while (the focus timer): the share of a game with you that you stayed for; leaving is only less; five more minutes adds nothing', () => {
+  const MIN = World.MIN, t = T0 + 9 * HOUR;
+  const ready = seed => { const S = make({}, seed); World.advance(S, t, { present: true }); S.activity = { kind: 'idle', since: t }; S.pastime = null; S.pending = []; S.flags.sulkUntil = 0; for (const k in S.needs) S.needs[k] = 0.6; return S; };
+  const session = (stay, seed) => {
+    const S = ready(seed || 1); assert.ok(World.suggest(S, 'reading', t, { book: 1, agreed: true }).ok);
+    const a0 = S.needs.attention, f0 = S.needs.fun; assert.ok(World.focusStart(S, 30, t).ok); assert.equal(S.pastime.until, S.focus.until);
+    let e = null; for (let x = t; x < t + stay * MIN && !e; x += MIN) e = World.tick(S, Math.min(t + stay * MIN, x + MIN)).find(v => v.type === 'focus') || null;
+    if (!e) e = World.focusLeave(S, t + stay * MIN, null, true);
+    return { e, S, att: S.needs.attention - a0, fun: S.needs.fun - f0 };
+  };
+  const full = session(31), half = session(15);
+  assert.equal(full.e.how, 'done'); assert.equal(full.e.f, 1); assert.equal(half.e.how, 'stopped'); assert.equal(half.e.f, 0.5);
+  assert.ok(Math.abs(half.fun - full.fun / 2) < 0.03, `half the time, about half: ${half.fun.toFixed(3)} of ${full.fun.toFixed(3)}`);
+  assert.ok(full.att > half.att && half.att > 0);
+  assert.equal(half.S.pastime && half.S.pastime.what, 'reading', 'left early, they carry on by themselves');
+  assert.equal(half.S.breaches.length, session(0.5).S.breaches.length, 'leaving isn’t naughty');
+  // (the app closed: caught up later, it counts only the time up to when it last saw you)
+  const C = ready(2); World.suggest(C, 'tv', t, { agreed: true, together: true }); World.focusStart(C, 45, t);
+  World.tick(C, t + 9 * MIN); const ev = World.advance(C, t + 2 * HOUR, { present: false }), e = ev.find(v => v.type === 'focus');
+  assert.equal(e.how, 'left'); assert.equal(e.mins, 9); assert.equal(C.focus, null);
+  // (with you, nothing of their own takes them off it: no nap, no wash, no turning in early)
+  const N = ready(3); World.suggest(N, 'games', t, { agreed: true, together: true }); N.needs.rest = 0.2; N.needs.clean = 0.3; World.focusStart(N, 60, t);
+  const ev2 = World.tick(N, t + 61 * MIN); assert.equal(ev2.find(v => v.type === 'focus').how, 'done'); assert.ok(!ev2.some(v => v.type === 'nap' || v.type === 'washed'));
+  // (five more minutes: asked for sometimes, and it adds nothing)
+  let asked = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    const S = ready(seed); World.suggest(S, 'games', t, { agreed: true, together: true }); World.focusStart(S, 15, t);
+    const d = World.tick(S, t + 16 * MIN).find(v => v.type === 'focus'); assert.equal(d.how, 'done');
+    if (!d.more) continue; asked++;
+    const fun = S.needs.fun, m = World.focusMore(S, t + 16 * MIN); assert.ok(m.ok && S.focus.extra);
+    const x = World.tick(S, t + 22 * MIN).find(v => v.type === 'focus'); assert.ok(x.extra && x.how === 'done'); assert.ok(S.needs.fun <= fun + 0.001, 'staying on adds nothing');
+  }
+  assert.ok(asked > 0 && asked < 30, `some ask for five more: ${asked}/30`);
+  // (only the telly, a game or a book; grounded, with you it's still yours to give)
+  const T = ready(4); World.suggest(T, 'cards', t, { agreed: true }); assert.equal(World.focusStart(T, 15, t).reason, 'nothing');
+  const G = ready(5); G.flags.groundedUntil = t + 5 * HOUR; assert.equal(World.suggest(G, 'tv', t, { agreed: true }).reason, 'grounded'); assert.ok(World.suggest(G, 'tv', t, { agreed: true, together: true }).ok);
+});

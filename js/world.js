@@ -33,7 +33,7 @@
 // three days, or let it happen again on probation, and they end it.
 //
 //   World.create({ sub, title, rules, now, tz, seed, schedule: { wake, bed, work: null | { from, to, days } } }) → state · World.advance(S, now, { present }) → events · World.tick(S, now)
-//   · World.setAway(S, on, now) · World.care(S, action, now, opts?) · World.suggest(S, pastime, now, { kind?, book?, agreed? }) · World.handleBrat(S, id, response, now) · World.answer(S, id, yes, now)
+//   · World.setAway(S, on, now) · World.care(S, action, now, opts?) · World.suggest(S, pastime, now, { kind?, book?, agreed?, together? }) · World.focusStart(S, mins, now, { joined? }) / focusLeave(S, now, at?, stopped?) / focusMore(S, now) · World.handleBrat(S, id, response, now) · World.answer(S, id, yes, now)
 //   · World.find(S, evidenceId, now) · World.ask(S, evidenceId, now) · World.press(S, evidenceId, now) · World.believe(S, evidenceId, now)
 //   · World.consequence(S, breachIds, kind, opts, now) · World.spanked(S, result, now) · World.cancelScene(S) · World.letGo(S, breachId, now)
 //   · World.followUps(S, aftercareId, now) · World.followUp(S, aftercareId, kind, opts, now) (after a spanking, before its aftercare)
@@ -292,12 +292,13 @@ function pastimeOptions(S, privileges, only) {
   return only ? opts.filter(([k]) => PASTIMES[k].privilege) : opts;
 }
 // (at a loose end: up, free, not sulking, and not waiting on you for aftercare or a talk)
-const atLooseEnd = (S, t) => S.activity.kind === 'idle' && !(S.flags.sulkUntil > t) && !S.scene && S.bond.status === 'together' && !S.pending.some(p => p.kind === 'aftercare');
+// (with you, for a while (S.focus), they aren't: nothing of their own takes them off it, but bedtime's deadline still comes)
+const atLooseEnd = (S, t) => S.activity.kind === 'idle' && !(S.flags.sulkUntil > t) && !S.scene && S.bond.status === 'together' && !S.pending.some(p => p.kind === 'aftercare') && !S.focus;
 // (the morning shower, as it comes round: once they're up and free; a day that's gone by without it, it's gone too)
 function morningWash(S, t, ev) {
   const at = S.flags.washAt; if (!at || t < at) return;
   if (dayOf(at, S.clock.tz) !== dayOf(t, S.clock.tz) || S.flags.washedDay === dayOf(t, S.clock.tz)) { S.flags.washAt = null; return; }
-  if (!atLooseEnd(S, t) && !(S.activity.kind === 'idle' && S.pastime)) return;
+  if (S.focus || (!atLooseEnd(S, t) && !(S.activity.kind === 'idle' && S.pastime))) return;
   S.flags.washAt = null; stopPastime(S, t, ev);
   applyNeeds(S, { clean: 0.8 }); today(S).washed = 'morning'; showered(S, t, ev);
   ev.push({ t, type: 'washed', morning: true });
@@ -314,7 +315,7 @@ function pastimes(S, t0, t1, present, ev) {
     const late = P.late && S.activity.kind === 'upLate', grounded = S.flags.groundedUntil > t1;
     // (back while they're at what they were grounded from, unbeknown to you: caught at it, and it goes off)
     if (P.sneak && present && grounded) { const b = S.breaches.find(x => x.id === P.sneak); if (b && b.status === 'unknown') { caughtSneaking(S, b, t1, ev); stopPastime(S, t1, ev); return; } }
-    const over = P.at === 'inBed' ? S.activity.kind !== 'asleep' : late ? false : !atLooseEnd(S, t1) || (PASTIMES[P.what].privilege && grounded && !P.sneak);
+    const over = P.at === 'inBed' ? S.activity.kind !== 'asleep' : late || (S.focus && S.activity.kind === 'idle') ? false : !atLooseEnd(S, t1) || (PASTIMES[P.what].privilege && grounded && !P.sneak);
     if (over || t1 >= P.until) stopPastime(S, t1, ev);
     return;
   }
@@ -397,7 +398,7 @@ function readInBed(S, t) {
 // - not fond of what you've picked, they'd rather something else ('rather', with what): yours to agree to (o.agreed), or not;
 // - asked again soon after a no, it costs a little: they said no ('pushed').
 // Otherwise they take it up, a little pleased you thought of it. Grounded from it, it isn't offered: that's yours to lift.
-//   o: { kind: 'film' | 'show' (the telly), book: the shelf's slot (reading), agreed: what they asked for, instead }
+//   o: { kind: 'film' | 'show' (the telly), book: the shelf's slot (reading), agreed: what they asked for, instead, together: with you (the focus timer) }
 const SUGGEST_MINS = { film: [90, 130], show: [25, 45] }, PUSHED_MINS = 30;
 const PAST_THING = { tv: 'something on the telly', film: 'a film', show: 'a show', games: 'a game', reading: 'a book', cards: 'patience', drawing: 'some drawing', puzzle: 'the jigsaw' };
 const thingOf = (what, o) => (what === 'reading' && o && o.book != null ? BOOKS[o.book] : PAST_THING[(what === 'tv' && o && o.kind) || what]);
@@ -411,7 +412,8 @@ function suggest(S, what, now, opts) {
   if (S.activity.kind === 'upLate') return { ok: false, reason: 'late' };
   if (S.activity.kind !== 'idle') return { ok: false, reason: S.activity.kind };
   if (S.ill) return { ok: false, reason: 'poorly' };
-  if (D.privilege && S.flags.groundedUntil > now) return { ok: false, reason: 'grounded', until: S.flags.groundedUntil };
+  // (grounded: for them alone, it isn't on offer; with you, it's yours to give, and the app reminds you first)
+  if (D.privilege && S.flags.groundedUntil > now && !o.together) return { ok: false, reason: 'grounded', until: S.flags.groundedUntil };
   return withRng(S, rng => {
     const thing = thingOf(what, o), out = { ok: false, what, thing }, fills = { thing };
     const no = reason => { out.reason = reason; S.flags.suggestNo = { t: now, what }; return out; };
@@ -454,6 +456,82 @@ function suggest(S, what, now, opts) {
     Object.assign(out, { ok: true, fav, at: S.pastime.at, until: S.pastime.until });
     out.text = line(S, o.agreed ? 'suggest_agreed' : fav ? 'suggest_fav' : 'suggest_yes', rng, { fills });
     return out;
+  });
+}
+
+// ── Together, for a while: the focus timer ──
+// Whatever you start or join at the telly, the computer or a book becomes time together, for as long as you choose: they ask how long
+// they'll read or play for (the telly, how long you'll watch with them). While the app's open, you're with them; the idea is you're
+// focused on your own thing. They get the share of what a game with you gives that you stayed for: all of it for the whole time, half for
+// half (with their favourite's extra, and a deal kept, as a game with you has). Leaving is only less, never naughty: the app closed, or
+// another one opened for more than a moment, or stopped. Near the end, enjoying it, they may ask for five more minutes: yours to give or
+// not, and it adds nothing. The table's pastimes are games to play with them (mini-games, to come), not this.
+//   S.focus: { what, since, until, mins, joined?, extra? } (extra: the five more minutes)
+const FOCUS = ['tv', 'games', 'reading'], FOCUS_MINS = [15, 25, 45, 60], MORE_MINS = 5;
+function focusStart(S, mins, now, o) {
+  advance(S, now, { present: true }); o = o || {};
+  const P = S.pastime;
+  if (S.focus) return { ok: false, reason: 'already' };
+  if (!P || !FOCUS.includes(P.what) || P.at === 'inBed' || S.activity.kind !== 'idle') return { ok: false, reason: 'nothing' };
+  if (sulking(S)) return withRng(S, rng => ({ ok: false, reason: 'sulking', text: line(S, 'care_refuse', rng) }));
+  const m = Math.max(1, Math.min(120, Math.round(mins || 25)));
+  S.focus = { what: P.what, since: now, until: now + m * MIN, mins: m, joined: !!o.joined, extra: !!o.extra };
+  P.until = S.focus.until; P.together = true;
+  return { ok: true, what: P.what, until: S.focus.until, mins: m };
+}
+// (what it gave them: the share of a game with you that you stayed for)
+function focusGive(S, F, f, t) {
+  const as = AS_PLAYED[F.what], out = { fav: false, owed: false };
+  if (f < 0.02) return out;
+  const since = S.last.play != null ? (t - S.last.play) / HOUR : Infinity;
+  applyNeeds(S, Needs.CARE.play.gives, Needs.effect('play', since) * f); if (f >= 0.25) S.last.play = t;
+  if (F.joined) applyNeeds(S, { attention: 0.06 * f });
+  if (as && as === S.sub.prefs.pastime) { applyNeeds(S, { fun: 0.1 * f, attention: 0.05 * f }); Memory.learn(S.memory, 'pastime', as, t); out.fav = true; }
+  const O = S.flags.owed;
+  if (as && O && O.what === as && t <= O.until && f >= 0.5) { S.flags.owed = null; applyNeeds(S, { attention: 0.06, fun: 0.05 }); out.owed = true; }
+  if (as) { const T = today(S); if (!T.played.includes(as)) T.played.push(as); }
+  Memory.add(S.memory, t, 'focus', { what: F.what, mins: Math.round(f * F.mins) }, 0.2);
+  return out;
+}
+// (over: how: 'done' (the whole time), 'left' (you went), 'stopped' (you stopped it), 'ended' (they had to stop: asleep, called away))
+function endFocus(S, t, how, rng, ev) {
+  const F = S.focus; if (!F) return null; S.focus = null;
+  const f = F.extra ? 1 : c01((Math.min(t, F.until) - F.since) / (F.until - F.since)), mins = Math.round((Math.min(t, F.until) - F.since) / MIN);
+  const e = { t, type: 'focus', how, what: F.what, f: r3(f), mins, extra: F.extra };
+  if (!F.extra) Object.assign(e, focusGive(S, F, f, t));
+  if (how === 'done' && !F.extra) {
+    const play = S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful;
+    e.more = !!(S.pastime && rng.chance(Math.min(0.7, 0.15 + (e.fav ? 0.3 : 0) + 0.25 * play + 0.2 * (1 - S.needs.attention))));
+    e.text = line(S, e.more ? 'focus_more' : 'focus_done_' + F.what, rng);
+    // (wanting five more minutes: a little longer at it, in case you say yes)
+    if (e.more) S.pastime.until = Math.max(S.pastime.until, t + MORE_MINS * MIN);
+  }
+  if (S.pastime && S.pastime.together && how !== 'left') delete S.pastime.together;
+  if (ev) ev.push(e);
+  return e;
+}
+function focusStep(S, t0, t1, present, rng, ev) {
+  const F = S.focus;
+  if (!present) endFocus(S, Math.max(F.since, t0), 'left', rng, ev);
+  else if (!S.pastime || S.pastime.what !== F.what || S.activity.kind !== 'idle') endFocus(S, t0, 'ended', rng, ev);
+  else if (t1 >= F.until) endFocus(S, F.until, 'done', rng, ev);
+}
+// (you went, or stopped it: at, when you went, if it was a while ago: the last moment the app was with them)
+function focusLeave(S, now, at, stopped) {
+  if (!S.focus) return null;
+  const F = S.focus, when = Math.max(F.since, Math.min(at == null ? now : at, now));
+  // (time up to when you went counts as with them; after it, not)
+  advance(S, Math.max(S.clock.t, Math.min(now, when)), { present: true });
+  return withRng(S, rng => endFocus(S, when, stopped ? 'stopped' : 'left', rng, null));
+}
+// (five more minutes, as they asked: with them still at it; it adds nothing)
+function focusMore(S, now) {
+  advance(S, now, { present: true });
+  const P = S.pastime; if (!P || S.focus || S.activity.kind !== 'idle') return { ok: false, reason: 'nothing' };
+  return withRng(S, rng => {
+    const r = focusStart(S, MORE_MINS, now, { extra: true });
+    if (r.ok) r.text = line(S, 'focus_moreYes', rng);
+    return r;
   });
 }
 
@@ -537,6 +615,7 @@ function tiredBed(S, m, bed, hours, rng) {
 function step(S, t0, t1, present, rng, ev) {
   const hours = (t1 - t0) / HOUR, tz = S.clock.tz, m0 = localMin(t0, tz), m1 = localMin(t1, tz), day = dayOf(t1, tz);
   S.clock.t = t1;
+  if (S.focus) focusStep(S, t0, t1, present, rng, ev);
   // 1. their day: sleep and waking
   const A = S.activity;
   if (A.kind === 'asleep') { if (t1 >= A.wakeAt) { if (A.nap) napEnd(S, t1, ev); else wakeUp(S, t1, rng, ev); } }
@@ -548,7 +627,7 @@ function step(S, t0, t1, present, rng, ev) {
     // (to work on a working day; not the day you met: they took that one off)
     if (atWork(S, t1) && !S.ill && !S.scene && S.bond.status !== 'ended' && dayOf(t1, S.clock.tz) !== dayOf(S.created, S.clock.tz)) goOut(S, t1, present, rng, ev);
     // (turning in, at their time or worn out; still up at the rule's time, meaning to be or not, it's decided then)
-    else if (!meaning && (crossed(m0, m1, bed) || tiredBed(S, m1, bed, hours, rng))) turnIn(S, t1, present, rng, ev);
+    else if (!meaning && !S.focus && (crossed(m0, m1, bed) || tiredBed(S, m1, bed, hours, rng))) turnIn(S, t1, present, rng, ev);
     else if (dl != null && crossed(m0, m1, dl)) bedtime(S, t1, present, rng, ev, meaning);
     else if (S.needs.rest < 0.05) { doze(S, t1, rng); ev.push({ t: t1, type: 'dozed' }); }
     else if (napTime(S, t1)) pastRng(S, r => { if (r.chance(1 - Math.exp(-1.5 * hours))) nap(S, t1, r, ev); });
@@ -1366,7 +1445,7 @@ function advance(S, now, opts) {
 }
 const tick = (S, now) => advance(S, now, { present: true });
 function setAway(S, on, now) {
-  if (on) { advance(S, now, { present: true }); S.clock.away = { since: now }; Memory.add(S.memory, now, 'awayStart', {}, 0.2); return true; }
+  if (on) { advance(S, now, { present: true }); if (S.focus) focusLeave(S, now, now, true); S.clock.away = { since: now }; Memory.add(S.memory, now, 'awayStart', {}, 0.2); return true; }
   if (!S.clock.away) return false;
   const since = S.clock.away.since, gap = now - since, days = gap / DAY; S.clock.away = null; S.clock.t = now;
   // (time away doesn't count against you: what was under way picks up where it left off, and asleep, they wake at the next morning)
@@ -2058,7 +2137,7 @@ function status(S) {
     wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, trust: trustReady(S), dayTalk: canDayTalk(S, S.clock.t), feeling: feeling(S) };
 }
 
-const api = { V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, chore, choreState, wake, tuckIn, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+const api = { V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, chore, choreState, wake, tuckIn, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, SALVE_HOURS, SALVE_HEAL, TENDER_AFTER, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;
