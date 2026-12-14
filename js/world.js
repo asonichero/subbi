@@ -2160,8 +2160,21 @@ function believe(S, evId, now) {
 // (how serious what's being answered is, together: the worst, and a little for each other, up to one more; never more than a firm spanking
 // within the usual terms can answer)
 const SEV_MAX = 3.3;
+// (the same rule broken again within a day of being dealt with for it, in earnest, fairly: when, and what it was given. Their word, or a
+// consequence for nothing, isn't dealing with it.)
+function againOf(S, b) {
+  if (!b || b.playful) return null;
+  let A = null;
+  for (const x of S.breaches) {
+    const D = x.dealt;
+    if (x === b || x.rule !== b.rule || x.status !== 'dealt' || !D || x.playful || D.verdict === 'word' || D.verdict === 'unwarranted') continue;
+    if (D.t <= b.t && b.t - D.t < Discipline.AGAIN.hours * HOUR && (!A || D.t > A.t)) A = D;
+  }
+  return A;
+}
+const again = (S, id) => againOf(S, S.breaches.find(b => b.id === id));
 function combined(S, bs) {
-  const sev = bs.map(b => Discipline.severity(b, ruleById(S, b.rule), { repeats: S.breaches.filter(x => x !== b && !x.playful && x.rule === b.rule && x.t < b.t && b.t - x.t < 7 * DAY && x.status !== 'unknown').length })).sort((a, b) => b - a);
+  const sev = bs.map(b => Discipline.severity(b, ruleById(S, b.rule), { repeats: S.breaches.filter(x => x !== b && !x.playful && x.rule === b.rule && x.t < b.t && b.t - x.t < 7 * DAY && x.status !== 'unknown').length, again: againOf(S, b) })).sort((a, b) => b - a);
   return sev.length ? Math.min(SEV_MAX, sev[0] + Math.min(1, 0.2 * sev.slice(1).reduce((a, b) => a + b, 0))) : 0;
 }
 // (for the menu: how serious the known breaches given are together)
@@ -2188,7 +2201,7 @@ function consequence(S, ids, kind, opts, now) {
       return { refused: true, breach: d.id, text: line(S, 'refuse', rng) };
     }
     const E = Discipline.effects(F.verdict, sev, F.diff);
-    applyNeeds(S, E.needs); applyRel(S, E.rel); settle(S, bs, now, F.verdict);
+    applyNeeds(S, E.needs); applyRel(S, E.rel); settle(S, bs, now, F.verdict, kind, w);
     if (F.verdict === 'unwarranted') Memory.add(S.memory, now, 'unfair', { kind }, 0.8);
     if (F.verdict === 'harsh') Memory.add(S.memory, now, 'harsh', { kind }, 0.6);
     Memory.add(S.memory, now, 'consequence', { kind, verdict: F.verdict }, 0.5);
@@ -2215,8 +2228,9 @@ function consequence(S, ids, kind, opts, now) {
     return out;
   });
 }
-function settle(S, bs, now, verdict) {
-  for (const b of bs) { b.status = 'dealt'; const r = ruleById(S, b.rule); if (r && !r.builtIn) Rules.dealt(r); }
+// (dealt with: when, with what, and how it fitted; the same rule again within a day weighs more for it)
+function settle(S, bs, now, verdict, kind, w) {
+  for (const b of bs) { b.status = 'dealt'; b.dealt = { t: now, kind, weight: r3(w || 0), verdict }; const r = ruleById(S, b.rule); if (r && !r.builtIn) Rules.dealt(r); }
   Memory.add(S.memory, now, 'served', { n: bs.length }, 0.3);
   // (cheek answered with a consequence that fits it, or a lighter one: what they were after, all along)
   if (bs.some(b => b.playful) && (verdict === 'fair' || verdict === 'lenient')) {
@@ -2315,7 +2329,7 @@ function spanked(S, result, now) {
   // (cream on, as it ended: seen to)
   if (result.salve && marked(S)) salveOn(S, now, { during: true });
   if (!word) { const E = Discipline.effects(F.verdict, sc.sev, F.diff); applyNeeds(S, E.needs); applyRel(S, E.rel); }
-  settle(S, bs, now, F.verdict);
+  settle(S, bs, now, F.verdict, 'spanking', w);
   if (word) Memory.add(S.memory, now, 'word', {}, 0.9);
   // (their word, with the paddle or the belt: it goes back to later, and isn't raised again for a fortnight)
   let withdrawn = null;
@@ -2679,7 +2693,7 @@ function status(S) {
     wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, trust: trustReady(S), dayTalk: canDayTalk(S, S.clock.t), feeling: feeling(S) };
 }
 
-const api = { V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceProgress, raceEnd, raceSettle, raceSwatted, chore, choreState, wake, tuckIn, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+const api = { again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceProgress, raceEnd, raceSettle, raceSwatted, chore, choreState, wake, tuckIn, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, SALVE_HOURS, SALVE_HEAL, TENDER_AFTER, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;

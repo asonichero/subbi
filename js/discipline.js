@@ -40,7 +40,8 @@ function spanking(res) {
   const imp = Math.max(0, ...(res.implements || ['hand']).map(k => IMPL[k] || 0)), pk = res.peak || 0;
   return 1.6 + imp + 0.9 * Math.min(1, pk) + 0.4 * Math.max(0, pk - 1) + (res.hits > 0 ? 0 : -1);
 }
-// How serious a breach is: on purpose, more; in fun (cheek, to be caught), less than by accident. history: { repeats (the same rule broken in the last week, before this one) }.
+// How serious a breach is: on purpose, more; in fun (cheek, to be caught), less than by accident. history: { repeats (the same rule broken in the last week,
+// before this one), again ({ weight } of what it was dealt with, if that was within a day before this one) }.
 function severity(b, rule, history) {
   if (!b) return 0;
   const Rules = root.Rules || require('./rules.js');
@@ -49,10 +50,14 @@ function severity(b, rule, history) {
   if (b.playful) return Math.max(0.5, s - 0.3);
   if (b.deliberate) s += 0.6;
   s += Math.min(0.6, 0.2 * ((history && history.repeats) || 0));
+  // (again, within a day of being dealt with for it: what they were given didn't hold, so it's more serious, and at least a step past that)
+  const A = history && history.again;
+  if (A) s = Math.max(s + AGAIN.more, (A.weight || 0) + AGAIN.step);
   if (b.how === 'confessed') s -= 0.5;
   else if (b.ownedAsked) s -= 0.3;      // (owned up when you asked if there was anything to tell you)
   return Math.max(0.5, s);
 }
+const AGAIN = { hours: 24, more: 0.6, step: 0.5 };
 // Whether it fits: within 0.7 either way is fair.
 function fit(w, sev) {
   if (!(sev > 0)) return { verdict: 'unwarranted', diff: w };
@@ -107,7 +112,7 @@ function aftercare(p, rel, info) {
   return { rel: out, delta, learned: met ? { approach: p.prefs.approach } : null };
 }
 
-const api = { LABELS, DETAILS, WEIGHT, IMPL, TOGETHER, FOLLOW, follow, weight, spanking, severity, fit, effects, excuse, defyChance, afterSpanking, aftercare };
+const api = { LABELS, DETAILS, WEIGHT, IMPL, TOGETHER, AGAIN, FOLLOW, follow, weight, spanking, severity, fit, effects, excuse, defyChance, afterSpanking, aftercare };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Discipline = api;
 })(typeof window !== 'undefined' ? window : globalThis);

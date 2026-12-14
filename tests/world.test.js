@@ -137,6 +137,28 @@ test('consequences: only within the terms; given for nothing, it’s unfair; a f
   }
 });
 
+test('the same rule again within a day of being dealt with: more serious, and at least a step past what it was given', () => {
+  const Discipline = require('../js/discipline.js');
+  const S = make({ rules: [{ type: 'telly' }, { type: 'manners' }] }, 7); World.advance(S, T0 + 19 * HOUR); World.tick(S, T0 + 19 * HOUR + 1);
+  Object.assign(S.rel, { defiance: 0, resentment: 0, compliance: 0.9, submission: 0.8 });
+  const rule = S.rules.find(r => r.type === 'telly'), t1 = S.clock.t;
+  S.breaches.push({ id: 'd1', rule: rule.id, type: 'telly', t: t1, how: 'caught', status: 'known' });
+  assert.equal(World.severity(S, ['d1']), 1);
+  // (grounded for twelve hours for telly at dinner: fair)
+  let r; for (let i = 0; i < 20 && (!r || r.refused); i++) { S.breaches.find(b => b.id === 'd1').status = 'known'; r = World.consequence(S, ['d1'], 'privileges', { hours: 12 }, t1 + i * World.MIN); }
+  assert.equal(r.verdict, 'fair'); const d1 = S.breaches.find(b => b.id === 'd1'); assert.ok(d1.dealt && d1.dealt.kind === 'privileges' && d1.dealt.weight === 1.6);
+  // (telly at breakfast, after the grounding's over: again, within a day; a spanking fits it now, where it'd have been too harsh)
+  const t2 = t1 + 13 * HOUR; S.breaches.push({ id: 'd2', rule: rule.id, type: 'telly', t: t2, how: 'caught', status: 'known' });
+  assert.ok(World.again(S, 'd2'), 'again'); const sev2 = World.severity(S, ['d2']);
+  assert.ok(sev2 >= 1.6 + Discipline.AGAIN.step - 1e-9, 'a step past the grounding: ' + sev2);
+  assert.equal(Discipline.fit(Discipline.weight('spanking'), sev2).verdict, 'fair', 'a spanking with the hand fits');
+  assert.equal(Discipline.fit(Discipline.weight('spanking'), Discipline.severity({ how: 'caught' }, rule, { repeats: 1 })).verdict, 'harsh', 'where without it, it was too much');
+  // (more than a day after: just a repeat; in fun: not; dealt with by their word: not)
+  S.breaches.push({ id: 'd3', rule: rule.id, type: 'telly', t: t1 + 30 * HOUR, how: 'caught', status: 'known' }); assert.ok(!World.again(S, 'd3'));
+  S.breaches.push({ id: 'd4', rule: rule.id, type: 'telly', t: t2, how: 'caught', status: 'known', playful: true }); assert.ok(!World.again(S, 'd4'));
+  d1.dealt.verdict = 'word'; assert.ok(!World.again(S, 'd2'), 'their word isn’t dealing with it');
+});
+
 test('a spanking: from the menu to the scene to the result, and its aftercare', () => {
   const S = make({}, 3); World.advance(S, T0 + 4 * HOUR); World.tick(S, T0 + 4 * HOUR + 1);
   const rule = S.rules.find(r => r.type === 'bedtime'); S.breaches.push({ id: 'b1', rule: rule.id, type: 'bedtime', t: S.clock.t, how: 'caught', status: 'known', deliberate: true });

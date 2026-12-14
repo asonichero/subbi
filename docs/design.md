@@ -319,6 +319,8 @@ Each consequence has a weight: a warning, lines, corner time, early bed, lost pr
 - One that's too harsh for the breach, or given for nothing, builds resentment.
 - One that's too lenient fails to restore structure.
 
+**The same rule again.** Each time it's broken in the last week adds a little (0.2, up to 0.6). Broken again within a day of being dealt with for it, it's more serious: what they were given didn't hold. It's 0.6 more, and at least a step (0.5) past the weight of what it was dealt with. Telly at breakfast, the morning after twelve hours' grounding for telly at dinner, is 2.1 where it was 1.2. A spanking with the hand fits it now, where it would have been too harsh. The Correct sheet marks it: "again, within a day of being dealt with for it". In fun doesn't count, and nor does a consequence they used their word in, or one given for nothing.
+
 Spankings are always across your knee. They're seen from above: your lap, them across it, and your hand, or whatever's in it, hovering over them. They run the ported correction with the hand and the hairbrush to start. The engine keeps Thorn's other positions (over the table, bent over the worktop), but the game doesn't offer them. Thorn keeps the paddle and the belt for standing positions; here, with only the one view, they're used across your knee too: the paddle by its short handle, the belt doubled over in your fist. Each comes only once there's trust (below). Marks fade over real hours, and while they're there the sub's room sprite sits gingerly, unless there's cream on (below). The sub may also **ask** for a correction, to set guilt down. That's Thorn's guilt reason.
 
 ### Trust, earned: the paddle and the belt

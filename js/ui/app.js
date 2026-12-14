@@ -1563,7 +1563,7 @@ function correctSheet() {
         const r = ruleOf(b.rule);
         const row = el('div', 'li'), c = el('span', 'check' + (sel.has(b.id) ? ' on' : ''));
         c.addEventListener('click', () => { sel.has(b.id) ? sel.delete(b.id) : sel.add(b.id); sh.redraw(); });
-        const t = el('div', 'grow'); t.append(el('div', null, r ? Rules.label(r) : 'A rule'), el('small', null, [b.forfeit ? 'attitude, paying a forfeit' : null, b.playful ? 'in fun, to see what you’d do' : null, b.deliberate ? 'on purpose' : null, b.ownedAsked ? 'owned up when you asked' : HOW[b.how] || b.how, Memory.ago(Clock.now() - (b.knownAt || b.t))].filter(Boolean).join(' · ')));
+        const t = el('div', 'grow'); t.append(el('div', null, r ? Rules.label(r) : 'A rule'), el('small', null, [b.forfeit ? 'attitude, paying a forfeit' : null, World.again(S, b.id) ? 'again, within a day of being dealt with for it' : null, b.playful ? 'in fun, to see what you’d do' : null, b.deliberate ? 'on purpose' : null, b.ownedAsked ? 'owned up when you asked' : HOW[b.how] || b.how, Memory.ago(Clock.now() - (b.knownAt || b.t))].filter(Boolean).join(' · ')));
         row.append(c, t, btn('Let it go', 'quiet', () => flow(async () => { const x = World.letGo(S, b.id, Clock.now()); sh.close(); if (x) bubble(x.text, 'shy'); })));
         l.appendChild(row);
       }
