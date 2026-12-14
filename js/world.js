@@ -777,7 +777,12 @@ function step(S, t0, t1, present, rng, ev) {
   for (const b of S.breaches) if (b.status === 'known' && !S.ill && t1 - (b.knownAt || b.t) > DAY) { b.status = 'slid'; const r = ruleById(S, b.rule); if (r && !r.builtIn) Rules.slid(r); applyNeeds(S, { structure: -0.08 }); applyRel(S, { defiance: 0.03 }); Memory.add(S.memory, t1, 'slid', { rule: b.rule }, 0.4); }
   // (a brat act never answered, an hour after you've seen it: ignored. What they got up to while you were away waits for you.)
   if (present) for (const p of S.pending) if (p.seen == null) p.seen = t1;
-  for (const p of S.pending.filter(x => x.kind === 'brat' && x.seen != null && t1 - x.seen > HOUR)) resolveBrat(S, p, 'ignore', t1);
+  for (const p of S.pending.filter(x => x.kind === 'brat' && !x.later && x.seen != null && t1 - x.seen > HOUR)) resolveBrat(S, p, 'ignore', t1);
+  // (in fun, and you said later: owed a day, then it's let lapse: a let-down, as if ignored, and a little more, since you said you would)
+  for (const p of S.pending.filter(x => x.kind === 'brat' && x.later && !S.ill && t1 >= x.owed)) {
+    resolveBrat(S, p, 'ignore', t1); applyRel(S, { comfort: -0.01 }); Memory.add(S.memory, t1, 'laterLapsed', { act: p.act }, 0.35);
+    ev.push({ t: t1, type: 'laterLapsed', act: p.act, text: line(S, 'play_lapsed') });
+  }
   // 8. marks fade over the day (faster while there's cream on them); resentment fades over days; so does doing as they're told, without correction (about a tenth a day: a
   // week left alone, and it's halved); defiance drifts toward what their needs and nature make it
   const fade = Math.exp(-(hours + (SALVE_HEAL - 1) * creamHours(S, t0, t1)) / MARK_FADE); for (const k in S.marks) { S.marks[k] *= fade; if (S.marks[k] < MARK_GONE) delete S.marks[k]; }      // (not rounded: a step's fade is smaller than the rounding)
@@ -908,7 +913,7 @@ function brat(S, hours, t, present, rng, ev) {
 // fair consequence for it, is what they wanted, and the urge is spent; playing along, nearly; ignored, it isn't, and they'll try again.
 // A rule broken this way is less serious than one broken in earnest (Discipline.severity), so what's fair for it is lighter. Not while
 // they're bratting for real.
-const PLAY_AT = 0.6;
+const PLAY_AT = 0.6, LATER_HOURS = 24;
 const fondness = S => { const R = S.rel, f = (v, a, b) => c01((v - a) / (b - a)); return Math.cbrt(f(R.comfort, 0.4, 0.85) * f(R.submission, 0.3, 0.75) * f(R.desire, WARM, 0.95)); };
 function playful(S, hours, t, present, rng, ev) {
   if (S.bond.status !== 'together') return;
@@ -1650,14 +1655,26 @@ function resolveBrat(S, p, response, now) {
 function handleBrat(S, id, response, now) {
   advance(S, now, { present: true });
   const p = S.pending.find(x => x.id === id && x.kind === 'brat'); if (!p) return null;
+  // (in fun: later. It stays, owed a day (what it broke stays on the list as long), and they know it's coming. Once only.)
+  if (response === 'later') {
+    if (!p.playful || p.later) return null;
+    const E = Brat.handle(p.act, 'later', true); applyNeeds(S, E.needs); S.flags.playUrge = r3(c01((S.flags.playUrge || 0) + E.urge));
+    p.later = now; p.owed = now + LATER_HOURS * HOUR;
+    const b = p.breach && S.breaches.find(x => x.id === p.breach); if (b && b.status === 'known') b.knownAt = now;
+    Memory.add(S.memory, now, 'bratLater', { act: p.act }, 0.2);
+    return { right: true, later: true, breach: p.breach || null, playful: true, text: line(S, 'play_later') };
+  }
+  const followed = !!p.later;
   const H = resolveBrat(S, p, response, now);
+  // (later, and you came back to it: you meant it)
+  if (followed && response !== 'ignore') applyRel(S, { comfort: 0.01 });
   // (a mischief answered at all: what was hidden comes back and the furniture goes back; firmness has them clear up the mess too)
   if (response !== 'ignore' && p.act === 'mischief') { S.room.hidden = null; S.room.moved = false; if (response === 'firm' && p.mischief === 'mess') S.room.mess = c01(S.room.mess - 0.3); }
   // (the telly or a game put on in front of you, grounded: firmness, and it goes off)
   if (response === 'firm' && p.rule === Rules.GROUNDED.id && S.pastime && S.pastime.sneak === p.breach) stopPastime(S, now);
   // (a chore refused to your face: firmness, and they go and do it)
   if (response === 'firm' && p.chore) { doChore(S, p.chore); S.told = (S.told || []).filter(x => x.what !== p.chore); }
-  return { right: H.right, breach: p.breach || null, did: response === 'firm' && p.chore ? p.chore : null, playful: !!p.playful };
+  return { right: H.right, breach: p.breach || null, did: response === 'firm' && p.chore ? p.chore : null, playful: !!p.playful, followed };
 }
 // (a request of theirs, answered: a treat, asked for properly)
 function answer(S, id, yes, now) {

@@ -272,6 +272,7 @@ function digest(evs, back, title, all) {
     if (all && e.type === 'bookDone') notes.push(['fun', `${name()} finished ${e.title}, and put it back on the shelf.`]);
     if (e.type === 'checkin') { const m = S.inbox[S.inbox.length - 1]; notes.push(['pager', `${name()} paged you: “${m ? m.text : 'Morning.'}”`]); }
     if (e.type === 'confess') notes.push(['e_sweat', `${name()} owned up: “${e.text}”`]);
+    if (e.type === 'laterLapsed') notes.push(['e_cloud', `You said later, and didn’t come back to it. “${e.text}”`]);
     if (e.type === 'brat' && e.text) notes.push([e.act === 'sulk' ? 'e_cloud' : 'e_anger', `“${e.text}”`]);
     if (e.type === 'request') notes.push([e.what === 'salve' ? 'salve' : 'treat', `${name()} asked: “${e.text}”`]);
     if (e.type === 'fended' && n.fended === 1) notes.push(['meal', `${name()} made ${pr().themself} something to eat.`]);
@@ -348,6 +349,7 @@ const BRAT_THOUGHT = { sass: 'Cheeky, and testing you.', deliberate: 'Breaking a
 function events(evs) {
   for (const e of evs) {
     switch (e.type) {
+      case 'laterLapsed': bubble(e.text, 'pout'); break;
       case 'brat': Sound.play('brat'); if (e.playful) { bubble(e.text, 'smug'); room.emote('e_note', 2.4, 'Cheeky, in fun: seeing what you’ll do about it.'); break; }
         bubble(e.text, e.act === 'sulk' ? 'sulk' : e.act === 'mischief' ? 'smug' : 'defiant'); room.emote(e.act === 'sulk' ? 'e_cloud' : e.act === 'mischief' ? 'e_note' : 'e_anger', 2.4, BRAT_THOUGHT[e.act]); break;
       case 'drawingDone': if (e.proud) { Sound.play('found'); room.emote('e_sparkle', 2.4, 'Finished a drawing, and pleased with it.'); } break;
@@ -447,7 +449,7 @@ function chips() {
   for (const p of S.pending) {
     if (p.kind === 'aftercare') chip('cuddle', 'Aftercare', () => aftercareFlow(p.id), 'hot');
     if (p.kind === 'drawing') chip('e_heart', 'A drawing to show you', drawingFlow);
-    if (p.kind === 'brat') chip(p.playful ? 'e_note' : p.act === 'sulk' ? 'e_cloud' : p.act === 'mischief' ? 'e_note' : 'e_anger', (p.playful ? PLAY : BRAT)[p.act] || 'Bratting', () => bratFlow(p.id));
+    if (p.kind === 'brat') chip(p.playful ? 'e_note' : p.act === 'sulk' ? 'e_cloud' : p.act === 'mischief' ? 'e_note' : 'e_anger', p.later ? `Later: ${(PLAY[p.act] || 'cheek').toLowerCase()}` : (p.playful ? PLAY : BRAT)[p.act] || 'Bratting', () => bratFlow(p.id));
     if (p.kind === 'request') chip(p.what === 'salve' ? 'salve' : 'treat', p.what === 'salve' ? 'Asking for some cream' : 'Asking for a treat', () => requestFlow(p.id));
   }
   for (const e of S.evidence.filter(x => !x.gone)) {
@@ -770,17 +772,43 @@ async function evidenceFlow(id, finding) {
 // Bratting, answered: firmly, with attention, with play, or not at all.
 async function bratFlow(id) {
   const p = S.pending.find(x => x.id === id); if (!p) return;
+  if (p.later) return owedFlow(p);
   const D = talker();
   try {
     await D.line({ who: 'sub', text: p.text || '…', expr: p.playful ? 'smug' : p.act === 'sulk' ? 'sulk' : p.act === 'mischief' ? 'smug' : 'defiant' }, 'choices');
     await answerBrat(D, p);
   } finally { D.close(); }
 }
+// (in fun, and you said later: come back to it. What it broke, if anything, is dealt with in Correct, straight after.)
+async function owedFlow(p) {
+  if (!free()) { toast(`It’ll keep till ${theyre()} up and about. You’ve till ${hhmm(World.localMin(p.owed, S.clock.tz))} tomorrow.`); return; }
+  const b = p.breach && S.breaches.find(x => x.id === p.breach && x.status === 'known');
+  const D = talker(); let correct = false;
+  try {
+    await D.line({ who: 'sub', text: say('play_owed'), expr: 'smug' }, 'choices');
+    const o = await D.choose([{ label: b ? 'Deal with it now' : 'Be firm with them', v: 'firm' }, { label: 'Play along', v: 'play' }, { label: 'Let it go', v: 'ignore' }], null, `Owed since ${hhmm(World.localMin(p.later, S.clock.tz))}: ${(PLAY[p.act] || 'cheek').toLowerCase()}.`);
+    const r = World.handleBrat(S, p.id, o.v, Clock.now()); if (!r) return;
+    const said = { firm: b ? 'Later’s now. Come here.' : 'I said later. It’s later.', play: 'Oh, I haven’t forgotten.', ignore: 'Go on. I’ll let it go.' }[o.v];
+    await D.line({ who: 'you', text: said, react: { firm: 'shy', play: 'smug', ignore: 'happy' }[o.v] });
+    await D.line({ who: 'sub', text: { firm: b ? 'I knew you’d remember.' : 'Finally.', play: 'Good.', ignore: 'Oh. Okay.' }[o.v], expr: { firm: 'shy', play: 'smug', ignore: 'pout' }[o.v] });
+    correct = o.v === 'firm' && !!b;
+    if (o.v === 'ignore' && b) toast('Let go for now. It’s still on the list, if you change your mind.', 3000);
+  } finally { D.close(); }
+  if (correct) setTimeout(correctSheet, 0);
+}
 // (a chore refused to your face is bratting too: firm, and they do it)
 async function answerBrat(D, p) {
-  const o = await D.choose([{ label: 'Be firm with them', v: 'firm' }, { label: 'Give them your attention', v: 'attention' }, { label: 'Play along', v: 'play' }, { label: 'Ignore it', v: 'ignore' }]);
+  const o = await D.choose([{ label: 'Be firm with them', v: 'firm' }, { label: 'Give them your attention', v: 'attention' }, { label: 'Play along', v: 'play' }]
+    .concat(p.playful ? [{ label: 'Deal with it later', v: 'later' }] : []).concat([{ label: 'Ignore it', v: 'ignore' }]));
   if (p.chore) keep(p.chore);
   const r = World.handleBrat(S, p.id, o.v, Clock.now()); if (!r) { if (p.chore) keep(p.chore, false); return; }
+  // (in fun: later. They know it's coming.)
+  if (r.later) {
+    await D.line({ who: 'you', text: 'You’ll answer for that later.', react: 'shy' });
+    await D.line({ who: 'sub', text: r.text, expr: 'smug' });
+    toast(r.breach ? 'Owed, for a day: it’s on the list, and a chip to come back to it.' : 'Owed, for a day: there’s a chip to come back to it.', 3200);
+    return;
+  }
   // (in fun: they're after your answer, and they grin at it; ignored, it's a let-down)
   if (r.playful) {
     const said = { firm: p.act === 'mischief' ? 'Put it back. And then come here.' : 'Is that so. You know where that ends.', attention: 'Come here, you.', play: 'Oh, is that how it is?', ignore: null }[o.v];
@@ -1488,7 +1516,7 @@ function diary(e) {
     together: e.d.action === 'meal' ? 'You ate together, after.' : 'You sat together, after.', book: `Finished ${e.d.title}.`,
     followUp: { lines: 'Lines, after a spanking.', corner: 'Corner time, after a spanking.', privileges: 'Privileges lost, after a spanking.', bed: 'Sent to bed, after a spanking.' }[e.d.kind],
     excused: `You let it go: ${rule(e.d.rule)}.`, didAsked: `${cap(choreDid(e.d.what))}, as you asked.`, refused: 'They refused a consequence.', brat: e.d.playful ? 'Cheeky, in fun.' : { sass: 'Answered back.', deliberate: 'Broke a rule on purpose.', mischief: 'Mischief.', sulk: 'Sulked.' }[e.d.act], playAnswered: 'Cheek, answered: just what they were after.', drawingPraised: 'You praised their drawing.', drawingGiven: 'They gave you a drawing.', drawingFridge: `Their drawing went on the fridge.`,
-    talk: 'A serious talk. You listened.', talkRaised: 'They asked for a serious talk.', awayStart: 'You went away.', awayEnd: null, ended: 'They left.', lieWorked: null, unfair: null, harsh: null, kept: null, served: null, bratHandled: null, gotAway: null, slid: null, fended: 'Fended for themselves.',
+    talk: 'A serious talk. You listened.', talkRaised: 'They asked for a serious talk.', awayStart: 'You went away.', awayEnd: null, ended: 'They left.', lieWorked: null, unfair: null, harsh: null, kept: null, served: null, bratHandled: null, bratLater: null, laterLapsed: 'You said later, and later never came.', gotAway: null, slid: null, fended: 'Fended for themselves.',
   }[e.type];
   return t ? [t, ago] : null;
 }

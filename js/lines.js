@@ -220,6 +220,10 @@ const SUB = {
     sulk: ['Fine.', 'Whatever.', 'I’m fine.', 'Don’t.'],
     // (bratting in fun: cheek aimed at being caught, from a sub who trusts you; js/world.js's playful)
     play_sass: ['Make me.', 'Or what, {You}?', 'Is that your stern voice? Do it again.', 'Mm, no. Don’t think I will.', 'Bet you won’t do anything about it.', 'You’re very bossy today.'],
+    // (in fun, and you said later: what they say to it; tapped later, what they say then; and if later never came)
+    play_later: ['Promise?', 'I’ll hold you to that.', 'How much later?', 'Is that a threat, {You}?', 'I’ll be waiting.'],
+    play_owed: ['Is it later yet?', 'You said later…', 'So. About earlier.', 'I’ve been waiting, you know.'],
+    play_lapsed: ['You said later. You forgot.', 'So much for later.', 'I waited all day, you know.'],
     play_deliberate: ['Oops. Look what I did.', 'What are you going to do about it, {You}?', 'I’m sure there was a rule about this.', 'What? I’m not doing anything.', 'Oh no. However did that happen.'],
     play_mischief_raid: ['Didn’t ask. Are you cross?', 'What? It was just sitting there.', 'Mm. Worth it.'],
     play_mischief_hide: ['Lost something? Shame.', 'Warmer… colder…', 'I might know where it is. Might.'],

@@ -12,7 +12,7 @@ Milestone 2, the vertical slice, is playable on a phone:
 - the 18+ gate and the creator;
 - a guided first evening (talk, needs, care, then a small rule broken in front of you to correct), and *How to play* in the menu;
 - the terms conversation;
-- the room in real time: their day, needs and care, the rules being kept and broken, all four ways of catching and all four kinds of bratting, and bratting in fun from a sub who trusts, minds and loves you (cheek to be caught, where what's fair is lighter);
+- the room in real time: their day, needs and care, the rules being kept and broken, all four ways of catching and all four kinds of bratting, and bratting in fun from a sub who trusts, minds and loves you (cheek to be caught, where what's fair is lighter, and which you can say they'll answer for later: owed a day);
 - getting up: the bed made and a shower, in the order and as soon as how tidy they are has it;
 - suggesting something to do, by tapping it in the room: the telly, a game on the computer, a book from the shelf (or the one on the bedside table), or patience, drawing or the jigsaw at the table; a suggestion they can turn down without being naughty (low, busy with their own, or they'd rather something else), and asking again straight after a no costs a little;
 - their drawings: drawn on screen, better with practice, each with the bit they weren't sure of; a proud one brought to you to praise, keep, or put on the fridge (three at a time, shown on its door);

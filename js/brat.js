@@ -78,6 +78,8 @@ const PLAYFUL = {
   play: { needs: { fun: 0.12, attention: 0.08 }, rel: { desire: 0.01 }, right: true, urge: -0.4 },
   attention: { needs: { attention: 0.1 }, rel: {}, right: false, urge: -0.15 },
   ignore: { needs: { attention: -0.05, fun: -0.03 }, rel: {}, right: false, urge: 0 },
+  // (later: you'll answer for it, and they know it's coming: a little now, and the rest when you do. Owed a day; let lapse, a let-down.)
+  later: { needs: { structure: 0.02, attention: 0.04 }, rel: {}, right: true, urge: -0.15 },
 };
 function handle(kind, response, playful) {
   if (playful) { const E = PLAYFUL[response]; if (!E) throw new Error(`Can’t handle it by ${response}`); return { needs: Object.assign({}, E.needs), rel: Object.assign({}, E.rel), ends: true, right: E.right, urge: E.urge }; }

@@ -751,3 +751,25 @@ test('their drawings: they get better at it; one they’re proud of is brought t
   assert.ok(World.drawingShown(N, World.drawingToShow(N).d.id, 'later', t).ok); assert.equal(N.breaches.length, b);
   assert.ok(Lines);
 });
+
+test('bratting in fun, answered later: it’s owed a day, and they know it’s coming; come back to it and you meant it; let it lapse, a let-down', () => {
+  const FOND = { comfort: 0.85, submission: 0.75, desire: 0.95, defiance: 0.05, resentment: 0 };
+  const ready = seed => { const S = make({ rules: [{ type: 'manners' }] }, seed); Object.assign(S.rel, FOND); World.advance(S, T0 + HOUR, { present: true }); World.force(S, 'brat', { act: 'sass', playful: true }, S.clock.t); return S; };
+  const S = ready(1), t = S.clock.t, p = S.pending.find(x => x.kind === 'brat');
+  assert.ok(p && p.playful);
+  const r = World.handleBrat(S, p.id, 'later', t); assert.ok(r.later && r.text && r.breach);
+  assert.equal(World.handleBrat(S, p.id, 'later', t), null, 'once only');
+  World.advance(S, t + 3 * HOUR, { present: true });
+  assert.ok(S.pending.some(x => x.id === p.id), 'still owed, hours on (not ignored after the hour)');
+  assert.equal(S.breaches.find(b => b.id === r.breach).status, 'known', 'and what it broke is still on the list');
+  const c0 = S.rel.comfort, f = World.handleBrat(S, p.id, 'firm', t + 3 * HOUR);
+  assert.ok(f.followed && f.right); assert.ok(!S.pending.some(x => x.id === p.id)); assert.ok(S.rel.comfort > c0 - 0.001);
+  // (never come back to: a day on, it lapses, a let-down, and what it broke slides)
+  const L = ready(2), q = L.pending.find(x => x.kind === 'brat'); World.handleBrat(L, q.id, 'later', L.clock.t);
+  const ev = World.advance(L, L.clock.t + 25 * HOUR, { present: false });
+  assert.ok(ev.some(e => e.type === 'laterLapsed' && e.text)); assert.ok(!L.pending.some(x => x.id === q.id));
+  assert.ok(L.memory.log.some(e => e.type === 'laterLapsed'));
+  // (in earnest, there's no later)
+  const E = make({}, 3); World.advance(E, T0 + HOUR, { present: true }); World.force(E, 'brat', { act: 'sass' }, E.clock.t);
+  const x = E.pending.find(v => v.kind === 'brat'); assert.equal(World.handleBrat(E, x.id, 'later', E.clock.t), null);
+});
