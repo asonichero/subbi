@@ -511,8 +511,8 @@ function poke() {
   const P = S.pastime, sulk = S.flags.sulkUntil > S.clock.t;
   if (a === 'upLate') return flow(upLateFlow);
   if (!sulk && a === 'idle' && World.drawingToShow(S)) return flow(drawingFlow);
-  // (up late at one, it's past bedtime: no asking you to join)
-  if (P && !sulk && JOIN[P.what]) return flow(joinFlow);
+  // (at a game or the telly: they ask you to join; with you already, there's nothing to join, so it's as any other time)
+  if (P && !sulk && JOIN[P.what] && !S.focus) return flow(joinFlow);
   const st = World.status(S);
   if ((st.dayTalk || marksOpen()) && !(P && P.at === 'inBed')) return flow(talkMenu);
   talkTo();
