@@ -267,7 +267,8 @@ function digest(evs, back, title, all) {
     if (all && e.type === 'out') notes.push(['away', `${name()} went to work.`]);
     if (all && e.type === 'home') notes.push(['away', `${name()} came home from work.`]);
     if (all && e.type === 'dozed') notes.push(['e_zzz', `${name()} dozed off.`]);
-    if (e.type === 'drawingDone') notes.push(['fun', e.proud ? `${name()} finished a drawing, and wants to show you.` : `${name()} finished a drawing.`]);
+    if (e.type === 'drawingDone') notes.push(['fun', e.proud || e.shown ? `${name()} finished a drawing, and wants to show you.` : `${name()} finished a drawing.`]);
+    if (e.type === 'drawingBrought') notes.push(['fun', `${name()} did some drawing, and wants to show you how it’s going.`]);
     if (e.type === 'focus' && !e.extra) notes.push(['fun', e.how === 'left' ? `You left ${name()} after ${e.mins} minute${e.mins === 1 ? '' : 's'} together: ${Math.round(e.f * 100)}% of the time.` : `${e.mins} minutes together.`]);
     if (all && e.type === 'bookDone') notes.push(['fun', `${name()} finished ${e.title}, and put it back on the shelf.`]);
     if (e.type === 'checkin') { const m = S.inbox[S.inbox.length - 1]; notes.push(['pager', `${name()} paged you: “${m ? m.text : 'Morning.'}”`]); }
@@ -353,7 +354,8 @@ function events(evs) {
       case 'laterLapsed': bubble(e.text, 'pout'); break;
       case 'brat': Sound.play('brat'); if (e.playful) { bubble(e.text, 'smug'); room.emote('e_note', 2.4, 'Cheeky, in fun: seeing what you’ll do about it.'); break; }
         bubble(e.text, e.act === 'sulk' ? 'sulk' : e.act === 'mischief' ? 'smug' : 'defiant'); room.emote(e.act === 'sulk' ? 'e_cloud' : e.act === 'mischief' ? 'e_note' : 'e_anger', 2.4, BRAT_THOUGHT[e.act]); break;
-      case 'drawingDone': if (e.proud) { Sound.play('found'); room.emote('e_sparkle', 2.4, 'Finished a drawing, and pleased with it.'); } break;
+      case 'drawingDone': if (e.proud) { Sound.play('found'); room.emote('e_sparkle', 2.4, 'Finished a drawing, and pleased with it.'); } else if (e.shown) { Sound.play('found'); room.emote('e_heart', 2.4, 'Finished a drawing. Not sure about it, but wants you to see.'); } break;
+      case 'drawingBrought': Sound.play('found'); room.emote('e_heart', 2.4, 'Wants to show you how the drawing’s going.'); break;
       case 'focus': if (e.how === 'done') flow(() => focusDone(e)); else { wakeLock(false); focusSaid(e); } break;
       case 'request': Sound.play('found'); bubble(e.text, 'shy'); room.emote('e_question', 2.4, e.what === 'salve' ? 'Asking you for some cream on their marks.' : 'Asking you for a treat.'); break;
       case 'confess': bubble(e.text, 'teary'); room.emote('e_sweat', 2, 'Owning up to something.'); break;
@@ -699,7 +701,7 @@ async function drawingFlow(o) {
   const D = talker();
   try {
     const said = withYou ? say({ proud: 'drawing_doneWithYou', wip: 'drawing_wipWithYou', shy: 'drawing_showShy' }[mode], { fills })
-      : mode === 'proud' ? sh.text : say(mode === 'wip' ? 'drawing_wip' : 'drawing_showShy', { fills });
+      : sh.text || say({ proud: 'drawing_show', wip: 'drawing_wip', shy: 'drawing_showShy' }[mode], { fills });
     await D.line({ who: 'sub', text: said, expr: mode === 'proud' ? 'happy' : 'shy' }, 'choices');
     const card = drawingCard(d, mode === 'wip' ? sh.progress : null);
     const opts = mode === 'wip' ? [{ label: 'Praise it so far', v: 'praise' }, { label: 'Not now', v: 'later' }]

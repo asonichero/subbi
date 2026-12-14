@@ -272,7 +272,7 @@ const PASTIMES = {
   reading: { at: ['sofa', 'bed', 'table'], mins: [20, 60] },
   // (at the table: patience with a pack of cards, a drawing, a jigsaw)
   cards: { at: ['table'], mins: [20, 50] },
-  drawing: { at: ['table'], mins: [30, 90] },
+  drawing: { at: ['table'], mins: [45, 45] },     // (a sitting: as long on their own as with you, SITTING_MINS)
   puzzle: { at: ['table'], mins: [40, 120] },
 };
 // (which of their pastimes is the favourite they told you, as you'd play it with them; and back)
@@ -316,7 +316,7 @@ function pastimes(S, t0, t1, present, ev) {
     // (back while they're at what they were grounded from, unbeknown to you: caught at it, and it goes off)
     if (P.sneak && present && grounded) { const b = S.breaches.find(x => x.id === P.sneak); if (b && b.status === 'unknown') { caughtSneaking(S, b, t1, ev); stopPastime(S, t1, ev); return; } }
     const over = P.at === 'inBed' ? S.activity.kind !== 'asleep' : late || (S.focus && S.activity.kind === 'idle') ? false : !atLooseEnd(S, t1) || (PASTIMES[P.what].privilege && grounded && !P.sneak);
-    if (over || t1 >= P.until) stopPastime(S, t1, ev);
+    if (over || t1 >= P.until) { const sat = !over && P.what === 'drawing' && !P.late; stopPastime(S, t1, ev); if (sat) bringDrawing(S, t1, ev); }
     return;
   }
   if (!atLooseEnd(S, t1) || t1 - (S.flags.pastimeEnd || 0) < PASTIME_GAP) return;
@@ -408,7 +408,7 @@ const DRAW = {
   flowers: { thing: 'some flowers', parts: ['the petals', 'the vase'], mins: [30, 70], w: 0.8 },
   house: { thing: 'a house by the sea', parts: ['the waves', 'the roof'], mins: [50, 100], w: 0.7 },
 };
-const FRIDGE = 3, PROUD = 0.6, SHOW_HOURS = 6, SKILL_PER_MIN = 0.0005, WITH_YOU_MINS = 45;
+const FRIDGE = 3, PROUD = 0.6, SHOW_HOURS = 6, SKILL_PER_MIN = 0.0005, SITTING_MINS = 45;
 function art(S) {
   if (!S.art) { const h = Math.abs(Math.sin((S.seed || 1) * 12.9898) * 43758.5453) % 1; S.art = { skill: r3(0.15 + 0.3 * h), n: 0, wip: null, list: [], fridge: [] }; }
   return S.art;
@@ -435,14 +435,27 @@ function finishDrawing(S, t, rng, ev, force) {
   if (ev) ev.push({ t, type: 'drawingDone', id: d.id, proud, subject: d.subject });
   return d;
 }
-// (drawing with you, from Play: a sitting's worth on the one on the go (a new one, if there isn't), and with you beside them they come on
+// (drawing with you, from Play: a sitting on the one on the go (a new one, if there isn't), and with you beside them they come on
 // twice as fast. Finished, it's finished there and then; either way, it's shown you once they're done at the table.)
 function drawWithYou(S, t, rng) {
   const A = art(S); if (!A.wip) A.wip = newDrawing(S, rng, t);
   const d = A.wip;
-  A.skill = r3(Math.min(0.95, A.skill + 2 * SKILL_PER_MIN * WITH_YOU_MINS)); d.mins = Math.round(d.mins + WITH_YOU_MINS);
+  A.skill = r3(Math.min(0.95, A.skill + 2 * SKILL_PER_MIN * SITTING_MINS)); d.mins = Math.round(d.mins + SITTING_MINS);
   if (d.mins >= d.need) finishDrawing(S, t, rng, null);
   return d.id;
+}
+// (a sitting of their own, done, as one with you: they bring you what they've drawn, however far it's got, finished and proud of it or not.
+// A proud one's already on its way, in its own words; one to show you at a time.)
+function bringDrawing(S, t, ev) {
+  if (S.bond.status !== 'together') return;
+  const A = art(S), top = A.list[0], d = A.wip || (top && top.done === t && top.status === 'new' ? top : null); if (!d) return;
+  const wip = d === A.wip, mine = p => p.kind === 'drawing' && p.drawing === d.id;
+  if (S.pending.some(p => p.kind === 'drawing' && !mine(p))) return;
+  if (!wip && d.pride >= PROUD && S.pending.some(mine)) return;
+  S.pending = S.pending.filter(p => !mine(p));
+  S.pending.push({ id: uid(S, 'p'), kind: 'drawing', drawing: d.id, t, text: line(S, wip ? 'drawing_wip' : 'drawing_showShy', null, { fills: drawFills(d) }) });
+  const done = ev && ev.find(e => e.type === 'drawingDone' && e.id === d.id);
+  if (done) done.shown = true; else if (ev) ev.push({ t, type: 'drawingBrought', id: d.id, subject: d.subject });
 }
 const drawFills = d => ({ subject: DRAW[d.subject].thing, part: d.part });
 // (the one they'd show you now: one they brought you; or, tapped, the one on the go, or one finished and not yet shown you)
@@ -452,10 +465,13 @@ function drawingToShow(S, id) {
   if (id) {
     if (A.wip && A.wip.id === id) return { d: A.wip, mode: 'wip', progress: Math.min(0.95, A.wip.mins / A.wip.need) };
     const q = A.list.find(x => x.id === id), pp = S.pending.find(x => x.kind === 'drawing' && x.drawing === id);
-    return !q || q.status !== 'new' ? null : pp ? { d: q, mode: 'proud', text: pp.text } : { d: q, mode: 'shy' };
+    return !q || q.status !== 'new' ? null : { d: q, mode: q.pride >= PROUD ? 'proud' : 'shy', text: pp && pp.text };
   }
-  const p = S.pending.find(x => x.kind === 'drawing'), d = p && A.list.find(x => x.id === p.drawing);
-  if (d) return { d, mode: 'proud', text: p.text };
+  // (brought you: finished, proud of it or not; or how far it's got)
+  const p = S.pending.find(x => x.kind === 'drawing');
+  if (p && A.wip && A.wip.id === p.drawing) return { d: A.wip, mode: 'wip', progress: Math.min(0.95, A.wip.mins / A.wip.need), text: p.text };
+  const d = p && A.list.find(x => x.id === p.drawing);
+  if (d) return { d, mode: d.pride >= PROUD ? 'proud' : 'shy', text: p.text };
   if (S.pastime && S.pastime.what === 'drawing' && A.wip) return { d: A.wip, mode: 'wip', progress: Math.min(0.95, A.wip.mins / A.wip.need) };
   const n = A.list.find(x => x.status === 'new');
   return n ? { d: n, mode: 'shy' } : null;

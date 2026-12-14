@@ -763,6 +763,19 @@ test('their drawings: they get better at it; one they’re proud of is brought t
   while (shown.mode === 'wip' && n < 4) { assert.ok(shown.progress > 0 && shown.progress < 1); const h = World.care(W, 'play', t + n * HOUR, { pastime: 'drawing' }); assert.equal(h.drawing, g.drawing, 'the same one, carried on'); shown = World.drawingToShow(W, g.drawing); n++; }
   assert.notEqual(shown.mode, 'wip', 'finished, in a few sittings at most'); assert.ok(!WA.wip);
   assert.ok(World.drawingShown(W, g.drawing, 'thanks', t + n * HOUR).ok); assert.equal(World.drawingToShow(W, g.drawing), null, 'shown, it’s done with');
+  // (a sitting of their own lasts as long, and at the end of it they bring it you the same: how far it's got, or finished, proud or not)
+  const O = ready(6), OA = World.art(O); assert.ok(World.suggest(O, 'drawing', t, { agreed: true }).ok);
+  assert.equal(O.pastime.until - O.pastime.since, 45 * MIN, 'as long as a sitting with you');
+  const oid = OA.wip.id, ev = World.advance(O, t + 50 * MIN, { present: true });
+  assert.ok(!O.pastime || O.pastime.what !== 'drawing', 'done at the table');
+  const op = O.pending.find(x => x.kind === 'drawing'); assert.ok(op && op.drawing === oid && op.text, 'brought to show you');
+  assert.ok(ev.some(e => (e.type === 'drawingBrought' && e.id === oid) || (e.type === 'drawingDone' && e.id === oid && (e.proud || e.shown))));
+  const os = World.drawingToShow(O); assert.equal(os.d.id, oid); assert.equal(os.text, op.text);
+  if (OA.wip) { assert.equal(os.mode, 'wip'); assert.ok(os.progress > 0.3 && os.progress < 1, 'three quarters of an hour on it'); }
+  assert.ok(World.drawingShown(O, oid, 'praise', t + 55 * MIN).ok); assert.ok(!O.pending.some(x => x.kind === 'drawing'));
+  // (stopped before they're done (fed, here), it waits: nothing brought)
+  const I = ready(7); World.suggest(I, 'drawing', t, { agreed: true }); World.care(I, 'meal', t + 20 * MIN, { food: 'toast' });
+  assert.ok(!I.pending.some(x => x.kind === 'drawing' && World.art(I).wip && x.drawing === World.art(I).wip.id), 'a sitting cut short isn’t brought');
 });
 
 test('bratting in fun, answered later: it’s owed a day, and they know it’s coming; come back to it and you meant it; let it lapse, a let-down', () => {
