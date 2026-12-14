@@ -1027,7 +1027,7 @@ function suggestSheet(id) {
     else {
       if (gNote) note(gNote);
       if (id === 'tv') add(at('tv') ? 'Join them' : 'Watch the telly with them', 'tv', { join: at('tv') });
-      else if (id === 'computer') add(at('games') ? 'Join them' : 'Suggest a game', 'games', { join: at('games') });
+      else if (id === 'computer') add(at('games') ? 'Join them' : 'Play a game with them', 'games', { join: at('games') });
       else if (id === 'table') {
         l.appendChild(btn(at('cards') ? 'Ask them to play Snap instead' : 'Play Snap with them', 'wide', () => { sh.close(); flow(() => snapFlow({})); }));
         add(at('drawing') ? `Sit with ${pr().them} while ${pr().they} draw${pr().s}` : 'Suggest some drawing, and sit with them', 'drawing', { join: at('drawing') });
@@ -1114,7 +1114,7 @@ async function wakeLock(on) {
     lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; });
   } catch (e) { lock = null; }
 }
-const WITH = { tv: 'Watching the telly together', games: 'With them at their game', reading: 'With them while they read', drawing: 'With them while they draw' };
+const WITH = { tv: 'Watching the telly together', games: 'Playing a game together', reading: 'With them while they read', drawing: 'With them while they draw' };
 function focusBar() {
   const F = S && S.focus, stage = $('#stage');
   let bar = $('#focus');
