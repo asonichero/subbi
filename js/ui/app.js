@@ -490,8 +490,8 @@ function hideTip() { const tip = $('#tip'); clearTimeout(tipTimer); tipHover = f
 // Tapping them: talking to them (their thought over their head is its own tap: what it means). Asleep, in the corner or at their lines,
 // they're left be. At a game, cards, a puzzle or the telly, they ask you to join them, and that's all it is: join, or don't. At a drawing,
 // they show you. At a book, they put it down where they are, talk, and go back to it.
-// (their marks: while there are any, and they're up and about, a look at them is on offer whenever you tap them, whatever they're at:
-// a chat, a drawing to show you, a game to join, up late at the telly. Not in bed, in the corner, at their lines or out: World.checkMarks.)
+// (their marks: while there are any, and they're up and about, a look at them is on offer when you tap them, whatever they're at: a chat,
+// a game to join, up late at the telly. Not with a drawing to show you, and not in bed, in the corner, at their lines or out.)
 const marksOpen = () => !!World.status(S).marks && S.bond.status === 'together' && !S.scene && !['asleep', 'corner', 'lines', 'out'].includes(S.activity.kind);
 const MARKS_OPT = { label: 'Let me see your marks', v: 'marks' };
 function poke() {
@@ -693,12 +693,9 @@ async function drawingFlow() {
   try {
     await D.line({ who: 'sub', text: mode === 'proud' ? sh.text : say(mode === 'wip' ? 'drawing_wip' : 'drawing_showShy', { fills }), expr: mode === 'proud' ? 'happy' : 'shy' }, 'choices');
     const card = drawingCard(d, mode === 'wip' ? sh.progress : null);
-    const opts = (mode === 'wip' ? [{ label: 'Praise it so far', v: 'praise' }]
-      : [{ label: 'Praise it', v: 'praise' }, { label: `Thank ${pr().them} for it`, v: 'thanks' }, { label: 'Put it on the fridge', v: 'fridge' }])
-      .concat(marksOpen() ? [MARKS_OPT] : []).concat([{ label: 'Not now', v: 'later' }]);
+    const opts = mode === 'wip' ? [{ label: 'Praise it so far', v: 'praise' }, { label: 'Not now', v: 'later' }]
+      : [{ label: 'Praise it', v: 'praise' }, { label: `Thank ${pr().them} for it`, v: 'thanks' }, { label: 'Put it on the fridge', v: 'fridge' }, { label: 'Not now', v: 'later' }];
     const o = await D.choose(opts, null, card);
-    // (their marks first: the drawing keeps, to show you after)
-    if (o.v === 'marks') { D.close(); return await checkFlow({}); }
     let replace = null;
     if (o.v === 'fridge' && World.art(S).fridge.length >= World.FRIDGE) {
       const up = World.art(S).fridge.slice().sort((a, b) => a.up - b.up);
