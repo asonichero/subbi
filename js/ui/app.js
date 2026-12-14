@@ -490,6 +490,10 @@ function hideTip() { const tip = $('#tip'); clearTimeout(tipTimer); tipHover = f
 // Tapping them: talking to them (their thought over their head is its own tap: what it means). Asleep, in the corner or at their lines,
 // they're left be. At a game, cards, a puzzle or the telly, they ask you to join them, and that's all it is: join, or don't. At a drawing,
 // they show you. At a book, they put it down where they are, talk, and go back to it.
+// (their marks: while there are any, and they're up and about, a look at them is on offer whenever you tap them, whatever they're at:
+// a chat, a drawing to show you, a game to join, up late at the telly. Not in bed, in the corner, at their lines or out: World.checkMarks.)
+const marksOpen = () => !!World.status(S).marks && S.bond.status === 'together' && !S.scene && !['asleep', 'corner', 'lines', 'out'].includes(S.activity.kind);
+const MARKS_OPT = { label: 'Let me see your marks', v: 'marks' };
 function poke() {
   if (S.bond.status !== 'together') return;
   const a = S.activity.kind;
@@ -507,17 +511,24 @@ function poke() {
   const P = S.pastime, sulk = S.flags.sulkUntil > S.clock.t;
   if (!sulk && a === 'idle' && World.drawingToShow(S)) return flow(drawingFlow);
   // (up late at one, it's past bedtime: no asking you to join)
-  if (P && !sulk && JOIN[P.what]) return a === 'idle' ? flow(joinFlow) : bubble(say('busy_' + P.what), 'happy');
+  if (P && !sulk && JOIN[P.what]) return a === 'idle' ? flow(joinFlow) : marksOpen() ? flow(busyFlow) : bubble(say('busy_' + P.what), 'happy');
   const st = World.status(S);
-  if ((st.dayTalk || st.marks) && !(P && P.at === 'inBed')) return flow(talkMenu);
+  if ((st.dayTalk || marksOpen()) && !(P && P.at === 'inBed')) return flow(talkMenu);
   talkTo();
+}
+// (up late at a game or the telly, and marked: what they're at, and a look at their marks if you want one)
+async function busyFlow() {
+  const D = talker(); let v = null;
+  try { await D.line({ who: 'sub', text: say('busy_' + S.pastime.what), expr: 'happy' }, 'choices'); v = (await D.choose([MARKS_OPT, { label: 'Leave them to it', v: 'leave' }])).v; }
+  finally { D.close(); }
+  if (v === 'marks') await checkFlow({});
 }
 // Talking to them, free: a few hours since you last asked, how their day's been; while they've marks, a look at them; or just a chat (talkTo).
 async function talkMenu() {
   guideDone('talk');
   const st = World.status(S), opts = [];
   if (st.dayTalk) opts.push({ label: 'How’s your day been?', v: 'day' });
-  if (st.marks) opts.push({ label: 'Let me see your marks', v: 'marks' });
+  if (marksOpen()) opts.push(MARKS_OPT);
   opts.push({ label: 'Just a chat', v: 'chat' });
   const D = talker(); let v = null;
   try { v = (await D.choose(opts)).v; if (v === 'day') await dayFlow(D); }
@@ -682,9 +693,12 @@ async function drawingFlow() {
   try {
     await D.line({ who: 'sub', text: mode === 'proud' ? sh.text : say(mode === 'wip' ? 'drawing_wip' : 'drawing_showShy', { fills }), expr: mode === 'proud' ? 'happy' : 'shy' }, 'choices');
     const card = drawingCard(d, mode === 'wip' ? sh.progress : null);
-    const opts = mode === 'wip' ? [{ label: 'Praise it so far', v: 'praise' }, { label: 'Not now', v: 'later' }]
-      : [{ label: 'Praise it', v: 'praise' }, { label: `Thank ${pr().them} for it`, v: 'thanks' }, { label: 'Put it on the fridge', v: 'fridge' }, { label: 'Not now', v: 'later' }];
+    const opts = (mode === 'wip' ? [{ label: 'Praise it so far', v: 'praise' }]
+      : [{ label: 'Praise it', v: 'praise' }, { label: `Thank ${pr().them} for it`, v: 'thanks' }, { label: 'Put it on the fridge', v: 'fridge' }])
+      .concat(marksOpen() ? [MARKS_OPT] : []).concat([{ label: 'Not now', v: 'later' }]);
     const o = await D.choose(opts, null, card);
+    // (their marks first: the drawing keeps, to show you after)
+    if (o.v === 'marks') { D.close(); return await checkFlow({}); }
     let replace = null;
     if (o.v === 'fridge' && World.art(S).fridge.length >= World.FRIDGE) {
       const up = World.art(S).fridge.slice().sort((a, b) => a.up - b.up);
@@ -750,7 +764,8 @@ async function joinFlow() {
   const D = talker(); let r = null;
   try {
     await D.line({ who: 'sub', text: say('join_' + S.pastime.what), expr: 'happy' }, 'choices');
-    const o = await D.choose([{ label: 'Join them', v: true }, { label: 'Not now', v: false }], null, groundedNote(what));
+    const o = await D.choose([{ label: 'Join them', v: true }].concat(marksOpen() ? [MARKS_OPT] : []).concat([{ label: 'Not now', v: false }]), null, groundedNote(what));
+    if (o.v === 'marks') { D.close(); return await checkFlow({}); }
     if (!o.v) { await D.line({ who: 'sub', text: 'Suit yourself.', expr: 'pout' }); return; }
     // (the telly or a game: time together, as long as you choose; cards or the jigsaw, a game there and then)
     if (FOCUS_OF[what]) return await howLong(D, S.pastime.what, true);
