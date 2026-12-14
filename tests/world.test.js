@@ -753,16 +753,33 @@ test('their drawings: they get better at it; one they’re proud of is brought t
   const N = ready(4); World.force(N, 'drawing', { proud: true }, t); const b = N.breaches.length;
   assert.ok(World.drawingShown(N, World.drawingToShow(N).d.id, 'later', t).ok); assert.equal(N.breaches.length, b);
   assert.ok(Lines);
-  // (drawing with you, from Play: a sitting on the one on the go (a new one if there isn't), twice as quick to come on, and theirs to show
-  // you after: how far it's got, or finished; a second sitting gets further, and in the end it's done)
+  // (drawing with you is time together: they draw, you're with them, for as long as you choose. Every drawing takes three quarters of an
+  // hour; a short session gets it on, and with you there they come on twice as fast; the session over, they hold it up, however far it's got)
   const W = ready(5), WA = World.art(W), w0 = WA.skill;
-  const g = World.care(W, 'play', t, { pastime: 'drawing' }); assert.ok(g.ok && g.drawing, 'a drawing, from drawing with you');
-  assert.ok(WA.skill - w0 > 2 * 0.0005 * 40, 'they come on quicker with you');
-  let shown = World.drawingToShow(W, g.drawing); assert.ok(shown && shown.d.id === g.drawing, 'and it’s there to show you');
-  let n = 1;
-  while (shown.mode === 'wip' && n < 4) { assert.ok(shown.progress > 0 && shown.progress < 1); const h = World.care(W, 'play', t + n * HOUR, { pastime: 'drawing' }); assert.equal(h.drawing, g.drawing, 'the same one, carried on'); shown = World.drawingToShow(W, g.drawing); n++; }
-  assert.notEqual(shown.mode, 'wip', 'finished, in a few sittings at most'); assert.ok(!WA.wip);
-  assert.ok(World.drawingShown(W, g.drawing, 'thanks', t + n * HOUR).ok); assert.equal(World.drawingToShow(W, g.drawing), null, 'shown, it’s done with');
+  assert.ok(World.suggest(W, 'drawing', t, { agreed: true, together: true }).ok); const wid = WA.wip.id; assert.equal(WA.wip.need, 45);
+  assert.ok(World.focusStart(W, 25, t).ok);
+  const halfway = World.drawingToShow(W); assert.equal(halfway.mode, 'wip'); assert.ok(Math.abs(halfway.progress) < 0.01, 'nothing yet');
+  World.advance(W, t + 10 * MIN, { present: true }); assert.ok(Math.abs(World.drawingToShow(W).progress - 10 / 45) < 0.03, 'it shows as it goes');
+  const e1 = World.advance(W, t + 26 * MIN, { present: true }).find(e => e.type === 'focus');
+  assert.ok(e1 && e1.how === 'done' && e1.drawing === wid && !e1.more, 'done: the sitting with it, and theirs to show you');
+  assert.ok(!W.pastime, 'pencils down'); assert.equal(WA.wip.mins, 25);
+  assert.ok(WA.skill - w0 > 2 * 0.0005 * 24, 'twice as fast with you');
+  const s1 = World.drawingToShow(W, wid); assert.equal(s1.mode, 'wip'); assert.ok(s1.progress > 0.5 && s1.progress < 0.6);
+  assert.ok(World.drawingShown(W, wid, 'praise', t + 27 * MIN).ok);
+  // (another session, longer than it needs: done partway, they carry on at it to the end, and it's finished then)
+  const t2 = t + 2 * HOUR; World.suggest(W, 'drawing', t2, { agreed: true, together: true }); assert.equal(WA.wip.id, wid, 'the same one, carried on');
+  World.focusStart(W, 45, t2); World.advance(W, t2 + 30 * MIN, { present: true });
+  assert.equal(World.drawingToShow(W).progress, 1, 'done but for the touching up'); assert.ok(WA.wip, 'still at it, though');
+  const e2 = World.advance(W, t2 + 46 * MIN, { present: true }).find(e => e.type === 'focus');
+  assert.equal(e2.drawing, wid); assert.ok(!WA.wip, 'finished, at the end of the session');
+  const done = World.drawingToShow(W, wid); assert.notEqual(done.mode, 'wip'); assert.equal(done.d.mins, 70, 'the whole session went into it');
+  assert.ok(World.drawingShown(W, wid, 'thanks', t2 + HOUR).ok); assert.equal(World.drawingToShow(W, wid), null, 'shown, it’s done with');
+  // (stopped early, they show you how far it got; you gone, they carry on to the end and bring it you then)
+  const X = ready(8); World.suggest(X, 'drawing', t, { agreed: true, together: true }); World.focusStart(X, 45, t); const xid = World.art(X).wip.id;
+  const xe = World.focusLeave(X, t + 15 * MIN, null, true); assert.equal(xe.drawing, xid); assert.equal(World.art(X).wip.mins, 15);
+  const L = ready(9); World.suggest(L, 'drawing', t, { agreed: true, together: true }); World.focusStart(L, 45, t); const lid = World.art(L).wip.id;
+  const le = World.focusLeave(L, t + 15 * MIN, t + 15 * MIN); assert.ok(!le.drawing && L.pastime && L.pastime.what === 'drawing', 'left to it');
+  World.advance(L, t + 50 * MIN, { present: false }); assert.ok(L.pending.some(x => x.kind === 'drawing' && x.drawing === lid), 'brought you at the end');
   // (a sitting of their own lasts as long, and at the end of it they bring it you the same: how far it's got, or finished, proud or not)
   const O = ready(6), OA = World.art(O); assert.ok(World.suggest(O, 'drawing', t, { agreed: true }).ok);
   assert.equal(O.pastime.until - O.pastime.since, 45 * MIN, 'as long as a sitting with you');

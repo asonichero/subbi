@@ -272,7 +272,7 @@ const PASTIMES = {
   reading: { at: ['sofa', 'bed', 'table'], mins: [20, 60] },
   // (at the table: patience with a pack of cards, a drawing, a jigsaw)
   cards: { at: ['table'], mins: [20, 50] },
-  drawing: { at: ['table'], mins: [45, 45] },     // (a sitting: as long on their own as with you, SITTING_MINS)
+  drawing: { at: ['table'], mins: [45, 45] },     // (a sitting of their own: as long as a drawing takes, DRAWING_MINS)
   puzzle: { at: ['table'], mins: [40, 120] },
 };
 // (which of their pastimes is the favourite they told you, as you'd play it with them; and back)
@@ -401,21 +401,24 @@ function readInBed(S, t) {
 //   S.art: { skill, n, wip, list: [drawing], fridge: [drawing] } · a drawing: { id, subject, part, q, pride, mins, need, seed, t, status }
 //   (status: 'new', then 'praised' | 'given' | 'fridge' | 'declined')
 const DRAW = {
-  plant: { thing: 'the plant', parts: ['the leaves', 'the pot'], mins: [40, 80], w: 1 },
-  window: { thing: 'the window', parts: ['the curtains', 'the stars'], mins: [40, 90], w: 1 },
-  cat: { thing: 'a cat', parts: ['its paws', 'the tail'], mins: [30, 70], w: 0.8 },
-  telly: { thing: 'the telly', parts: ['the aerial', 'the screen'], mins: [30, 60], w: 0.6 },
-  flowers: { thing: 'some flowers', parts: ['the petals', 'the vase'], mins: [30, 70], w: 0.8 },
-  house: { thing: 'a house by the sea', parts: ['the waves', 'the roof'], mins: [50, 100], w: 0.7 },
+  plant: { thing: 'the plant', parts: ['the leaves', 'the pot'], w: 1 },
+  window: { thing: 'the window', parts: ['the curtains', 'the stars'], w: 1 },
+  cat: { thing: 'a cat', parts: ['its paws', 'the tail'], w: 0.8 },
+  telly: { thing: 'the telly', parts: ['the aerial', 'the screen'], w: 0.6 },
+  flowers: { thing: 'some flowers', parts: ['the petals', 'the vase'], w: 0.8 },
+  house: { thing: 'a house by the sea', parts: ['the waves', 'the roof'], w: 0.7 },
 };
-const FRIDGE = 3, PROUD = 0.6, SHOW_HOURS = 6, SKILL_PER_MIN = 0.0005, SITTING_MINS = 45;
+// (every drawing takes three quarters of an hour; finished partway through a sitting, they carry on at it, touching it up, till the sitting's
+// over, and it's done then: their skill, which every minute adds to, is what it comes out as)
+const FRIDGE = 3, PROUD = 0.6, SHOW_HOURS = 6, SKILL_PER_MIN = 0.0005, DRAWING_MINS = 45;
 function art(S) {
   if (!S.art) { const h = Math.abs(Math.sin((S.seed || 1) * 12.9898) * 43758.5453) % 1; S.art = { skill: r3(0.15 + 0.3 * h), n: 0, wip: null, list: [], fridge: [] }; }
+  if (S.art.wip && S.art.wip.need !== DRAWING_MINS) S.art.wip.need = DRAWING_MINS;     // (one begun when they took longer)
   return S.art;
 }
 function newDrawing(S, rng, t) {
   const A = art(S), subject = rng.weighted(Object.entries(DRAW).map(([k, D]) => [k, D.w])), D = DRAW[subject];
-  return { id: 'd' + (++A.n), subject, part: rng.pick(D.parts), q: null, pride: null, mins: 0, need: rng.int(D.mins[0], D.mins[1]), seed: rng.int(1, 2 ** 30), t, status: 'new' };
+  return { id: 'd' + (++A.n), subject, part: rng.pick(D.parts), q: null, pride: null, mins: 0, need: DRAWING_MINS, seed: rng.int(1, 2 ** 30), t, status: 'new' };
 }
 // (drawn for a while: their skill grows with it, and the drawing on the go gets on; done, it's finished)
 function drew(S, t, mins, ev) {
@@ -435,17 +438,8 @@ function finishDrawing(S, t, rng, ev, force) {
   if (ev) ev.push({ t, type: 'drawingDone', id: d.id, proud, subject: d.subject });
   return d;
 }
-// (drawing with you, from Play: a sitting on the one on the go (a new one, if there isn't), and with you beside them they come on
-// twice as fast. Finished, it's finished there and then; either way, it's shown you once they're done at the table.)
-function drawWithYou(S, t, rng) {
-  const A = art(S); if (!A.wip) A.wip = newDrawing(S, rng, t);
-  const d = A.wip;
-  A.skill = r3(Math.min(0.95, A.skill + 2 * SKILL_PER_MIN * SITTING_MINS)); d.mins = Math.round(d.mins + SITTING_MINS);
-  if (d.mins >= d.need) finishDrawing(S, t, rng, null);
-  return d.id;
-}
-// (a sitting of their own, done, as one with you: they bring you what they've drawn, however far it's got, finished and proud of it or not.
-// A proud one's already on its way, in its own words; one to show you at a time.)
+// (a sitting of their own, done: they bring you what they've drawn, however far it's got, finished and proud of it or not, as they'd hold it
+// up at the end of one with you. A proud one's already on its way, in its own words; one to show you at a time.)
 function bringDrawing(S, t, ev) {
   if (S.bond.status !== 'together') return;
   const A = art(S), top = A.list[0], d = A.wip || (top && top.done === t && top.status === 'new' ? top : null); if (!d) return;
@@ -459,20 +453,25 @@ function bringDrawing(S, t, ev) {
 }
 const drawFills = d => ({ subject: DRAW[d.subject].thing, part: d.part });
 // (the one they'd show you now: one they brought you; or, tapped, the one on the go, or one finished and not yet shown you)
+// (how far the one on the go has got, with this sitting so far: 1, and it's done but for the touching up)
+function drawnSoFar(S) {
+  const A = art(S), P = S.pastime, now = P && P.what === 'drawing' ? Math.max(0, Math.min(S.clock.t, P.until) - P.since) / MIN : 0;
+  return A.wip ? Math.min(1, (A.wip.mins + now) / A.wip.need) : 1;
+}
 // (given one, that one: the one on the go, or one finished and not yet shown you, as proud of it as they are)
 function drawingToShow(S, id) {
   const A = art(S);
   if (id) {
-    if (A.wip && A.wip.id === id) return { d: A.wip, mode: 'wip', progress: Math.min(0.95, A.wip.mins / A.wip.need) };
+    if (A.wip && A.wip.id === id) return { d: A.wip, mode: 'wip', progress: drawnSoFar(S) };
     const q = A.list.find(x => x.id === id), pp = S.pending.find(x => x.kind === 'drawing' && x.drawing === id);
     return !q || q.status !== 'new' ? null : { d: q, mode: q.pride >= PROUD ? 'proud' : 'shy', text: pp && pp.text };
   }
   // (brought you: finished, proud of it or not; or how far it's got)
   const p = S.pending.find(x => x.kind === 'drawing');
-  if (p && A.wip && A.wip.id === p.drawing) return { d: A.wip, mode: 'wip', progress: Math.min(0.95, A.wip.mins / A.wip.need), text: p.text };
+  if (p && A.wip && A.wip.id === p.drawing) return { d: A.wip, mode: 'wip', progress: drawnSoFar(S), text: p.text };
   const d = p && A.list.find(x => x.id === p.drawing);
   if (d) return { d, mode: d.pride >= PROUD ? 'proud' : 'shy', text: p.text };
-  if (S.pastime && S.pastime.what === 'drawing' && A.wip) return { d: A.wip, mode: 'wip', progress: Math.min(0.95, A.wip.mins / A.wip.need) };
+  if (S.pastime && S.pastime.what === 'drawing' && A.wip) return { d: A.wip, mode: 'wip', progress: drawnSoFar(S) };
   const n = A.list.find(x => x.status === 'new');
   return n ? { d: n, mode: 'shy' } : null;
 }
@@ -591,7 +590,7 @@ function suggest(S, what, now, opts) {
 // another one opened for more than a moment, or stopped. Near the end, enjoying it, they may ask for five more minutes: yours to give or
 // not, and it adds nothing. The table's pastimes are games to play with them (mini-games, to come), not this.
 //   S.focus: { what, since, until, mins, joined?, extra? } (extra: the five more minutes)
-const FOCUS = ['tv', 'games', 'reading'], FOCUS_MINS = [15, 25, 45, 60], MORE_MINS = 5;
+const FOCUS = ['tv', 'games', 'reading', 'drawing'], FOCUS_MINS = [15, 25, 45, 60], MORE_MINS = 5;
 function focusStart(S, mins, now, o) {
   advance(S, now, { present: true }); o = o || {};
   const P = S.pastime;
@@ -625,12 +624,18 @@ function endFocus(S, t, how, rng, ev) {
   if (!F.extra) Object.assign(e, focusGive(S, F, f, t));
   if (how === 'done' && !F.extra) {
     const play = S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful;
-    e.more = !!(S.pastime && rng.chance(Math.min(0.7, 0.15 + (e.fav ? 0.3 : 0) + 0.25 * play + 0.2 * (1 - S.needs.attention))));
+    e.more = !!(S.pastime && F.what !== 'drawing' && rng.chance(Math.min(0.7, 0.15 + (e.fav ? 0.3 : 0) + 0.25 * play + 0.2 * (1 - S.needs.attention))));
     e.text = line(S, e.more ? 'focus_more' : 'focus_done_' + F.what, rng);
     // (wanting five more minutes: a little longer at it, in case you say yes)
     if (e.more) S.pastime.until = Math.max(S.pastime.until, t + MORE_MINS * MIN);
   }
   if (S.pastime && S.pastime.together && how !== 'left') delete S.pastime.together;
+  // (drawing: with you beside them, they come on twice as fast. Done, or stopped, the sitting's over with it, and what they've drawn is theirs
+  // to hold up for you, however far it's got; you gone, they carry on to the end of it, and bring it you then)
+  if (F.what === 'drawing' && !F.extra) {
+    const A = art(S), id = A.wip && A.wip.id; A.skill = r3(Math.min(0.95, A.skill + SKILL_PER_MIN * mins));
+    if ((how === 'done' || how === 'stopped') && S.pastime && S.pastime.what === 'drawing' && id) { stopPastime(S, t, null); e.drawing = id; }
+  }
   if (ev) ev.push(e);
   return e;
 }
@@ -1226,7 +1231,7 @@ const SAID = {
   wash: { morning: 'I had a shower first thing', evening: 'I had a wash', told: 'I had my shower', bath: 'You ran me a bath' },
   chore: { bed: ['I made the bed', 'I made the bed'], dishes: ['I did the washing-up', 'We did the washing-up'], tidy: ['I tidied up', 'We tidied up'], plant: ['I watered the plant', 'I watered the plant'] },
   did: { reading: 'I read for a bit', tv: 'I watched some telly', games: 'I played on the computer', cards: 'I played patience', drawing: 'I did some drawing', puzzle: 'I did some of the jigsaw' },
-  played: { cards: 'We played cards', drawing: 'We drew together', 'a film': 'We watched a film', 'a puzzle': 'We did a puzzle', 'video games': 'We played video games', 'a board game': 'We played a board game' },
+  played: { cards: 'We played cards', drawing: 'You sat with me while I drew', 'a film': 'We watched a film', 'a puzzle': 'We did a puzzle', 'video games': 'We played video games', 'a board game': 'We played a board game' },
   told: { tidy: 'I said I’d tidy up', dishes: 'I said I’d do the washing-up', bed: 'I said I’d make the bed', plant: 'I said I’d water the plant', shower: 'I said I’d have a shower' },
 };
 const chunk = (xs, n) => { const out = []; for (let i = 0; i < xs.length; i += n) out.push(xs.slice(i, i + n).join(' ')); return out; };
@@ -1753,7 +1758,6 @@ function care(S, action, now, opts) {
     if (action === 'play' && O && out.pastime === O.what && now <= O.until) { S.flags.owed = null; applyNeeds(S, { attention: 0.06, fun: 0.05 }); out.owed = true; key = 'care_playOwed'; }
     if (action === 'tidy') S.room.mess = c01(S.room.mess - 0.6);
     if (action === 'play' && out.pastime) { const T = today(S); if (!T.played.includes(out.pastime)) T.played.push(out.pastime); }
-    if (action === 'play' && out.pastime === 'drawing') out.drawing = drawWithYou(S, now, rng);
     // (answering bratting through care: play for mischief)
     if (action === 'play') { const m = S.pending.find(p => p.kind === 'brat' && p.act === 'mischief'); if (m) { resolveBrat(S, m, 'play', now); S.room.hidden = null; S.room.moved = false; } }
     out.text = out.text || line(S, key, rng, { fav: out.fav, fills: work && art(S).wip ? drawFills(art(S).wip) : favKey && out[favKey] ? { [favKey]: out[favKey] } : {} });

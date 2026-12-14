@@ -691,10 +691,10 @@ function poorlySheet() {
 function drawingCard(d, progress) {
   const box = el('div', 'note panel pic'), cv = el('canvas');
   Drawing.paint(cv, d, { progress }); box.appendChild(cv);
-  box.appendChild(el('small', null, progress != null && progress < 1 ? 'Not finished yet.' : cap(World.DRAW[d.subject].thing) + '.'));
+  box.appendChild(el('small', null, progress == null ? cap(World.DRAW[d.subject].thing) + '.' : progress < 1 ? 'Not finished yet.' : 'Done, but for the finishing touches.'));
   return box;
 }
-// (drawn with you, from Play: shown you once they're done at the table, however far it's got)
+// (at the end of time together drawing: held up for you, however far it's got. At it on their own: you can sit with them.)
 async function drawingFlow(o) {
   const withYou = !!(o && o.withYou), sh = World.drawingToShow(S, o && o.id); if (!sh) return;
   const { d, mode } = sh, fills = { subject: World.DRAW[d.subject].thing, part: d.part };
@@ -704,9 +704,11 @@ async function drawingFlow(o) {
       : sh.text || say({ proud: 'drawing_show', wip: 'drawing_wip', shy: 'drawing_showShy' }[mode], { fills });
     await D.line({ who: 'sub', text: said, expr: mode === 'proud' ? 'happy' : 'shy' }, 'choices');
     const card = drawingCard(d, mode === 'wip' ? sh.progress : null);
-    const opts = mode === 'wip' ? [{ label: 'Praise it so far', v: 'praise' }, { label: 'Not now', v: 'later' }]
+    const alone = mode === 'wip' && !withYou && !S.focus && S.pastime && S.pastime.what === 'drawing';
+    const opts = mode === 'wip' ? [{ label: 'Praise it so far', v: 'praise' }].concat(alone ? [{ label: `Sit with ${pr().them} while ${pr().they} draw${pr().s}`, v: 'join' }] : []).concat([{ label: 'Not now', v: 'later' }])
       : [{ label: 'Praise it', v: 'praise' }, { label: `Thank ${pr().them} for it`, v: 'thanks' }, { label: 'Put it on the fridge', v: 'fridge' }, { label: 'Not now', v: 'later' }];
     const o = await D.choose(opts, null, card);
+    if (o.v === 'join') { D.close(); return await suggestTalk('drawing', { join: true }); }
     let replace = null;
     if (o.v === 'fridge' && World.art(S).fridge.length >= World.FRIDGE) {
       const up = World.art(S).fridge.slice().sort((a, b) => a.up - b.up);
@@ -722,17 +724,6 @@ async function drawingFlow(o) {
     Sound.play('care'); room.emote('e_heart', 2, o.v === 'fridge' ? `${cap(pr().their)} drawing’s on the fridge.` : `Proud of ${pr().their} drawing.`);
     if (r.down) toast(`${cap(World.DRAW[r.down].thing)} comes down, and goes in the drawer with the rest.`, 3000);
   } finally { D.close(); save(); refresh(); }
-}
-// (drawing with you: once they're done at the table, they hold it up. Something else in the meantime and it waits: brought you if
-// they're proud of it, or till you tap them.)
-function afterDrawing(id) {
-  const mine = room.st.act, give = Date.now() + 120000;
-  const iv = setInterval(() => {
-    if (room.st.act === mine && mine && Date.now() < give) return;
-    if (modal && Date.now() < give) return;
-    clearInterval(iv);
-    if (room.st.act === mine || !room.st.act) if (!modal && World.drawingToShow(S, id)) flow(() => drawingFlow({ id, withYou: true }));
-  }, 400);
 }
 // (the fridge, tapped: their drawings on it, each with when it went up; one can come down)
 function fridgeSheet() {
@@ -988,7 +979,8 @@ function suggestSheet(id) {
       else if (id === 'computer') add(at('games') ? 'Join them' : 'Suggest a game', 'games', { join: at('games') });
       else if (id === 'table') {
         l.appendChild(btn(at('cards') ? 'Ask them to play Snap instead' : 'Play Snap with them', 'wide', () => { sh.close(); flow(() => snapFlow({})); }));
-        add('Suggest patience', 'cards'); add('Suggest some drawing', 'drawing'); add('Suggest the jigsaw', 'puzzle');
+        add(at('drawing') ? `Sit with ${pr().them} while ${pr().they} draw${pr().s}` : 'Suggest some drawing, and sit with them', 'drawing', { join: at('drawing') });
+        add('Suggest patience', 'cards'); add('Suggest the jigsaw', 'puzzle');
       }
       else if (id === 'book' && B) add(at('reading') ? 'Sit with them while they read' : 'Suggest they read some more', 'reading', { book: B.slot, join: at('reading') });
       else if (id === 'shelf') {
@@ -998,7 +990,7 @@ function suggestSheet(id) {
     }
     if (l.children.length) {
       body.appendChild(l);
-      body.appendChild(el('p', 'small', id === 'table' ? 'Snap’s a game there and then, with you. The rest are suggestions, not orders. Any of it, they can say no to, and that isn’t naughty.'
+      body.appendChild(el('p', 'small', id === 'table' ? `Snap’s a game there and then, with you. Drawing’s time with ${pr().them}, for as long as you choose, with the app open. The rest are suggestions, not orders. Any of it, they can say no to, and that isn’t naughty.`
         : `You stay with ${pr().them} for as long as you choose, with the app open: the longer you stay, the more it means. ${cap(pr().they)} can say no, and that isn’t naughty.`));
     }
   });
@@ -1070,7 +1062,7 @@ async function wakeLock(on) {
     lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; });
   } catch (e) { lock = null; }
 }
-const WITH = { tv: 'Watching the telly together', games: 'With them at their game', reading: 'With them while they read' };
+const WITH = { tv: 'Watching the telly together', games: 'With them at their game', reading: 'With them while they read', drawing: 'With them while they draw' };
 function focusBar() {
   const F = S && S.focus, stage = $('#stage');
   let bar = $('#focus');
@@ -1092,6 +1084,7 @@ function focusStop() {
   if (!S.focus) return;
   const e = World.focusLeave(S, Clock.now(), null, true); wakeLock(false); save(); refresh();
   if (e) focusSaid(e);
+  if (e && e.drawing) flow(() => drawingFlow({ id: e.drawing, withYou: true }));
 }
 // (how it went, said: a whole session's thanks, or what leaving early came to)
 function focusSaid(e) {
@@ -1104,6 +1097,8 @@ function focusSaid(e) {
 async function focusDone(e) {
   wakeLock(false); Sound.play('wake');
   if (e.extra) { bubble(say('focus_done_' + e.what), 'happy'); return; }
+  // (drawing: the end of the session's the end of the sitting, and they hold up what they've done)
+  if (e.drawing) { room.emote('e_heart', 2, 'Glad of the time with you.'); return await drawingFlow({ id: e.drawing, withYou: true }); }
   if (!e.more) { bubble(e.text, 'happy'); room.emote('e_heart', 2, 'Glad of the time with you.'); if (e.owed) toast('You’ve kept your end of the deal.'); return; }
   const D = talker();
   try {
@@ -1335,7 +1330,7 @@ function remind(sh, what, back, go) {
 }
 function grid(body, items, pick) {
   const g = el('div', 'grid3');
-  for (const [k, label] of items) { const b = btn('', '', () => pick(k)); b.append(img(k, 2), el('span', null, label)); b.dataset.k = k; g.appendChild(b); }
+  for (const [k, label, icon] of items) { const b = btn('', '', () => pick(k)); b.append(img(icon || k, 2), el('span', null, label)); b.dataset.k = k; g.appendChild(b); }
   body.appendChild(g);
 }
 // (a list to choose from: what to make, what to play; their favourite starred, once you know it)
@@ -1359,14 +1354,27 @@ function careSheet() {
   if (modal || atWork()) return;
   const sh = sheet('Look after them', body => { grid(body, World.status(S).marks ? CARE.concat([['salve', 'Cream']]) : CARE, k => { sh.close(); if (k === 'salve') flow(() => checkFlow({ offer: true })); else doCare(k); }); if (S.ill) body.appendChild(el('p', 'small', 'They’re poorly: a cuddle, or a talk, helps them get better. A bath can wait.')); lowNote(body); });
 }
-const FOCUS_OF = { 'a film': 'tv', 'video games': 'games' };
+const FOCUS_OF = { 'a film': 'tv', 'video games': 'games', drawing: 'drawing' };
+// (along the top, time together: a film, a video game, drawing, as long as you choose (the focus timer); below, the games, played there and
+// then: Snap, a puzzle, a board game. Their favourite starred, once you know it.)
+const PLAY_TOGETHER = [['a film', 'A film', 'telly'], ['video games', 'Video games', 'pc'], ['drawing', 'Drawing', 'pencil']];
+const PLAY_GAMES = [['cards', 'Snap', 'cards'], ['a puzzle', 'A puzzle', 'jigsaw'], ['a board game', 'A board game', 'board']];
 function playSheet() {
   if (modal || atWork()) return;
   if (S.ill) return toast(`${name()}’s not up to a game. Not till ${theyre()} better.`);
   sheet('Play with them', (body, sh) => list(sh));
-  // (a film or a video game: time together, as long as you choose (the focus timer); the table's games are played there and then)
   const go = x => (FOCUS_OF[x] ? flow(() => suggestTalk(FOCUS_OF[x], {})) : x === 'cards' ? flow(() => snapFlow({})) : doCare('play', x));
-  function list(sh) { choices(sh, 'What to play', Sub.PASTIMES, S.memory.known.pastime, x => { if (remind(sh, x, () => list(sh), () => go(x))) return; sh.close(); go(x); }); lowNote(sh.body); }
+  function list(sh) {
+    const fav = S.memory.known.pastime, star = xs => xs.map(([k, label, icon]) => [k, label + (k === fav ? ' ★' : ''), icon]);
+    const pick = x => { if (remind(sh, x, () => list(sh), () => go(x))) return; sh.close(); go(x); };
+    sh.body.innerHTML = '';
+    sh.body.appendChild(el('div', 'group', 'Time together'));
+    grid(sh.body, star(PLAY_TOGETHER), pick);
+    sh.body.appendChild(el('p', 'small', `With ${pr().them} for as long as you choose, with the app open.`));
+    sh.body.appendChild(el('div', 'group', 'Games'));
+    grid(sh.body, star(PLAY_GAMES), pick);
+    lowNote(sh.body);
+  }
 }
 // Grounded: what you'd give that's among the privileges they've lost (a treat; a film or a video game, played with you), said back to you
 // before you give it. Only a reminder: what they've lost is still yours to give.
@@ -1384,7 +1392,6 @@ function doCare(k, what) {
   if (!r.ok) { if (r.text) bubble(r.text, r.reason === 'sulking' ? 'sulk' : 'neutral'); else toast(r.reason === 'asleep' && S.pastime ? 'They’re in bed, reading. It’ll keep till morning.' : REFUSED[r.reason] || 'Not now.'); save(); refresh(); return; }
   Sound.play(['meal', 'snack', 'treat'].includes(k) ? 'meal' : 'care'); guideDone('care');
   room.act(k, null, k === 'play' ? PLAY_AT[r.pastime] : { tv: k === 'meal' && !!r.breach }); bubble(r.text, r.fav ? 'happy' : k === 'praise' ? 'shy' : k === 'cuddle' ? 'tender' : 'happy');
-  if (r.drawing) afterDrawing(r.drawing);
   if (r.nursed) nursedNote();
   if (r.fav) toast(`${cap(what)}: a favourite.`);
   if (r.owed) toast('You’ve kept your end of the deal.');
@@ -1637,7 +1644,7 @@ function helpSheet() {
       ['talk', 'Talking', `Tap ${name()} to talk to ${P.them}. A few hours on, you can ask how ${P.their} day’s been. Tap a thought over ${P.their} head to see what it means.`],
       ['attention', 'Their needs', `The bars along the top: tap them to see what each one is and what fills it. Feed, Care and Play look after ${P.them}.`],
       ['tidy', 'The room', `Tap the bed, the sink, the plant or any mess, to tell ${P.them} to see to it, or to do it yourself. ${cap(P.they)} might do it, or do it with attitude, later, by half, or not at all. Tap the telly, the computer, the shelf or the table to suggest something for ${P.them} to do: ${P.they} can say no to that, and it isn’t naughty.`],
-      ['away', 'Time together', `The telly, a game or a book, started or joined, is time with ${P.them} for as long as you choose: a bar fills while you keep the app open (a focus timer: get on with your own thing alongside ${P.them}). Stay the whole time and it means the most; leave early and it’s only less.`],
+      ['away', 'Time together', `The telly, a game, a book or a drawing, started or joined, is time with ${P.them} for as long as you choose: a bar fills while you keep the app open (a focus timer: get on with your own thing alongside ${P.them}). Stay the whole time and it means the most; leave early and it’s only less.`],
       ['rule', 'Rules', `Your rules are the list at the top of the room. ${cap(P.they)}’ll keep some and break some. You might catch ${P.them} at it, ${P.they} might own up, or there’ll be something to find (Look around: the magnifying glass beside them). Ask about it, and see if ${P.they}’${P.is === 'are' ? 're' : 's'} honest.`],
       ['warning', 'Correcting', `Anything to answer for is listed under Correct. Fit matters: too harsh, or for nothing, and ${P.they} resent${P.s} it; too soft, and it doesn’t land. Afterwards, aftercare.`],
       ['salve', 'Their marks', `While there are any, tap ${name()} to look at them: yours to see, as much as to give. Cream (from Care, or as the spanking ends) eases sitting on them for a few hours, and they heal twice as fast while it’s working: the marks go sooner, and so does the tenderness after them. Looking tells you when each will be gone. ${cap(P.they)} might ask for it.`],

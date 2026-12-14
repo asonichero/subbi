@@ -34,6 +34,12 @@ const ART = {
   privileges: ['..kkkkk..', '..kbbbk.r', '..kbbbkr.', '..kbbrkk.', '..kbrbk..', '..krbbk..', '.rkkkkk..', 'r........'],
   spanking: ['..k.k.k..', '.ktktktk.', '.ktktktk.', '.ktttttkk', '.ktttttktk', '.kttttttk.', '..kttttk..', '...kkkk...'],
   hairbrush: ['...kkk...', '..knnnk..', '..knnnk..', '..knnnk..', '...knk...', '...knk...', '...knk...', '....k....'],
+  // play: the computer, a drawing and its pencil, a hand of cards, a jigsaw piece, a board game (a film is the telly)
+  pc: ['kkkkkkkkk', 'kbbbbbbbk', 'kbcbbbbbk', 'kbbbbbbbk', 'kbbbbbbbk', 'kkkkkkkkk', '...kkk...', '.kkkkkkk.'],
+  pencil: ['kkkkkk.k.', 'kwwwwkkok', 'kwywwkkok', 'kyyywkkok', 'kwywwkkok', 'kwwgwkkTk', 'kgggwk.k.', 'kkkkkk...'],
+  cards: ['kkkkk....', 'kRRRk....', 'kRkkkkkkk', 'kRkwwwwwk', 'kRkwrwrwk', 'kkkwrrrwk', '..kwwrwwk', '..kkkkkkk'],
+  jigsaw: ['..kk.....', '.kggk....', 'kkggkkk..', 'kgggggkk.', '.kggggggk', 'kGggggkk.', 'kGGgggk..', 'kkkkkkk..'],
+  board: ['kkkkkkkkk', 'kwNwNwNwk', 'kNwNrNwNk', 'kwNwNwNwk', 'kNwNwNwNk', 'kwNwNbNwk', 'kNwNwNwNk', 'kkkkkkkkk'],
   // what's to deal with
   rule: ['.kkkkkk..', 'kwwwwwwk.', '.kwkkwwk.', '.kwwwwwk.', '.kwkkkwk.', '.kwwwwwk.', 'kwwwwwwk.', '.kkkkkk..'],
   search: ['..kkk....', '.kcwck...', 'kcwcck...', 'kccccck..', '.kccck...', '..kkkkk..', '.....kk..', '......kk.'],
