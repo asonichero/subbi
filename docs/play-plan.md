@@ -16,6 +16,22 @@ Planning notes, not yet built. Your ideas, with additions.
 - A low sub could offer something smaller instead: "Can we just sit?"
 - Asking again after a no builds a little resentment, so taking no for an answer is rewarded.
 
+## Joining them: a focus timer
+Suggesting a pastime (built) has them do it on their own. Joining them is a focus session, like Hank Green's Focus Friend: the time you spend with them in the app is time you're focused.
+- **Reading or a game:** they ask how long they'll read or play for, and your answer is the session's length.
+- **The telly:** a film is too long to keep the app open for, so it's a prompt to watch the telly together for a set time that you choose.
+- **Already at it:** joining them works the same way.
+- **The bar:** a progress bar on screen fills as the time passes. When you leave, they get that share of the attention that joining them gives now (half the time, half the attention).
+- **Five more minutes:** near the end they may ask for "just five more minutes", to keep you focused. Saying no has no effect, and staying doesn't raise the score past the full amount.
+
+My additions, to settle when it's built:
+- **The screen:** kept on with the Screen Wake Lock API, asked for by the tap that starts the session. It works on Android, in Safari, and in iPhone home-screen apps from iOS 18.4. It lets go whenever the app is left, so ask again on return. Battery saver may refuse it.
+- **Leaving:** the browser says when the page goes out of view, so switching apps can end the session. A grace of a few seconds would forgive an accidental swipe.
+- **The view:** a calm, dimmed room during the session, to save battery.
+- **The end:** the timer keeps to the clock even if the phone sleeps. A chime plays at the end, but only with the app open: a web app can't alert you when it's closed without a server, and Subbi sends nothing anywhere.
+- **Open question:** does joining replace the instant Play for these pastimes, or sit beside it? And do the table's pastimes (patience, drawing, the jigsaw) join the same way?
+- **Not possible in a web app:** blocking other apps, or a countdown on the lock screen.
+
 ## Mini-games
 - Snap and Go Fish, plus:
   - **Cheat** ("I Doubt It"): the game is lying, so catching them is the game;
@@ -46,8 +62,9 @@ Planning notes, not yet built. Your ideas, with additions.
 ## Building it
 - One shared framework for every activity: who can start it, which needs it meets, its mood limit, how it's refused, how long it lasts, its room animation, its conversation, and what they remember.
 - Order:
-  1. tapping the TV, computer and bookshelf, and saying no from low mood;
+  1. tapping the TV, computer and bookshelf, and saying no from low mood (done);
   2. drawings and the fridge;
+  2a. joining them as a focus timer (whenever suits: it builds on step 1);
   3. Snap, with cheating;
   4. the dynamic play menu, with maintenance;
   5. role play last.
