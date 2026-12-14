@@ -881,6 +881,7 @@ function raceStart(S, now, o) {
     const A = S.flags.raceAsk, ask = !why && (A === true || (A == null && (fondness(S) > 0.15 && rng.chance(c01(0.1 + 0.4 * tr + 0.5 * (S.flags.playUrge || 0))) || sour && rng.chance(0.5))));
     stopPastime(S, now);
     S.race = { since: now, mode, rules: null, asked: ask, turns: 0 };
+    S.raceSeries = { games: 0, you: 0, them: 0 };
     const swats = Sub.allows(S.sub, 'spanking');
     return { ok: true, text: line(S, ask ? (sour ? 'race_askHouseSour' : 'race_askHouse') : 'race_yes', rng), ask, sour, plain: why, game: { seed: rng.int(1, 2 ** 30), mode, swats } };
   });
@@ -891,6 +892,7 @@ function raceRules(S, rules, now) {
   return withRng(S, rng => {
     const why = rules === 'house' ? racePlainWhy(S, now) : null, R = S.race;
     R.rules = rules === 'house' && !why ? 'house' : 'plain';
+    if (S.raceSeries) S.raceSeries.rules = R.rules;
     const key = why ? 'race_plainPlease_' + why : R.rules === 'house' ? (R.asked ? 'race_houseAsked' : 'race_houseYes') : R.asked ? 'race_plainAsked' : 'race_plainYes';
     if (R.rules === 'house') Memory.add(S.memory, now, 'houseRules', {}, 0.3);
     return { rules: R.rules, declined: why, text: line(S, key, rng) };
@@ -933,10 +935,48 @@ function raceOver(S, res, t, rng, ev) {
   if (res.wrong && mode !== 'playful') applyRel(S, { resentment: 0.01 * Math.min(2, res.wrong) });
   // (what's owed, to settle now: only with you here, and only under house rules)
   const O = res.owed;
-  if (!ev && rules === 'house' && O && (O.swats > 0 || (O.you && O.you.length))) S.raceOwed = out.owed = { swats: O.swats || 0, you: (O.you || []).slice(), t, lost: fin && res.winner === 'you', mode };
+  // (a rematch's game started with what was owed already, so this is all of it; lost: the run of games, so far)
+  const Sr = S.raceSeries || (S.raceSeries = { games: 0, you: 0, them: 0 });
+  Sr.rules = rules;
+  if (fin && !ev) { Sr.games++; Sr[res.winner === 'you' ? 'you' : 'them']++; }
+  if (!ev && rules === 'house' && O && (O.swats > 0 || (O.you && O.you.length))) S.raceOwed = out.owed = { swats: O.swats || 0, you: (O.you || []).slice(), t, lost: Sr.you > Sr.them, mode };
   else S.raceOwed = null;
+  // (another? Finished, with you here, and not tired, low, sulking or near bed, and not all night: they may ask, more if playful, more
+  // still as a sore loser, or to settle it at one each; or you can)
+  out.series = Object.assign({}, Sr);
+  if (fin && !ev && !againNo(S, t)) {
+    out.canAgain = true;
+    const tr = S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful, tied = Sr.games >= 2 && Sr.you === Sr.them;
+    if (rng.chance(c01(0.1 + 0.4 * tr + 0.3 * temper + (res.winner === 'you' ? 0.15 : 0) + (tied ? 0.3 : 0) - 0.2 * (Sr.games - 1)))) {
+      out.askAgain = true; said(tied ? 'race_againDecider' : res.winner === 'you' ? 'race_againLost' : 'race_againWon');
+    }
+  }
   if (ev) ev.push(Object.assign({ t, type: 'race' }, out));
   return out;
+}
+// (why not another game, if not: tired, low, sulking, within half an hour of bed or past it, or five games already)
+function againNo(S, now) {
+  const toBed = (bedtimeOf(S) - localMin(now, S.clock.tz) + 1440) % 1440;
+  if (S.needs.rest < 0.3 || toBed < 30 || toBed > 1440 - 240) return 'tired';
+  if (Needs.mood(S.needs) < 0.4 || sulking(S)) return 'low';
+  if (S.raceSeries && S.raceSeries.games >= 5) return 'enough';
+  return null;
+}
+// (another game, before settling up: theyAsked, and you said yes; or you ask, and they may say no (that isn't naughty); or no: they asked,
+// and you'd rather settle up. The same rules; what's owed comes too, and is added to.)
+function raceAgain(S, now, o) {
+  o = o || {};
+  advance(S, Math.max(S.clock.t, now), { present: true });
+  const Sr = S.raceSeries; if (!Sr || S.race || S.scene) return { ok: false, reason: 'none' };
+  return withRng(S, rng => {
+    if (o.no) { applyNeeds(S, { attention: -0.01 }); return { ok: false, reason: 'no', text: line(S, 'race_againDeclined', rng) }; }
+    const why = againNo(S, now);
+    if (why) return { ok: false, reason: why, text: line(S, 'race_againNo_' + why, rng) };
+    const mode = gameMode(S, S.flags.raceForce, rng), rules = Sr.rules || 'plain', O = S.raceOwed;
+    S.race = { since: now, mode, rules, asked: !!o.theyAsked, turns: 0, again: Sr.games };
+    return { ok: true, text: o.theyAsked ? null : line(S, 'race_againYes', rng), rules,
+      game: { seed: rng.int(1, 2 ** 30), mode, swats: Sub.allows(S.sub, 'spanking'), rules, owed: O ? { swats: O.swats, you: O.you.slice() } : null, series: Object.assign({}, Sr) } };
+  });
 }
 // (settling up: their swats, over your knee (the scene's set up here; World.raceSwatted takes it), or let off; yours, paid, or not)
 function raceSettle(S, what, now) {
@@ -2702,7 +2742,7 @@ function status(S) {
     wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, trust: trustReady(S), dayTalk: canDayTalk(S, S.clock.t), feeling: feeling(S) };
 }
 
-const api = { again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceProgress, raceEnd, raceSettle, raceSwatted, chore, choreState, wake, tuckIn, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+const api = { again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, chore, choreState, wake, tuckIn, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_AFTER, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;

@@ -943,6 +943,39 @@ test('the race game with you: plain or house rules, asked for or kept plain; for
   World.advance(U, t + 2 * HOUR, { present: false }); assert.ok(!U.race && !U.raceOwed);
 });
 
+test('another game before settling up: they ask, or you do; what’s owed carries over and is settled after the last; not tired, and not all night', () => {
+  const Race = require('../js/race.js'), t = T0 + 9 * HOUR;
+  const WARMREL = { comfort: 0.85, submission: 0.75, desire: 0.95, defiance: 0.05, resentment: 0 };
+  const ready = seed => { const S = make({}, seed); Object.assign(S.rel, WARMREL); World.advance(S, t, { present: true }); S.activity = { kind: 'idle', since: t }; S.pastime = null; S.pending = []; S.flags.sulkUntil = 0; for (const k in S.needs) S.needs[k] = 0.8; World.force(S, 'race', { mode: 'fair' }); return S; };
+  const play = G => { let k = 0; while (!G.over && k++ < 400) Race.roll(G); return Race.result(G); };
+  const S = ready(1), r = World.raceStart(S, t, { joined: true }); World.raceRules(S, 'house', t);
+  const o1 = World.raceEnd(S, { finished: true, winner: 'you', mode: 'fair', rules: 'house', cheats: [], owed: { swats: 3, you: ['cuddle'] }, turns: 20 }, t + 20 * World.MIN);
+  assert.ok(o1.canAgain && S.raceOwed.swats === 3); assert.deepEqual([o1.series.games, o1.series.you, o1.series.them], [1, 1, 0]);
+  // (you ask: the same rules, and the game starts owing what's owed)
+  const a = World.raceAgain(S, t + 21 * World.MIN, {}); assert.ok(a.ok && a.text && S.race, a.reason); assert.equal(a.game.rules, 'house');
+  assert.deepEqual(a.game.owed, { swats: 3, you: ['cuddle'] }); assert.equal(a.game.series.games, 1);
+  const G = Race.create(a.game); assert.equal(G.owed.swats, 3, 'carried over'); assert.deepEqual(G.owed.you, ['cuddle']);
+  const res = play(G); assert.ok(res.owed.swats >= 3);
+  const o2 = World.raceEnd(S, res, t + 40 * World.MIN); assert.equal(S.raceOwed.swats, res.owed.swats, 'all of it, to settle once'); assert.equal(o2.series.games, 2);
+  const sc = World.raceSettle(S, 'swats', t + 41 * World.MIN); assert.equal(sc.n, res.owed.swats);
+  World.raceSwatted(S, { outcome: 'done', hits: sc.n, peak: 0.3, marks: {} }, t + 45 * World.MIN);
+  // (they ask, now and then: winning, losing, one each; and asked and turned down, they mind a little)
+  let asked = 0;
+  for (let seed = 10; seed < 40; seed++) {
+    const P = ready(seed); P.sub.traits.playful = 0.8; World.raceStart(P, t, { joined: true }); World.raceRules(P, 'plain', t);
+    const po = World.raceEnd(P, { finished: true, winner: seed % 2 ? 'you' : 'them', mode: 'fair', rules: 'plain', cheats: [], owed: { swats: 0, you: [] }, turns: 20 }, t + 20 * World.MIN);
+    if (po.askAgain) { asked++; assert.ok(po.lines.some(l => /^race_again/.test(l.key))); if (asked === 1) { const f = P.needs.attention, n = World.raceAgain(P, t + 21 * World.MIN, { no: true }); assert.ok(!n.ok && n.text && !P.race); assert.ok(P.needs.attention < f); } }
+  }
+  assert.ok(asked >= 3 && asked < 30, 'sometimes: ' + asked);
+  // (tired, or near bed: not another, and that isn't naughty; and not more than five)
+  const T = ready(2); World.raceStart(T, t, { joined: true }); World.raceRules(T, 'plain', t);
+  T.needs.rest = 0.2; const to = World.raceEnd(T, { finished: true, winner: 'you', mode: 'fair', rules: 'plain', cheats: [], owed: { swats: 0, you: [] }, turns: 20 }, t + 20 * World.MIN);
+  assert.ok(!to.canAgain); const nb = T.breaches.length, tn = World.raceAgain(T, t + 21 * World.MIN, {}); assert.equal(tn.reason, 'tired'); assert.ok(tn.text); assert.equal(T.breaches.length, nb, 'not naughty');
+  const F = ready(3); World.raceStart(F, t, { joined: true }); World.raceRules(F, 'plain', t);
+  let fo; for (let i = 0; i < 5; i++) { if (i) assert.ok(World.raceAgain(F, t + (20 * i + 1) * World.MIN, {}).ok, 'game ' + (i + 1)); fo = World.raceEnd(F, { finished: true, winner: 'them', mode: 'fair', rules: 'plain', cheats: [], owed: { swats: 0, you: [] }, turns: 20 }, t + 20 * (i + 1) * World.MIN); }
+  assert.ok(!fo.canAgain, 'five’s enough'); assert.equal(World.raceAgain(F, t + 120 * World.MIN, {}).reason, 'enough');
+});
+
 test('forfeit swats: as many as the die said; how they take it (playful, wanting more, or sour, with attitude) and what calling it does', () => {
   const Race = require('../js/race.js'), Rules = require('../js/rules.js'), t = T0 + 9 * HOUR;
   // (the die: a forfeit's swats are the roll that landed them there)

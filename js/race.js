@@ -10,7 +10,8 @@
 // in earnest (malicious), quietly, when they're behind or to dodge a slip, up to three times. Count!, until the next roll: caught, they go
 // back to where the die put them (shortcut, slip or forfeit and all). Called on a turn they counted right: you were wrong.
 //
-//   Race.create({ seed, mode: 'fair' | 'playful' | 'malicious', rules: 'plain' | 'house', swats (bool: their terms allow a spanking) }) → game
+//   Race.create({ seed, mode: 'fair' | 'playful' | 'malicious', rules: 'plain' | 'house', swats (bool: their terms allow a spanking), owed? ({ swats, you }:
+//   carried over from the game before, in a rematch: it's added to, and settled after the last) }) → game
 //   Race.roll(G) → { who, skipped } | { who, roll, from, to (where the move ended), steps, cheat: null | { real, delta, how }, jump, forfeit, home }
 //   Race.accuse(G) → { caught, from, to, jump, forfeit } · Race.done(G)
 //   Race.result(G) → { finished, winner, you, them, mode, rules, cheats: [{ delta, how, caught }], wrong, turns, owed: { swats, you: [...] }, forfeits }
@@ -36,7 +37,7 @@ function create(o) {
   const r = Rng.create(o.seed || 1), mode = o.mode || 'fair', rules = o.rules === 'house' ? 'house' : 'plain';
   const G = {
     pos: { you: 0, them: 0 }, next: 'you', turns: 0, theirTurns: 0, mode, rules, swats: !!o.swats, over: false, winner: null,
-    miss: { you: false, them: false }, manners: false, decks: { you: [], them: [] }, owed: { swats: 0, you: [] }, forfeits: [],
+    miss: { you: false, them: false }, manners: false, decks: { you: [], them: [] }, owed: { swats: (o.owed && o.owed.swats) || 0, you: ((o.owed && o.owed.you) || []).slice() }, forfeits: [],
     cheats: [], cheatsLeft: mode === 'playful' ? r.int(1, 2) : mode === 'malicious' ? 3 : 0, plan: mode === 'playful' ? r.int(2, 6) : 0, window: null, wrong: 0, rs: 0,
   };
   G.rs = r.state;

@@ -72,6 +72,8 @@ function paintDie(cv, n) {
 }
 
 let current = null;
+// (a rematch: which game, and how it stands)
+const series = o => { const R = o.game && o.game.series; return R && R.games ? ` Game ${R.games + 1}: you ${R.you}, ${o.name} ${R.them}.` : ''; };
 function open(o) {
   return new Promise(resolve => {
     const G = Race.create(o.game), say = o.say || (() => ''), house = G.rules === 'house';
@@ -83,7 +85,7 @@ function open(o) {
     sndIcon();
     top.append(face, who, snd, btn('Stop', 'quiet', () => finish()));
     const said = el('div', 'said panel gone');
-    const table = el('div', 'table'), board = el('canvas', 'board'), under = el('div', 'under'), die = el('canvas', 'die'), rules = el('small', 'rules', house ? 'House rules: land on a star, draw a forfeit.' : 'Plain rules.');
+    const table = el('div', 'table'), board = el('canvas', 'board'), under = el('div', 'under'), die = el('canvas', 'die'), rules = el('small', 'rules', (house ? 'House rules: land on a star, draw a forfeit.' : 'Plain rules.') + series(o));
     board.width = W; board.height = H; die.width = 13; die.height = 13; under.append(die, rules);
     const card = el('div', 'fcard panel hide');
     table.append(board, under, card);

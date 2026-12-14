@@ -828,7 +828,7 @@ async function puzzleFlow(o) {
 // may ask to keep it plain, and that's not naughty). Then the game; then what they say, and a miscount as Snap's cheating; then settling
 // up: their swats over your knee, as play (one smack a tap, and they count; their word stops it, as ever), or let off; yours, paid or not.
 // Sour, and they pay with attitude; call it, and it's a real correction: the Correct sheet, with it on the list.
-const RACE_FACE = { race_won: 'happy', race_gloat: 'smug', race_lost: 'happy', race_sore: 'pout', race_caughtMean: 'defiant' };
+const RACE_FACE = { race_won: 'happy', race_gloat: 'smug', race_lost: 'happy', race_sore: 'pout', race_caughtMean: 'defiant', race_againWon: 'smug', race_againLost: 'pout', race_againDecider: 'smug' };
 const PRAISE_SAID = ['You’re clever, you know that?', 'I like the way you laugh.', 'You make the evenings better.'];
 function forfeitVoice(n, sour) {
   const ctx = World.ctx(S, { rng: uiRng }), base = Lines.voice(ctx), K = sour ? { start: 'race_swatStartSour', end: 'race_swatEndSour' } : { start: 'race_swatStart', end: 'race_swatEnd' };
@@ -853,17 +853,28 @@ async function raceFlow(o) {
     await D.line({ who: 'sub', text: x.text, expr: x.declined ? 'shy' : x.rules === 'house' ? 'smug' : r.ask ? 'pout' : 'happy' });
     if (x.declined) toast('{Theyd} rather keep it plain today. That isn’t naughty: it’s {them} telling you how {they} {is}.', 3600);
   } finally { D.close(); }
-  const res = await RaceView.open({ game: Object.assign({}, r.game, { rules }), look: S.sub.look, body: S.sub.body, name: name(), say: k => say(k), progress: x => { World.raceProgress(S, x); save(); } });
-  const out = World.raceEnd(S, res, Clock.now()); save(); refresh();
-  if (!out) return;
-  if (out.finished) toast(out.winner === 'you' ? 'You won the race.' : `${name()} won the race.`, 2400);
-  else toast('You stopped the game there. Half a game with you is still something.', 2600);
-  const p = out.brat && S.pending.find(x => x.id === out.brat);
-  D = talker();
+  // (the game; then another, if one of you asks and the other's up for it: the same rules, and what's owed so far comes too, settled after the last)
+  let game = Object.assign({}, r.game, { rules }), out;
+  for (;;) {
+    const res = await RaceView.open({ game, look: S.sub.look, body: S.sub.body, name: name(), say: k => say(k), progress: x => { World.raceProgress(S, x); save(); } });
+    out = World.raceEnd(S, res, Clock.now()); save(); refresh();
+    if (!out) return;
+    const sr = out.series && out.series.games > 1 ? ` Games: you ${out.series.you}, ${name()} ${out.series.them}.` : '';
+    if (out.finished) toast((out.winner === 'you' ? 'You won the race.' : `${name()} won the race.`) + sr, 2600);
+    else toast('You stopped the game there. Half a game with you is still something.', 2600);
+    const p = out.brat && S.pending.find(x => x.id === out.brat);
+    D = talker();
+    let next = null;
+    try {
+      for (const l of out.lines) await D.line({ who: 'sub', text: l.text, expr: RACE_FACE[l.key] || 'happy' }, out.canAgain && l === out.lines[out.lines.length - 1] && !p ? 'choices' : undefined);
+      if (p) { await D.line({ who: 'sub', text: p.text, expr: 'smug' }, 'choices'); await answerBrat(D, p); }
+      if (out.mean) toast('That’s a rule broken: play fair. It’s on the list to answer for.', 3200);
+      if (out.canAgain) next = await raceAgainChoice(D, out);
+    } catch (e) { D.close(); throw e; }
+    if (!next) break;
+    D.close(); game = next.game; room.act('play', null, PLAY_AT['a board game']); save(); refresh();
+  }
   try {
-    for (const l of out.lines) await D.line({ who: 'sub', text: l.text, expr: RACE_FACE[l.key] || 'happy' });
-    if (p) { await D.line({ who: 'sub', text: p.text, expr: 'smug' }, 'choices'); await answerBrat(D, p); }
-    if (out.mean) toast('That’s a rule broken: play fair. It’s on the list to answer for.', 3200);
     const O = S.raceOwed; if (!O) return;
     // (settling up: theirs first)
     if (O.swats > 0) {
@@ -913,6 +924,23 @@ async function raceFlow(o) {
       if (!S.raceOwed) break;
     }
   } finally { D.close(); save(); refresh(); if (correctNext) setTimeout(correctSheet, 300); }
+}
+// (another game? They asked: yes, or no, settle up; or you ask, and they may not be up for it, which isn't naughty. What's owed so far comes too.)
+async function raceAgainChoice(D, out) {
+  const O = S.raceOwed, owes = !!(O && (O.swats > 0 || O.you.length));
+  const sofar = owes ? [O.swats ? `${name()} owes ${RaceView.NUM[O.swats] || O.swats} swats` : null, O.you.length ? `you owe ${O.you.map(k => (k === 'cuddle' ? 'a cuddle' : 'a compliment')).join(' and ')}` : null].filter(Boolean).join('; ') : '';
+  const note = owes ? `What’s owed carries over to the next game, and it’s all settled after the last. So far: ${sofar}.` : null;
+  const stop = { label: owes ? (out.askAgain ? 'No, settle up' : 'Settle up') : (out.askAgain ? 'Not now' : 'That’s it for now'), v: 'stop' };
+  const c = await D.choose(out.askAgain ? [{ label: 'Go on, then', v: 'again' }, stop] : [stop, { label: 'Another game?', v: 'again' }], null, note);
+  if (c.v !== 'again') {
+    if (out.askAgain) { const n = World.raceAgain(S, Clock.now(), { no: true }); save(); if (n && n.text) await D.line({ who: 'sub', text: n.text, expr: 'pout' }); }
+    return null;
+  }
+  await D.line({ who: 'you', text: out.askAgain ? 'Go on, then.' : 'Another game?', react: 'happy' });
+  const a = World.raceAgain(S, Clock.now(), { theyAsked: !!out.askAgain }); save();
+  if (a.text) await D.line({ who: 'sub', text: a.text, expr: a.ok ? 'happy' : 'shy' });
+  if (!a.ok) { toast(`${cap(theyre())} not up for another. That isn’t naughty.`, 2800); return null; }
+  return a;
 }
 async function joinFlow() {
   const what = S.pastime && JOIN[S.pastime.what]; if (!what) return;
