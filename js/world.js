@@ -11,7 +11,8 @@
 //
 // You answer it with care (World.care), with how you handle their bratting (World.handleBrat), by finding the evidence and asking about it
 // (World.find, World.ask, World.press, World.believe), and with consequences that fit (World.consequence, World.spanked, World.letGo). Aftercare
-// follows every consequence but a warning, which needs none (World.aftercare): straight after, or after an early night, the next morning. In
+// follows every consequence but a warning, which needs none (World.aftercare): straight after; after an early night, the next morning; after
+// privileges lost, once they have them back. In
 // it you answer them one way; then they're free, and for a few minutes a meal or a cuddle is eating with you, sitting with you (World.care).
 //
 // Left to themselves, they find things to do (World.PASTIMES): the telly, from the sofa; a game at the desk; a book from the shelf, read on
@@ -293,7 +294,7 @@ function pastimeOptions(S, privileges, only) {
 }
 // (at a loose end: up, free, not sulking, and not waiting on you for aftercare or a talk)
 // (with you, for a while (S.focus), they aren't: nothing of their own takes them off it, but bedtime's deadline still comes)
-const atLooseEnd = (S, t) => S.activity.kind === 'idle' && !(S.flags.sulkUntil > t) && !S.scene && S.bond.status === 'together' && !S.pending.some(p => p.kind === 'aftercare') && !S.focus && !S.snap && !S.puzzle;
+const atLooseEnd = (S, t) => S.activity.kind === 'idle' && !(S.flags.sulkUntil > t) && !S.scene && S.bond.status === 'together' && !S.pending.some(p => p.kind === 'aftercare') && !S.focus && !S.snap && !S.puzzle && !S.race;
 // (the morning shower, as it comes round: once they're up and free; a day that's gone by without it, it's gone too)
 function morningWash(S, t, ev) {
   const at = S.flags.washAt; if (!at || t < at) return;
@@ -664,9 +665,16 @@ function tableGameRefused(S, now) {
   if (S.activity.kind === 'upLate') return { ok: false, reason: 'late' };
   if (S.activity.kind !== 'idle') return { ok: false, reason: S.activity.kind };
   if (S.ill) return { ok: false, reason: 'poorly' };
-  if (S.focus || S.snap || S.puzzle) return { ok: false, reason: 'busy' };
+  if (S.focus || S.snap || S.puzzle || S.race) return { ok: false, reason: 'busy' };
   return null;
 }
+// (at a game, cards, a jigsaw or the telly: whether they'd have you join them, now. If they wouldn't, they don't ask)
+function joinable(S, now) {
+  const P = S.pastime; if (!P || P.at === 'inBed' || !JOINABLE.includes(P.what) || sulking(S) || S.activity.kind !== 'idle') return false;
+  if (P.what === 'cards' || P.what === 'puzzle') return !tableGameRefused(S, now);
+  return !S.focus && !S.snap && !S.puzzle && !S.race && !S.scene;
+}
+const JOINABLE = ['cards', 'puzzle', 'tv', 'games'];
 function tableGameNo(S, now, o, what, thing, rng) {
   const out = { ok: false, what, thing };
   const no = reason => { out.reason = reason; S.flags.suggestNo = { t: now, what }; return out; };
@@ -839,6 +847,129 @@ function puzzleGap(S, answer, now) {
     return out;
   });
 }
+// ── The race game, with you (js/race.js is the game; js/ui/race.js, the board, on the rug) ──
+// Asked, as Snap: no from a low mood (not naughty), or sulking. Then the rules: plain, or house rules, yours to choose; playful and fond,
+// they may ask for house rules themselves. They can ask to keep it plain, and that isn't naughty: sore, or spanked in the last few hours,
+// their word used in the last day, hurt or guarded, or low. House rules add the forfeit squares (js/race.js): some paid there and then (a
+// turn missed, back three, asking properly), some after: swats (only if their terms allow a spanking), and yours, a cuddle or something
+// you like about them. Miscounting: as Snap's cheating, in fun or in earnest. Over, what it gave them: a game with you, as play; then
+// what's owed is settled: their swats over your knee (as play: no verdict, nothing on the list; their word stops it, as ever), or let off;
+// yours paid, or not.
+const RACE_TURNS = 20;
+function racePlainWhy(S, now) {
+  if (sore(S, now) && now - (S.flags.markedAt || 0) < 12 * HOUR) return 'sore';
+  if (Memory.since(S.memory, 'spanking', now) < 3 * HOUR) return 'sore';
+  if (Memory.since(S.memory, 'word', now) < DAY) return 'word';
+  if (feeling(S) !== 'warm') return 'hurt';
+  if (Needs.mood(S.needs) < 0.45) return 'low';
+  return null;
+}
+function raceStart(S, now, o) {
+  advance(S, now, { present: true }); o = o || {};
+  const refused = tableGameRefused(S, now); if (refused) return refused;
+  return withRng(S, rng => {
+    const no = tableGameNo(S, now, o, 'a board game', 'a board game', rng); if (no) return no;
+    const mode = gameMode(S, S.flags.raceForce, rng), why = racePlainWhy(S, now), tr = S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful;
+    const A = S.flags.raceAsk, ask = !why && (A === true || (A == null && fondness(S) > 0.15 && rng.chance(c01(0.1 + 0.4 * tr + 0.5 * (S.flags.playUrge || 0)))));
+    stopPastime(S, now);
+    S.race = { since: now, mode, rules: null, asked: ask, turns: 0 };
+    const swats = Sub.allows(S.sub, 'spanking');
+    return { ok: true, text: line(S, ask ? 'race_askHouse' : 'race_yes', rng), ask, plain: why, game: { seed: rng.int(1, 2 ** 30), mode, swats } };
+  });
+}
+// (the rules, chosen: house rules they'd rather not, and it's plain, said kindly; and it's not naughty)
+function raceRules(S, rules, now) {
+  if (!S.race) return null;
+  return withRng(S, rng => {
+    const why = rules === 'house' ? racePlainWhy(S, now) : null, R = S.race;
+    R.rules = rules === 'house' && !why ? 'house' : 'plain';
+    const key = why ? 'race_plainPlease_' + why : R.rules === 'house' ? (R.asked ? 'race_houseAsked' : 'race_houseYes') : R.asked ? 'race_plainAsked' : 'race_plainYes';
+    if (R.rules === 'house') Memory.add(S.memory, now, 'houseRules', {}, 0.3);
+    return { rules: R.rules, declined: why, text: line(S, key, rng) };
+  });
+}
+function raceProgress(S, res) { if (S.race) { S.race.turns = res.turns; S.race.cheats = res.cheats; } }
+function raceEnd(S, res, now) {
+  if (!S.race) return null;
+  advance(S, Math.max(S.clock.t, now), { present: true });
+  if (!S.race) return null;
+  return withRng(S, rng => raceOver(S, res, Math.max(S.clock.t, now), rng, null));
+}
+function raceOver(S, res, t, rng, ev) {
+  const G = S.race; S.race = null;
+  const fin = !!res.finished, share = fin ? 1 : c01((res.turns || 0) / RACE_TURNS), half = fin ? 1 : 0.5;
+  const since = S.last.play != null ? (t - S.last.play) / HOUR : Infinity, k = Needs.effect('play', since), g = Needs.CARE.play.gives;
+  if (share > 0.04) applyNeeds(S, { fun: g.fun * k * share, attention: (g.attention + 0.06) * k * half, rest: g.rest * share });
+  if (share >= 0.25) { S.last.play = t; const T = today(S); if (!T.played.includes('a board game')) T.played.push('a board game'); }
+  const mode = res.mode || (G && G.mode), rules = res.rules || (G && G.rules) || 'plain';
+  const out = { ok: true, finished: fin, share, winner: fin ? res.winner : null, rules, lines: [], brat: null, breach: null, mean: false, owed: null };
+  const said = (key, x) => out.lines.push({ key, text: line(S, key, rng, x) }), temper = snapTemper(S);
+  const rec = S.games || (S.games = {}), Rc = rec.race || (rec.race = { played: 0, won: 0, lost: 0, house: 0 });
+  if (fin) {
+    Rc.played++; if (rules === 'house') Rc.house++;
+    if (res.winner === 'them') { Rc.won++; applyNeeds(S, { fun: 0.04 }); said(temper >= 0.5 ? 'race_gloat' : 'race_won'); }
+    else { Rc.lost++; if (temper >= 0.55) applyNeeds(S, { fun: -0.03 }); said(temper >= 0.55 ? 'race_sore' : 'race_lost'); }
+    Memory.add(S.memory, t, 'race', { winner: res.winner, rules }, 0.25);
+  }
+  const C = res.cheats || [], caught = C.filter(c => c.caught).length;
+  if (C.length && mode === 'playful') {
+    // (in fun: one breach, whatever the count, and bratting in fun to answer, now or later)
+    const b = breach(S, rng, Rules.PLAYFAIR, caught ? 'caught' : 'confessed', t, { playful: true, times: C.length, game: 'race' }); b.knownAt = t;
+    const p = { id: uid(S, 'p'), kind: 'brat', act: 'miscount', playful: true, breach: b.id, t, seen: t, text: line(S, caught ? 'race_caughtFun' : 'race_confess', rng) };
+    S.pending.push(p); out.brat = p.id; out.breach = b.id; out.cheats = C.length; out.caught = caught;
+    Memory.add(S.memory, t, 'miscounted', { playful: true, times: C.length, caught }, 0.3);
+  } else if (caught && mode === 'malicious') {
+    const b = breach(S, rng, Rules.PLAYFAIR, 'caught', t, { deliberate: true, times: caught, game: 'race' }); b.knownAt = t;
+    out.breach = b.id; out.mean = true; said('race_caughtMean'); applyRel(S, { defiance: 0.01 });
+  }
+  if (res.wrong && mode !== 'playful') applyRel(S, { resentment: 0.01 * Math.min(2, res.wrong) });
+  // (what's owed, to settle now: only with you here, and only under house rules)
+  const O = res.owed;
+  if (!ev && rules === 'house' && O && (O.swats > 0 || (O.you && O.you.length))) S.raceOwed = out.owed = { swats: O.swats || 0, you: (O.you || []).slice(), t };
+  else S.raceOwed = null;
+  if (ev) ev.push(Object.assign({ t, type: 'race' }, out));
+  return out;
+}
+// (settling up: their swats, over your knee (the scene's set up here; World.raceSwatted takes it), or let off; yours, paid, or not)
+function raceSettle(S, what, now) {
+  const O = S.raceOwed; if (!O) return null;
+  advance(S, Math.max(S.clock.t, now), { present: true });
+  return withRng(S, rng => {
+    const out = { ok: true, what, text: null };
+    if (what === 'swats') {
+      if (!(O.swats > 0) || !Sub.allows(S.sub, 'spanking')) return { ok: false };
+      S.scene = { kind: 'forfeit', n: O.swats, t: now, implement: 'hand' };
+      return Object.assign(out, { n: O.swats, profile: S.sub, rel: Object.assign({}, S.rel), marks: Object.assign({}, S.marks), implement: 'hand' });
+    }
+    if (what === 'letOff') { out.text = line(S, S.rel.desire >= WARM && (S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful) > 0.55 ? 'race_letOffAw' : 'race_letOff', rng); O.swats = 0; }
+    else if (what === 'cuddle' || what === 'praise') {
+      const i = O.you.indexOf(what); if (i < 0) return { ok: false }; O.you.splice(i, 1);
+      if (what === 'cuddle') { applyNeeds(S, { attention: 0.06 }); applyRel(S, { comfort: 0.005 }); S.last.cuddle = now; out.text = line(S, 'race_cuddle', rng); }
+      else { applyNeeds(S, { attention: 0.05, fun: 0.02 }); applyRel(S, { desire: 0.01 }); out.text = line(S, 'race_praised', rng); }
+    } else if (what === 'skip') { applyNeeds(S, { attention: -0.01 }); out.text = line(S, 'race_youSkip', rng); O.you = []; }
+    if (!(O.swats > 0) && !O.you.length) S.raceOwed = null;
+    return out;
+  });
+}
+// (the swats given: as play, so no verdict and nothing settled; marks as any spanking leaves them. Too hard for a forfeit, and it stings
+// more than the swats. Their word: it stopped, as it always will, and that's all.)
+function raceSwatted(S, res, now) {
+  const sc = S.scene; if (!sc || sc.kind !== 'forfeit') return null;
+  S.scene = null; if (S.raceOwed) { S.raceOwed.swats = 0; if (!S.raceOwed.you.length) S.raceOwed = null; }
+  const word = res.outcome === 'word';
+  S.marks = Object.assign({}, res.marks); for (const k in S.marks) if (!(S.marks[k] >= MARK_GONE)) delete S.marks[k];
+  if (marked(S)) S.flags.markedAt = now;
+  if (res.salve && marked(S)) salveOn(S, now, { during: true });
+  return withRng(S, rng => {
+    const out = { word, tooHard: false, text: null };
+    if (word) { Memory.add(S.memory, now, 'word', { forfeit: true }, 0.9); return out; }
+    out.tooHard = (res.peak || 0) >= 0.9;
+    if (out.tooHard) { applyRel(S, { comfort: -0.02, resentment: 0.015 }); out.text = line(S, 'race_swatTooHard', rng); }
+    else { applyNeeds(S, { fun: 0.05, attention: 0.05 }); applyRel(S, { submission: 0.005, comfort: 0.005, desire: feeling(S) === 'warm' ? 0.01 : 0 }); out.text = line(S, 'race_swatAfter', rng); }
+    Memory.add(S.memory, now, 'forfeit', { n: sc.n, hits: res.hits, tooHard: out.tooHard }, 0.4);
+    return out;
+  });
+}
 function focusStep(S, t0, t1, present, rng, ev) {
   const F = S.focus;
   if (!present) endFocus(S, Math.max(F.since, t0), 'left', rng, ev);
@@ -941,12 +1072,23 @@ function tiredBed(S, m, bed, hours, rng) {
   const until = eveMin(bed) - eveMin(m);
   return until > 0 && until <= 120 && rng.chance(1 - Math.exp(-4 * (TIRED - S.needs.rest) / TIRED * hours));
 }
+// (a game at the table with you doesn't outlast you: not here, it ended where it was, and anything owed from it is let go)
+function dropGames(S, t, rng, ev) {
+  if (S.snap) snapOver(S, { finished: false, turns: S.snap.turns, cheats: S.snap.cheats, wrong: S.snap.wrong, mode: S.snap.mode }, t, rng, ev);
+  if (S.puzzle) puzzleOver(S, { finished: false, placed: S.puzzle.placed, mode: S.puzzle.mode, picture: S.puzzle.picture }, t, rng, ev);
+  if (S.race) raceOver(S, { finished: false, turns: S.race.turns, mode: S.race.mode, rules: S.race.rules, cheats: [] }, t, rng, ev);
+  if (S.raceOwed) S.raceOwed = null;
+}
 function step(S, t0, t1, present, rng, ev) {
   const hours = (t1 - t0) / HOUR, tz = S.clock.tz, m0 = localMin(t0, tz), m1 = localMin(t1, tz), day = dayOf(t1, tz);
   S.clock.t = t1;
   if (S.focus) focusStep(S, t0, t1, present, rng, ev);
-  if (S.snap && !present) snapOver(S, { finished: false, turns: S.snap.turns, cheats: S.snap.cheats, wrong: S.snap.wrong, mode: S.snap.mode }, t0, rng, ev);
-  if (S.puzzle && !present) puzzleOver(S, { finished: false, placed: S.puzzle.placed, mode: S.puzzle.mode, picture: S.puzzle.picture }, t0, rng, ev);
+  if (!present) dropGames(S, t0, rng, ev);
+  // (privileges lost: their aftercare once they're back, and they're up and about)
+  if ((S.flags.afterGrounded || []).length && !(S.flags.groundedUntil > t1) && S.activity.kind === 'idle' && S.bond.status === 'together') {
+    for (const a of S.flags.afterGrounded) { a.t = t1; a.back = true; S.pending.push(a); ev.push({ t: t1, type: 'aftercareDue', aftercare: a.id, back: true }); }
+    S.flags.afterGrounded = null;
+  }
   if (S.pending.length && S.pending.some(p => p.kind === 'drawing' && t1 - p.t > SHOW_HOURS * HOUR)) S.pending = S.pending.filter(p => !(p.kind === 'drawing' && t1 - p.t > SHOW_HOURS * HOUR));
   // 1. their day: sleep and waking
   const A = S.activity;
@@ -1771,6 +1913,8 @@ function talk(S, response, now) {
 // ── Time passing ──
 function advance(S, now, opts) {
   const present = !!(opts && opts.present), ev = [];
+  // (back after the app was closed: a game left open ends, even with no time gone by, as in the sandbox with the clock stopped)
+  if (!present && S.bond.status !== 'ended' && (S.snap || S.puzzle || S.race || S.raceOwed)) withRng(S, rng => dropGames(S, S.clock.t, rng, ev));
   if (S.clock.away || S.bond.status === 'ended') { if (!S.clock.away) S.clock.t = Math.max(S.clock.t, now); return ev; }
   if (!(now > S.clock.t)) return ev;
   withRng(S, rng => {
@@ -2019,7 +2163,9 @@ function consequence(S, ids, kind, opts, now) {
     const after = { id: uid(S, 'p'), kind: 'aftercare', t: now, consequence: kind, weight: w, rule: mainRule ? mainRule.id : null, outcome: 'done', compliance: E.rel.compliance || 0 };
     switch (kind) {
       case 'warning': break;      // (said, and left there: no aftercare, and none needed)
-      case 'privileges': S.flags.groundedUntil = now + (o.hours || 24) * HOUR; S.pending.push(after); out.aftercare = after.id; break;
+      case 'privileges':
+        // (and its aftercare once they have them back, when they're up and about)
+        S.flags.groundedUntil = now + (o.hours || 24) * HOUR; S.flags.afterGrounded = (S.flags.afterGrounded || []).concat([after]); out.aftercareBack = S.flags.groundedUntil; break;
       case 'earlyBed': {
         // (and its aftercare the morning after, when they wake)
         const bed = Rules.minutesOf(ruleOfType(S, 'bedtime') ? ruleOfType(S, 'bedtime').params.time : S.schedule.bed);
@@ -2180,7 +2326,10 @@ function followUp(S, id, kind, opts, now) {
       const mins = kind === 'corner' ? (o.minutes || 10) : Math.ceil((o.count || 20) * 0.5);
       S.activity = { kind, since: now, until: now + mins * MIN, after: p, follow: kind }; out.until = S.activity.until; break;
     }
-    case 'privileges': S.flags.groundedUntil = Math.max(S.flags.groundedUntil || 0, now + (o.hours || 24) * HOUR); applyNeeds(S, E.needs); applyRel(S, E.rel); out.aftercare = p.id; break;
+    case 'privileges':
+      // (its aftercare waits till they have them back)
+      S.flags.groundedUntil = Math.max(S.flags.groundedUntil || 0, now + (o.hours || 24) * HOUR); applyNeeds(S, E.needs); applyRel(S, E.rel);
+      S.pending = S.pending.filter(x => x !== p); S.flags.afterGrounded = (S.flags.afterGrounded || []).concat([p]); out.back = S.flags.groundedUntil; break;
     case 'bed':
       S.pending = S.pending.filter(x => x !== p); S.flags.afterWake = (S.flags.afterWake || []).concat([p]);
       applyNeeds(S, E.needs); applyRel(S, E.rel); withRng(S, rng => goToSleep(S, now, rng)); out.morning = true; break;
@@ -2188,7 +2337,7 @@ function followUp(S, id, kind, opts, now) {
   return out;
 }
 // (a spanking that never finished: the app closed mid-scene. Nothing's settled, and the breaches stay to be answered)
-function cancelScene(S) { if (!S.scene) return false; S.scene = null; return true; }
+function cancelScene(S) { if (!S.scene) return false; if (S.scene.kind === 'forfeit') S.raceOwed = null; S.scene = null; return true; }
 function letGo(S, id, now) {
   const b = S.breaches.find(x => x.id === id && x.status === 'known'); if (!b) return null;
   const E = Discipline.excuse(b); applyNeeds(S, E.needs); applyRel(S, E.rel);
@@ -2313,7 +2462,7 @@ function aftercareSteps(S, id) {
   const p = S.pending.find(x => x.kind === 'aftercare' && (!id || x.id === id)); if (!p) return null;
   // (warm, they open fondly more often than not; guarded, they keep you at arm's length)
   const r = lineRng(S), warm = r.chance(clamp(2 * (S.rel.desire - 0.5), 0, 0.6));
-  const mood = p.mood || (p.morning ? 'morning' : feeling(S) === 'guarded' ? 'guarded' : p.weight < 1.5 ? 'light' : warm ? 'fond' : null);
+  const mood = p.mood || (p.morning ? 'morning' : p.back ? 'back' : feeling(S) === 'guarded' ? 'guarded' : p.weight < 1.5 ? 'light' : warm ? 'fond' : null);
   try { return Lines.after(ctx(S, { rng: r, rule: p.rule ? ruleById(S, p.rule) : null }), p.outcome, mood); } finally { S.lineRng = r.state; }
 }
 function termsSteps(S) { const r = lineRng(S); try { return Lines.terms(ctx(S, { rng: r, rules: S.rules })); } finally { S.lineRng = r.state; } }
@@ -2365,6 +2514,10 @@ function force(S, what, opts, now) {
       }
       case 'snap': S.flags.snapForce = ['fair', 'playful', 'malicious'].includes(o.mode) ? o.mode : null; break;
       case 'puzzle': S.flags.puzzleForce = ['fair', 'playful', 'malicious'].includes(o.mode) ? o.mode : null; break;
+      case 'race':
+        if ('mode' in o) S.flags.raceForce = ['fair', 'playful', 'malicious'].includes(o.mode) ? o.mode : null;
+        if ('ask' in o) S.flags.raceAsk = o.ask === true ? true : o.ask === false ? false : null;
+        break;
       case 'drawing': {
         const A = art(S); if (o.skill != null) A.skill = c01(o.skill); if (o.skillOnly) break;
         if (!A.wip) A.wip = newDrawing(S, rng, t); if (o.subject && DRAW[o.subject]) { A.wip.subject = o.subject; A.wip.part = rng.pick(DRAW[o.subject].parts); }
@@ -2493,7 +2646,7 @@ function status(S) {
     wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, trust: trustReady(S), dayTalk: canDayTalk(S, S.clock.t), feeling: feeling(S) };
 }
 
-const api = { V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, chore, choreState, wake, tuckIn, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+const api = { V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceProgress, raceEnd, raceSettle, raceSwatted, chore, choreState, wake, tuckIn, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, SALVE_HOURS, SALVE_HEAL, TENDER_AFTER, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;

@@ -260,6 +260,51 @@ const SUB = {
     puzzle_inCaughtFun: ['Ha! Fine. Have it back.', 'Rats. Caught.', 'Worth a try.'],
     puzzle_inCaughtMean: ['I was holding it!', 'Fine.', 'Whatever.'],
     puzzle_inWrong: ['*shows empty hands* What?', 'Hands? Look. Nothing.', 'Rude. I’m playing fair.'],
+    // (the race game: asked, and the rules; house rules they'd rather not, said kindly; on the board; after; settling up)
+    race_yes: ['A board game? Go on, then.', 'Bagsy the red one.', 'You’re going down.', 'Set it up. I’ll get comfy.'],
+    race_askHouse: ['Ooh. House rules?', 'Proper rules, or house rules?', 'Only if it’s house rules.', 'House rules, though. Yes?'],
+    race_houseYes: ['House rules it is.', 'Oh, it’s on.', 'Be gentle with the forfeits. Or don’t.', 'Deal. Forfeits and everything.'],
+    race_houseAsked: ['Yes!', 'Good. I’m feeling lucky.', 'Now it’s a game.'],
+    race_plainYes: ['Plain it is.', 'Fair enough. Red or blue?', 'Just the game, then.'],
+    race_plainAsked: ['Spoilsport.', 'Plain? Fine. Boring, but fine.', 'Aw. Next time, then.'],
+    race_plainPlease_sore: ['Can we keep it plain? I’m still sore.', 'Plain, please. My seat’s had enough today.'],
+    race_plainPlease_word: ['Can we just play it plain? After yesterday.', 'Plain, this time. Please.'],
+    race_plainPlease_hurt: ['Can we keep it plain tonight?', 'Just the game, please. Not the forfeits.'],
+    race_plainPlease_low: ['Plain, tonight? I’m not really up for forfeits.', 'Just the game. I’m a bit flat.'],
+    race_inRoll: ['Come on, six…', 'Big one. Big one.', 'Here goes.', 'Watch this.'],
+    race_inRollManners: ['May I roll, {You}?', 'Please may I have my turn?', 'My turn, please, {You}?', 'May I? Please?'],
+    race_inUp: ['Shortcut!', 'Up I go.', 'Ha!', 'Don’t mind me.'],
+    race_inDown: ['Noooo.', 'That’s not fair.', 'Down I go.', 'I hate that slide.'],
+    race_inYouUp: ['Lucky.', 'Hmph.', 'Jammy.'],
+    race_inYouDown: ['Ha! Bye.', 'Oh no. Anyway.', 'Have a nice trip.'],
+    race_inCaughtFun: ['Ugh. Fine.', 'You were counting? Rude.', 'Worth a try.'],
+    race_inCaughtMean: ['I counted right.', 'Fine. Whatever.', 'You’re so petty.'],
+    race_inWrong: ['Count it yourself.', 'I counted right!', 'Check it. I’ll wait.'],
+    race_inForfeit: ['Uh-oh.', 'Don’t look at me like that.', 'Oh no.'],
+    race_inYouForfeit: ['Ooh. Forfeit!', 'Read it out.', 'Your turn to pay up.'],
+    race_inSwats: ['That’s for later, then.', 'You wouldn’t.', '…Noted.', 'Worth it.'],
+    race_inMiss: ['Nose to the wall. Fine.', 'Aw.', 'Don’t move my counter.'],
+    race_inBack: ['Back three? Seriously?', 'This board hates me.'],
+    race_inManners: ['Yes, {You}.', 'Ask properly. Right.', 'I can do manners.'],
+    race_inNice: ['You’re kind to me. Even when you win.', 'You’ve got a nice laugh.', 'I like playing with you. Don’t let it go to your head.'],
+    race_won: ['Home first!', 'I win! Again!', 'Good game. I won it, but good game.'],
+    race_gloat: ['Bow down.', 'Winner. Say it.', 'Best of three? So I can win again?'],
+    race_lost: ['Good game.', 'Next time.', 'You were luckier. That’s all.'],
+    race_sore: ['The dice hate me.', 'Rematch. Now.', 'That slide is rigged.'],
+    race_confess: ['You didn’t count my moves, did you? Some were… generous.', 'I may have counted a bit creatively.', 'Four, five, six… seven. I can count. I just didn’t.'],
+    race_caughtFun: ['Fine. I miscounted. On purpose. A bit.', 'Okay, I can count. I just chose not to.'],
+    race_caughtMean: ['It was a miscount. Prove it wasn’t.', 'Everyone miscounts.', 'Whatever. It’s a stupid game.'],
+    race_owe: ['Do I have to?', 'Fair’s fair, I suppose.', 'Gently?', 'I know. I can count. Sometimes.'],
+    race_letOff: ['Lucky me.', 'Phew.', 'I’ll take it.'],
+    race_letOffAw: ['Aw. I mean, phew.', 'Oh. Okay. Lucky me.', 'You’re soft. I like it.'],
+    race_swatStart: ['Fair’s fair.', 'Okay, okay.', 'Forfeits are forfeits.'],
+    race_swatFirst: ['Ow! Okay!', 'One!', 'Hey!'],
+    race_swatEnd: ['Ow. Worth it.', 'Paid in full.', 'Fine. I’ll lose more gracefully.'],
+    race_swatAfter: ['I’m fine. That was… actually quite fun.', 'Yes. Rematch?', 'Mm. I’ll live. Cuddle?', 'All paid up.'],
+    race_swatTooHard: ['That was a lot, for a forfeit.', 'Ow. That wasn’t a game any more.', 'That was more than a forfeit.'],
+    race_cuddle: ['Pay up, then.', 'Mm. Best forfeit.', 'I win twice.'],
+    race_praised: ['Stop it.', 'Oh. Thank you.', '*hides a smile*', 'Say it again.'],
+    race_youSkip: ['You owe me. I’m keeping count.', 'Welsher.', 'I’ll remember that.'],
     // (in fun, and you said later: what they say to it; tapped later, what they say then; and if later never came)
     play_later: ['Promise?', 'I’ll hold you to that.', 'How much later?', 'Is that a threat, {You}?', 'I’ll be waiting.'],
     play_owed: ['Is it later yet?', 'You said later…', 'So. About earlier.', 'I’ve been waiting, you know.'],
@@ -469,7 +514,8 @@ const AFTER = {
     open: { done: ['…I’m all right. I’m all right.', '…It’s over.'], word: ['I’m sorry. I had to say it. It was too much.'], unbroken: ['Are we finished?', 'Fine. I heard you.'],
       fond: ['…Stay a minute? Just like this.', '…I like it when you’re like this, after. Steady.', '…Don’t go anywhere yet.'], light: ['Okay.', '…Okay. I know.'],
       guarded: ['…Okay.', '…Right. Can I go?', '…I’m fine. You don’t have to.'],
-      morning: ['…Morning. I slept like a stone.', '…Morning. I think I needed that early night more than I knew.', '…Morning. About yesterday— I’m sorry.'] },
+      morning: ['…Morning. I slept like a stone.', '…Morning. I think I needed that early night more than I knew.', '…Morning. About yesterday— I’m sorry.'],
+      back: ['…Are we square now?', '…I’ve got my things back. I think I missed you more.', '…That was a long day. Are we all right?'] },
     reply: { reassure: '…Thank you. I needed to hear you say it.', explain: '…I know. I do know.', ask: 'Sore. Shaky. Better than I was.' },
     replyLight: { reassure: '…Thanks.', explain: 'I know.', ask: 'I’m fine. Honestly.' },
     close: '…Thank you, {you}.', closeFond: '…Thank you. For all of it. Not just— you know. All of it.', closeGuarded: '…I’m going to go and sit on my own for a bit.',
@@ -544,16 +590,16 @@ function terms(ctx) {
   return steps;
 }
 // Aftercare, as steps for js/talk.js: their opening (by outcome, or mood: unbroken, fond, guarded when their feelings for you are nearly
-// worn away, light for a lighter consequence, or the morning after an early night); then your three ways of answering, of which you choose one; then their last word. ctx.rule gives what you say when
+// worn away, light for a lighter consequence, the morning after an early night, or back from losing their privileges); then your three ways of answering, of which you choose one; then their last word. ctx.rule gives what you say when
 // you say why. Then they're free to get on.
 function after(ctx, outcome, mood) {
   const Rules = use('Rules', './rules.js');
   const A = AFTER[style(ctx)] || {}, B = AFTER.any, get = (k, sub) => (A[k] && A[k][sub] != null ? A[k][sub] : B[k][sub]);
-  const k = outcome === 'word' ? 'word' : ['unbroken', 'fond', 'guarded', 'light', 'morning'].includes(mood) ? mood : 'done', light = mood === 'light' || mood === 'guarded';
+  const k = outcome === 'word' ? 'word' : ['unbroken', 'fond', 'guarded', 'light', 'morning', 'back'].includes(mood) ? mood : 'done', light = mood === 'light' || mood === 'guarded' || mood === 'back';
   const why = ctx.rule ? Rules.type(ctx.rule).why : 'It mattered, so I dealt with it. Now it’s done, and it stays done.';
   const said = a => (a.id === 'explain' ? why : deal(a.you, ctx.rng));
   return [
-    { who: 'sub', text: from(get('open', k), ctx), expr: k === 'word' || k === 'guarded' ? 'sad' : k === 'unbroken' ? 'defiant' : k === 'fond' ? 'tender' : k === 'morning' ? 'soft' : 'teary' },
+    { who: 'sub', text: from(get('open', k), ctx), expr: k === 'word' || k === 'guarded' ? 'sad' : k === 'unbroken' ? 'defiant' : k === 'fond' ? 'tender' : k === 'morning' || k === 'back' ? 'soft' : 'teary' },
     { choose: APPROACH.map(a => {
       const reply = a.id === 'reassure' ? 'teary' : a.id === 'explain' ? 'concerned' : 'wistful';
       // (react: their face while you speak, before they answer)

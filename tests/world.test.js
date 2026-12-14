@@ -175,9 +175,15 @@ test('after a spanking, before aftercare: lines or corner time (aftercare when d
   const L = spankAt(T0 + 4 * HOUR, 4); L.S.rel.comfort = 0.3; const r0 = L.S.rel.resentment;
   const l = World.followUp(L.S, L.out.aftercare, 'lines', {}, L.S.clock.t); World.tick(L.S, l.until + 1000);
   assert.equal(L.S.rel.resentment, r0); assert.ok(L.S.pending.some(p => p.id === L.out.aftercare));
-  // (privileges: grounded, and aftercare now)
-  const P = spankAt(T0 + 4 * HOUR, 5); World.followUp(P.S, P.out.aftercare, 'privileges', {}, P.S.clock.t);
-  assert.ok(P.S.flags.groundedUntil > P.S.clock.t + 20 * HOUR); assert.ok(P.S.pending.some(p => p.id === P.out.aftercare));
+  // (privileges: grounded, and aftercare once they have them back, up and about)
+  const P = spankAt(T0 + 4 * HOUR, 5), pf = World.followUp(P.S, P.out.aftercare, 'privileges', {}, P.S.clock.t);
+  assert.ok(P.S.flags.groundedUntil > P.S.clock.t + 20 * HOUR); assert.equal(pf.back, P.S.flags.groundedUntil);
+  assert.ok(!P.S.pending.some(p => p.kind === 'aftercare'), 'not while they’re without them');
+  World.advance(P.S, P.S.flags.groundedUntil - HOUR, { present: true }); assert.ok(!P.S.pending.some(p => p.kind === 'aftercare'), 'nor an hour before');
+  const pe = World.advance(P.S, P.S.flags.groundedUntil + 2 * HOUR, { present: true }), due = pe.find(x => x.type === 'aftercareDue');
+  const pp = P.S.pending.find(p => p.id === P.out.aftercare);
+  assert.ok(due && due.back && due.t >= P.S.flags.groundedUntil && pp && pp.back, 'it comes when they have them back');
+  assert.ok(World.aftercareSteps(P.S, pp.id)[0].text.length > 0);
   // (within two hours of their bedtime: straight to bed, and aftercare in the morning)
   const B = spankAt(T0 + 13.5 * HOUR, 6);
   assert.ok(World.followUps(B.S, B.out.aftercare, B.S.clock.t).includes('bed'));
@@ -189,11 +195,15 @@ test('after a spanking, before aftercare: lines or corner time (aftercare when d
   const W = spankAt(T0 + 4 * HOUR, 7, 'word'); assert.deepEqual(World.followUps(W.S, W.out.aftercare, W.S.clock.t), ['end']);
 });
 
-test('aftercare: none after a warning; after an early night, the next morning; then a meal or a cuddle within five minutes is eating or sitting with you', () => {
-  const S = make({ sub: { name: 'Robin', age: 27, style: 'overt', word: 'Lantern', limits: { consequences: ['warning', 'earlyBed', 'lines'] } } });
+test('aftercare: none after a warning; after privileges lost, once they’re back; after an early night, the next morning; then a meal or a cuddle within five minutes is eating or sitting with you', () => {
+  const S = make({ sub: { name: 'Robin', age: 27, style: 'overt', word: 'Lantern', limits: { consequences: ['warning', 'privileges', 'earlyBed', 'lines'] } } });
   World.tick(S, T0 + 2 * HOUR); Object.assign(S.rel, { defiance: 0, resentment: 0 });
   const w = World.consequence(S, [], 'warning', {}, S.clock.t);
   assert.equal(w.aftercare, undefined); assert.ok(!S.pending.some(p => p.kind === 'aftercare'), 'a warning needs no aftercare');
+  const g = World.consequence(S, [], 'privileges', { hours: 3 }, S.clock.t);
+  assert.ok(g.aftercareBack && !g.aftercare && !S.pending.some(p => p.kind === 'aftercare'), 'privileges lost: not till they have them back');
+  const gev = World.advance(S, S.clock.t + 3 * HOUR + 10 * 60e3, { present: true }), gp = S.pending.find(x => x.kind === 'aftercare');
+  assert.ok(gev.some(x => x.type === 'aftercareDue' && x.back) && gp && gp.back); World.aftercare(S, { id: gp.id, approaches: ['ask'] }, S.clock.t);
   const e = World.consequence(S, [], 'earlyBed', { hours: 1 }, S.clock.t);
   assert.ok(e.aftercareMorning); assert.ok(!S.pending.some(p => p.kind === 'aftercare'), 'not tonight');
   const ev = World.advance(S, T0 + DAY + 2 * HOUR, { present: true });
@@ -854,6 +864,63 @@ test('the jigsaw with you: sixteen pieces, turns, done; a piece hidden in fun or
   const uo = World.puzzleEnd(U, Object.assign(Puzzle.result(UG), { picture: ur.game.picture }), t + World.MIN); assert.ok(!uo.finished && !uo.gap && !uo.brat && uo.share > 0 && uo.share < 1);
 });
 
+test('the race game with you: plain or house rules, asked for or kept plain; forfeits owed and settled (swats as play, let off, a cuddle); miscounting in fun or in earnest; left partway', () => {
+  const Race = require('../js/race.js'), t = T0 + 9 * HOUR;
+  const WARMREL = { comfort: 0.8, submission: 0.7, desire: 0.9, defiance: 0.05, resentment: 0 };
+  const ready = (seed, mode, o) => { const S = make({}, seed); Object.assign(S.rel, WARMREL); World.advance(S, t, { present: true }); S.activity = { kind: 'idle', since: t }; S.pastime = null; S.pending = []; S.flags.sulkUntil = 0; for (const k in S.needs) S.needs[k] = 0.7; if (mode) World.force(S, 'race', { mode, ask: o && o.ask }); return S; };
+  const play = (G, callIt) => { let k = 0; while (!G.over && k++ < 400) { const r = Race.roll(G); if (callIt && r && r.cheat) Race.accuse(G); } return Race.result(G); };
+  const PF = S => S.breaches.filter(b => b.type === 'playfair');
+  // (plain: a game with you, and nothing owed)
+  const A = ready(1, 'fair'), ar = World.raceStart(A, t, { joined: true }); assert.ok(ar.ok && ar.game && A.race, ar.reason);
+  assert.equal(World.raceRules(A, 'plain', t).rules, 'plain');
+  const AG = Race.create(Object.assign({ rules: 'plain' }, ar.game)), f0 = A.needs.fun, ao = World.raceEnd(A, play(AG), t + 3 * World.MIN);
+  assert.ok(ao.finished && ao.lines.length && !ao.owed && !ao.breach); assert.ok(A.needs.fun > f0); assert.ok(!A.race && !A.raceOwed);
+  assert.equal(A.games.race.played, 1);
+  // (house rules, asked for by them; swats owed, given as play: marks, no verdict, nothing on the list; their word stops it, and that's all)
+  const H = ready(2, 'fair', { ask: true }), hr = World.raceStart(H, t, { joined: true }); assert.ok(hr.ask && hr.game.swats);
+  const hx = World.raceRules(H, 'house', t); assert.equal(hx.rules, 'house'); assert.ok(hx.text);
+  let HG, hres;
+  for (let seed = hr.game.seed; ; seed++) { HG = Race.create(Object.assign({}, hr.game, { seed, rules: 'house' })); hres = play(HG); if (hres.owed.swats > 0) break; }
+  const ho = World.raceEnd(H, hres, t + 3 * World.MIN); assert.ok(ho.owed && ho.owed.swats === hres.owed.swats && H.raceOwed);
+  const sc = World.raceSettle(H, 'swats', t + 4 * World.MIN); assert.ok(sc.ok && sc.n === hres.owed.swats && H.scene && H.scene.kind === 'forfeit');
+  const before = H.breaches.length, sw = World.raceSwatted(H, { outcome: 'done', hits: sc.n, peak: 0.4, marks: { cheek: 0.2 } }, t + 6 * World.MIN);
+  assert.ok(!sw.word && !sw.tooHard && sw.text); assert.ok(!H.scene && H.marks.cheek > 0); assert.equal(H.breaches.length, before, 'play: nothing on the list');
+  assert.ok(!H.pending.some(p => p.kind === 'aftercare'), 'and no verdict to answer for');
+  // (marked and sore, they'd rather keep it plain next time: and that's that)
+  const hy = World.raceStart(H, t + 20 * World.MIN, { joined: true }); assert.equal(hy.plain, 'sore'); assert.ok(!hy.ask);
+  const hz = World.raceRules(H, 'house', t + 20 * World.MIN); assert.equal(hz.rules, 'plain'); assert.equal(hz.declined, 'sore'); assert.ok(hz.text);
+  World.raceEnd(H, { finished: false, turns: 2, cheats: [] }, t + 21 * World.MIN);
+  // (their word, in a forfeit: it stopped; and a day of plain)
+  const W = ready(3, 'fair'), wr = World.raceStart(W, t, { joined: true }); World.raceRules(W, 'house', t);
+  W.race.rules = 'house'; World.raceEnd(W, { finished: true, winner: 'you', mode: 'fair', rules: 'house', cheats: [], owed: { swats: 3, you: ['cuddle'] }, turns: 20 }, t + 3 * World.MIN);
+  assert.ok(World.raceSettle(W, 'swats', t + 4 * World.MIN).ok);
+  const ww = World.raceSwatted(W, { outcome: 'word', hits: 1, peak: 0.2, marks: {} }, t + 5 * World.MIN); assert.ok(ww.word && !W.scene);
+  assert.ok(W.raceOwed && W.raceOwed.you.length, 'your cuddle’s still owed');
+  const cu = World.raceSettle(W, 'cuddle', t + 6 * World.MIN); assert.ok(cu.ok && cu.text && !W.raceOwed);
+  assert.equal(World.raceStart(W, t + 30 * World.MIN, { joined: true }).plain, 'word'); World.raceEnd(W, { finished: false, turns: 0, cheats: [] }, t + 31 * World.MIN);
+  // (let off: nothing given; and swats aren't on offer where their terms don't allow a spanking)
+  const L = ready(4, 'fair'); World.raceStart(L, t, { joined: true }); World.raceRules(L, 'house', t);
+  World.raceEnd(L, { finished: true, winner: 'them', mode: 'fair', rules: 'house', cheats: [], owed: { swats: 5, you: [] }, turns: 20 }, t + 3 * World.MIN);
+  const lo = World.raceSettle(L, 'letOff', t + 4 * World.MIN); assert.ok(lo.text && !L.raceOwed && !L.marks.cheek);
+  const N = ready(5, 'fair'); N.sub.limits.consequences = N.sub.limits.consequences.filter(k => k !== 'spanking');
+  const nr = World.raceStart(N, t, { joined: true }); assert.equal(nr.game.swats, false);
+  const NG = Race.create(Object.assign({}, nr.game, { rules: 'house' })); assert.equal(play(NG).owed.swats, 0, 'no swats in their deck');
+  // (miscounting in fun: one breach, cheek to answer; in earnest and caught, a breach in full)
+  const P = ready(6, 'playful'), pr = World.raceStart(P, t, { joined: true }); World.raceRules(P, 'plain', t);
+  let PG, pres; for (let seed = pr.game.seed; ; seed++) { PG = Race.create(Object.assign({}, pr.game, { seed, rules: 'plain' })); pres = play(PG, true); if (pres.cheats.length) break; }
+  const po = World.raceEnd(P, pres, t + 3 * World.MIN), pp = P.pending.find(x => x.id === po.brat);
+  assert.ok(pp && pp.playful && pp.act === 'miscount' && pp.text); assert.equal(PF(P).length, 1); assert.ok(PF(P)[0].playful);
+  const M = ready(7, 'malicious'), mr = World.raceStart(M, t, { joined: true }); World.raceRules(M, 'plain', t);
+  let MG, mres; for (let seed = mr.game.seed; ; seed++) { MG = Race.create(Object.assign({}, mr.game, { seed, rules: 'plain' })); mres = play(MG, true); if (mres.cheats.some(c => c.caught)) break; }
+  const mo = World.raceEnd(M, mres, t + 3 * World.MIN); assert.ok(mo.mean && !mo.brat && PF(M)[0].deliberate);
+  // (Count! on a fair move: you were wrong; caught, back to where the die put them)
+  const G2 = Race.create({ seed: 9, mode: 'fair' }); Race.roll(G2); assert.ok(Race.accuse(G2).none, 'nothing of theirs to call'); Race.roll(G2);
+  const a2 = Race.accuse(G2); assert.ok(a2.caught === false && !a2.none); assert.equal(G2.wrong, 1, 'a fair move called: wrong');
+  // (the app closed mid-game: ended where it was, nothing owed)
+  const U = ready(8, 'fair'); World.raceStart(U, t, { joined: true }); World.raceRules(U, 'house', t); U.race.turns = 8;
+  World.advance(U, t + 2 * HOUR, { present: false }); assert.ok(!U.race && !U.raceOwed);
+});
+
 test('bratting in fun, answered later: it’s owed a day, and they know it’s coming; come back to it and you meant it; let it lapse, a let-down', () => {
   const FOND = { comfort: 0.85, submission: 0.75, desire: 0.95, defiance: 0.05, resentment: 0 };
   const ready = seed => { const S = make({ rules: [{ type: 'manners' }] }, seed); Object.assign(S.rel, FOND); World.advance(S, T0 + HOUR, { present: true }); World.force(S, 'brat', { act: 'sass', playful: true }, S.clock.t); return S; };
@@ -920,4 +987,17 @@ test('Snap: a game with you; left unfinished, half the attention; a cheat in fun
   const L = ready(4); for (const k in L.needs) L.needs[k] = 0.1; let noes = 0; const b0 = L.breaches.length;
   for (let i = 0; i < 10; i++) { L.flags.suggestNo = null; const r = World.snapStart(L, t + i * 60e3); if (!r.ok) noes++; else World.snapEnd(L, { finished: false, turns: 0 }, t + i * 60e3); }
   assert.ok(noes >= 7, `low, mostly no: ${noes}/10`); assert.equal(L.breaches.length, b0, 'saying no isn’t naughty');
+});
+
+test('asked to join them at their game: only when they’d have you; a game left open when the app closed ends on the way back in', () => {
+  const S = make({}); let t = T0 + 2 * HOUR; World.tick(S, t);
+  S.pastime = { what: 'cards', at: 'table', since: t, until: t + HOUR };
+  assert.ok(World.joinable(S, t), 'at patience, free: they ask');
+  S.flags.sulkUntil = t + HOUR; assert.ok(!World.joinable(S, t), 'sulking: they don’t'); S.flags.sulkUntil = 0;
+  const r = World.snapStart(S, t, { joined: true }); assert.ok(r.ok && S.snap);
+  assert.ok(!World.joinable(S, t), 'at a game with you already: nothing to join');
+  // (the app closed mid-game, and back with no time gone by, as in the sandbox with the clock stopped)
+  World.advance(S, t, { present: false }); assert.ok(!S.snap, 'the game left open has ended');
+  S.pastime = { what: 'puzzle', at: 'table', since: t, until: t + HOUR }; S.flags.suggestNo = null;
+  assert.ok(World.joinable(S, t) && World.puzzleStart(S, t, { joined: true }).ok, 'and the next one can start');
 });

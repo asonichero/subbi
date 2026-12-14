@@ -131,7 +131,7 @@ function begin() {
   if (!S) return create();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   S.clock.tz = tz();
-  if (S.scene) { World.cancelScene(S); setTimeout(() => toast('The spanking didn’t finish. It’s still to be dealt with.'), 800); }
+  if (S.scene) { const forfeit = S.scene.kind === 'forfeit'; World.cancelScene(S); setTimeout(() => toast(forfeit ? 'The forfeit didn’t finish. Call it square.' : 'The spanking didn’t finish. It’s still to be dealt with.'), 800); }
   if (TEST) return testSetup();
   if (!S.termsDone) return terms();
   enter(true);
@@ -262,7 +262,7 @@ function digest(evs, back, title, all) {
     if (all && e.type === 'breach' && e.how === 'caught') { const r = ruleOf(e.rule); notes.push(['rule', `Caught: ${r ? Rules.label(r) : 'a rule broken'}.`]); }
     if (all && e.type === 'bed') notes.push(['e_zzz', `${name()} went to bed.`]);
     if (all && e.type === 'wake') notes.push(['e_sparkle', `${name()} woke up.`]);
-    if (e.type === 'aftercareDue') notes.push(['cuddle', `${name()}’s up after the early night. Time for aftercare.`]);
+    if (e.type === 'aftercareDue') notes.push(['cuddle', e.back ? `${name()} ${pr().has} ${pr().their} privileges back. Time for aftercare.` : `${name()}’s up after the early night. Time for aftercare.`]);
     if (all && e.type === 'upLate') notes.push([UP_LATE_ICON[e.what] || 'telly', `${name()} stayed up late, ${UP_LATE[e.what] || UP_LATE.tv}.`]);
     if (all && e.type === 'out') notes.push(['away', `${name()} went to work.`]);
     if (all && e.type === 'home') notes.push(['away', `${name()} came home from work.`]);
@@ -275,6 +275,7 @@ function digest(evs, back, title, all) {
     if (e.type === 'confess') notes.push(['e_sweat', `${name()} owned up: “${e.text}”`]);
     if (e.type === 'snap' && !e.finished) notes.push(['play', `You left the game of Snap unfinished. Half a game with ${pr().them} still counts for something.`]);
     if (e.type === 'puzzle' && !e.finished) notes.push(['play', `You left the jigsaw unfinished. Half a jigsaw with ${pr().them} still counts for something.`]);
+    if (e.type === 'race' && !e.finished) notes.push(['play', `You left the race game unfinished. Half a game with ${pr().them} still counts for something.`]);
     if (e.type === 'laterLapsed') notes.push(['e_cloud', `You said later, and didn’t come back to it. “${e.text}”`]);
     if (e.type === 'brat' && e.text) notes.push([e.act === 'sulk' ? 'e_cloud' : 'e_anger', `“${e.text}”`]);
     if (e.type === 'request') notes.push([e.what === 'salve' ? 'salve' : 'treat', `${name()} asked: “${e.text}”`]);
@@ -374,7 +375,7 @@ function events(evs) {
       // (off to work, and home again: in at the door, then a word)
       case 'out': toast(`${name()}’s off to work. Back at ${hhmm(World.localMin(e.until, S.clock.tz))}.`); if (e.text) bubble(e.text, 'neutral'); break;
       case 'home': toast(`${name()}’s home from work.`); if (e.text) setTimeout(() => bubble(e.text, 'happy'), 1600); break;
-      case 'aftercareDue': toast(`${name()}’s up after the early night. Time for aftercare.`, 3200); break;
+      case 'aftercareDue': toast(e.back ? `${name()} ${pr().has} ${pr().their} privileges back. Time for aftercare.` : `${name()}’s up after the early night. Time for aftercare.`, 3200); break;
       case 'bed': toast(World.status(S).tuck ? `${name()} has gone to bed. Tuck ${pr().them} in?` : `${name()} has gone to bed.`); break;
       case 'dozed': toast(`${name()} has dozed off.`); break;
       case 'checkin': { const m = S.inbox[S.inbox.length - 1]; Sound.play('pager'); room.act('call'); toast(`${name()} paged you${m ? `: “${m.text}”` : '.'}`, 3200); break; }
@@ -433,7 +434,7 @@ function moodWord() {
   return md > 0.75 ? 'Content' : md > 0.5 ? 'All right' : md > 0.3 ? 'A bit low' : 'Low';
 }
 const BRAT = { sass: 'Answered back', deliberate: 'Broke a rule, on purpose', mischief: 'Up to mischief', sulk: 'Sulking' };
-const PLAY = { sass: 'Being cheeky', deliberate: 'Broke a rule, grinning', mischief: 'Up to something, grinning', cheat: 'Cheated at Snap, grinning', hide: 'Hid a jigsaw piece, grinning' };
+const PLAY = { sass: 'Being cheeky', deliberate: 'Broke a rule, grinning', mischief: 'Up to something, grinning', cheat: 'Cheated at Snap, grinning', hide: 'Hid a jigsaw piece, grinning', miscount: 'Miscounted, grinning' };
 function chips() {
   const box = $('#chips'); if (!box) return; box.innerHTML = '';
   // (a conversation runs as a flow; a sheet opens as it is, since a sheet won't open over a flow)
@@ -515,7 +516,7 @@ function poke() {
   if (a === 'upLate') return flow(upLateFlow);
   if (!sulk && a === 'idle' && World.drawingToShow(S)) return flow(drawingFlow);
   // (at a game or the telly: they ask you to join; with you already, there's nothing to join, so it's as any other time)
-  if (P && !sulk && JOIN[P.what] && !S.focus) return flow(joinFlow);
+  if (P && JOIN[P.what] && World.joinable(S, Clock.now())) return flow(joinFlow);
   const st = World.status(S);
   if ((st.dayTalk || marksOpen()) && !(P && P.at === 'inBed')) return flow(talkMenu);
   talkTo();
@@ -817,6 +818,86 @@ async function puzzleFlow(o) {
       return;
     }
     if (p) { await D.line({ who: 'sub', text: p.text, expr: 'smug' }, 'choices'); await answerBrat(D, p); }
+  } finally { D.close(); save(); refresh(); }
+}
+// The race game, on the rug with you (js/ui/race.js): asked, as Snap. Then the rules, yours to choose (they may ask for house rules; they
+// may ask to keep it plain, and that's not naughty). Then the game; then what they say, and a miscount as Snap's cheating; then settling
+// up: their swats over your knee, as play (counted, and it ends by itself; their word stops it, as ever), or let off; yours, paid or not.
+const RACE_FACE = { race_won: 'happy', race_gloat: 'smug', race_lost: 'happy', race_sore: 'pout', race_caughtMean: 'defiant' };
+const PRAISE_SAID = ['You’re clever, you know that?', 'I like the way you laugh.', 'You make the evenings better.'];
+function forfeitVoice(n) {
+  const ctx = World.ctx(S, { rng: uiRng }), base = Lines.voice(ctx), K = { start: 'race_swatStart', first: 'race_swatFirst', end: 'race_swatEnd' };
+  return { react: k => (K[k] ? Lines.say(K[k], ctx) : ['word', 'soothe', 'salve_cool'].includes(k) ? base.react(k) : null),
+    you: k => (String(k).startsWith('place') ? `Forfeits are forfeits. ${cap(RaceView.NUM[n] || String(n))}, and count them.` : base.you(k)) };
+}
+async function raceFlow(o) {
+  const r = World.raceStart(S, Clock.now(), o || {});
+  if (!r.ok) {
+    if (r.text) bubble(r.text, r.reason === 'sulking' ? 'sulk' : r.reason === 'mood' ? 'sad' : 'pout'); else toast(REFUSED[r.reason] || 'Not now.');
+    if (r.reason === 'mood') toast(r.sit ? `${cap(theyre())} not up to a game. ${cap(pr().they)}’d like you near.` : `${cap(theyre())} not up to a game just now. That isn’t naughty.`, 3200);
+    save(); refresh(); return;
+  }
+  room.act('play', null, PLAY_AT['a board game']); save(); refresh();
+  let D = talker(), rules = 'plain';
+  try {
+    await D.line({ who: 'sub', text: r.text, expr: r.ask ? 'smug' : 'happy' }, 'choices');
+    const note = r.game.swats ? 'House rules: forfeit squares. Their swats are paid after, over your knee, as play; their word stops it, as ever.' : 'House rules: forfeit squares. Their terms don’t include a spanking, so there are no swats among them.';
+    const house = { label: 'House rules', v: 'house' }, plain = { label: 'Plain rules', v: 'plain' };
+    const c = await D.choose(r.ask ? [house, plain] : [plain, house], null, note);
+    const x = World.raceRules(S, c.v, Clock.now()); rules = x.rules; save();
+    await D.line({ who: 'sub', text: x.text, expr: x.declined ? 'shy' : x.rules === 'house' ? 'smug' : r.ask ? 'pout' : 'happy' });
+    if (x.declined) toast('They’d rather keep it plain today. That isn’t naughty: it’s them telling you how they are.', 3600);
+  } finally { D.close(); }
+  const res = await RaceView.open({ game: Object.assign({}, r.game, { rules }), look: S.sub.look, body: S.sub.body, name: name(), say: k => say(k), progress: x => { World.raceProgress(S, x); save(); } });
+  const out = World.raceEnd(S, res, Clock.now()); save(); refresh();
+  if (!out) return;
+  if (out.finished) toast(out.winner === 'you' ? 'You won the race.' : `${name()} won the race.`, 2400);
+  else toast('You stopped the game there. Half a game with you is still something.', 2600);
+  const p = out.brat && S.pending.find(x => x.id === out.brat);
+  D = talker();
+  try {
+    for (const l of out.lines) await D.line({ who: 'sub', text: l.text, expr: RACE_FACE[l.key] || 'happy' });
+    if (p) { await D.line({ who: 'sub', text: p.text, expr: 'smug' }, 'choices'); await answerBrat(D, p); }
+    if (out.mean) toast('That’s a rule broken: play fair. It’s on the list to answer for.', 3200);
+    const O = S.raceOwed; if (!O) return;
+    // (settling up: theirs first)
+    if (O.swats > 0) {
+      const n = O.swats, words = RaceView.NUM[n] || String(n);
+      await D.line({ who: 'you', text: `Settling up. That’s ${words} swats you owe me.`, react: 'shy' });
+      await D.line({ who: 'sub', text: say('race_owe'), expr: 'shy' }, 'choices');
+      const c = await D.choose([{ label: 'Over my knee, then', v: 'swats' }, { label: 'I’ll let you off', v: 'letOff' }], null, `${cap(words)} swats, with the hand, as play: no verdict, nothing on the list. Their word stops it, as ever.`);
+      if (c.v === 'letOff') { const l = World.raceSettle(S, 'letOff', Clock.now()); save(); await D.line({ who: 'you', text: 'Go on. I’ll let you off.', react: 'happy' }); if (l && l.text) await D.line({ who: 'sub', text: l.text, expr: 'smug' }); }
+      else {
+        const sc = World.raceSettle(S, 'swats', Clock.now()); save();
+        if (sc && sc.ok) {
+          D.close();
+          const sres = await Spank.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: sc.profile, rel: sc.rel, marks: sc.marks, implement: 'hand',
+            rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: forfeitVoice(sc.n), name: name(), word: S.sub.word, scale: roomK, swats: sc.n });
+          const sw = World.raceSwatted(S, sres, Clock.now()); save(); refresh();
+          D = talker();
+          if (sw && sw.word) { toast('They used their word. It stopped, as it always will. Nothing more is owed.', 4200); await D.line({ who: 'you', text: 'All right. It’s stopped. Come here.', react: 'soft' }); }
+          else if (sw) {
+            await D.line({ who: 'you', text: 'All right?', react: 'soft' });
+            await D.line({ who: 'sub', text: sw.text, expr: sw.tooHard ? 'hurt' : 'shy' });
+            if (sw.tooHard) toast('That was harder than a forfeit should be: it stung more than the swats.', 3600);
+          }
+        }
+      }
+    }
+    // (then yours: a cuddle, or something you like about them)
+    for (const k of (S.raceOwed ? S.raceOwed.you.slice() : [])) {
+      if (k === 'cuddle') {
+        await D.line({ who: 'sub', text: 'And you owe me a cuddle.', expr: 'happy' }, 'choices');
+        const c = await D.choose([{ label: 'Pay up: a cuddle', v: 'cuddle' }, { label: 'Not now', v: 'skip' }]);
+        const l = World.raceSettle(S, c.v, Clock.now()); save(); if (c.v === 'cuddle') room.act('cuddle'); if (l && l.text) await D.line({ who: 'sub', text: l.text, expr: c.v === 'skip' ? 'pout' : 'tender' });
+      } else {
+        await D.line({ who: 'sub', text: 'And you owe me something you like about me.', expr: 'shy' }, 'choices');
+        const c = await D.choose(PRAISE_SAID.map(t => ({ label: t, v: t })).concat([{ label: 'Not now', v: 'skip' }]));
+        if (c.v !== 'skip') await D.line({ who: 'you', text: c.v, react: 'shy' });
+        const l = World.raceSettle(S, c.v === 'skip' ? 'skip' : 'praise', Clock.now()); save(); if (l && l.text) await D.line({ who: 'sub', text: l.text, expr: c.v === 'skip' ? 'pout' : 'shy' });
+      }
+      if (!S.raceOwed) break;
+    }
   } finally { D.close(); save(); refresh(); }
 }
 async function joinFlow() {
@@ -1279,8 +1360,8 @@ async function salveAsked(p) {
   if (yes) await checkFlow({ asked: true, id: p.id });
 }
 // After a spanking, before its aftercare: up from your lap, waiting; you add lines or corner time (aftercare when they're done), take their
-// privileges, send them straight to bed near their bedtime (aftercare in the morning), or end it there. → whether aftercare comes now.
-const FOLLOW = { lines: 'Lines, then aftercare', corner: 'Corner time, then aftercare', privileges: 'No privileges till tomorrow', bed: 'Straight to bed (aftercare in the morning)', end: 'End it there' };
+// privileges (aftercare when they have them back), send them straight to bed near their bedtime (aftercare in the morning), or end it there. → whether aftercare comes now.
+const FOLLOW = { lines: 'Lines, then aftercare', corner: 'Corner time, then aftercare', privileges: 'No privileges till tomorrow (aftercare then)', bed: 'Straight to bed (aftercare in the morning)', end: 'End it there' };
 async function followFlow(id) {
   const ks = World.followUps(S, id, Clock.now()); if (ks.length < 2) return true;
   const D = talker();
@@ -1291,8 +1372,9 @@ async function followFlow(id) {
     if (o.v === 'end') return true;
     await D.line({ who: 'you', text: you('follow_' + o.v), react: o.v === 'bed' ? 'sad' : 'wistful' });
     await D.line({ who: 'sub', text: say('follow_' + o.v) || 'Yes.', expr: r && r.stings ? 'hurt' : 'sad' });
-    if (o.v === 'lines' || o.v === 'corner') { toast('Aftercare when they’re done.', 2800); return false; }
-    if (o.v === 'bed') { toast('Aftercare in the morning, when they wake.', 3000); return false; }
+    if (o.v === 'lines' || o.v === 'corner') { toast(`Aftercare when ${theyre()} done.`, 2800); return false; }
+    if (o.v === 'bed') { toast(`Aftercare in the morning, when ${pr().they} wake${pr().s}.`, 3000); return false; }
+    if (o.v === 'privileges') { toast(`Aftercare when ${pr().they} ${pr().has} ${pr().their} privileges back, at ${hhmm(World.localMin(r.back, S.clock.tz))}.`, 3400); return false; }
     return true;
   } finally { D.close(); }
 }
@@ -1415,7 +1497,7 @@ function playSheet() {
   if (modal || atWork()) return;
   if (S.ill) return toast(`${name()}’s not up to a game. Not till ${theyre()} better.`);
   sheet('Play with them', (body, sh) => list(sh));
-  const go = x => (FOCUS_OF[x] ? flow(() => suggestTalk(FOCUS_OF[x], {})) : x === 'cards' ? flow(() => snapFlow({})) : x === 'a puzzle' ? flow(() => puzzleFlow({})) : doCare('play', x));
+  const go = x => (FOCUS_OF[x] ? flow(() => suggestTalk(FOCUS_OF[x], {})) : x === 'cards' ? flow(() => snapFlow({})) : x === 'a puzzle' ? flow(() => puzzleFlow({})) : x === 'a board game' ? flow(() => raceFlow({})) : doCare('play', x));
   function list(sh) {
     const fav = S.memory.known.pastime, star = xs => xs.map(([k, label, icon]) => [k, label + (k === fav ? ' ★' : ''), icon]);
     const pick = x => { if (remind(sh, x, () => list(sh), () => go(x))) return; sh.close(); go(x); };
@@ -1528,7 +1610,8 @@ async function give(kind, ids, opts) {
       return;
     }
     await D.line({ who: 'sub', text: r.text || 'Yes.', expr: r.verdict === 'harsh' || r.verdict === 'unwarranted' ? 'hurt' : 'sad' });
-    if (r.aftercareMorning) toast('Aftercare in the morning, when they wake.', 3000);
+    if (r.aftercareMorning) toast(`Aftercare in the morning, when ${pr().they} wake${pr().s}.`, 3000);
+    if (r.aftercareBack) toast(`Aftercare when ${pr().they} ${pr().has} ${pr().their} privileges back, at ${hhmm(World.localMin(r.aftercareBack, S.clock.tz))}.`, 3400);
     if (r.aftercare) { D.close(); await aftercareFlow(r.aftercare); }
   } finally { D.close(); }
 }
@@ -1641,7 +1724,7 @@ function diary(e) {
     together: e.d.action === 'meal' ? 'You ate together, after.' : 'You sat together, after.', book: `Finished ${e.d.title}.`,
     followUp: { lines: 'Lines, after a spanking.', corner: 'Corner time, after a spanking.', privileges: 'Privileges lost, after a spanking.', bed: 'Sent to bed, after a spanking.' }[e.d.kind],
     excused: `You let it go: ${rule(e.d.rule)}.`, didAsked: `${cap(choreDid(e.d.what))}, as you asked.`, refused: 'They refused a consequence.', brat: e.d.playful ? 'Cheeky, in fun.' : { sass: 'Answered back.', deliberate: 'Broke a rule on purpose.', mischief: 'Mischief.', sulk: 'Sulked.' }[e.d.act], playAnswered: 'Cheek, answered: just what they were after.', drawingPraised: 'You praised their drawing.', drawingGiven: 'They gave you a drawing.', drawingFridge: `Their drawing went on the fridge.`,
-    talk: 'A serious talk. You listened.', talkRaised: 'They asked for a serious talk.', awayStart: 'You went away.', awayEnd: null, ended: 'They left.', lieWorked: null, unfair: null, harsh: null, kept: null, served: null, bratHandled: null, bratLater: null, snap: 'A game of Snap.', letWin: 'You let them win at Snap.', cheated: 'They cheated at Snap, in fun.', puzzle: `A jigsaw: ${World.PUZZLE_PICS[e.d.picture] || 'a picture'}.`, hidPiece: 'They hid a jigsaw piece, in fun.', laterLapsed: 'You said later, and later never came.', gotAway: null, slid: null, fended: 'Fended for themselves.',
+    talk: 'A serious talk. You listened.', talkRaised: 'They asked for a serious talk.', awayStart: 'You went away.', awayEnd: null, ended: 'They left.', lieWorked: null, unfair: null, harsh: null, kept: null, served: null, bratHandled: null, bratLater: null, snap: 'A game of Snap.', letWin: 'You let them win at Snap.', cheated: 'They cheated at Snap, in fun.', puzzle: `A jigsaw: ${World.PUZZLE_PICS[e.d.picture] || 'a picture'}.`, hidPiece: 'They hid a jigsaw piece, in fun.', race: `A race game${e.d.rules === 'house' ? ', house rules' : ''}.`, miscounted: 'They miscounted at the race game, in fun.', forfeit: e.d.tooHard ? 'Forfeit swats: too hard for a forfeit.' : 'Forfeit swats, paid.', houseRules: null, laterLapsed: 'You said later, and later never came.', gotAway: null, slid: null, fended: 'Fended for themselves.',
   }[e.type];
   return t ? [t, ago] : null;
 }
@@ -1794,6 +1877,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { S.lastSeen = Clock.now(); hiddenAt = Date.now(); save(); return; }
   if (S.snap && SnapView.active) { if (Date.now() - hiddenAt <= FOCUS_GRACE) return; SnapView.stop(); return; }
   if (S.puzzle && PuzzleView.active) { if (Date.now() - hiddenAt <= FOCUS_GRACE) return; PuzzleView.stop(); return; }
+  if (S.race && RaceView.active) { if (Date.now() - hiddenAt <= FOCUS_GRACE) return; RaceView.stop(); return; }
   if (S.focus) {
     if (Date.now() - hiddenAt <= FOCUS_GRACE) { wakeLock(true); if (!SANDBOX) { const evs = World.tick(S, Clock.now()); if (evs.length) events(evs); save(); refresh(); } return; }
     const e = World.focusLeave(S, Clock.now(), S.clock.t); save(); refresh(); if (e) focusSaid(e);
@@ -1927,6 +2011,9 @@ function sandboxSheet() {
     body.appendChild(segOf([['', 'As they are'], ['fair', 'Fair'], ['playful', 'Cheeky'], ['malicious', 'Mean']], k => (S.flags.snapForce || '') === k, k => { force('snap', { mode: k || null }); sandboxSheet(); }));
     body.appendChild(el('p', 'small', 'Their next jigsaw (cheeky or mean, they’ll hide a piece):'));
     body.appendChild(segOf([['', 'As they are'], ['fair', 'Fair'], ['playful', 'Cheeky'], ['malicious', 'Mean']], k => (S.flags.puzzleForce || '') === k, k => { force('puzzle', { mode: k || null }); sandboxSheet(); }));
+    body.appendChild(el('p', 'small', 'Their next race game (cheeky or mean, they’ll miscount), and whether they ask for house rules:'));
+    body.appendChild(segOf([['', 'As they are'], ['fair', 'Fair'], ['playful', 'Cheeky'], ['malicious', 'Mean']], k => (S.flags.raceForce || '') === k, k => { force('race', { mode: k || null }); sandboxSheet(); }));
+    body.appendChild(segOf([['', 'As they are'], ['yes', 'They ask'], ['no', 'They don’t']], k => (S.flags.raceAsk === true ? 'yes' : S.flags.raceAsk === false ? 'no' : '') === k, k => { force('race', { ask: k === 'yes' ? true : k === 'no' ? false : null }); sandboxSheet(); }));
     body.appendChild(el('p', 'small', `Their drawing: skill ${Math.round(World.art(S).skill * 100)}%${World.art(S).wip ? `, ${World.DRAW[World.art(S).wip.subject].thing} on the go` : ''}. Finish one:`));
     body.appendChild(segOf([['proud', 'Proud of it'], ['shy', 'Not sure of it']], () => false, k => { sh.close(); force('drawing', { proud: k === 'proud' }); }));
     body.appendChild(segOf([['0.15', 'Rough'], ['0.5', 'Middling'], ['0.9', 'Good']], k => Math.abs(World.art(S).skill - +k) < 0.05, k => { force('drawing', { skill: +k, skillOnly: true }); sandboxSheet(); }));

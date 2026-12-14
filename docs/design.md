@@ -36,8 +36,8 @@ These are fixed parts of the design, not settings:
 - **Terms first.** A new sub's first scene is Thorn's terms conversation. You set out the rules and what you'll do, and they agree and choose a safeword. They also set their **limits**, meaning which consequences and implements they agree to. Terms can be renegotiated later, and some limits only open as trust grows.
 - **The safeword always works.** When distress passes Thorn's `TOO_HARSH` bar, or when the sub chooses to use it, the scene stops at once. Nothing the player does can override it.
 - **Aftercare always happens**, after every consequence but a warning, which needs none. The game always goes there; the player's choices decide how good it is.
-  - **When.** Straight after the consequence; after lines or corner time, once they're done; after an early night, the next morning when they wake.
-  - **After a spanking, first:** you can add lines or corner time (aftercare waits till they're done), take their privileges, send them straight to bed if it's within two hours of their bedtime (aftercare in the morning), or end it there. Only what their terms allow, and never after their word. The effects follow fairy-shoe's: lines and corner time help the lesson settle; corner time and lost privileges sting, and are resented, when they don't feel cared for. None of it changes whether the spanking fitted.
+  - **When.** Straight after the consequence; after lines or corner time, once they're done; after an early night, the next morning when they wake; after lost privileges, once they have them back and they're up and about.
+  - **After a spanking, first:** you can add lines or corner time (aftercare waits till they're done), take their privileges (aftercare once they have them back), send them straight to bed if it's within two hours of their bedtime (aftercare in the morning), or end it there. Only what their terms allow, and never after their word. The effects follow fairy-shoe's: lines and corner time help the lesson settle; corner time and lost privileges sting, and are resented, when they don't feel cared for. None of it changes whether the spanking fitted.
   - **In it,** you answer them one of three ways: reassure them, say why it mattered, or ask how they are. The way they most need counts in full; any other, partly. It can take a few corrections to learn which.
   - **Afterwards** they're free again. For five minutes, a meal is eating with you and a cuddle is sitting with you, and each gives more than usual.
 - **Conversations** sit centred over the room: their card on top, staying while you speak, their face reacting to what you say; your card, or the choices, beneath it in the same place.
@@ -114,7 +114,7 @@ The *Play* sheet is in two rows of icons, like Feed and Care: along the top, tim
 While they're grounded, giving them a treat, or a film or video game to play with you, asks you first: a short reminder of when the grounding ends and what it took away, with no warning attached. It's still yours to give. When they ask you for a treat, the same reminder sits over yes and no. A meal, a bath, a game with you, tidying, or any consequence but a warning stops what they're at, and a book they were reading goes on the bedside table. These choices draw on a generator of their own, so the rest of the day plays out as it would have.
 
 Tapping them while they're at something:
-- **Cards, a video game, a jigsaw or the telly**: they ask you to join them. That's all it is: join (play, where the game is, and their own game ends there: at cards it's Snap, at the jigsaw a jigsaw with you), or don't. It isn't talk, and it isn't care unless you join.
+- **Cards, a video game, a jigsaw or the telly**: they ask you to join them. That's all it is: join (play, where the game is, and their own game ends there: at cards it's Snap, at the jigsaw a jigsaw with you), or don't. It isn't talk, and it isn't care unless you join. They only ask when they'd say yes: not sulking, not busy with anything else, and not at a game with you already. A game with you left open when the app closed (in the sandbox, even with the clock stopped) ends on the way back in, so it can't stand in the way of the next.
 - **A drawing**: they show it to you, held up, as far as it's got. Praise it so far and it's praise, and a little more (they remember it); they carry on drawing. Finished drawings are below.
 - **A book**: they put it down where they are, without getting up, say a word to you (it's talk, and care), and pick it back up after.
 - **Up late, at anything**: it's past their bedtime, and the rule's broken (on the list). They say so ("Five more minutes. It's nearly the end."); then **Bed. Now.**, as tapping the bed, and they answer as they would any chore you tell them to do now, or leave them to it.
@@ -157,6 +157,34 @@ Caught in the game, in fun, it's cheek to answer after; in earnest, it's a breac
 **After.** As Snap: a game with you, as play; stopped or left partway, half the attention and the fun by how much was done. They remember the pictures they've done and the pieces they've hidden.
 
 In the sandbox, the panel sets how they'll do the next jigsaw: as they are, fair, cheeky or mean (cheeky or mean, they hide a piece).
+
+### The race game, with you
+Pick *A board game* from the Play sheet. They can say no as they can to Snap. You sit on the rug with the board between you.
+
+The game (`js/race.js`, and `js/ui/race.js` for the board): our own race board of forty squares, back and forth in five rows, with green shortcuts up and red slips back, and a die. You roll, they roll; first home wins. About twenty turns.
+
+**Plain or house rules.** Before you start, you choose. Some days they ask for house rules themselves ("House rules, though. Yes?"), from fondness and playfulness, and you can still say plain. Under house rules, seven squares carry a star: land on one and you draw a forfeit, read out on a card.
+- **Theirs:** three or five swats, after; miss a turn; back three; ask nicely before every roll for a while ("Can I roll, please, {you}?"); something nice about you.
+- **Yours:** a cuddle, after; something you like about them, after; miss a turn; back three.
+- **No swats** if their terms don't include a spanking: their deck has none.
+
+They can turn house rules down, and that isn't naughty: it's them telling you how they are. They do if they're sore (marked, or spanked in the last few hours), if they used their word in the last day, if they're hurt rather than warm, or if they're low.
+
+**Miscounting.** As Snap and the jigsaw, they play fair, in fun or in earnest. They cheat by counting their move wrong:
+- **in fun** (brazenly): they count aloud, one square at a time, and the last number's a fib ("One, two, three… four!"), to land on a shortcut or dodge a slip or a star;
+- **in earnest** (subtly): only when they're behind or about to slip, the counter just goes one too far.
+
+*Count!* calls it, until your next roll: caught, the counter goes back where it should be, and lands there properly. Called on a fair move, you were wrong: in fun they laugh; otherwise it stings a little.
+
+**After.** As Snap: a game with you, as play; stopped partway, half the attention. They remember wins and losses, and whether it was house rules. A miscount in fun is one breach of *Play fair*, raised after (caught, or owned up to with a grin) and answered like bratting in fun, now or later; in earnest and caught, a breach in full.
+
+**Settling up.** Under house rules, what's owed is paid after, theirs first:
+- **Swats:** "Settling up. That's three swats you owe me." Over your knee, with the hand (no other implement on offer), as play: no verdict, nothing on the list, no aftercare. The scene counts them ("Forfeit: 2 of 3") and ends itself at the last. Their word stops it, as ever, and nothing more is owed. Too hard, and it stings more than the swats. Or let them off.
+- **Yours:** the cuddle, or something you like about them (three to choose from), or *Not now*, which they mind a little.
+
+Anything still owed is let go if you leave, or the app closes.
+
+In the sandbox, the panel sets how they'll play the next race (as they are, fair, cheeky or mean) and whether they ask for house rules (as they are, they ask, or they don't).
 
 ### Their drawings
 Each drawing is a record: what it's of, the part they weren't sure of, how good it is and how proud they are, and everything they say about it comes from that record ("It's the plant. I couldn't get the pot right."). They draw what's around them (the plant, the window, the telly) or what they imagine (a cat, some flowers, a house by the sea), never people: you're unseen. It's drawn on screen as they'd draw it: a hidden skill, from a little to a fair bit by the seed, rises with time spent drawing, so early ones wobble, the crayon misses the lines and leaves gaps, and later ones are steadier, shaded and signed. The part they weren't sure of is rubbed out and gone over.

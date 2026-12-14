@@ -241,15 +241,15 @@ body.still *, body.still *::before, body.still *::after { animation: none !impor
 .cons .step .v { min-width: calc(var(--u) * 16); text-align: center; }
 
 /* Snap, at the table: their face and the score, the table (their cards, the pile, yours), Snap! and Cheat! */
-#snapview, #puzzleview { position: fixed; inset: 0; z-index: 25; background: var(--night); display: flex; flex-direction: column; align-items: center; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
-#snapview .top, #puzzleview .top { width: min(100%, calc(var(--u) * 210)); display: flex; align-items: center; gap: calc(var(--u) * 4); padding: calc(var(--u) * 4); }
-#snapview .face, #puzzleview .face { width: calc(var(--u) * 40); height: calc(var(--u) * 40); flex: none; background: #e8d0b0; box-shadow: 0 0 0 var(--u) var(--ink); image-rendering: pixelated; }
-#snapview .who, #puzzleview .who { flex: 1; min-width: 0; color: var(--paper); display: flex; flex-direction: column; }
-#snapview .who .status, #puzzleview .who .status { color: var(--gold); min-height: 1.3em; }
-#snapview .said, #puzzleview .said { width: min(100% - var(--u) * 8, calc(var(--u) * 202)); padding: calc(var(--u) * 2) calc(var(--u) * 5); text-align: center; transition: opacity 0.3s; }
-#snapview .said.gone, #puzzleview .said.gone { opacity: 0; }
+#snapview, #puzzleview, #raceview { position: fixed; inset: 0; z-index: 25; background: var(--night); display: flex; flex-direction: column; align-items: center; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+#snapview .top, #puzzleview .top, #raceview .top { width: min(100%, calc(var(--u) * 210)); display: flex; align-items: center; gap: calc(var(--u) * 4); padding: calc(var(--u) * 4); }
+#snapview .face, #puzzleview .face, #raceview .face { width: calc(var(--u) * 40); height: calc(var(--u) * 40); flex: none; background: #e8d0b0; box-shadow: 0 0 0 var(--u) var(--ink); image-rendering: pixelated; }
+#snapview .who, #puzzleview .who, #raceview .who { flex: 1; min-width: 0; color: var(--paper); display: flex; flex-direction: column; }
+#snapview .who .status, #puzzleview .who .status, #raceview .who .status { color: var(--gold); min-height: 1.3em; }
+#snapview .said, #puzzleview .said, #raceview .said { width: min(100% - var(--u) * 8, calc(var(--u) * 202)); padding: calc(var(--u) * 2) calc(var(--u) * 5); text-align: center; transition: opacity 0.3s; }
+#snapview .said.gone, #puzzleview .said.gone, #raceview .said.gone { opacity: 0; }
 /* (the table: as tall as what's on it, and no taller, centred in the space between the top and the buttons, as the room is) */
-#snapview .table, #puzzleview .table { position: relative; width: min(100% - var(--u) * 8, calc(var(--u) * 202)); flex: 0 1 auto; min-height: 0; margin: auto 0;
+#snapview .table, #puzzleview .table, #raceview .table { position: relative; width: min(100% - var(--u) * 8, calc(var(--u) * 202)); flex: 0 1 auto; min-height: 0; margin: auto 0;
   background: #9a6a42; box-shadow: inset 0 0 0 var(--u) #5a3a22, inset 0 0 0 calc(var(--u) * 3) #b07e52; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 8); padding: calc(var(--u) * 8) 0; overflow: hidden; }
 #snapview canvas.card { width: calc(var(--u) * 44); height: calc(var(--u) * 59); image-rendering: pixelated; display: block; }
 #snapview .stack { position: relative; width: calc(var(--u) * 44); height: calc(var(--u) * 59); padding: 0; border: 0; background: none; }
@@ -266,10 +266,10 @@ body.still *, body.still *::before, body.still *::after { animation: none !impor
 #snapview .pile canvas.tuck { transform: translate(calc(var(--u) * 9), calc(var(--u) * 5)) rotate(11deg); }
 #snapview .pile.fan canvas.under { transform: translate(calc(var(--u) * -27), 0) rotate(-16deg); }
 #snapview .pile.fan canvas.over { transform: translate(calc(var(--u) * 27), 0) rotate(16deg); }
-#snapview .ctl, #puzzleview .ctl { width: min(100% - var(--u) * 8, calc(var(--u) * 202)); display: flex; gap: calc(var(--u) * 5); padding: calc(var(--u) * 5) 0; }
+#snapview .ctl, #puzzleview .ctl, #raceview .ctl { width: min(100% - var(--u) * 8, calc(var(--u) * 202)); display: flex; gap: calc(var(--u) * 5); padding: calc(var(--u) * 5) 0; }
 #snapview .ctl .snap { flex: 2; font-size: 1.35em; padding-top: calc(var(--u) * 7); padding-bottom: calc(var(--u) * 7); }
-#snapview .ctl .cheat, #puzzleview .ctl .cheat { flex: 1; }
-#snapview .ctl .btn:disabled, #puzzleview .ctl .btn:disabled { opacity: 0.45; }
+#snapview .ctl .cheat, #puzzleview .ctl .cheat, #raceview .ctl .cheat { flex: 1; }
+#snapview .ctl .btn:disabled, #puzzleview .ctl .btn:disabled, #raceview .ctl .btn:disabled { opacity: 0.45; }
 /* The jigsaw, at the table: the frame (four by four, cardboard where a piece is still to go), the pile under it, each piece cut to shape */
 #puzzleview .table { gap: calc(var(--u) * 6); padding: calc(var(--u) * 7) calc(var(--u) * 4); }
 #puzzleview canvas.board { width: min(100%, calc(var(--u) * 160), 46vh); aspect-ratio: 1; flex: none; image-rendering: pixelated; box-shadow: 0 0 0 var(--u) var(--ink), 0 0 0 calc(var(--u) * 3) #6a4a30; }
@@ -283,3 +283,13 @@ body.still *, body.still *::before, body.still *::after { animation: none !impor
 #puzzleview .piece.sel { transform: translateY(calc(var(--u) * -3)); filter: drop-shadow(0 0 calc(var(--u) * 2) var(--gold)); }
 #puzzleview .piece.lift { transform: translateY(calc(var(--u) * -4)) rotate(-8deg); filter: drop-shadow(0 calc(var(--u) * 2) 0 rgba(0,0,0,.35)); }
 #puzzleview .piece.taking { transform: translate(calc(var(--u) * -6), calc(var(--u) * -14)) rotate(-20deg); opacity: 0.2; transition: transform 1s, opacity 1s; }
+/* The race game, on the rug: the board (forty squares, the arrows, the forfeit stars), the die and the rules under it, a forfeit's card */
+#raceview .table { gap: calc(var(--u) * 5); padding: calc(var(--u) * 6) calc(var(--u) * 4); }
+#raceview canvas.board { width: 100%; height: auto; flex: none; image-rendering: pixelated; box-shadow: 0 0 0 var(--u) var(--ink); }
+#raceview .under { width: 100%; display: flex; align-items: center; gap: calc(var(--u) * 6); }
+#raceview canvas.die { width: calc(var(--u) * 24); height: calc(var(--u) * 24); flex: none; image-rendering: pixelated; }
+#raceview .rules { color: var(--paper); }
+#raceview .who .owed { color: var(--paper3); }
+#raceview .fcard { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) rotate(-2deg); width: 72%; padding: calc(var(--u) * 6); display: flex; flex-direction: column; gap: calc(var(--u) * 2); text-align: center; box-shadow: 0 0 0 var(--u) var(--ink), calc(var(--u) * 3) calc(var(--u) * 3) 0 rgba(0,0,0,.35); }
+#raceview .fcard.hide { display: none; }
+#raceview .ctl .roll { flex: 2; font-size: 1.35em; padding-top: calc(var(--u) * 7); padding-bottom: calc(var(--u) * 7); }

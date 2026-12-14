@@ -38,6 +38,8 @@ Snap is built (docs/design.md, *Snap, with you*): fair, in fun or in earnest; a 
 
 The jigsaw is built (docs/design.md, *The jigsaw, with you*): four by four, turns from a shared pile; a piece hidden, brazenly or subtly, in fun or in earnest; *Hands!* to catch it; at the end, owned up to or played dumb (show me your hands, or let it go and find it down the sofa later).
 
+The race game is built (docs/design.md, *The race game, with you*): our own board of forty squares, shortcuts and slips; plain or house rules, with forfeit squares (swats, missed turns, asking nicely; a cuddle or a compliment owed to them); miscounting, brazen or subtle, and *Count!* to catch it; settling up after, the swats as play.
+
 - Snap and Go Fish, plus:
   - **Cheat** ("I Doubt It"): the game is lying, so catching them is the game;
   - **Pairs**: easy to draw, and peeking is the natural cheat;
@@ -74,5 +76,6 @@ The jigsaw is built (docs/design.md, *The jigsaw, with you*): four by four, turn
   2a. joining them as a focus timer (done);
   3. Snap, with cheating (done);
   3a. the jigsaw, with a hidden piece (done);
+  3b. the race game, plain or house rules (done);
   4. the dynamic play menu, with maintenance;
   5. role play last.

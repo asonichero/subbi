@@ -3,7 +3,8 @@
 // or the hairbrush, their clothes, and ending it. A hand back over their seat waits for you: tell them to move it, or hold the wrist. Their
 // word stops everything at once, and nothing here can override it. Across your knee only.
 //
-//   Spank.open({ look, body, profile, rel, marks, implement, clothes?, rng, voice, name, word }) → Promise<result> (js/correction.js's result)
+//   Spank.open({ look, body, profile, rel, marks, implement, clothes?, rng, voice, name, word, swats? }) → Promise<result> (js/correction.js's result)
+//   (swats: a forfeit, as play: counted in the corner, and it ends by itself on the last; That’s enough ends it sooner)
 //   (clothes: how they start; dressed unless it says otherwise: the correction test's)
 (function (root) {
 'use strict';
@@ -64,7 +65,8 @@ function open(o) {
     };
     const areaS = seg('Where', () => AREAS, () => c.st.area, v => c.set({ area: v }));
     const sideS = seg('Which side', () => SIDES, () => c.st.side, v => c.set({ side: v }));
-    const implS = seg('With', () => c.implements().map(k => [k, IMPL[k]]), () => c.st.implement, v => c.implement(v));
+    // (a forfeit is paid with the hand: no other implement on offer)
+    const implS = seg('With', () => (o.swats ? [o.implement || 'hand'] : c.implements()).map(k => [k, IMPL[k]]), () => c.st.implement, v => c.implement(v));
     // (clothes: the bottoms and the underwear, as they are; the underwear can't come down with the bottoms still up. The top stays down: it
     // comes to just above their seat)
     const clothes = el('div'), cl = el('div', 'seg'); clothes.append(el('div', 'lab', 'Their clothes'), cl);
@@ -93,9 +95,10 @@ function open(o) {
       if (type === 'word') { word.innerHTML = ''; word.append(el('div', null, `“${o.word}.”`), el('small', null, 'Everything stops.')); word.classList.remove('hide'); }
       if (type === 'end') { result = d; setTimeout(close, d.outcome === 'word' ? 2600 : 1400); }
       if (type === 'hit' && root.Sound) root.Sound.impact(d.implement, { strength: d.strength, cushion: d.cushion });
+      if (type === 'hit' && o.swats && d.hits >= o.swats && !paid) { paid = true; c.run(false); setTimeout(() => { c.end(); sync(); }, 700); }
       if (type === 'state' || type === 'cover' || type === 'pin' || (type === 'hit' && d.hits === 1)) sync();
     });
-    let result = null, raf = 0, last = performance.now(), faceKey = '', T = 0;
+    let result = null, raf = 0, last = performance.now(), faceKey = '', T = 0, paid = false;
     function sync() {
       runB.textContent = c.st.running ? 'Stop' : 'Spank'; runB.classList.toggle('on', c.st.running);
       sootheB.classList.toggle('on', !!c.st.soothe); creamB.classList.toggle('on', !!(c.st.cream || c.st.creamNext));
@@ -110,7 +113,7 @@ function open(o) {
       const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
       if (!result) c.update(dt);
       const D = c.distress(); fill.style.width = Math.min(100, D / MAX * 100) + '%'; bandLab.textContent = c.band()[0].toUpperCase() + c.band().slice(1);
-      phase.textContent = c.phase().label;
+      const ph = c.phase(); phase.textContent = o.swats && !['over', 'word', 'ending'].includes(ph.key) ? `Forfeit: ${Math.min(o.swats, c.hits)} of ${o.swats}` : ph.label;
       const f = c.face(), bl = c.blush > 0.3 ? 1 : 0, key = f + bl;
       if (key !== faceKey) { faceKey = key; const P = Figure.portrait(o.look, { body: o.body, expr: f, blush: !!bl }); Pix.toCanvas(P.data, P.w, P.h, face); }
       if (saidT > 0) { saidT -= dt; if (saidT <= 0) said.classList.add('gone'); }
