@@ -224,6 +224,20 @@ const SUB = {
     play_mischief_raid: ['Didn’t ask. Are you cross?', 'What? It was just sitting there.', 'Mm. Worth it.'],
     play_mischief_hide: ['Lost something? Shame.', 'Warmer… colder…', 'I might know where it is. Might.'],
     play_mischief_rearrange: ['I moved things. Do you like it?', 'Felt like a change. Don’t you dare move it back.'],
+    // (something to do, suggested: taken up; their favourite; already at it; in the middle of their own; rather something else; low, and
+    // why; wanting you near; asked again after a no; and what they asked for instead, agreed)
+    suggest_yes: ['Ooh, {thing}? Okay.', 'Yeah, go on then.', 'That sounds nice, actually.', 'Okay. Good idea.', '{Thing}. Yes, alright.'],
+    suggest_fav: ['Yes! You know me.', 'Ooh, my favourite.', 'You read my mind.', '{Thing}? Yes please.'],
+    suggest_already: ['I’m already on it.', 'Way ahead of you.', 'That’s what I’m doing.'],
+    suggest_busy: ['I’m in the middle of this.', 'After this, maybe?', 'Let me finish this first.', 'I’ve only just started this.'],
+    suggest_rather: ['Mm. I’d rather {thing}, if that’s okay?', 'Not really feeling it. Could I do {thing} instead?', 'Can I do {thing} instead?'],
+    suggest_agreed: ['Thank you.', 'Yay. Thanks.', 'Thanks for letting me.'],
+    suggest_mood: ['I can’t face anything right now.', 'Not now. I’m just… not up to it.', 'Sorry. I don’t want to do anything.', 'I don’t feel like anything.'],
+    suggest_mood_rest: ['I’m shattered. I can’t face anything.', 'Too tired. Sorry.', 'I can barely keep my eyes open.'],
+    suggest_mood_fed: ['I’m too hungry to settle to anything.', 'Can’t think about anything till I’ve eaten.', 'My tummy’s rumbling. Not now.'],
+    suggest_mood_clean: ['I feel grubby. I can’t settle.', 'I need a wash before I do anything.'],
+    suggest_sit: ['I don’t want to do anything. Can we just sit?', 'Could I just sit with you instead?', 'Can I just be with you for a bit?'],
+    suggest_pushed: ['I said no.', 'I already said. Please.', 'Still no.', 'You asked. I said no.'],
     // (owning up, or not)
     confess: ['I need to tell you something. {Did}.', 'Can I tell you something? {Did}. I’m sorry.', 'I can’t keep it in. {Did}.'],
     deny: ['What? No. I didn’t.', 'That wasn’t me.', 'I don’t know what you mean.'],

@@ -648,3 +648,33 @@ test('bratting in fun: a trusting, obedient, loving sub is cheeky now and then, 
   assert.equal(out.verdict, 'fair'); assert.equal(S.flags.playUrge, 0);
   assert.ok(S.memory.log.some(e => e.type === 'playAnswered'));
 });
+
+test('something to do, suggested: taken up when they’re well, and no’s allowed (low, busy, or rather something else), never a breach', () => {
+  const at = (S, t) => { World.advance(S, t, { present: true }); S.activity = { kind: 'idle', since: t }; S.pastime = null; S.pending = []; S.flags.sulkUntil = 0; S.flags.suggestNo = null; };
+  const t = T0 + 10 * HOUR, kinds = ['tv', 'games', 'reading', 'cards', 'drawing', 'puzzle'];
+  let well = 0, wellNo = 0, low = 0, lowNo = 0;
+  for (let seed = 1; seed <= 20; seed++) for (const what of kinds) {
+    const S = make({}, seed); at(S, t); for (const k in S.needs) S.needs[k] = 0.8;
+    const n0 = S.breaches.length, r = World.suggest(S, what, t, what === 'reading' ? { book: 1 } : what === 'tv' ? { kind: 'show' } : {});
+    well++; if (!r.ok) wellNo++; else { assert.equal(S.pastime.what, what); assert.ok(S.pastime.suggested); }
+    assert.ok(r.text, 'they answer'); assert.equal(S.breaches.length, n0, 'no breach either way');
+    const L = make({}, seed); at(L, t); for (const k in L.needs) L.needs[k] = 0.3; L.needs.rest = 0.1;
+    const m0 = L.breaches.length, q = World.suggest(L, what, t); low++; if (!q.ok) { lowNo++; assert.equal(L.breaches.length, m0); }
+    if (q.reason === 'mood') assert.equal(q.low, 'rest', 'worn out, and that’s why');
+  }
+  assert.ok(wellNo / well < 0.3, `well, they mostly take it up: ${wellNo}/${well} no`);
+  assert.ok(lowNo / low > 0.7, `low, they mostly can’t face it: ${lowNo}/${low} no`);
+  // (asked again straight after a no: it costs a little; a while later, it doesn't)
+  const P = make({}, 3); at(P, t); for (const k in P.needs) P.needs[k] = 0.3; P.needs.rest = 0.1;
+  let first; for (let i = 0; i < 10 && !(first && !first.ok); i++) { P.flags.suggestNo = null; first = World.suggest(P, 'cards', t); if (first.ok) { P.pastime = null; } }
+  assert.equal(first.ok, false); const R0 = P.rel.resentment, again = World.suggest(P, 'drawing', t + 5 * World.MIN);
+  assert.equal(again.reason, 'pushed'); assert.ok(P.rel.resentment > R0, 'pushing after a no costs a little');
+  // (what they'd rather, agreed; the telly's length by what you suggested; a book from the shelf; grounded from it, it isn't on offer)
+  const A = make({}, 4); at(A, t);
+  const f = World.suggest(A, 'tv', t, { kind: 'film', agreed: true }); assert.ok(f.ok && A.pastime.kind === 'film' && A.pastime.until - t >= 90 * World.MIN);
+  at(A, t + HOUR); const b = World.suggest(A, 'reading', t + HOUR, { book: 2, agreed: true }); assert.ok(b.ok); assert.equal(A.room.book.slot, 2); assert.equal(b.thing, World.BOOKS[2]);
+  at(A, t + 2 * HOUR); A.flags.groundedUntil = t + 9 * HOUR; assert.equal(World.suggest(A, 'games', t + 2 * HOUR).reason, 'grounded');
+  assert.equal(World.suggest(A, 'puzzle', t + 2 * HOUR, { agreed: true }).ok, true, 'the table’s still allowed');
+  // (asleep: not now)
+  const Z = make({}, 5); World.advance(Z, T0 + 18 * HOUR); Z.activity = { kind: 'asleep', since: T0 + 18 * HOUR }; assert.equal(World.suggest(Z, 'tv', T0 + 18 * HOUR).reason, 'asleep');
+});

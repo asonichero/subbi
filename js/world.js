@@ -33,7 +33,7 @@
 // three days, or let it happen again on probation, and they end it.
 //
 //   World.create({ sub, title, rules, now, tz, seed, schedule: { wake, bed, work: null | { from, to, days } } }) → state · World.advance(S, now, { present }) → events · World.tick(S, now)
-//   · World.setAway(S, on, now) · World.care(S, action, now, opts?) · World.handleBrat(S, id, response, now) · World.answer(S, id, yes, now)
+//   · World.setAway(S, on, now) · World.care(S, action, now, opts?) · World.suggest(S, pastime, now, { kind?, book?, agreed? }) · World.handleBrat(S, id, response, now) · World.answer(S, id, yes, now)
 //   · World.find(S, evidenceId, now) · World.ask(S, evidenceId, now) · World.press(S, evidenceId, now) · World.believe(S, evidenceId, now)
 //   · World.consequence(S, breachIds, kind, opts, now) · World.spanked(S, result, now) · World.cancelScene(S) · World.letGo(S, breachId, now)
 //   · World.followUps(S, aftercareId, now) · World.followUp(S, aftercareId, kind, opts, now) (after a spanking, before its aftercare)
@@ -386,6 +386,75 @@ function stopPastime(S, t, ev) {
 function readInBed(S, t) {
   const B = S.room.book; if (!B || B.at !== 'bedside') return;
   pastRng(S, rng => { if (rng.chance(0.6)) { B.at = 'reading'; S.pastime = { what: 'reading', at: 'inBed', since: t, until: t + rng.int(10, 35) * MIN }; } });
+}
+
+// ── Something to do, suggested ──
+// You tap the telly (a film, or a show), the computer (a game), the shelf or a book left out (which book), or the table (patience, a
+// drawing, the jigsaw): something for them to do, on their own. It's a suggestion, not an order, so no is an answer, and never a breach:
+// - low (their mood: their lowest need, mostly), they can't face anything ('mood', with the need that's dragging them down), and sometimes
+//   they'd just like you near ('sit');
+// - in the middle of something of their own, they'd finish it first ('busy');
+// - not fond of what you've picked, they'd rather something else ('rather', with what): yours to agree to (o.agreed), or not;
+// - asked again soon after a no, it costs a little: they said no ('pushed').
+// Otherwise they take it up, a little pleased you thought of it. Grounded from it, it isn't offered: that's yours to lift.
+//   o: { kind: 'film' | 'show' (the telly), book: the shelf's slot (reading), agreed: what they asked for, instead }
+const SUGGEST_MINS = { film: [90, 130], show: [25, 45] }, PUSHED_MINS = 30;
+const PAST_THING = { tv: 'something on the telly', film: 'a film', show: 'a show', games: 'a game', reading: 'a book', cards: 'patience', drawing: 'some drawing', puzzle: 'the jigsaw' };
+const thingOf = (what, o) => (what === 'reading' && o && o.book != null ? BOOKS[o.book] : PAST_THING[(what === 'tv' && o && o.kind) || what]);
+function suggest(S, what, now, opts) {
+  advance(S, now, { present: true });
+  const D = PASTIMES[what], o = opts || {}; if (!D) throw new Error('No such pastime: ' + what);
+  if (S.bond.status !== 'together') return { ok: false, reason: 'gone' };
+  if (asleep(S)) return { ok: false, reason: 'asleep' };
+  if (isOut(S)) return { ok: false, reason: 'out' };
+  if (S.scene) return { ok: false, reason: 'scene' };
+  if (S.activity.kind === 'upLate') return { ok: false, reason: 'late' };
+  if (S.activity.kind !== 'idle') return { ok: false, reason: S.activity.kind };
+  if (S.ill) return { ok: false, reason: 'poorly' };
+  if (D.privilege && S.flags.groundedUntil > now) return { ok: false, reason: 'grounded', until: S.flags.groundedUntil };
+  return withRng(S, rng => {
+    const thing = thingOf(what, o), out = { ok: false, what, thing }, fills = { thing };
+    const no = reason => { out.reason = reason; S.flags.suggestNo = { t: now, what }; return out; };
+    if (sulking(S)) { out.text = line(S, 'care_refuse', rng); return no('sulking'); }
+    const P = S.pastime, same = P && P.what === what && (what !== 'reading' || o.book == null || (S.room.book && S.room.book.slot === o.book));
+    if (same) { out.reason = 'already'; out.text = line(S, 'suggest_already', rng); return out; }
+    // (asked again, so soon after a no)
+    const N = S.flags.suggestNo;
+    if (N && now - N.t < PUSHED_MINS * MIN && !o.agreed) {
+      applyRel(S, { resentment: 0.01, comfort: -0.005 }); S.flags.suggestNo = { t: now, what };
+      out.reason = 'pushed'; out.text = line(S, 'suggest_pushed', rng); return out;
+    }
+    if (!o.agreed) {
+      // (low: the need that's dragging them down says why; wanting you near, if they trust you, and it's you they're short of)
+      const m = Needs.mood(S.needs), lowest = Needs.NEEDS.reduce((a, k) => (S.needs[k] < S.needs[a] ? k : a), Needs.NEEDS[0]);
+      if (rng.chance(c01((0.42 - m) / 0.2))) {
+        out.low = lowest; out.sit = (lowest === 'attention' || S.needs.attention < 0.4) && S.rel.comfort >= 0.4 && rng.chance(0.7);
+        out.text = line(S, out.sit ? 'suggest_sit' : ['rest', 'fed', 'clean'].includes(lowest) ? 'suggest_mood_' + lowest : 'suggest_mood', rng);
+        return no('mood');
+      }
+      // (in the middle of something of their own, just begun, or their favourite)
+      if (P && !P.suggested && (now - P.since < 20 * MIN || AS_PLAYED[P.what] === S.sub.prefs.pastime) && rng.chance(0.5)) {
+        out.doing = P.what; out.text = line(S, 'suggest_busy', rng); return no('busy');
+      }
+      // (not fond of it: what they'd rather)
+      const opts2 = pastimeOptions(S, !(S.flags.groundedUntil > now)), w = (opts2.find(([k]) => k === what) || [, 0])[1];
+      const best = opts2.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+      if (best !== what && rng.chance(0.6 * c01((0.7 - w) / 0.7))) {
+        out.rather = best; out.text = line(S, 'suggest_rather', rng, { fills: { thing: PAST_THING[best === 'tv' ? 'film' : best] } }); return no('rather');
+      }
+    }
+    // (taken up: what they were at is put down; a different book from the shelf, and the one on the go goes back)
+    stopPastime(S, now, null);
+    if (what === 'reading' && o.book != null && (!S.room.book || S.room.book.slot !== o.book)) S.room.book = { slot: o.book, read: 0, of: rng.int(BOOK_MINS[0], BOOK_MINS[1]), at: 'shelf' };
+    const span = (what === 'tv' && SUGGEST_MINS[o.kind]) || D.mins;
+    startPastime(S, what, rng.pick(D.at.filter(x => x !== 'bed')), now, rng.int(span[0], span[1]), rng, null);
+    Object.assign(S.pastime, { suggested: true }, o.kind ? { kind: o.kind } : null);
+    applyNeeds(S, { attention: 0.02 }); S.flags.suggestNo = null;
+    const fav = AS_PLAYED[what] && AS_PLAYED[what] === S.sub.prefs.pastime;
+    Object.assign(out, { ok: true, fav, at: S.pastime.at, until: S.pastime.until });
+    out.text = line(S, o.agreed ? 'suggest_agreed' : fav ? 'suggest_fav' : 'suggest_yes', rng, { fills });
+    return out;
+  });
 }
 
 // ── A step of the day ──
@@ -1989,7 +2058,7 @@ function status(S) {
     wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, trust: trustReady(S), dayTalk: canDayTalk(S, S.clock.t), feeling: feeling(S) };
 }
 
-const api = { V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, create, advance, tick, setAway, care, chore, choreState, wake, tuckIn, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+const api = { V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, chore, choreState, wake, tuckIn, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, SALVE_HOURS, SALVE_HEAL, TENDER_AFTER, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;

@@ -82,6 +82,21 @@ They pick what they like more often: their favourite pastime if it's a film, vid
 
 Staying up past bedtime is at something of their own too: what they were already at, or what they'd choose (a book on the sofa or at the table; the telly or a game only with their privileges, or if they're really naughty, which breaks their grounding as well). It leaves the signs of what: a blanket on the sofa and the telly on standby, the computer left on with a game paused, a cold mug on the table and the bookmark well on, a game of patience half done, pencils and a new drawing, or the jigsaw a good deal further on. Only a book read in bed keeps the bedtime rule. Up late at the telly or a game, the room's lights are out and the screen's the only light; with a book, the lights are on.
 
+#### Suggesting something
+You can suggest something for them to do, on their own, by tapping it in the room:
+- **the telly**, for a film (one and a half to two hours) or a show (half an hour or so);
+- **the computer**, for a game;
+- **the shelf**, for one of its four books, or **the book on the bedside table**, to carry on with it (how far through it they are is shown);
+- **the table**, for patience, some drawing, or the jigsaw.
+
+It's a suggestion, not an order, so no is an answer, and never a breach:
+- **Low.** The lower their mood (mostly their lowest need), the likelier they can't face anything. They say why: worn out, hungry, feeling grubby, or just not up to it. If it's you they're short of and they trust you, they may ask to just sit with you instead: sitting with them is a cuddle.
+- **Busy.** In the middle of something of their own that they've only just started, or their favourite, they'd sometimes rather finish it first.
+- **Something else.** If it's not something they're fond of, they may ask to do what they'd rather. Agreeing starts it, and they're grateful.
+- **Pushed.** Asking again within half an hour of a no costs a little (resentment up, trust down), and they say they've said no.
+
+Taken up, whatever they were at is put down and they go to it; a different book from the shelf replaces the one on the go. It gives a little attention (you thought of them), more if it's their favourite. Grounded, the telly and the computer aren't offered: the sheet says when the grounding ends. While they're asleep, out, in the corner, writing lines or up past bedtime, the sheet says so instead. Joining them is kept for later.
+
 While they're grounded, giving them a treat, or a film or video game to play with you, asks you first: a short reminder of when the grounding ends and what it took away, with no warning attached. It's still yours to give. When they ask you for a treat, the same reminder sits over yes and no. A meal, a bath, a game with you, tidying, or any consequence but a warning stops what they're at, and a book they were reading goes on the bedside table. These choices draw on a generator of their own, so the rest of the day plays out as it would have.
 
 Tapping them while they're at something:

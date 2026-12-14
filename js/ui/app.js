@@ -774,6 +774,7 @@ const free = () => S.bond.status === 'together' && !S.clock.away && !['asleep', 
 const atWork = () => S.activity.kind === 'out' && (toast(`${name()}’s at work till ${hhmm(World.localMin(S.activity.until, S.clock.tz))}. It’ll keep till ${theyre()} home.`), true);
 async function thingFlow(id) {
   if (S.bond.status === 'ended') return;
+  if (SUGGEST_AT[id]) return suggestSheet(id);
   // (its evidence, found)
   let known = 0;
   for (const e of S.evidence.filter(x => !x.gone && !x.found && RoomView.THING_OF[x.kind] === id)) { const f = World.find(S, e.id, Clock.now()); if (f && f.known) known++; }
@@ -823,6 +824,63 @@ async function thingFlow(id) {
     await D.line({ who: 'you', text: chore === 'tidy' ? 'Tidy this up, please. Now.' : 'Do the washing-up, please. Now.', react: 'pout' });
     keep(chore); await answer(D, chore, World.chore(S, chore, 'tell', Clock.now()));
   } finally { D.close(); }
+}
+// ── Something to do, suggested ──
+// (the telly, the computer, the shelf or the book on the bedside table, the table: tapped, what you could suggest; then their answer. It's a
+// suggestion, so no is allowed and never naughty: low, they can't face it, and may only want you near; busy with their own; or they'd
+// rather something else, which is yours to agree to. Asked again straight after a no, it costs a little)
+const SUGGEST_AT = { tv: 'The telly', computer: 'The computer', shelf: 'The bookshelf', book: 'Their book', table: 'The table' };
+const LOW_WHY = { rest: 'worn out', fed: 'hungry', clean: 'feeling grubby', attention: 'wanting you', structure: 'unsettled', fun: 'flat and bored' };
+const AT_IT = { tv: 'watching the telly', games: 'playing a game', reading: 'reading', cards: 'playing patience', drawing: 'drawing', puzzle: 'doing the jigsaw' };
+function suggestSheet(id) {
+  const B = S.room.book, P = S.pastime, title = b => World.BOOKS[b];
+  sheet(SUGGEST_AT[id], (body, sh) => {
+    const l = el('div', 'list'), add = (label, what, o) => l.appendChild(btn(label, 'wide', () => { sh.close(); flow(() => suggestTalk(what, o || {})); }));
+    const note = t => body.appendChild(el('p', null, t));
+    if (P && P.at !== 'inBed') note(`${name()}’s ${AT_IT[P.what] || 'busy'}${P.what === 'reading' && B ? `: ${title(B.slot)}` : ''}.`);
+    if (id === 'book' && B) note(`${cap(title(B.slot))}, on the bedside table, about ${Math.min(95, Math.round(100 * B.read / B.of))}% read.`);
+    else if (id === 'shelf' && B) note(`${cap(pr().they)}’${pr().is === 'are' ? 're' : 's'} partway through ${title(B.slot)}.`);
+    const why = !free() ? (S.activity.kind === 'asleep' ? 'They’re asleep.' : REFUSED[S.activity.kind] || 'Not now.') : S.activity.kind === 'upLate' ? 'It’s past their bedtime: tap the bed to send them.' : S.ill ? REFUSED.poorly : null;
+    const grounded = { tv: 'a film', computer: 'video games' }[id], gNote = grounded && groundedNote(grounded);
+    if (why) note(why);
+    else if (gNote) note(gNote);
+    else if (id === 'tv') { add('Suggest a film', 'tv', { kind: 'film' }); add('Suggest a show', 'tv', { kind: 'show' }); }
+    else if (id === 'computer') add('Suggest a game', 'games');
+    else if (id === 'table') { add('Suggest patience', 'cards'); add('Suggest some drawing', 'drawing'); add('Suggest the jigsaw', 'puzzle'); }
+    else if (id === 'book' && B) add('Suggest they read some more', 'reading', { book: B.slot });
+    else if (id === 'shelf') World.BOOKS.forEach((t, i) => add(B && B.slot === i ? `Their book: ${t}` : `Suggest ${t}`, 'reading', { book: i }));
+    if (l.children.length) { body.appendChild(l); body.appendChild(el('p', 'small', 'A suggestion, not an order: they can say no, and that isn’t naughty.')); }
+  });
+}
+const ASK = { film: 'Why don’t you put a film on?', show: 'Why don’t you watch something on the telly?', games: 'Fancy a game on the computer?', cards: 'Why don’t you lay out a game of patience?',
+  drawing: 'Why don’t you do some drawing?', puzzle: 'Why don’t you do a bit of the jigsaw?' };
+async function suggestTalk(what, o) {
+  const D = talker();
+  try {
+    const B = S.room.book, carry = what === 'reading' && B && B.slot === o.book;
+    await D.line({ who: 'you', text: what === 'reading' ? (carry ? 'Why don’t you read some more of your book?' : `Why don’t you read ${World.BOOKS[o.book]} for a bit?`) : ASK[o.kind || what], react: 'soft' });
+    const r = World.suggest(S, what, Clock.now(), o);
+    if (!r.ok && !r.text) { D.close(); toast(r.reason === 'grounded' ? groundedNote(what === 'tv' ? 'a film' : 'video games') : REFUSED[r.reason] || 'Not now.', 3200); return; }
+    if (r.ok) { await D.line({ who: 'sub', text: r.text, expr: 'happy' }); Sound.play('care'); if (r.fav) toast(`${cap(World.AS_PLAYED[what])}: a favourite.`); return; }
+    if (r.reason === 'mood' && r.sit) {
+      await D.line({ who: 'sub', text: r.text, expr: 'sad' }, 'choices');
+      const c = await D.choose([{ label: 'Sit with them', v: true }, { label: 'Leave them be', v: false }]);
+      if (c.v) { D.close(); doCare('cuddle'); return; }
+      await D.line({ who: 'you', text: 'All right. I’m here if you want me.', react: 'soft' }); return;
+    }
+    if (r.reason === 'rather') {
+      await D.line({ who: 'sub', text: r.text, expr: 'shy' }, 'choices');
+      const c = await D.choose([{ label: 'Go on then', v: true }, { label: 'Never mind', v: false }]);
+      await D.line({ who: 'you', text: c.v ? 'Go on, then.' : 'Never mind, then.', react: 'soft' });
+      if (!c.v) return;
+      const r2 = World.suggest(S, r.rather, Clock.now(), { agreed: true });
+      if (r2.ok) { await D.line({ who: 'sub', text: r2.text, expr: 'happy' }); Sound.play('care'); } else if (r2.text) await D.line({ who: 'sub', text: r2.text, expr: 'neutral' });
+      return;
+    }
+    await D.line({ who: 'sub', text: r.text, expr: r.reason === 'mood' ? (r.low === 'rest' ? 'sleepy' : 'sad') : r.reason === 'pushed' ? 'pout' : r.reason === 'sulking' ? 'sulk' : 'neutral' });
+    if (r.reason === 'mood') toast(`${cap(theyre())} ${LOW_WHY[r.low] || 'low'}, and can’t face it. That isn’t naughty.`, 3200);
+    if (r.reason === 'pushed') toast('They’d said no. Asking again so soon costs a little trust.', 3200);
+  } finally { D.close(); save(); refresh(); }
 }
 // (up past their bedtime: told to go to bed. They go, with or without attitude; ask for five more minutes; or, naughty enough, refuse)
 async function bedNow() {
@@ -1342,7 +1400,7 @@ function helpSheet() {
       ['away', 'In real time', `${name()}’s day goes on whether you’re here or not: meals, a wash, ${P.their} own pastimes, bed. Look in through the day. Away, on the top row, stops ${P.their} clock while you can’t be there.`],
       ['talk', 'Talking', `Tap ${name()} to talk to ${P.them}. A few hours on, you can ask how ${P.their} day’s been. Tap a thought over ${P.their} head to see what it means.`],
       ['attention', 'Their needs', `The bars along the top: tap them to see what each one is and what fills it. Feed, Care and Play look after ${P.them}.`],
-      ['tidy', 'The room', `Tap the bed, the sink, the plant or any mess, to tell ${P.them} to see to it, or to do it yourself. ${cap(P.they)} might do it, or do it with attitude, later, by half, or not at all.`],
+      ['tidy', 'The room', `Tap the bed, the sink, the plant or any mess, to tell ${P.them} to see to it, or to do it yourself. ${cap(P.they)} might do it, or do it with attitude, later, by half, or not at all. Tap the telly, the computer, the shelf or the table to suggest something for ${P.them} to do: ${P.they} can say no to that, and it isn’t naughty.`],
       ['rule', 'Rules', `Your rules are the list at the top of the room. ${cap(P.they)}’ll keep some and break some. You might catch ${P.them} at it, ${P.they} might own up, or there’ll be something to find (Look around: the magnifying glass beside them). Ask about it, and see if ${P.they}’${P.is === 'are' ? 're' : 's'} honest.`],
       ['warning', 'Correcting', `Anything to answer for is listed under Correct. Fit matters: too harsh, or for nothing, and ${P.they} resent${P.s} it; too soft, and it doesn’t land. Afterwards, aftercare.`],
       ['salve', 'Their marks', `While there are any, tap ${name()} to look at them: yours to see, as much as to give. Cream (from Care, or as the spanking ends) eases sitting on them for a few hours, and they heal twice as fast while it’s working: the marks go sooner, and so does the tenderness after them. Looking tells you when each will be gone. ${cap(P.they)} might ask for it.`],

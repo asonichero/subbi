@@ -30,7 +30,8 @@
 //   · R.emote(name, secs, why?) (from something happening: five seconds, and its meaning shows by itself, R.told() → { why, x, y } once)
 //   · R.hold(on) · R.SPOTS · R.NODES, R.EDGES, R.route (where they can walk) · RoomView.W, .H (the canvas),
 //   .TOP (how far above the room's 0 it reaches)
-//   R.hit also gives { kind: 'thing', id: 'bed'|'plant'|'sink'|'mess' }: a chore, tapped (with its evidence, if it's left any).
+//   R.hit also gives { kind: 'thing', id: 'bed'|'plant'|'sink'|'mess' }: a chore, tapped (with its evidence, if it's left any); or
+//   { kind: 'thing', id: 'tv'|'computer'|'shelf'|'book'|'table' }: something to suggest they do (the book: one left on the bedside table).
 //   A chore played (R.act 'makeBed', 'washUp', 'water', 'tidy') shows as it was till they've got there and done it: the mess, picked up a
 //   thing at a time. R.keep(thing, on?) holds one as it is before the world changes it ('bed' | 'dishes' | 'mess' | 'plant'; false lets it
 //   go, unplayed); R.fade() goes to black and back on a tidy room (tidying together).
@@ -338,7 +339,10 @@ const EVIDENCE_AT = { wrapper: [34, 198], dryTowel: null, lateTelly: [22, 171], 
 // (the evidence a chore leaves: found by tapping the chore itself)
 const THING_OF = { unmadeBed: 'bed', halfBed: 'bed', toldBed: 'bed', toldPlant: 'plant', chore: 'sink', toldDishes: 'sink', mess: 'mess', toldTidy: 'mess' };
 // (where the chores are, to be tapped: the bed, the plant, the sink and the worktop by it)
-const THINGS = { bed: [8, 28, 42, 104], plant: [166, 166, 189, 205], sink: [136, 22, 156, 48] };
+const THINGS = { bed: [8, 28, 42, 104], plant: [166, 166, 189, 205], sink: [136, 22, 156, 48],
+  // (and what there is to do: the telly, the computer, the shelf of books, the table)
+  tv: [82, 119, 106, 170], computer: [164, 104, 190, 165], shelf: [92, 0, 110, 15], table: [76, 80, 122, 104] };
+const BEDSIDE_BOOK = [43, 44, 57, 57];
 // (where each pastime happens; a book's read on the sofa, the bed, or at the table) and how it shows, now and then, over their head
 const DO_AT = { tv: () => 'sofa', games: () => 'desk', reading: at => (at === 'bed' ? 'bedSit' : at === 'table' ? 'table' : 'sofa'),
   cards: () => 'table', drawing: () => 'table', puzzle: () => 'table' };
@@ -764,6 +768,7 @@ function create(cv) {
     const shown = st.drawn.mess != null ? st.drawn.mess : messShown(st.view.mess);
     for (let i = 0; i < shown; i++) { if (st.picked.has(i)) continue; const [, x, y] = MESS[i]; if (Math.abs(px - x - 3) < 8 && Math.abs(py - y - 3) < 8) return { kind: 'thing', id: 'mess' }; }
     if ((st.view.evidence || []).some(e => !e.found && THING_OF[e.kind] === 'mess')) { const [x, y] = EVIDENCE_AT.mess; if (Math.abs(px - x - 3) < 10 && Math.abs(py - y - 3) < 10) return { kind: 'thing', id: 'mess' }; }
+    if (st.view.book && st.view.book.at === 'bedside') { const [x0, y0, x1, y1] = BEDSIDE_BOOK; if (px >= x0 && px < x1 && py >= y0 && py < y1) return { kind: 'thing', id: 'book' }; }
     for (const [id, [x0, y0, x1, y1]] of Object.entries(THINGS)) if (px >= x0 && px < x1 && py >= y0 && py < y1) return { kind: 'thing', id };
     return null;
   }
