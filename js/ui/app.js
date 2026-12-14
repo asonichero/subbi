@@ -1355,9 +1355,9 @@ function careSheet() {
   const sh = sheet('Look after them', body => { grid(body, World.status(S).marks ? CARE.concat([['salve', 'Cream']]) : CARE, k => { sh.close(); if (k === 'salve') flow(() => checkFlow({ offer: true })); else doCare(k); }); if (S.ill) body.appendChild(el('p', 'small', 'They’re poorly: a cuddle, or a talk, helps them get better. A bath can wait.')); lowNote(body); });
 }
 const FOCUS_OF = { 'a film': 'tv', 'video games': 'games', drawing: 'drawing' };
-// (along the top, time together: a film, a video game, drawing, as long as you choose (the focus timer); below, the games, played there and
+// (along the top, time together: the telly, a video game, drawing, as long as you choose (the focus timer); below, the games, played there and
 // then: Snap, a puzzle, a board game. Their favourite starred, once you know it.)
-const PLAY_TOGETHER = [['a film', 'A film', 'telly'], ['video games', 'Video games', 'pc'], ['drawing', 'Drawing', 'pencil']];
+const PLAY_TOGETHER = [['a film', 'Watch TV', 'telly'], ['video games', 'Video games', 'pc'], ['drawing', 'Drawing', 'pencil']];
 const PLAY_GAMES = [['cards', 'Snap', 'cards'], ['a puzzle', 'A puzzle', 'jigsaw'], ['a board game', 'A board game', 'board']];
 function playSheet() {
   if (modal || atWork()) return;

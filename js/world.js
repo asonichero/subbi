@@ -272,7 +272,7 @@ const PASTIMES = {
   reading: { at: ['sofa', 'bed', 'table'], mins: [20, 60] },
   // (at the table: patience with a pack of cards, a drawing, a jigsaw)
   cards: { at: ['table'], mins: [20, 50] },
-  drawing: { at: ['table'], mins: [45, 45] },     // (a sitting of their own: as long as a drawing takes, DRAWING_MINS)
+  drawing: { at: ['table'], mins: [30, 60] },     // (a sitting of their own: about as long as a drawing takes)
   puzzle: { at: ['table'], mins: [40, 120] },
 };
 // (which of their pastimes is the favourite they told you, as you'd play it with them; and back)
@@ -400,30 +400,33 @@ function readInBed(S, t) {
 // they're a little let down.
 //   S.art: { skill, n, wip, list: [drawing], fridge: [drawing] } · a drawing: { id, subject, part, q, pride, mins, need, seed, t, status }
 //   (status: 'new', then 'praised' | 'given' | 'fridge' | 'declined')
+// (m: about how long it takes, in minutes of steady drawing)
 const DRAW = {
-  plant: { thing: 'the plant', parts: ['the leaves', 'the pot'], w: 1 },
-  window: { thing: 'the window', parts: ['the curtains', 'the stars'], w: 1 },
-  cat: { thing: 'a cat', parts: ['its paws', 'the tail'], w: 0.8 },
-  telly: { thing: 'the telly', parts: ['the aerial', 'the screen'], w: 0.6 },
-  flowers: { thing: 'some flowers', parts: ['the petals', 'the vase'], w: 0.8 },
-  house: { thing: 'a house by the sea', parts: ['the waves', 'the roof'], w: 0.7 },
+  plant: { thing: 'the plant', parts: ['the leaves', 'the pot'], w: 1, m: 45 },
+  window: { thing: 'the window', parts: ['the curtains', 'the stars'], w: 1, m: 50 },
+  cat: { thing: 'a cat', parts: ['its paws', 'the tail'], w: 0.8, m: 40 },
+  telly: { thing: 'the telly', parts: ['the aerial', 'the screen'], w: 0.6, m: 35 },
+  flowers: { thing: 'some flowers', parts: ['the petals', 'the vase'], w: 0.8, m: 40 },
+  house: { thing: 'a house by the sea', parts: ['the waves', 'the roof'], w: 0.7, m: 55 },
 };
-// (every drawing takes three quarters of an hour; finished partway through a sitting, they carry on at it, touching it up, till the sitting's
-// over, and it's done then: their skill, which every minute adds to, is what it comes out as)
-const FRIDGE = 3, PROUD = 0.6, SHOW_HOURS = 6, SKILL_PER_MIN = 0.0005, DRAWING_MINS = 45;
+// (how long one takes: its subject, quicker the better they are at it, and a little luck, settled when they start it; and each sitting, their
+// mood: settled, they get on; low or restless, slower. Finished partway through a sitting, they carry on at it, touching it up, till the
+// sitting's over, and it's done then: their skill, which every minute adds to, is what it comes out as.)
+const FRIDGE = 3, PROUD = 0.6, SHOW_HOURS = 6, SKILL_PER_MIN = 0.0005;
+const drawNeed = (S, D, rng) => Math.round(D.m * (1.25 - 0.5 * art(S).skill) * (0.85 + 0.3 * rng.next()));
+const drawPace = S => Math.max(0.75, Math.min(1.15, 0.7 + 0.5 * Needs.mood(S.needs)));
 function art(S) {
   if (!S.art) { const h = Math.abs(Math.sin((S.seed || 1) * 12.9898) * 43758.5453) % 1; S.art = { skill: r3(0.15 + 0.3 * h), n: 0, wip: null, list: [], fridge: [] }; }
-  if (S.art.wip && S.art.wip.need !== DRAWING_MINS) S.art.wip.need = DRAWING_MINS;     // (one begun when they took longer)
   return S.art;
 }
 function newDrawing(S, rng, t) {
   const A = art(S), subject = rng.weighted(Object.entries(DRAW).map(([k, D]) => [k, D.w])), D = DRAW[subject];
-  return { id: 'd' + (++A.n), subject, part: rng.pick(D.parts), q: null, pride: null, mins: 0, need: DRAWING_MINS, seed: rng.int(1, 2 ** 30), t, status: 'new' };
+  return { id: 'd' + (++A.n), subject, part: rng.pick(D.parts), q: null, pride: null, mins: 0, need: drawNeed(S, D, rng), seed: rng.int(1, 2 ** 30), t, status: 'new' };
 }
 // (drawn for a while: their skill grows with it, and the drawing on the go gets on; done, it's finished)
 function drew(S, t, mins, ev) {
   const A = art(S); if (!A.wip || mins <= 0) return;
-  A.skill = r3(Math.min(0.95, A.skill + SKILL_PER_MIN * mins)); A.wip.mins = Math.round(A.wip.mins + mins);
+  A.skill = r3(Math.min(0.95, A.skill + SKILL_PER_MIN * mins)); A.wip.mins = Math.round(A.wip.mins + mins * drawPace(S));
   if (A.wip.mins >= A.wip.need) pastRng(S, rng => finishDrawing(S, t, rng, ev));
 }
 function finishDrawing(S, t, rng, ev, force) {
@@ -455,7 +458,7 @@ const drawFills = d => ({ subject: DRAW[d.subject].thing, part: d.part });
 // (the one they'd show you now: one they brought you; or, tapped, the one on the go, or one finished and not yet shown you)
 // (how far the one on the go has got, with this sitting so far: 1, and it's done but for the touching up)
 function drawnSoFar(S) {
-  const A = art(S), P = S.pastime, now = P && P.what === 'drawing' ? Math.max(0, Math.min(S.clock.t, P.until) - P.since) / MIN : 0;
+  const A = art(S), P = S.pastime, now = P && P.what === 'drawing' ? drawPace(S) * Math.max(0, Math.min(S.clock.t, P.until) - P.since) / MIN : 0;
   return A.wip ? Math.min(1, (A.wip.mins + now) / A.wip.need) : 1;
 }
 // (given one, that one: the one on the go, or one finished and not yet shown you, as proud of it as they are)

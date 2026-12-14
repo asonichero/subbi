@@ -756,15 +756,16 @@ test('their drawings: they get better at it; one they’re proud of is brought t
   // (drawing with you is time together: they draw, you're with them, for as long as you choose. Every drawing takes three quarters of an
   // hour; a short session gets it on, and with you there they come on twice as fast; the session over, they hold it up, however far it's got)
   const W = ready(5), WA = World.art(W), w0 = WA.skill;
-  assert.ok(World.suggest(W, 'drawing', t, { agreed: true, together: true }).ok); const wid = WA.wip.id; assert.equal(WA.wip.need, 45);
+  assert.ok(World.suggest(W, 'drawing', t, { agreed: true, together: true }).ok); const wid = WA.wip.id;
+  assert.ok(WA.wip.need >= 20 && WA.wip.need <= 80, `about three quarters of an hour: ${WA.wip.need}`); WA.wip.need = 45;     // (held at 45 from here, to follow it)
   assert.ok(World.focusStart(W, 25, t).ok);
   const halfway = World.drawingToShow(W); assert.equal(halfway.mode, 'wip'); assert.ok(Math.abs(halfway.progress) < 0.01, 'nothing yet');
-  World.advance(W, t + 10 * MIN, { present: true }); assert.ok(Math.abs(World.drawingToShow(W).progress - 10 / 45) < 0.03, 'it shows as it goes');
+  World.advance(W, t + 10 * MIN, { present: true }); assert.ok(Math.abs(World.drawingToShow(W).progress - 10 / 45) < 0.05, 'it shows as it goes');
   const e1 = World.advance(W, t + 26 * MIN, { present: true }).find(e => e.type === 'focus');
   assert.ok(e1 && e1.how === 'done' && e1.drawing === wid && !e1.more, 'done: the sitting with it, and theirs to show you');
-  assert.ok(!W.pastime, 'pencils down'); assert.equal(WA.wip.mins, 25);
+  assert.ok(!W.pastime, 'pencils down'); assert.ok(WA.wip.mins >= 20 && WA.wip.mins <= 28, `a sitting’s worth, at their pace: ${WA.wip.mins}`);
   assert.ok(WA.skill - w0 > 2 * 0.0005 * 24, 'twice as fast with you');
-  const s1 = World.drawingToShow(W, wid); assert.equal(s1.mode, 'wip'); assert.ok(s1.progress > 0.5 && s1.progress < 0.6);
+  const s1 = World.drawingToShow(W, wid); assert.equal(s1.mode, 'wip'); assert.ok(s1.progress > 0.45 && s1.progress < 0.65);
   assert.ok(World.drawingShown(W, wid, 'praise', t + 27 * MIN).ok);
   // (another session, longer than it needs: done partway, they carry on at it to the end, and it's finished then)
   const t2 = t + 2 * HOUR; World.suggest(W, 'drawing', t2, { agreed: true, together: true }); assert.equal(WA.wip.id, wid, 'the same one, carried on');
@@ -772,24 +773,31 @@ test('their drawings: they get better at it; one they’re proud of is brought t
   assert.equal(World.drawingToShow(W).progress, 1, 'done but for the touching up'); assert.ok(WA.wip, 'still at it, though');
   const e2 = World.advance(W, t2 + 46 * MIN, { present: true }).find(e => e.type === 'focus');
   assert.equal(e2.drawing, wid); assert.ok(!WA.wip, 'finished, at the end of the session');
-  const done = World.drawingToShow(W, wid); assert.notEqual(done.mode, 'wip'); assert.equal(done.d.mins, 70, 'the whole session went into it');
+  const done = World.drawingToShow(W, wid); assert.notEqual(done.mode, 'wip'); assert.ok(done.d.mins >= 60, `the whole session went into it: ${done.d.mins}`);
   assert.ok(World.drawingShown(W, wid, 'thanks', t2 + HOUR).ok); assert.equal(World.drawingToShow(W, wid), null, 'shown, it’s done with');
   // (stopped early, they show you how far it got; you gone, they carry on to the end and bring it you then)
-  const X = ready(8); World.suggest(X, 'drawing', t, { agreed: true, together: true }); World.focusStart(X, 45, t); const xid = World.art(X).wip.id;
-  const xe = World.focusLeave(X, t + 15 * MIN, null, true); assert.equal(xe.drawing, xid); assert.equal(World.art(X).wip.mins, 15);
+  const X = ready(8); World.suggest(X, 'drawing', t, { agreed: true, together: true }); World.focusStart(X, 45, t); const xid = World.art(X).wip.id, x0 = World.art(X).wip.mins;
+  const xe = World.focusLeave(X, t + 15 * MIN, null, true); assert.equal(xe.drawing, xid);
+  const xd = (World.art(X).wip ? World.art(X).wip : World.art(X).list[0]).mins - x0; assert.ok(xd > 0 && xd < 20, `a quarter of an hour’s worth: ${xd}`);
   const L = ready(9); World.suggest(L, 'drawing', t, { agreed: true, together: true }); World.focusStart(L, 45, t); const lid = World.art(L).wip.id;
   const le = World.focusLeave(L, t + 15 * MIN, t + 15 * MIN); assert.ok(!le.drawing && L.pastime && L.pastime.what === 'drawing', 'left to it');
   World.advance(L, t + 50 * MIN, { present: false }); assert.ok(L.pending.some(x => x.kind === 'drawing' && x.drawing === lid), 'brought you at the end');
   // (a sitting of their own lasts as long, and at the end of it they bring it you the same: how far it's got, or finished, proud or not)
   const O = ready(6), OA = World.art(O); assert.ok(World.suggest(O, 'drawing', t, { agreed: true }).ok);
-  assert.equal(O.pastime.until - O.pastime.since, 45 * MIN, 'as long as a sitting with you');
-  const oid = OA.wip.id, ev = World.advance(O, t + 50 * MIN, { present: true });
+  const olen = O.pastime.until - O.pastime.since; assert.ok(olen >= 30 * MIN && olen <= 60 * MIN, 'about as long as a drawing takes');
+  const oid = OA.wip.id, ev = World.advance(O, t + olen + 5 * MIN, { present: true });
   assert.ok(!O.pastime || O.pastime.what !== 'drawing', 'done at the table');
   const op = O.pending.find(x => x.kind === 'drawing'); assert.ok(op && op.drawing === oid && op.text, 'brought to show you');
   assert.ok(ev.some(e => (e.type === 'drawingBrought' && e.id === oid) || (e.type === 'drawingDone' && e.id === oid && (e.proud || e.shown))));
   const os = World.drawingToShow(O); assert.equal(os.d.id, oid); assert.equal(os.text, op.text);
   if (OA.wip) { assert.equal(os.mode, 'wip'); assert.ok(os.progress > 0.3 && os.progress < 1, 'three quarters of an hour on it'); }
-  assert.ok(World.drawingShown(O, oid, 'praise', t + 55 * MIN).ok); assert.ok(!O.pending.some(x => x.kind === 'drawing'));
+  assert.ok(World.drawingShown(O, oid, 'praise', t + olen + 10 * MIN).ok); assert.ok(!O.pending.some(x => x.kind === 'drawing'));
+  // (how long one takes: the subject, quicker the better they are, a little luck; and their mood, sitting to sitting)
+  const needs = (skill, subject) => { const out = []; for (let k = 0; k < 30; k++) { const Z = ready(100 + k); World.art(Z).skill = skill; World.force(Z, 'pastime', { what: 'drawing', mins: 5 }); const z = World.art(Z).wip; if (!subject || z.subject === subject) out.push(z.need); } return out; };
+  const avg = xs => xs.reduce((a, b) => a + b, 0) / xs.length, raw = needs(0.15), good = needs(0.9);
+  assert.ok(new Set(raw).size > 5, 'not all the same'); assert.ok(avg(good) < avg(raw) - 8, `quicker as they get better: ${avg(raw).toFixed(0)} → ${avg(good).toFixed(0)}`);
+  const paced = low => { const Z = ready(11); for (const k in Z.needs) Z.needs[k] = low ? 0.15 : 0.9; World.suggest(Z, 'drawing', t, { agreed: true }); const z = World.art(Z).wip; z.need = 500; World.force(Z, 'pastime', { what: null }, t + 30 * MIN); return z.mins; };
+  assert.ok(paced(true) < paced(false), 'low, they get on slower');
   // (stopped before they're done (fed, here), it waits: nothing brought)
   const I = ready(7); World.suggest(I, 'drawing', t, { agreed: true }); World.care(I, 'meal', t + 20 * MIN, { food: 'toast' });
   assert.ok(!I.pending.some(x => x.kind === 'drawing' && World.art(I).wip && x.drawing === World.art(I).wip.id), 'a sitting cut short isn’t brought');
