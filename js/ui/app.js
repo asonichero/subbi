@@ -490,9 +490,9 @@ function hideTip() { const tip = $('#tip'); clearTimeout(tipTimer); tipHover = f
 // Tapping them: talking to them (their thought over their head is its own tap: what it means). Asleep, in the corner or at their lines,
 // they're left be. At a game, cards, a puzzle or the telly, they ask you to join them, and that's all it is: join, or don't. At a drawing,
 // they show you. At a book, they put it down where they are, talk, and go back to it.
-// (their marks: while there are any, and they're up and about, a look at them is on offer when you tap them, whatever they're at: a chat,
-// a game to join, up late at the telly. Not with a drawing to show you, and not in bed, in the corner, at their lines or out.)
-const marksOpen = () => !!World.status(S).marks && S.bond.status === 'together' && !S.scene && !['asleep', 'corner', 'lines', 'out'].includes(S.activity.kind);
+// (their marks: while there are any, and they're up and about, a look at them is on offer when you tap them: a chat, a game to join. Not
+// with a drawing to show you, and not up late, in bed, in the corner, at their lines or out.)
+const marksOpen = () => !!World.status(S).marks && S.bond.status === 'together' && !S.scene && !['asleep', 'upLate', 'corner', 'lines', 'out'].includes(S.activity.kind);
 const MARKS_OPT = { label: 'Let me see your marks', v: 'marks' };
 function poke() {
   if (S.bond.status !== 'together') return;
@@ -509,19 +509,25 @@ function poke() {
   if (a === 'asleep') { room.emote('e_zzz', 1.6, 'Napping.'); return toast(`${name()}’s having a nap.`); }
   if (a === 'corner' || a === 'lines') { room.emote('e_dots', 1.4, a === 'corner' ? 'Facing the wall, waiting it out.' : 'Working through their lines.'); return; }
   const P = S.pastime, sulk = S.flags.sulkUntil > S.clock.t;
+  if (a === 'upLate') return flow(upLateFlow);
   if (!sulk && a === 'idle' && World.drawingToShow(S)) return flow(drawingFlow);
   // (up late at one, it's past bedtime: no asking you to join)
-  if (P && !sulk && JOIN[P.what]) return a === 'idle' ? flow(joinFlow) : marksOpen() ? flow(busyFlow) : bubble(say('busy_' + P.what), 'happy');
+  if (P && !sulk && JOIN[P.what]) return flow(joinFlow);
   const st = World.status(S);
   if ((st.dayTalk || marksOpen()) && !(P && P.at === 'inBed')) return flow(talkMenu);
   talkTo();
 }
-// (up late at a game or the telly, and marked: what they're at, and a look at their marks if you want one)
-async function busyFlow() {
-  const D = talker(); let v = null;
-  try { await D.line({ who: 'sub', text: say('busy_' + S.pastime.what), expr: 'happy' }, 'choices'); v = (await D.choose([MARKS_OPT, { label: 'Leave them to it', v: 'leave' }])).v; }
-  finally { D.close(); }
-  if (v === 'marks') await checkFlow({});
+// (up late, past their bedtime, at whatever it is: a rule broken, on the list. What they say to it; then bed, now (as tapping the bed),
+// or leave them to it)
+async function upLateFlow() {
+  const P = S.pastime, D = talker();
+  try {
+    await D.line({ who: 'sub', text: P ? say('busy_' + P.what) : 'Just a bit longer.', expr: 'smug' }, 'choices');
+    const o = await D.choose([{ label: 'Bed. Now.', v: 'bed' }, { label: 'Leave them to it', v: 'leave' }]);
+    if (o.v !== 'bed') return;
+    await D.line({ who: 'you', text: 'It’s past your bedtime. Bed. Now.', react: 'pout' });
+    await answer(D, 'sleep', World.chore(S, 'sleep', 'tell', Clock.now()));
+  } finally { D.close(); }
 }
 // Talking to them, free: a few hours since you last asked, how their day's been; while they've marks, a look at them; or just a chat (talkTo).
 async function talkMenu() {
