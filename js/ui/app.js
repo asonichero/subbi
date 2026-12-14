@@ -133,7 +133,7 @@ function begin() {
   if (!S) return create();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   S.clock.tz = tz();
-  if (S.scene) { const forfeit = S.scene.kind === 'forfeit'; World.cancelScene(S); setTimeout(() => toast(forfeit ? 'The forfeit didn’t finish. Call it square.' : 'The spanking didn’t finish. It’s still to be dealt with.'), 800); }
+  if (S.scene) { const k = S.scene.kind; World.cancelScene(S); setTimeout(() => toast(k === 'forfeit' ? 'The forfeit didn’t finish. Call it square.' : k === 'play' ? 'The scene didn’t finish. That’s all right: it was only play.' : 'The spanking didn’t finish. It’s still to be dealt with.'), 800); }
   if (TEST) return testSetup();
   if (!S.termsDone) return terms();
   enter(true);
@@ -209,7 +209,7 @@ function enter(back, o) {
   const awayV = el('div', 'panel awayv hide'); awayV.append(el('div', null, 'You’re away. {Their} time has stopped.'), btn('I’m back', 'go', () => setAway(false)));
   stage.appendChild(awayV);
   const actions = el('div'); actions.id = 'actions';
-  const A = [['meal', 'Feed', feedSheet], ['cuddle', 'Care', careSheet], ['play', 'Play', playSheet], ['spanking', 'Correct', correctSheet]];
+  const A = [['meal', 'Feed', feedSheet], ['cuddle', 'Care', careSheet], ['play', 'Play', playSheet], ['spanking', 'Correct', correctChoice]];
   for (const [ic, label, fn] of A) { const b = btn('', '', () => fn()); b.append(img(ic), el('span', null, label)); b.dataset.a = label; actions.appendChild(b); }
   s.append(top, needs, stage, actions);
   fit();
@@ -280,7 +280,7 @@ function digest(evs, back, title, all) {
     if (e.type === 'race' && !e.finished) notes.push(['play', `You left the race game unfinished. Half a game with ${pr().them} still counts for something.`]);
     if (e.type === 'laterLapsed') notes.push(['e_cloud', `You said later, and didn’t come back to it. “${e.text}”`]);
     if (e.type === 'brat' && e.text) notes.push([e.act === 'sulk' ? 'e_cloud' : 'e_anger', `“${e.text}”`]);
-    if (e.type === 'request') notes.push([e.what === 'salve' ? 'salve' : 'treat', `${name()} asked: “${e.text}”`]);
+    if (e.type === 'request') notes.push([REQ_ICON[e.what] || 'treat', `${name()} asked: “${e.text}”`]);
     if (e.type === 'fended' && n.fended === 1) notes.push(['meal', `${name()} made ${pr().themself} something to eat.`]);
     if (all && e.type === 'washed') notes.push(['bath', e.morning ? `${name()} had a shower.` : `${name()} had a wash.`]);
     if (all && e.type === 'nap' && n.nap === 1) notes.push(['e_zzz', `${name()} had a nap.`]);
@@ -361,7 +361,7 @@ function events(evs) {
       case 'drawingDone': if (e.proud) { Sound.play('found'); room.emote('e_sparkle', 2.4, 'Finished a drawing, and pleased with it.'); } else if (e.shown) { Sound.play('found'); room.emote('e_heart', 2.4, 'Finished a drawing. Not sure about it, but wants you to see.'); } break;
       case 'drawingBrought': Sound.play('found'); room.emote('e_heart', 2.4, 'Wants to show you how the drawing’s going.'); break;
       case 'focus': if (e.how === 'done') flow(() => focusDone(e)); else { wakeLock(false); focusSaid(e); } break;
-      case 'request': Sound.play('found'); bubble(e.text, 'shy'); room.emote('e_question', 2.4, e.what === 'salve' ? 'Asking you for some cream on {their} marks.' : 'Asking you for a treat.'); break;
+      case 'request': Sound.play('found'); bubble(e.text, 'shy'); room.emote('e_question', 2.4, REQ_EMOTE[e.what] || 'Asking you for a treat.'); break;
       case 'confess': bubble(e.text, 'teary'); room.emote('e_sweat', 2, 'Owning up to something.'); break;
       case 'breach': if (e.how === 'caught') { Sound.play('caught'); room.emote('e_exclaim', 2, 'Caught in the act.'); const r = ruleOf(e.rule); toast(`Caught: ${r ? Rules.label(r) : 'a rule broken'}.`); if (e.first && r && r.type === 'treats') room.act('treat'); bubble(e.text || say('caught', { rule: r }), e.text ? 'smug' : 'shy'); } break;
       case 'upLate': if (e.text) bubble(e.text, 'defiant'); break;
@@ -437,6 +437,8 @@ function moodWord() {
 }
 const BRAT = { sass: 'Answered back', deliberate: 'Broke a rule, on purpose', mischief: 'Up to mischief', sulk: 'Sulking' };
 const PLAY = { sass: 'Being cheeky', deliberate: 'Broke a rule, grinning', mischief: 'Up to something, grinning', cheat: 'Cheated at Snap, grinning', hide: 'Hid a jigsaw piece, grinning', miscount: 'Miscounted, grinning' };
+const REQ_ICON = { salve: 'salve', maintenance: 'spanking', scene: 'spanking' }, REQ_CHIP = { salve: 'Asking for some cream', maintenance: 'Asking for {their} maintenance', scene: 'Asking for a spanking, in fun' };
+const REQ_EMOTE = { salve: 'Asking you for some cream on {their} marks.', maintenance: 'Asking you for {their} maintenance.', scene: 'Asking you for a spanking, in fun.' };
 function chips() {
   const box = $('#chips'); if (!box) return; box.innerHTML = '';
   // (a conversation runs as a flow; a sheet opens as it is, since a sheet won't open over a flow)
@@ -457,7 +459,7 @@ function chips() {
     if (p.kind === 'aftercare') chip('cuddle', 'Aftercare', () => aftercareFlow(p.id), 'hot');
     if (p.kind === 'drawing') chip('e_heart', 'A drawing to show you', drawingFlow);
     if (p.kind === 'brat') chip(p.playful ? 'e_note' : p.act === 'sulk' ? 'e_cloud' : p.act === 'mischief' ? 'e_note' : 'e_anger', p.later ? `Later: ${(PLAY[p.act] || 'cheek').toLowerCase()}` : (p.playful ? PLAY : BRAT)[p.act] || 'Bratting', () => bratFlow(p.id));
-    if (p.kind === 'request') chip(p.what === 'salve' ? 'salve' : 'treat', p.what === 'salve' ? 'Asking for some cream' : 'Asking for a treat', () => requestFlow(p.id));
+    if (p.kind === 'request') chip(REQ_ICON[p.what] || 'treat', REQ_CHIP[p.what] || 'Asking for a treat', () => requestFlow(p.id));
   }
   for (const e of S.evidence.filter(x => !x.gone)) {
     const b = S.breaches.find(x => x.id === e.breach); if (!b || b.status !== 'unknown') continue;
@@ -1379,6 +1381,7 @@ async function trustFlow(k) {
 async function requestFlow(id) {
   const p = S.pending.find(x => x.id === id); if (!p) return;
   if (p.what === 'salve') return salveAsked(p);
+  if (p.what === 'maintenance' || p.what === 'scene') return sceneAsked(p);
   const D = talker();
   try {
     await D.line({ who: 'sub', text: p.text, expr: 'shy' }, 'choices');
@@ -1573,6 +1576,143 @@ function doCare(k, what) {
   if (r.owed) toast('You’ve kept your end of the deal.');
   if (r.breach) toast('The telly’s on through dinner. That’s a rule broken.', 3000);
   save(); refresh();
+}
+// Correct: something to answer for, or a scene, as play (js/world.js's SCENES). Nothing to answer for, and the first's greyed, saying so;
+// a spanking not in their terms, and so's the second. A request (maintenance, or a spanking in fun) goes straight to its scene.
+function correctChoice() {
+  if (modal || atWork()) return;
+  const n = S.breaches.filter(b => b.status === 'known').length, can = Sub.allows(S.sub, 'spanking');
+  sheet('Correct {them}', (body, sh) => {
+    const card = (icon, title, note, on, fn) => {
+      const c = el('div', 'cons panel' + (on ? '' : ' off')); c.append(img(icon, 2), el('b', null, title), el('span', 'small', note));
+      if (on) c.addEventListener('click', () => { sh.close(); fn(); });
+      body.appendChild(c);
+    };
+    card('rule', n ? `Something to answer for (${n})` : 'Something to answer for', n ? `What ${pr().they} ${pr().has} done, and what you give for it.` : 'Nothing to answer for right now.', n > 0, correctSheet);
+    card('spanking', 'A scene, as play', can ? 'Maintenance, or a role play. Nothing goes on the list, and there’s no verdict.' : 'A spanking isn’t in {their} terms.', can, scenesSheet);
+  }, { centred: true });
+}
+const SCENE_LIST = [['maintenance'], ['asked'], ['late'], ['ticket', 'speeding'], ['ticket', 'parking'], ['library'], ['cards']];
+const SCENE_LABEL = { speeding: 'A speeding ticket', parking: 'A parking ticket' };
+const SCENE_ABOUT = {
+  maintenance: 'An agreed ritual, counted. Nothing to answer for: it keeps things steady. Make it weekly, and {theyll} come to expect it.',
+  asked: 'For when {theyve} been angling for it, in fun. Counted, and {they} may want more.',
+  late: 'You’re the boss, and {theyre} late again.', speeding: 'You’re the officer, and {theyve} been pulled over.', parking: 'You’re the warden, and {theyre} on double yellows.',
+  library: 'You’re the librarian, and {their} books are three weeks overdue.', cards: 'You’re the pit boss, and {theyre} caught with an ace up {their} sleeve.',
+};
+const COUNT_WORD = { 6: 'Six', 10: 'Ten', 12: 'Twelve', 20: 'Twenty', 30: 'Thirty' };
+const sceneTitle = (id, v) => (v && SCENE_LABEL[v]) || World.SCENES[id].label;
+function scenesSheet() {
+  if (modal || atWork()) return;
+  sheet('A scene, as play', (body, sh) => {
+    for (const [g, title] of [['everyday', 'Everyday'], ['role', 'Role play']]) {
+      body.appendChild(el('div', 'group', title));
+      const l = el('div', 'list');
+      for (const [id, v] of SCENE_LIST.filter(([id]) => World.SCENES[id].group === g)) {
+        const b = btn('', 'wide scenepick', () => { sh.close(); flow(() => sceneFlow(id, { variant: v })); });
+        b.append(el('b', null, sceneTitle(id, v)), el('small', null, SCENE_ABOUT[v || id])); l.appendChild(b);
+      }
+      body.appendChild(l);
+    }
+    body.appendChild(el('p', 'small', 'As play: nothing goes on the list, and there’s no verdict. {They} can say no, and that isn’t naughty. {Their} word stops it, as ever.'));
+  });
+}
+// (in the scene, they speak in character: its lines at the start and the end, and, in a role play, between; their real distress, and their
+// word, as themselves)
+function sceneVoice(sc, counted, place) {
+  const ctx = World.ctx(S, { rng: uiRng }), base = Lines.voice(ctx), L = part => Lines.scene(sc.id, part, ctx, sc.variant, sc.manner);
+  const MID = counted ? [] : ['first', 'flinching', 'struggling', 'plead', 'defy'];
+  return {
+    react: k => (k === 'start' || k === 'end' ? L(k) : MID.includes(k) ? L('mid') : k === 'edge' || k === 'past' ? Lines.say('scene_' + k, ctx)
+      : ['word', 'soothe', 'salve_cool', 'flushed', 'hairbrush', 'paddle', 'belt'].includes(k) ? base.react(k) : null),
+    you: k => (String(k).startsWith('place') ? place || L('place') : base.you(k)),
+  };
+}
+const SCENE_NO = { sore: '{Theyre} still sore.', again: 'You’ve only just had one.', word: 'Not so soon after {their} word.', guarded: '{Theyre} guarded with you just now.', sour: '{Theyre} not in the mood for play.', low: '{Theyre} feeling low.' };
+// A scene: asked, and they may say no (not naughty). Into character, clearly: your opening, the charge in a role play, their answer in the
+// manner they're playing it. Counted (maintenance, asked): how many, then over your knee, one smack a tap, and they count, as a forfeit. A role
+// play: the warning, the ticket, the fine; or here and now, over your knee, with the full controls. Then out of character: a check-in, not
+// aftercare. Their real attitude, called, and it's a real correction: the Correct sheet, with it on the list.
+async function sceneFlow(id, o) {
+  o = o || {};
+  const r = World.sceneStart(S, id, Clock.now(), o); save(); refresh();
+  if (!r.ok) {
+    if (r.text) bubble(r.text, r.reason === 'sulking' ? 'sulk' : ['guarded', 'sour'].includes(r.reason) ? 'pout' : 'shy');
+    else toast(r.reason === 'terms' ? 'A spanking isn’t in {their} terms.' : REFUSED[r.reason] || 'Not now.');
+    if (SCENE_NO[r.reason]) toast(`${SCENE_NO[r.reason]} {They} said no to a scene, and that isn’t naughty.`, 3400);
+    return;
+  }
+  const sc = S.scene, title = sceneTitle(id, sc.variant), face = { cheeky: 'smug', sorry: 'shy', sulky: 'pout' }[r.manner] || 'shy';
+  let D = talker(), correctNext = false, res = null;
+  const called = async text => {
+    const R = S.rules.find(x => x.id === text.rule) || Rules.BUILT_IN[text.rule];
+    await D.line({ who: 'sub', text: text.text, expr: 'defiant' });
+    toast(`That’s attitude, not play: “${R ? Rules.label(R) : 'a rule'}”, broken. It’s on the list: a real correction now.`, 4200); correctNext = true;
+  };
+  try {
+    if (r.yes) await D.line({ who: 'sub', text: r.yes, expr: 'shy' });
+    if (r.waiting) await D.line({ who: 'sub', text: r.waiting, expr: 'smug' });
+    toast(`Into the scene: ${title}.`, 2200);
+    await D.line({ who: 'you', text: r.open, react: face });
+    if (r.charge) await D.line({ who: 'you', text: r.charge, react: face });
+    await D.line({ who: 'sub', text: r.reply, expr: face }, 'choices');
+    if (r.counted) {
+      const c = await D.choose(r.counted.map(n => ({ label: COUNT_WORD[n] || String(n), v: n })).concat([{ label: 'Not now, after all', v: 0 }]), null,
+        `How many? One smack a tap, with the hand, and {they} count{s} them.${id === 'asked' ? ' {They} may want more than you say.' : ''} {Their} word stops it, as ever.`);
+      if (!c.v) { World.sceneSettle(S, 'stop', Clock.now()); save(); await D.line({ who: 'you', text: 'Actually, not now. Another time.', react: 'pout' }); return; }
+      const g = World.sceneSettle(S, 'count', Clock.now(), { n: c.v }); save();
+      D.close();
+      res = await Spank.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: g.profile, rel: g.rel, marks: g.marks, implement: 'hand',
+        rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: sceneVoice(sc, true, g.place), name: name(), word: S.sub.word, scale: roomK,
+        forfeit: { n: g.n, more: g.more, attitude: g.attitude, label: title, say: (k, f) => say(k === 'race_called' ? 'scene_called' : k, { fills: f }) } });
+    } else {
+      // (sour underneath, and it shows, out of character: yours to call, or carry on)
+      if (r.aside) await D.line({ who: 'sub', text: r.aside, expr: 'defiant' }, 'choices');
+      const c = await D.choose([{ label: r.settle.spank, v: 'spank' }, { label: r.settle.off, v: 'off' }].concat(r.aside ? [{ label: 'That’s real attitude', v: 'attitude' }] : []), null,
+        r.aside ? 'That wasn’t in character: that’s {them}, sour. Call it, and it’s a rule broken, to answer for for real; or carry on.' : 'Here and now, over your knee, with the full controls; or the way it would be.');
+      if (c.v === 'attitude') {
+        const x = World.sceneSettle(S, 'attitude', Clock.now()); save();
+        await D.line({ who: 'you', text: say('scene_called'), react: 'defiant' }); await called(x); return;
+      }
+      if (c.v === 'off') {
+        const x = World.sceneSettle(S, 'off', Clock.now()); save(); refresh();
+        await D.line({ who: 'you', text: x.you, react: face }); await D.line({ who: 'sub', text: x.text, expr: face });
+        toast('Out of the scene.', 1800);
+        await D.line({ who: 'you', text: x.out, react: 'soft' }); await D.line({ who: 'sub', text: x.after, expr: 'happy' }); return;
+      }
+      const g = World.sceneSettle(S, 'spank', Clock.now()); save();
+      await D.line({ who: 'you', text: g.you, react: face }); await D.line({ who: 'sub', text: g.text, expr: face });
+      D.close();
+      res = await Spank.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: g.profile, rel: g.rel, marks: g.marks, implement: g.implement,
+        rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: sceneVoice(sc, false), name: name(), word: S.sub.word, scale: roomK });
+    }
+    const out = World.sceneDone(S, res, Clock.now()); save(); refresh();
+    D = talker();
+    if (!out) return;
+    if (out.word) { toast('{They} used {their} word. It stopped, as it always will. The scene’s over.', 4200); await D.line({ who: 'you', text: 'All right. It’s stopped. Come here.', react: 'soft' }); return; }
+    if (out.called) return await called(out);
+    toast('Out of the scene.', 1800);
+    await D.line({ who: 'you', text: out.you, react: 'soft' });
+    await D.line({ who: 'sub', text: out.text, expr: out.tooHard ? 'hurt' : out.sour ? 'pout' : out.more || out.unnoticed ? 'smug' : 'tender' });
+    if (out.tooHard) toast('That was harder than play should be: it stopped being a game.', 3600);
+    else if (out.unnoticed) toast('{They} missed a count, and you let it go: {they} wanted one more.', 3200);
+    else if (out.sour) toast('{They} took it with attitude, and you let it go.', 3000);
+    else if (out.more) toast('{They} wanted more, and you noticed.', 2600);
+    else if (id === 'maintenance') toast('Maintenance done: things feel steadier.', 2800);
+  } finally { D.close(); save(); refresh(); if (correctNext) setTimeout(correctSheet, 300); }
+}
+// (they asked: maintenance, or a spanking in fun. Yes, and it's the scene; not now, and that's fine, if a little flat)
+async function sceneAsked(p) {
+  const D = talker(); let go = null;
+  try {
+    await D.line({ who: 'sub', text: p.text, expr: p.what === 'scene' ? 'smug' : 'shy' }, 'choices');
+    const yes = (await D.choose([{ label: p.what === 'scene' ? 'Come here, then' : 'Yes, it’s time', v: true }, { label: 'Not now', v: false }], null,
+      'As play: nothing goes on the list. Not now is fine: {theyll} ask another time.')).v;
+    const a = World.answer(S, p.id, yes, Clock.now()); save(); refresh();
+    if (!yes) { await D.line({ who: 'sub', text: (a && a.text) || 'Okay.', expr: 'pout' }); return; }
+    go = a && a.scene;
+  } finally { D.close(); }
+  if (go) await sceneFlow(go, { asked: true });
 }
 // Correcting them: what they're answering for, how serious it is together, and what you give.
 const HOW = { caught: 'caught at it', confessed: 'owned up', owned: 'admitted it when asked', evidence: 'shown by the evidence' };
@@ -2023,7 +2163,7 @@ function sandboxSheet() {
       ['upLate', 'Stay up late', () => force('upLate')], ['checkin', 'Page you', () => force('checkin')], ['out', S.activity.kind === 'out' ? 'Home from work' : 'Off to work',
         () => force('out', S.activity.kind === 'out' ? { on: false, present: SBX.here } : { hours: 8, present: SBX.here })], ['mess', 'Make a mess', () => force('mess', { mess: 0.8 })], ['tidy', 'Tidy the room', () => force('mess', { mess: 0 })],
       ['marks', 'Fresh marks', () => force('marks', { cheekL: 0.7, cheekR: 0.7, sitspotL: 0.8, sitspotR: 0.8, thighsL: 0.3, thighsR: 0.3 })], ['clear', 'Clear the marks', () => force('marks', {})],
-      ['salve', 'Ask for cream', () => force('request', { what: 'salve' })]];
+      ['salve', 'Ask for cream', () => force('request', { what: 'salve' })], ['maintenance', 'Ask for maintenance', () => force('request', { what: 'maintenance' })], ['scene', 'Ask for a spanking', () => force('request', { what: 'scene' })]];
     body.appendChild(segOf(other.map(([k, l]) => [k, l]), () => false, k => { sh.close(); other.find(x => x[0] === k)[2](); }));
     // (the chores as they stand; and how they'll answer the next time they're told to do one)
     body.appendChild(el('div', 'group', 'Chores'));

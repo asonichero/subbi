@@ -294,6 +294,23 @@ const SUB = {
     race_lost: ['Good game.', 'Next time.', 'You were luckier. That’s all.'],
     race_sore: ['The dice hate me.', 'That slide is rigged.', 'I was robbed.'],
     // (another game, asked for: winning, losing, or one each; yours, asked; and why not, if not (none of it naughty))
+    // (a scene, asked: you asked, and they'd rather not (none of it naughty); they ask for one; or they'd like the other thing dealt with first)
+    scene_no_sore: ['Not today. I’m still sore.', 'Can we not? My seat’s had enough.'],
+    scene_no_again: ['We only just did. Give me a bit.', 'Again? Already? Later.'],
+    scene_no_word: ['Not today. After yesterday.', 'Can we leave it today? Please.'],
+    scene_no_guarded: ['I’m not in the mood for that. Not with you, right now.', 'No. Not today.'],
+    scene_no_sour: ['I’m not playing.', 'No. I’m not in the mood.'],
+    scene_no_low: ['I’m not up for it. Sorry.', 'Not today. I’m a bit flat.'],
+    scene_yes: ['Okay.', 'Go on, then.', 'Mm. All right.'],
+    scene_waiting: ['Aren’t we dealing with the other thing first?', 'What about… you know. The other thing?', 'Is this instead of the other thing? Because I’m not complaining.'],
+    askMaintenance: ['It’s been a week. Isn’t it time?', 'Are we… doing my maintenance this week?', 'You haven’t forgotten what day it is, have you?'],
+    askScene: ['Don’t you think I’m due one? In fun.', 'I’ve been very naughty today. Probably.', 'I think I could do with a spanking. Just for fun.'],
+    askScene_no: ['Oh. Okay.', 'Spoilsport.'],
+    scene_edge: ['That’s a lot— that’s a lot—', 'Ow— ow— please—'],
+    scene_past: ['Too much— that’s too much—', 'Please— that’s enough—'],
+    scene_aside: ['Can we just get this over with?', 'This is stupid. I don’t want to play.', 'Whatever. Do what you want.'],
+    scene_attitude: ['What? I was playing along.', 'Fine. Whatever.', 'It’s a stupid game anyway.'],
+    scene_called: ['Up. That’s not play any more. That’s attitude.', 'Right. Stop. We’re out of the game: that’s real attitude.', 'Up you get. We’re done playing.'],
     race_againWon: ['Best of three? So I can win again?', 'Again. I’m on a roll.', 'Another? I’m feeling lucky.'],
     race_againLost: ['Rematch. Now.', 'Best of three. That one was a warm-up.', 'Again. I want my revenge.'],
     race_againDecider: ['One each. Decider?', 'Decider. Come on.', 'We can’t leave it at one each.'],
@@ -640,7 +657,118 @@ function after(ctx, outcome, mood) {
   ];
 }
 
-const api = { SUB, YOU, APPROACH, AFTER, ASK, DID, BACK, say, you, voice, terms, after, fill, did, deal };
+// ── Scenes, as play (js/world.js's SCENES): what's said, in and out of character. For each: yours to open (open, and charge, the role
+// play's accusation), theirs in reply, in the manner they're playing it (cheeky, sorry or sulky); a role play's two endings (off: the
+// warning, the ticket, the fine; spank: settled here and now), each with your line and theirs; in the scene, your line as they go over
+// (place), theirs at the start, between (mid) and at the end; and after, out of character. ──
+const SCENE = {
+  maintenance: {
+    open: ['It’s time, {name}. Maintenance.', 'Come here. You know what day it is.', 'Maintenance. Over my knee, please.'],
+    reply: { cheeky: ['Already? Has it been a week?', 'I was hoping you’d forget. I wasn’t really.'], sorry: ['Yes, {You}.', 'I know. I’ve been waiting for it.'], sulky: ['Do we have to, today?', 'Fine. It’s maintenance.'] },
+    place: ['Across my knee. Count them for me.', 'Over you go. And count.'],
+    start: ['Yes, {You}.', 'Ready.', 'Okay. I’m ready.'], end: ['Thank you, {You}.', '…Thank you.', 'Done. Thank you.'],
+    after: ['I feel… settled. Like the week’s been put back where it goes.', 'Thank you. I needed that, I think.', 'Same time next week?'],
+  },
+  asked: {
+    open: ['You’ve been asking for this all day.', 'Is this what you’ve been angling for?', 'Right. You asked for it.'],
+    reply: { cheeky: ['Have I? Maybe I have.', 'Finally. I thought you’d never notice.'], sorry: ['…Maybe a bit.', 'Is it that obvious?'], sulky: ['I didn’t ask for anything.', 'Whatever you say.'] },
+    place: ['Over my knee, then, since you asked so nicely.', 'Come on. Over you go.'],
+    start: ['Finally.', 'Oh, it’s happening.', 'Be gentle. Or don’t.'], end: ['Okay. Okay. Point made.', 'Worth it.', 'Message received.'],
+    after: ['Mm. That was exactly what I wanted.', 'Worth every one.', 'I’ll be good now. For a bit.'],
+  },
+  late: {
+    about: 'You’re the boss; {theyre} late for the third time this week.',
+    open: ['{name}. My office. Close the door.', 'In here, {name}. Now.'],
+    charge: ['Nine forty. Again. That’s the third time this week.', 'Do you know what time we start here? Because I’m starting to wonder.'],
+    reply: { cheeky: ['The bus was late. And the other bus. And my alarm. It’s a conspiracy.', 'Technically I was early. For tomorrow.'], sorry: ['I know. I’m sorry. It won’t happen again.', 'I don’t have an excuse. I’m sorry.'], sulky: ['Everyone’s late sometimes.', 'It was ten minutes. Hardly a crime.'] },
+    settle: { off: 'A written warning', spank: 'Close the door' },
+    off: ['Consider this a written warning. Don’t make me write another.', 'A written warning. On your file. Go on.'],
+    offReply: { cheeky: ['Yes, boss. I’ll frame it.', 'On my file. Fancy.'], sorry: ['Thank you. It won’t happen again.'], sulky: ['Fine.', 'Can I go now?'] },
+    spank: ['Warnings haven’t worked. Over my knee.', 'We’ve tried warnings. Across my knee.'],
+    spankReply: { cheeky: ['Is this in the staff handbook?', 'HR’s going to hear about this.'], sorry: ['…Yes, boss.', 'I suppose I deserve it.'], sulky: ['You can’t be serious.', 'This is ridiculous.'] },
+    place: ['Across my knee. We’ll discuss punctuality.', 'Over you go. This is your performance review.'],
+    start: ['I’ll set two alarms!', 'I’ll be early. I promise.'], mid: ['I’ll be early! I’ll be early!', 'I’ll buy an alarm clock—', 'Nine sharp! Nine sharp!'],
+    end: ['I’ll be on time. Every day.', 'Message received, boss.'],
+    after: ['You make a very convincing boss. A bit too convincing.', 'I am never being late again. In there or out here.', 'That was fun. Can I have a raise?'],
+  },
+  ticket: {
+    about: 'Speeding, and you’re the officer; or parking, and you’re the warden. A ticket, or settled here and now.',
+    speeding: {
+      open: ['Licence and registration, please.', 'Wind the window down, please. Thank you.'],
+      charge: ['Fifty-eight in a thirty. In a hurry?', 'Do you know how fast you were going?'],
+      reply: { cheeky: ['Was I? I thought the sign said fifty. Ish.', 'Is there any way we can sort this out, officer?'], sorry: ['I’m sorry, officer. I wasn’t watching.', 'I know. I’m sorry.'], sulky: ['Everyone was going that fast.', 'Just give me the ticket.'] },
+      settle: { off: 'Write the ticket', spank: 'Settle it here' },
+      off: ['Here’s your ticket. Slow down.', 'Three points and a fine. Drive safely.'],
+      offReply: { cheeky: ['Can you sign it for me?', 'Worth it. Nice drive.'], sorry: ['Thank you, officer.'], sulky: ['Great. Thanks.'] },
+      spank: ['There’s another way we can settle this, here and now. Over my knee.', 'Or we settle it here. Over my knee.'],
+      spankReply: { cheeky: ['Is that… allowed?', 'Is this standard procedure?'], sorry: ['…Okay. Here, then.'], sulky: ['You’re joking.', 'Seriously?'] },
+      place: ['Over my knee. Thirty, from now on.', 'Across my knee. This is for the speed limit.'],
+      start: ['I’ll stick to the limit!', 'Thirty. Thirty from now on.'], mid: ['Thirty! Thirty!', 'I’ll slow down! I’ll slow down!', 'I’ll watch the signs—'],
+      end: ['Thirty. I’ve got it.', 'Lesson learned, officer.'],
+      after: ['Best ticket I’ve ever had.', 'Officer, I think you enjoyed that.', 'I’m going to drive like a snail now.'],
+    },
+    parking: {
+      open: ['Is this your car?', 'Excuse me. This vehicle yours?'],
+      charge: ['Double yellows. And two wheels on the pavement.', 'You’re in a loading bay. For forty minutes.'],
+      reply: { cheeky: ['I was only gone a minute. Two. Twenty.', 'Do I look like I’m loading? I might be.'], sorry: ['I’m sorry. I couldn’t find a space.', 'I know. I’m sorry.'], sulky: ['There’s nowhere else to park round here.', 'Oh, come on.'] },
+      settle: { off: 'Issue the ticket', spank: 'Settle it here' },
+      off: ['Ticket’s on the windscreen. Move it.', 'There you go. Sixty pounds. Move the car.'],
+      offReply: { cheeky: ['I’ll add it to the collection.'], sorry: ['Thank you. I’ll move it.'], sulky: ['Brilliant.'] },
+      spank: ['Or we settle it here and now. Over my knee.', 'I could write the ticket. Or. Over my knee.'],
+      spankReply: { cheeky: ['Is that cheaper than sixty pounds?', 'Does this come with a receipt?'], sorry: ['…All right.'], sulky: ['You’re kidding.'] },
+      place: ['Across my knee. Yellow lines mean no.', 'Over you go. We’ll talk about the pavement.'],
+      start: ['I’ll find a proper space!', 'I’ll walk next time!'], mid: ['No more yellow lines!', 'I’ll pay for parking! I’ll pay!', 'Off the pavement! I promise—'],
+      end: ['Yellow lines. Got it.', 'I’ll park properly. Promise.'],
+      after: ['Strictest warden in town.', 'I’m going to park so neatly now.', 'That was very fair. For a warden.'],
+    },
+  },
+  library: {
+    about: 'A strict librarian, and a borrower with a pile of excuses.',
+    open: ['These books are three weeks overdue.', 'A word. About these books.'],
+    charge: ['And this one has a coffee ring on the cover.', 'And you’ve folded the corners down. On every page.'],
+    reply: { cheeky: ['In my defence, it was a really good book.', 'Three weeks? Time flies when you’re reading.'], sorry: ['I’m so sorry. I lost track.', 'I know. I meant to bring them back.'], sulky: ['It’s a library. They’re meant to be read.', 'It’s a coffee ring. Calm down.'] },
+    settle: { off: 'A fine at the desk', spank: 'Over my knee. Quietly.' },
+    off: ['That’s a fine at the desk. And no more borrowing for a week.', 'Pay the fine on your way out. Quietly.'],
+    offReply: { cheeky: ['Can I pay in coffee?'], sorry: ['Of course. Sorry.'], sulky: ['Fine.', 'Whatever.'] },
+    spank: ['Fines haven’t worked. Over my knee. And quietly: this is a library.', 'Over my knee. Not a sound.'],
+    spankReply: { cheeky: ['Shh. I know. Shh.', 'In the library?'], sorry: ['…Yes. Quietly.'], sulky: ['You can’t be serious.'] },
+    place: ['This is a library. You’ll take it quietly.', 'Over my knee. Silence, please.'],
+    start: ['Shh. I know. Shh.', 'I’ll renew them online!'], mid: ['I’ll use a bookmark!', 'Shh— ow— shh—', 'No more coffee! No more coffee!'],
+    end: ['Due back on time. Every time.', 'I’ll be very quiet. And very punctual.'],
+    after: ['I’m going to return everything early now.', 'Shh. That was fun.', 'Strictest librarian I’ve ever had.'],
+  },
+  cards: {
+    about: 'The pit boss, and a player with a card up {their} sleeve.',
+    open: ['A word, please. Away from the table.', 'You. With me. Now.'],
+    charge: ['That’s the third ace you’ve played this hand.', 'Empty your sleeves.'],
+    reply: { cheeky: ['Lucky deck?', 'I can explain. No, I can’t.'], sorry: ['I’m sorry. I just wanted to win once.', 'All right. It was me.'], sulky: ['Prove it.', 'Everyone at that table cheats.'] },
+    settle: { off: 'Thrown out of the game', spank: 'The back room' },
+    off: ['You’re out of the game. Don’t come back tonight.', 'Cash in your chips and go.'],
+    offReply: { cheeky: ['I was winning, though.'], sorry: ['That’s fair. Sorry.'], sulky: ['Your loss.'] },
+    spank: ['We deal with cheats in the back room. Over my knee.', 'Back room. Over my knee.'],
+    spankReply: { cheeky: ['Can I keep my winnings?', 'Is this house rules?'], sorry: ['…Yes.'], sulky: ['You wouldn’t.'] },
+    place: ['Over my knee. This is how the house settles.', 'Across my knee. The house always wins.'],
+    start: ['I’ll play it straight!', 'No more aces up my sleeve!'], mid: ['Straight game! Straight game!', 'No more aces!', 'I’ll deal fair! I’ll deal fair!'],
+    end: ['Straight game from now on.', 'The house wins. The house always wins.'],
+    after: ['I’m keeping the ace, though.', 'You make a scary pit boss.', 'Deal me in next time. I’ll play fair. Probably.'],
+  },
+};
+// (out of character: yours, then theirs, as it went: well, too much, or sour)
+const SCENE_OUT = {
+  you: ['And… back to us. All right?', 'Out of character. You okay?', 'Back to us. How was that?'],
+  tooHard: ['That was a lot. More than a scene.', 'Ow. That stopped being a game for a bit.'],
+  sour: ['Fine. Can I go now?', 'Whatever. Done.'],
+  more: ['Worth it. You noticed.', 'Oops. Again.'], unnoticed: ['You didn’t notice I missed one, did you?'],
+};
+// (a scene's line: its part, the variant's if it has them, the manner's if it's split by manner)
+function scene(id, part, ctx, variant, manner) {
+  const base = SCENE[id] || {}, S = variant && base[variant] ? base[variant] : base;
+  let L = S[part] != null ? S[part] : base[part];
+  if (L && !Array.isArray(L) && typeof L === 'object') L = L[manner] || L.sorry;
+  return from(L, ctx);
+}
+const sceneOut = (part, ctx) => from(SCENE_OUT[part], ctx);
+const api = { SUB, YOU, APPROACH, AFTER, ASK, DID, BACK, SCENE, say, you, voice, terms, after, fill, did, deal, scene, sceneOut };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Lines = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -194,6 +194,38 @@ Anything still owed is let go if you leave, or the app closes.
 
 In the sandbox, the panel sets how they'll play the next race (as they are, fair, cheeky or mean) and whether they ask for house rules (as they are, they ask, or they don't).
 
+### Scenes, as play
+
+Correct opens on a choice of two: **Something to answer for (n)**, the Correct sheet as it always was (greyed, saying "Nothing to answer for right now", when there's nothing), and **A scene, as play** (greyed, saying so, if a spanking isn't in their terms). A request for a scene skips the choice and goes straight to it. A scene is a spanking that isn't a correction. Nothing goes on the list, there's no verdict and nothing's settled. Marks are left as any spanking leaves them. Out of character after, it's a check-in, not aftercare.
+
+There are six, in two groups:
+- **Everyday**, counted, as a forfeit is: you choose how many, then one smack a tap with the hand, and they count.
+  - **Maintenance** (ten, twenty or thirty): an agreed ritual. It tops up structure. They're usually *sorry* about it ("Yes, Sir."), sometimes cheeky, and sulky only if they're sour. Once they've had it, and a week's gone by with things feeling slack, they ask for it ("It's been a week. Isn't it time?"), more readily the more they trust you.
+  - **You asked for it** (six or twelve): for when they've been angling for it in fun. It spends the urge to play that also drives bratting in fun. Warm, fond and with that urge high, they ask ("I think I could do with a spanking. Just for fun."). They're likelier than in maintenance to want more, and to "forget" a count.
+- **Role play**, with the full controls: **late for work** (you're the boss), **a ticket** (speeding, and you're the officer; or parking, and you're the warden), **overdue library books** (the librarian) and **cheating at cards** (the pit boss). Each has your opening and the charge ("Fifty-eight in a thirty. In a hurry?"), and their answer. Then it ends one of two ways: the way it would be (the written warning, the ticket, the fine at the desk, thrown out of the game), with your line and theirs; or here and now, over your knee. In the scene, they speak in character at the start, between and at the end ("Thirty! Thirty!", "I'll use a bookmark!"). Their real distress, and their word, they say as themselves.
+
+**Into character and out of it.** A toast marks each ("Into the scene: A speeding ticket.", "Out of the scene."). After, you check in ("Back to us. How was that?"), and they answer as themselves: as it went ("Officer, I think you enjoyed that."), too much ("That was a lot. More than a scene."), sour ("Whatever. Done."), or having got the extra they wanted ("Worth it. You noticed.").
+
+**How they play it.** Cheeky, sorry or sulky, drawn from how playful they are and their urge to play, and from sourness for sulky. That's in character, and it's what they say.
+
+**They can say no, and it isn't naughty:** still sore, or a spanking in the last three hours; a scene or forfeit in the last two; within a day of their word; guarded with you; sour (unless they're hoping a spanking would set them right); or low. Sulking, they won't. With something real still to answer for, they may wonder aloud: "Is this instead of the other thing? Because I'm not complaining."
+
+**Real attitude isn't play.** Sour underneath (as for a forfeit, and a little more if they're defiant), it shows:
+- Counted, it works as a forfeit's does: a dig with the count, or a mutter instead of one. After two, *That's attitude* stops it ("Up. That's not play any more. That's attitude.").
+- In a role play, it shows before you start, out of character ("Can we just get this over with?"), and *That's real attitude* is a third choice beside the two endings.
+
+Called either way, it's a breach of *No back-talk* if that's one of your rules, else *Play fair*: known, on purpose, and the Correct sheet opens with it on the list. Let go by, they got away with it a little (defiance), and maintenance does less for structure.
+
+**What it does.**
+- Maintenance: structure and attention, submission and comfort.
+- You asked for it, and the role plays: fun and attention, a little structure, and their feelings for you. You asked for it spends the urge to play entirely; a role play, some of it.
+- Too hard (near the top of the distress bar): comfort down, resentment up, and they say so.
+- Their word: it stops, as ever, and a scene's off the table for a day.
+
+The ticket or the warning instead of a spanking is a little fun and attention, and no marks. If the app closes mid-scene, it's let go ("it was only play").
+
+In the sandbox, the panel can have them ask for maintenance or for a spanking in fun.
+
 ### Their drawings
 Each drawing is a record: what it's of, the part they weren't sure of, how good it is and how proud they are, and everything they say about it comes from that record ("It's the plant. I couldn't get the pot right."). They draw what's around them (the plant, the window, the telly) or what they imagine (a cat, some flowers, a house by the sea), never people: you're unseen. It's drawn on screen as they'd draw it: a hidden skill, from a little to a fair bit by the seed, rises with time spent drawing, so early ones wobble, the crayon misses the lines and leaves gaps, and later ones are steadier, shaded and signed. The part they weren't sure of is rubbed out and gone over.
 

@@ -4,7 +4,7 @@
 // word stops everything at once, and nothing here can override it. Across your knee only.
 //
 //   Spank.open({ look, body, profile, rel, marks, implement, clothes?, rng, voice, name, word, forfeit? }) → Promise<result> (js/correction.js's result)
-//   (forfeit { n, more, attitude, say(key, fills) → line }: a forfeit from the race game, as play, with none of the controls above: one smack a tap,
+//   (forfeit { n, more, attitude, say(key, fills) → line, label? }: a forfeit from the race game, or a counted scene (label: its name), as play, with none of the controls above: one smack a tap,
 //   with the hand, and they count each one aloud. More than the die said, and they may "forget" one (more: how many times); it only sticks if you
 //   call it out, and then that one doesn't count, and it's one more. Sour, and they count with attitude, or mutter instead of counting (attitude:
 //   how many times); after two, you can call that, and stop: it's a real correction now. The result has forfeit { counted, total, extra, forgot,
@@ -115,7 +115,7 @@ function open(o) {
     let result = null, raf = 0, last = performance.now(), faceKey = '', T = 0;
     // ── The count ──
     const NUM = ['nought', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen',
-      'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+      'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'].concat(['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'].map(w => 'twenty-' + w), ['thirty']);
     const num = n => NUM[n] || String(n);
     const R = () => (o.rng ? o.rng.next() : Math.random());
     // (a line, a beat after: theirs or yours; and the face it's said with, for a moment)
@@ -193,7 +193,7 @@ function open(o) {
       if (!result) { c.update(dt); if (F) forfeitStep(dt); }
       if (F && !result) syncF();
       const D = c.distress(); fill.style.width = Math.min(100, D / MAX * 100) + '%'; bandLab.textContent = c.band()[0].toUpperCase() + c.band().slice(1);
-      const ph = c.phase(); phase.textContent = pn(F && !['over', 'word', 'ending'].includes(ph.key) ? (F.called ? 'Attitude' : `Forfeit: ${F.counted} of ${F.total}`) : ph.label);
+      const ph = c.phase(); phase.textContent = pn(F && !['over', 'word', 'ending'].includes(ph.key) ? (F.called ? 'Attitude' : `${FF.label || 'Forfeit'}: ${F.counted} of ${F.total}`) : ph.label);
       const f = F && F.face && !c.st.word ? F.face : c.face(), bl = c.blush > 0.3 ? 1 : 0, key = f + bl;
       if (key !== faceKey) { faceKey = key; const P = Figure.portrait(o.look, { body: o.body, expr: f, blush: !!bl }); Pix.toCanvas(P.data, P.w, P.h, face); }
       if (saidT > 0) { saidT -= dt; if (saidT <= 0) said.classList.add('gone'); }

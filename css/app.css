@@ -299,3 +299,6 @@ body.still *, body.still *::before, body.still *::after { animation: none !impor
 #raceview .fcard { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) rotate(-2deg); width: 72%; padding: calc(var(--u) * 6); display: flex; flex-direction: column; gap: calc(var(--u) * 2); text-align: center; box-shadow: 0 0 0 var(--u) var(--ink), calc(var(--u) * 3) calc(var(--u) * 3) 0 rgba(0,0,0,.35); }
 #raceview .fcard.hide { display: none; }
 #raceview .ctl .roll { flex: 2; font-size: 1.35em; padding-top: calc(var(--u) * 7); padding-bottom: calc(var(--u) * 7); }
+.cons.off { opacity: 0.5; cursor: default; }
+.btn.scenepick { flex-direction: column; align-items: flex-start; justify-content: center; text-align: left; gap: calc(var(--u) * 1); margin-bottom: calc(var(--u) * 3); padding-top: calc(var(--u) * 4); padding-bottom: calc(var(--u) * 4); }
+.btn.scenepick small { font-size: 0.8em; opacity: 0.8; line-height: 1.3; }
