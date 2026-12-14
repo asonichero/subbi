@@ -293,7 +293,7 @@ function pastimeOptions(S, privileges, only) {
 }
 // (at a loose end: up, free, not sulking, and not waiting on you for aftercare or a talk)
 // (with you, for a while (S.focus), they aren't: nothing of their own takes them off it, but bedtime's deadline still comes)
-const atLooseEnd = (S, t) => S.activity.kind === 'idle' && !(S.flags.sulkUntil > t) && !S.scene && S.bond.status === 'together' && !S.pending.some(p => p.kind === 'aftercare') && !S.focus && !S.snap;
+const atLooseEnd = (S, t) => S.activity.kind === 'idle' && !(S.flags.sulkUntil > t) && !S.scene && S.bond.status === 'together' && !S.pending.some(p => p.kind === 'aftercare') && !S.focus && !S.snap && !S.puzzle;
 // (the morning shower, as it comes round: once they're up and free; a day that's gone by without it, it's gone too)
 function morningWash(S, t, ev) {
   const at = S.flags.washAt; if (!at || t < at) return;
@@ -654,8 +654,9 @@ function endFocus(S, t, how, rng, ev) {
 const SNAP_SPEED = [480, 1300], SNAP_CARDS = 24;
 const TIMES_SAID = ['no', 'once', 'twice', 'three times', 'four times', 'five times', 'six times'], RUN = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 function snapTemper(S) { const m = S.sub.meters || {}, tr = S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful; return c01(0.55 * (m.wilfulness == null ? 0.4 : m.wilfulness) + 0.25 * tr + 0.2 * S.rel.defiance); }
-function snapStart(S, now, o) {
-  advance(S, now, { present: true }); o = o || {};
+// (a game at the table with you, asked: not while they're anywhere else, at anything else, poorly, or at another game with you; sulking, no;
+// asked, rather than asking you to join them, no from a low mood (not naughty), and asked again straight after a no, it costs a little)
+function tableGameRefused(S, now) {
   if (S.bond.status !== 'together') return { ok: false, reason: 'gone' };
   if (asleep(S)) return { ok: false, reason: 'asleep' };
   if (isOut(S)) return { ok: false, reason: 'out' };
@@ -663,27 +664,40 @@ function snapStart(S, now, o) {
   if (S.activity.kind === 'upLate') return { ok: false, reason: 'late' };
   if (S.activity.kind !== 'idle') return { ok: false, reason: S.activity.kind };
   if (S.ill) return { ok: false, reason: 'poorly' };
-  if (S.focus || S.snap) return { ok: false, reason: 'busy' };
+  if (S.focus || S.snap || S.puzzle) return { ok: false, reason: 'busy' };
+  return null;
+}
+function tableGameNo(S, now, o, what, thing, rng) {
+  const out = { ok: false, what, thing };
+  const no = reason => { out.reason = reason; S.flags.suggestNo = { t: now, what }; return out; };
+  if (sulking(S)) { out.text = line(S, 'care_refuse', rng); return no('sulking'); }
+  if (o.joined) return null;
+  const N = S.flags.suggestNo;
+  if (N && now - N.t < PUSHED_MINS * MIN) { applyRel(S, { resentment: 0.01, comfort: -0.005 }); S.flags.suggestNo = { t: now, what }; out.reason = 'pushed'; out.text = line(S, 'suggest_pushed', rng); return out; }
+  const m = Needs.mood(S.needs), lowest = Needs.NEEDS.reduce((a, k) => (S.needs[k] < S.needs[a] ? k : a), Needs.NEEDS[0]);
+  if (rng.chance(c01((0.42 - m) / 0.2))) {
+    out.low = lowest; out.sit = (lowest === 'attention' || S.needs.attention < 0.4) && S.rel.comfort >= 0.4 && rng.chance(0.7);
+    out.text = line(S, out.sit ? 'suggest_sit' : ['rest', 'fed', 'clean'].includes(lowest) ? 'suggest_mood_' + lowest : 'suggest_mood', rng, { fills: { thing } });
+    return no('mood');
+  }
+  return null;
+}
+// (playing fair, or not: in fun, from the same urge as bratting in fun, and it spends it; in earnest, from resentment and defiance)
+function gameMode(S, force, rng) {
+  const U = S.flags.playUrge || 0, R = S.rel;
+  let mode = 'fair';
+  if (force) mode = force;
+  else if (fondness(S) > 0 && U >= 0.35 && rng.chance(c01((U - 0.3) / 0.4))) mode = 'playful';
+  else if (rng.chance(c01(1.2 * R.resentment + 0.8 * R.defiance - 0.45))) mode = 'malicious';
+  if (mode === 'playful') S.flags.playUrge = r3(c01(U - 0.25));
+  return mode;
+}
+function snapStart(S, now, o) {
+  advance(S, now, { present: true }); o = o || {};
+  const refused = tableGameRefused(S, now); if (refused) return refused;
   return withRng(S, rng => {
-    const out = { ok: false, what: 'cards', thing: 'a game of Snap' };
-    const no = reason => { out.reason = reason; S.flags.suggestNo = { t: now, what: 'cards' }; return out; };
-    if (sulking(S)) { out.text = line(S, 'care_refuse', rng); return no('sulking'); }
-    if (!o.joined) {
-      const N = S.flags.suggestNo;
-      if (N && now - N.t < PUSHED_MINS * MIN) { applyRel(S, { resentment: 0.01, comfort: -0.005 }); S.flags.suggestNo = { t: now, what: 'cards' }; out.reason = 'pushed'; out.text = line(S, 'suggest_pushed', rng); return out; }
-      const m = Needs.mood(S.needs), lowest = Needs.NEEDS.reduce((a, k) => (S.needs[k] < S.needs[a] ? k : a), Needs.NEEDS[0]);
-      if (rng.chance(c01((0.42 - m) / 0.2))) {
-        out.low = lowest; out.sit = (lowest === 'attention' || S.needs.attention < 0.4) && S.rel.comfort >= 0.4 && rng.chance(0.7);
-        out.text = line(S, out.sit ? 'suggest_sit' : ['rest', 'fed', 'clean'].includes(lowest) ? 'suggest_mood_' + lowest : 'suggest_mood', rng, { fills: { thing: out.thing } });
-        return no('mood');
-      }
-    }
-    const U = S.flags.playUrge || 0, R = S.rel, tr = S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful;
-    let mode = 'fair';
-    if (S.flags.snapForce) mode = S.flags.snapForce;
-    else if (fondness(S) > 0 && U >= 0.35 && rng.chance(c01((U - 0.3) / 0.4))) mode = 'playful';
-    else if (rng.chance(c01(1.2 * R.resentment + 0.8 * R.defiance - 0.45))) mode = 'malicious';
-    if (mode === 'playful') S.flags.playUrge = r3(c01(U - 0.25));
+    const no = tableGameNo(S, now, o, 'cards', 'a game of Snap', rng); if (no) return no;
+    const tr = S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful, mode = gameMode(S, S.flags.snapForce, rng);
     const speed = Math.round(clamp(1050 - 380 * S.needs.rest - 160 * S.needs.fun + rng.int(-60, 60), SNAP_SPEED[0], SNAP_SPEED[1]));
     stopPastime(S, now); startPastime(S, 'cards', 'table', now, 60, rng, null); S.pastime.together = true; S.pastime.snap = true;
     S.snap = { since: now, turns: 0, mode, cheats: [] };
@@ -732,6 +746,98 @@ function snapOver(S, res, t, rng, ev) {
   if (res.wrong && mode !== 'playful') applyRel(S, { resentment: 0.01 * Math.min(2, res.wrong) });
   if (ev) ev.push(Object.assign({ t, type: 'snap' }, out));
   return out;
+}
+
+// ── The jigsaw, with you (js/puzzle.js is the game; js/ui/puzzle.js, the table) ──
+// Asked, as Snap: no from a low mood (not naughty), or sulking; asked to join them at their jigsaw, yes. A new one from the box each time,
+// sixteen pieces, a picture they didn't do last time. How careful they are comes from how tidy and mindful they are. Whether they hide a
+// piece: as Snap's cheating, in fun or in earnest; in fun, mostly brazen (they want you to see), in earnest, mostly subtle. Over, what it
+// gave them: a game with you, as play. Caught hiding it: in fun, a breach of Play fair, raised after, and bratting in fun to answer; in
+// earnest, a breach in full. Not caught, the picture's done with a gap, and you say it must be lost: they own up (in fun, they put it in
+// themselves, ta-da), or play dumb. Playing dumb, you can ask to see their hands (in fun, caught; in earnest, caught, and a lie as well),
+// or let it go: then it turns up later, down the side of the sofa, and finding it shows what they did (and in earnest, that they lied).
+const PUZZLE_PICS = { lighthouse: 'a lighthouse', garden: 'a cottage garden', cat: 'a cat at a window', balloon: 'a hot-air balloon' };
+function puzzleStart(S, now, o) {
+  advance(S, now, { present: true }); o = o || {};
+  const refused = tableGameRefused(S, now); if (refused) return refused;
+  return withRng(S, rng => {
+    const no = tableGameNo(S, now, o, 'puzzle', 'a jigsaw', rng); if (no) return no;
+    const mode = gameMode(S, S.flags.puzzleForce, rng), m = S.sub.meters || {};
+    const hide = mode === 'fair' ? null : rng.chance(mode === 'playful' ? 0.7 : 0.25) ? 'brazen' : 'subtle';
+    const care = r3(c01(0.5 * (S.sub.traits.tidy == null ? 0.5 : S.sub.traits.tidy) + 0.5 * (m.mindfulness == null ? 0.4 : m.mindfulness) + rng.range(-0.1, 0.1)));
+    const rec = games(S).puzzle, picture = rng.pick(Object.keys(PUZZLE_PICS).filter(k => k !== rec.last));
+    stopPastime(S, now); startPastime(S, 'puzzle', 'table', now, 60, rng, null); S.pastime.together = true; S.pastime.puzzle = true;
+    S.puzzle = { since: now, mode, placed: 1, picture }; S.puzzleGap = null;
+    return { ok: true, text: line(S, 'puzzle_yes', rng), game: { seed: rng.int(1, 2 ** 30), mode, hide, care, picture } };
+  });
+}
+function games(S) { const G = S.games || (S.games = {}); if (!G.puzzle) G.puzzle = { played: 0, done: 0, last: null }; return G; }
+function puzzleProgress(S, res) { if (S.puzzle) S.puzzle.placed = res.placed; }
+function puzzleEnd(S, res, now) {
+  if (!S.puzzle) return null;
+  advance(S, Math.max(S.clock.t, now), { present: true });
+  if (!S.puzzle) return null;
+  return withRng(S, rng => puzzleOver(S, res, Math.max(S.clock.t, now), rng, null));
+}
+function puzzleOver(S, res, t, rng, ev) {
+  const G = S.puzzle; S.puzzle = null;
+  const fin = !!res.finished, share = fin ? 1 : c01(((res.placed || 1) - 1) / 15), half = fin ? 1 : 0.5;
+  const since = S.last.play != null ? (t - S.last.play) / HOUR : Infinity, k = Needs.effect('play', since), g = Needs.CARE.play.gives;
+  if (share > 0.04) applyNeeds(S, { fun: g.fun * k * share, attention: (g.attention + 0.06) * k * half, rest: g.rest * share });
+  if (share >= 0.25) { S.last.play = t; const T = today(S); if (!T.played.includes('a puzzle')) T.played.push('a puzzle'); }
+  if (S.pastime && S.pastime.puzzle) stopPastime(S, t, ev);
+  const picture = res.picture || (G && G.picture), mode = res.mode || (G && G.mode), H = res.hidden, rec = games(S).puzzle;
+  const out = { ok: true, finished: fin, share, picture, lines: [], brat: null, breach: null, mean: false, gap: null, whole: fin && !(H && !H.caught) };
+  const said = (key, x) => out.lines.push({ key, text: line(S, key, rng, x) }), fills = { picture: PUZZLE_PICS[picture] || 'the picture' };
+  rec.last = picture;
+  if (fin) { rec.played++; Memory.add(S.memory, t, 'puzzle', { picture }, 0.25); }
+  if (fin && out.whole) { rec.done++; said('puzzle_done', { fills }); }
+  if (H && H.caught) {
+    // (caught at it: in fun, it's cheek to answer, after; in earnest, a breach in full)
+    if (mode === 'playful') { out.brat = pieceBrat(S, rng, t, 'caught', line(S, 'puzzle_caughtFun', rng)); out.breach = S.pending.find(p => p.id === out.brat).breach; }
+    else { const b = breach(S, rng, Rules.PLAYFAIR, 'caught', t, { deliberate: true, game: 'puzzle' }); b.knownAt = t; out.breach = b.id; out.mean = true; said('puzzle_caughtMean'); applyRel(S, { defiance: 0.01 }); }
+  } else if (H && fin) {
+    // (a gap, and you say it must be lost: they own up, or play dumb)
+    const own = mode === 'playful' ? rng.chance(0.45) : rng.chance(0.5 * honesty(S));
+    out.gap = { own, how: H.how, piece: H.piece };
+    if (own && mode === 'playful') { out.brat = pieceBrat(S, rng, t, 'confessed', line(S, 'puzzle_ownFun', rng, { fills })); out.breach = S.pending.find(p => p.id === out.brat).breach; out.whole = true; rec.done++; }
+    else if (own) { const b = breach(S, rng, Rules.PLAYFAIR, 'owned', t, { deliberate: true, game: 'puzzle' }); b.knownAt = t; out.breach = b.id; out.mean = true; out.gap.text = line(S, 'puzzle_ownMean', rng); out.whole = true; rec.done++; }
+    else { S.puzzleGap = { mode, how: H.how, t, picture }; out.gap.text = line(S, mode === 'playful' ? 'puzzle_dumbFun' : 'puzzle_dumbMean', rng); }
+  }
+  if (res.wrong && mode !== 'playful') applyRel(S, { resentment: 0.01 * Math.min(2, res.wrong) });
+  if (ev) ev.push(Object.assign({ t, type: 'puzzle' }, out));
+  return out;
+}
+// (a piece hidden in fun, caught or owned up to: one breach of Play fair, and bratting in fun to answer, now or later)
+function pieceBrat(S, rng, t, how, text) {
+  const b = breach(S, rng, Rules.PLAYFAIR, how, t, { playful: true, game: 'puzzle' }); b.knownAt = t;
+  const p = { id: uid(S, 'p'), kind: 'brat', act: 'hide', playful: true, breach: b.id, t, seen: t, text };
+  S.pending.push(p); Memory.add(S.memory, t, 'hidPiece', { playful: true, how }, 0.3);
+  return p.id;
+}
+// (they played dumb: you ask to see their hands, or let it go. Their hands: there it is. Let go: it turns up later, down the sofa.)
+const PIECE_DAYS = 7;
+function puzzleGap(S, answer, now) {
+  advance(S, now, { present: true });
+  const Gp = S.puzzleGap; if (!Gp) return null; S.puzzleGap = null;
+  return withRng(S, rng => {
+    const fun = Gp.mode === 'playful', out = { ok: true, answer, brat: null, breach: null, mean: false, lie: null, text: null, whole: false };
+    if (answer === 'hands') {
+      out.whole = true; games(S).puzzle.done++;
+      if (fun) { out.brat = pieceBrat(S, rng, now, 'caught', line(S, 'puzzle_handsFun', rng)); out.breach = S.pending.find(p => p.id === out.brat).breach; return out; }
+      const b = breach(S, rng, Rules.PLAYFAIR, 'caught', now, { deliberate: true, game: 'puzzle' }); b.knownAt = now;
+      const l = breach(S, rng, Rules.HONESTY, 'caught', now, { about: b.id }); l.knownAt = now;
+      out.breach = b.id; out.lie = l.id; out.mean = true; out.text = line(S, 'puzzle_handsMean', rng); applyRel(S, { defiance: 0.01 });
+      return out;
+    }
+    // (let go: in fun, a little let down, it wasn't found; either way, it's somewhere for you to find)
+    const b = breach(S, rng, Rules.PLAYFAIR, 'evidence', now, fun ? { playful: true, game: 'puzzle' } : { deliberate: true, game: 'puzzle' });
+    if (!fun) b.denied = true; else applyNeeds(S, { attention: -0.02 });
+    const ev = { id: uid(S, 'e'), breach: b.id, rule: Rules.PLAYFAIR.id, kind: 'piece', text: 'A jigsaw piece, down the side of the sofa cushion. It wasn’t lost: it was put there.', proof: 1, t: now, expires: now + PIECE_DAYS * DAY, found: false };
+    S.evidence.push(ev); b.evidence = ev.id;
+    out.breach = b.id; out.text = line(S, fun ? 'puzzle_letFun' : 'puzzle_letMean', rng);
+    return out;
+  });
 }
 function focusStep(S, t0, t1, present, rng, ev) {
   const F = S.focus;
@@ -840,6 +946,7 @@ function step(S, t0, t1, present, rng, ev) {
   S.clock.t = t1;
   if (S.focus) focusStep(S, t0, t1, present, rng, ev);
   if (S.snap && !present) snapOver(S, { finished: false, turns: S.snap.turns, cheats: S.snap.cheats, wrong: S.snap.wrong, mode: S.snap.mode }, t0, rng, ev);
+  if (S.puzzle && !present) puzzleOver(S, { finished: false, placed: S.puzzle.placed, mode: S.puzzle.mode, picture: S.puzzle.picture }, t0, rng, ev);
   if (S.pending.length && S.pending.some(p => p.kind === 'drawing' && t1 - p.t > SHOW_HOURS * HOUR)) S.pending = S.pending.filter(p => !(p.kind === 'drawing' && t1 - p.t > SHOW_HOURS * HOUR));
   // 1. their day: sleep and waking
   const A = S.activity;
@@ -2257,6 +2364,7 @@ function force(S, what, opts, now) {
         bratAct(S, act, t, o.present !== false, rng, ev, !!o.playful); break;
       }
       case 'snap': S.flags.snapForce = ['fair', 'playful', 'malicious'].includes(o.mode) ? o.mode : null; break;
+      case 'puzzle': S.flags.puzzleForce = ['fair', 'playful', 'malicious'].includes(o.mode) ? o.mode : null; break;
       case 'drawing': {
         const A = art(S); if (o.skill != null) A.skill = c01(o.skill); if (o.skillOnly) break;
         if (!A.wip) A.wip = newDrawing(S, rng, t); if (o.subject && DRAW[o.subject]) { A.wip.subject = o.subject; A.wip.part = rng.pick(DRAW[o.subject].parts); }
@@ -2385,7 +2493,7 @@ function status(S) {
     wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, trust: trustReady(S), dayTalk: canDayTalk(S, S.clock.t), feeling: feeling(S) };
 }
 
-const api = { V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, snapStart, snapProgress, snapEnd, chore, choreState, wake, tuckIn, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+const api = { V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, chore, choreState, wake, tuckIn, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, SALVE_HOURS, SALVE_HEAL, TENDER_AFTER, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;

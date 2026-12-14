@@ -30,7 +30,7 @@ const DID = {
   bedtime: 'I stayed up', checkin: 'I didn’t check in', treats: 'I took a treat without asking', tidy: 'I left the room in a state',
   manners: 'I spoke to you like that', telly: 'I had the telly on through dinner', chores: 'I didn’t do the {chore}', shower: 'I skipped my shower',
   honesty: 'I lied to you', defied: 'I walked out of my consequence', bed: 'I didn’t make my bed', told: 'I didn’t do what you asked',
-  grounded: 'I had the telly or a game on while I was grounded', playfair: 'I cheated at Snap',
+  grounded: 'I had the telly or a game on while I was grounded', playfair: 'I didn’t play fair',
 };
 const did = (rule, ctx) => (rule ? fill(DID[rule.type] || 'I broke a rule', Object.assign({}, ctx, { rule: null, fills: Object.assign({}, rule.params || {}, ctx && ctx.fills) })) : null);
 
@@ -241,6 +241,25 @@ const SUB = {
     snap_inWrong: ['I didn’t! Honestly.', 'Hey! I’m playing fair.', 'Rude.'],
     snap_inSlip: ['Oops. They don’t match, do they.', 'Ah. No. Those aren’t the same.'],
     snap_inYourFalse: ['Ha! Those don’t match!', 'Nope! Mine.', 'Too keen, {You}.'],
+    // (the jigsaw: yes to one; done; caught hiding a piece, in fun or earnest; at the gap, owning up (in fun, they put it in themselves) or
+    // playing dumb; their hands, shown; let go. And in the game: a piece taken brazenly, a wrong try of theirs, Hands! caught or wrong.)
+    puzzle_yes: ['Ooh, a new one. Tip them out.', 'Go on, then. Edges first.', 'Yes! I love a jigsaw.', 'Pass me the box.'],
+    puzzle_done: ['Done! It’s {picture}.', 'There. {Picture}. Look at that.', 'Finished! We’re good at this.', 'All done. Another one?'],
+    puzzle_caughtFun: ['Okay, okay. I hid a piece. You were meant to see.', 'Fine, it was me. I wanted to put the last one in.', 'Caught. What are you going to do about it?'],
+    puzzle_caughtMean: ['I was only holding it.', 'Whatever. It’s a stupid puzzle.', 'Fine. Have it.'],
+    puzzle_ownFun: ['…Ta-da! It was me. I wanted to do the last bit.', 'Lost? Oh, this one? *puts it in* Ta-da.', 'Fine. It was me. *puts it in* There. {Picture}.'],
+    puzzle_ownMean: ['Fine. Here. I took it.', 'It was me. Happy now?', '…I had it. Here.'],
+    puzzle_dumbFun: ['Lost? Weird. Maybe it was never in the box.', 'No idea. *sits on hands*', 'Must’ve been the cat. We don’t have a cat.'],
+    puzzle_dumbMean: ['Don’t look at me.', 'It must have been missing from the box.', 'How would I know?'],
+    puzzle_handsFun: ['…Oh, would you look at that. Ta-da?', 'Fine! Fine. Here. You got me.', '*opens hand* How did that get there?'],
+    puzzle_handsMean: ['…Fine. Here.', 'All right. I had it.', '*drops it on the table*'],
+    puzzle_letFun: ['Yeah. Lost. Totally.', 'Shame. Oh well.', 'Mm. Must be.'],
+    puzzle_letMean: ['Told you.', 'Probably under something.', 'Mm.'],
+    puzzle_inHide: ['Mine.', 'I’ll just… keep this one.', '*pockets it, grinning*', 'You didn’t see that.'],
+    puzzle_inTry: ['Hm. No.', 'That’s not it.', 'Wait—', 'Nope.'],
+    puzzle_inCaughtFun: ['Ha! Fine. Have it back.', 'Rats. Caught.', 'Worth a try.'],
+    puzzle_inCaughtMean: ['I was holding it!', 'Fine.', 'Whatever.'],
+    puzzle_inWrong: ['*shows empty hands* What?', 'Hands? Look. Nothing.', 'Rude. I’m playing fair.'],
     // (in fun, and you said later: what they say to it; tapped later, what they say then; and if later never came)
     play_later: ['Promise?', 'I’ll hold you to that.', 'How much later?', 'Is that a threat, {You}?', 'I’ll be waiting.'],
     play_owed: ['Is it later yet?', 'You said later…', 'So. About earlier.', 'I’ve been waiting, you know.'],

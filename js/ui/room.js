@@ -333,7 +333,7 @@ const MESS = [['shirt', 46, 128], ['book', 150, 180], ['mug', 80, 194], ['sock',
 const PICK = [[49, 134, 'bed'], [153, 186, 'desk'], [83, 199, 'fore'], [43, 148, 'rug'], [159, 97, 'kitchen'], [103, 126, 'aisle'], [69, 190, 'near'], [139, 198, 'low']];
 // (where evidence is found, and what you tap)
 const EVIDENCE_AT = { wrapper: [34, 198], dryTowel: null, lateTelly: [22, 171], lateGame: [170, 116], lateBook: [110, 83], remote: [20, 142], joystick: [177, 131],
-  lateCards: [79, 85], lateDrawing: [80, 88], latePuzzle: [80, 85],
+  lateCards: [79, 85], lateDrawing: [80, 88], latePuzzle: [80, 85], piece: [15, 166],
   chore: [140, 36], mess: [46, 128], noCheckin: null,
   unmadeBed: [24, 70], halfBed: [24, 70], toldBed: [24, 70], toldPlant: [176, 180], toldDishes: [140, 36], toldTidy: [46, 128], toldShower: null };
 // (the evidence a chore leaves: found by tapping the chore itself)

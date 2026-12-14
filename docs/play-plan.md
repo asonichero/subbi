@@ -36,6 +36,8 @@ My additions, to settle when it's built:
 ## Mini-games
 Snap is built (docs/design.md, *Snap, with you*): fair, in fun or in earnest; a clue for every cheat; one in-fun breach per game, raised after, and answerable later like any bratting in fun.
 
+The jigsaw is built (docs/design.md, *The jigsaw, with you*): four by four, turns from a shared pile; a piece hidden, brazenly or subtly, in fun or in earnest; *Hands!* to catch it; at the end, owned up to or played dumb (show me your hands, or let it go and find it down the sofa later).
+
 - Snap and Go Fish, plus:
   - **Cheat** ("I Doubt It"): the game is lying, so catching them is the game;
   - **Pairs**: easy to draw, and peeking is the natural cheat;
@@ -71,5 +73,6 @@ Snap is built (docs/design.md, *Snap, with you*): fair, in fun or in earnest; a 
   2. drawings and the fridge (done);
   2a. joining them as a focus timer (done);
   3. Snap, with cheating (done);
+  3a. the jigsaw, with a hidden piece (done);
   4. the dynamic play menu, with maintenance;
   5. role play last.

@@ -803,6 +803,57 @@ test('their drawings: they get better at it; one they’re proud of is brought t
   assert.ok(!I.pending.some(x => x.kind === 'drawing' && World.art(I).wip && x.drawing === World.art(I).wip.id), 'a sitting cut short isn’t brought');
 });
 
+test('the jigsaw with you: sixteen pieces, turns, done; a piece hidden in fun or in earnest: caught, owned up to, or played dumb about, then their hands, or let go and found later', () => {
+  const Puzzle = require('../js/puzzle.js'), t = T0 + 9 * HOUR;
+  const ready = (seed, mode) => { const S = make({}, seed); World.advance(S, t, { present: true }); S.activity = { kind: 'idle', since: t }; S.pastime = null; S.pending = []; S.flags.sulkUntil = 0; for (const k in S.needs) S.needs[k] = 0.6; if (mode) World.force(S, 'puzzle', { mode }); return S; };
+  const play = (S, catchIt) => {
+    const r = World.puzzleStart(S, S.clock.t, { joined: true }); assert.ok(r.ok, r.reason); assert.ok(S.puzzle && S.pastime.what === 'puzzle' && S.pastime.at === 'table');
+    const G = Puzzle.create(r.game); assert.equal(G.pile.length, 15, 'sixteen, one in');
+    while (!G.over) { if (G.next === 'you') { if (catchIt && G.window && G.window.hid) Puzzle.accuse(G); const p = G.pile[0]; assert.equal(Puzzle.place(G, p, (p + 1) % 16).ok, false, 'not there'); Puzzle.place(G, p, p); } else Puzzle.theirs(G); }
+    return Object.assign(Puzzle.result(G), { picture: r.game.picture });
+  };
+  const PF = S => S.breaches.filter(b => b.type === 'playfair'), lies = S => S.breaches.filter(b => b.type === 'honesty');
+  // (fair: done, the picture whole, and it was a game with you)
+  const F = ready(1, 'fair'), f0 = F.needs.fun, fr = play(F), fo = World.puzzleEnd(F, fr, t + 3 * World.MIN);
+  assert.ok(fo.finished && fo.whole && !fo.gap && !fo.breach); assert.ok(F.needs.fun > f0); assert.ok(!F.puzzle && !F.pastime, 'off the table');
+  assert.ok(fo.lines.some(l => l.key === 'puzzle_done')); assert.equal(F.games.puzzle.done, 1);
+  const again = World.puzzleStart(F, t + 10 * World.MIN, { joined: true }); assert.notEqual(again.game.picture, fr.picture, 'a different picture next time');
+  // (in fun, caught at it: cheek to answer, after, as Snap's)
+  const C = ready(2, 'playful'), cr = play(C, true); assert.ok(cr.hidden && cr.hidden.caught && cr.gap == null);
+  const co = World.puzzleEnd(C, cr, t + 3 * World.MIN), cp = C.pending.find(p => p.id === co.brat);
+  assert.ok(cp && cp.playful && cp.act === 'hide' && cp.text); assert.equal(PF(C).length, 1); assert.ok(PF(C)[0].playful && PF(C)[0].how === 'caught');
+  // (in fun, not caught: a gap; they own up and put it in, or play dumb: their hands show it, or let go, it turns up)
+  const seen = { own: 0, hands: 0, let: 0 };
+  for (let seed = 10; seed < 40 && (seen.own < 1 || seen.hands < 1 || seen.let < 1); seed++) {
+    const P = ready(seed, 'playful'), pr = play(P); assert.ok(pr.gap != null, 'a gap');
+    const po = World.puzzleEnd(P, pr, t + 3 * World.MIN); assert.ok(po.gap);
+    if (po.gap.own) { seen.own++; assert.ok(po.whole && po.brat); assert.equal(PF(P)[0].how, 'confessed'); continue; }
+    assert.ok(po.gap.text && !po.brat && !PF(P).length, 'playing dumb: nothing yet');
+    if (seen.hands <= seen.let) { seen.hands++; const h = World.puzzleGap(P, 'hands', t + 4 * World.MIN); assert.ok(h.whole && h.brat); assert.equal(PF(P)[0].how, 'caught'); assert.equal(lies(P).length, 0, 'in fun, playing dumb’s no lie'); }
+    else {
+      seen.let++; const l = World.puzzleGap(P, 'let', t + 4 * World.MIN); assert.ok(l.text && !l.whole);
+      const e = P.evidence.find(x => x.kind === 'piece'); assert.ok(e && !e.found); assert.equal(PF(P)[0].status, 'unknown');
+      const found = World.find(P, e.id, t + HOUR); assert.ok(found.known && !found.lie); assert.equal(PF(P)[0].status, 'known');
+    }
+  }
+  assert.ok(seen.own && seen.hands && seen.let, JSON.stringify(seen));
+  // (in earnest: caught at it, a breach in full; playing dumb then shown up, a lie as well; let go, and found, the lie shows then)
+  const M = ready(3, 'malicious'), mr = play(M, true), mo = World.puzzleEnd(M, mr, t + 3 * World.MIN);
+  assert.ok(mo.mean && !mo.brat); assert.ok(PF(M)[0].deliberate && PF(M)[0].how === 'caught');
+  const mean = { hands: 0, let: 0 };
+  for (let seed = 50; seed < 90 && (mean.hands < 1 || mean.let < 1); seed++) {
+    const Q = ready(seed, 'malicious'), qr = play(Q), qo = World.puzzleEnd(Q, qr, t + 3 * World.MIN);
+    if (qo.gap.own) { assert.ok(qo.mean && PF(Q)[0].how === 'owned' && PF(Q)[0].deliberate); continue; }
+    if (!mean.hands) { mean.hands++; const h = World.puzzleGap(Q, 'hands', t + 4 * World.MIN); assert.ok(h.mean && h.lie); assert.equal(lies(Q).length, 1, 'and a lie'); }
+    else { mean.let++; World.puzzleGap(Q, 'let', t + 4 * World.MIN); const e = Q.evidence.find(x => x.kind === 'piece'); assert.equal(lies(Q).length, 0); const found = World.find(Q, e.id, t + HOUR); assert.ok(found.known && found.lie, 'found: what they did, and that they lied'); }
+  }
+  assert.ok(mean.hands && mean.let);
+  // (stopped partway: some of a game with you, and nothing raised)
+  const U = ready(4, 'playful'), ur = World.puzzleStart(U, t, { joined: true }), UG = Puzzle.create(ur.game);
+  for (let i = 0; i < 4; i++) { if (UG.next === 'you') Puzzle.place(UG, UG.pile[0], UG.pile[0]); else Puzzle.theirs(UG); }
+  const uo = World.puzzleEnd(U, Object.assign(Puzzle.result(UG), { picture: ur.game.picture }), t + World.MIN); assert.ok(!uo.finished && !uo.gap && !uo.brat && uo.share > 0 && uo.share < 1);
+});
+
 test('bratting in fun, answered later: it’s owed a day, and they know it’s coming; come back to it and you meant it; let it lapse, a let-down', () => {
   const FOND = { comfort: 0.85, submission: 0.75, desire: 0.95, defiance: 0.05, resentment: 0 };
   const ready = seed => { const S = make({ rules: [{ type: 'manners' }] }, seed); Object.assign(S.rel, FOND); World.advance(S, T0 + HOUR, { present: true }); World.force(S, 'brat', { act: 'sass', playful: true }, S.clock.t); return S; };

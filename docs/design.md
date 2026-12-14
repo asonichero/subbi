@@ -100,9 +100,9 @@ It's a suggestion, not an order, so no is an answer, and never a breach:
 Taken up, whatever they were at is put down and they go to it; a different book from the shelf replaces the one on the go. While they're asleep, out, in the corner, writing lines or up past bedtime, the sheet says so instead. The table's pastimes they do on their own (they're to become mini-games to play with them).
 
 #### Together, for a while (the focus timer)
-The telly, a game, a book or a drawing, started or joined by you, is time together, for as long as you choose: the idea is that you're focused on your own thing, with them, the way a focus timer works. It's the same from the room, from *Play* (a film, video games or drawing), and when they ask you to join them.
+The telly, a game, a book or a drawing, started or joined by you, is time together, for as long as you choose: the idea is that you're focused on your own thing, with them, the way a focus timer works. It's the same from the room, from *Play* (Watch TV, video games or drawing), and when they ask you to join them.
 
-The *Play* sheet is in two rows of icons, like Feed and Care: along the top, time together (a film, video games, drawing); below, the games, played there and then (Snap, a puzzle, a board game). Their favourite is starred once you know it.
+The *Play* sheet is in two rows of icons, like Feed and Care: along the top, time together (Watch TV, video games, drawing); below, the games, played there and then (Snap, a puzzle, a board game). Their favourite is starred once you know it.
 - **How long.** They ask how long they'll read, play or draw for, or how long you'll watch the telly with them: 15, 25 or 45 minutes, or an hour. A film's too long to keep the app open for, so the telly's for a set time too.
 - **The bar.** The room dims and a bar along its foot fills as the time passes, with the time left and a *Stop* button. The screen's kept on where the browser allows it (the Screen Wake Lock API: Android, Safari, and iPhone home-screen apps from iOS 18.4); it's asked for again whenever you come back.
 - **What it gives.** The share of a game with you that you stayed for: all of it for the whole time, half for half. Their favourite's extra and a deal kept count as they do for a game with you, the deal only if you stayed at least half.
@@ -114,7 +114,7 @@ The *Play* sheet is in two rows of icons, like Feed and Care: along the top, tim
 While they're grounded, giving them a treat, or a film or video game to play with you, asks you first: a short reminder of when the grounding ends and what it took away, with no warning attached. It's still yours to give. When they ask you for a treat, the same reminder sits over yes and no. A meal, a bath, a game with you, tidying, or any consequence but a warning stops what they're at, and a book they were reading goes on the bedside table. These choices draw on a generator of their own, so the rest of the day plays out as it would have.
 
 Tapping them while they're at something:
-- **Cards, a video game, a jigsaw or the telly**: they ask you to join them. That's all it is: join (play, where the game is, and their own game ends there), or don't. It isn't talk, and it isn't care unless you join.
+- **Cards, a video game, a jigsaw or the telly**: they ask you to join them. That's all it is: join (play, where the game is, and their own game ends there: at cards it's Snap, at the jigsaw a jigsaw with you), or don't. It isn't talk, and it isn't care unless you join.
 - **A drawing**: they show it to you, held up, as far as it's got. Praise it so far and it's praise, and a little more (they remember it); they carry on drawing. Finished drawings are below.
 - **A book**: they put it down where they are, without getting up, say a word to you (it's talk, and care), and pick it back up after.
 - **Up late, at anything**: it's past their bedtime, and the rule's broken (on the list). They say so ("Five more minutes. It's nearly the end."); then **Bed. Now.**, as tapping the bed, and they answer as they would any chore you tell them to do now, or leave them to it.
@@ -136,6 +136,27 @@ Every cheat shows, so catching it is up to you: a **peek** (the corner of their 
 **A cheat in fun** is one breach of *Play fair* (always in force, severity 1), whatever the count, raised after the game: caught ("Fine. I cheated. Twice, actually."), or owned up to if you missed it ("You didn't catch me."). It's bratting in fun to answer: firm, play along, deal with it later, or ignore; and lightly, as anything in fun is. **A cheat in earnest, caught**, is a breach in full, on the list, and they deny it ("Prove it."). Not caught, they've got away with it.
 
 In the sandbox, the panel sets how they'll play the next game: as they are, fair, cheeky or mean.
+
+### The jigsaw, with you
+Tap the table and choose *Do a jigsaw with them*, pick a puzzle from the Play sheet, or join them at their own jigsaw. They can say no as they can to Snap.
+
+The game (`js/puzzle.js`, and `js/ui/puzzle.js` for the table): four by four, sixteen pieces, of one of four pictures (a lighthouse, a cottage garden, a cat at a window, a hot-air balloon; never the same one twice running), each piece cut with knobs and notches where it joins the next. One's in the frame to start; the rest are a shared pile under it. You take turns: tap a piece, then where it goes (it only goes in where it belongs; tried elsewhere, it shows red a moment). They pick theirs after a beat, and their manner shows: a careful sub does the edges first and takes a moment; a slapdash one tries it in the wrong place first, now and then twice. Sixteen pieces is about as long as a game of Snap. The picture fills in as you go, and finished, it's held a moment.
+
+**Hiding a piece.** Each game they play fair, or hide a piece, in fun or in earnest (from the same places as cheating at Snap: the urge to brat in fun; resentment and defiance). Once a game, a few turns in, on their turn:
+- **brazenly** (most often in fun): it's lifted off the pile in plain view and taken, with a grin;
+- **subtly** (most often in earnest): it's gone from the pile, along with the piece they put in.
+
+*Hands!* calls it, until you put your next piece in: caught, it goes back on the pile ("Rats. Caught."). Called when they haven't, you were wrong ("*shows empty hands* What?"): in fun they laugh it off; otherwise it stings a little.
+
+**The gap.** Not caught, there's a hole at the end. You say it must be lost, and they own up, or play dumb:
+- **owning up** in fun is a ta-da ("Lost? Oh, this one? *puts it in* Ta-da."), and it's one breach of *Play fair*, bratting in fun to answer, now or later; in earnest, it's a breach in full, on the list;
+- **playing dumb**, they don't know where it went. Then **Show me your hands**: there it is. In fun, it's cheek to answer, as owning up; in earnest, the hiding's a breach, and playing dumb was a lie as well (Honesty), both on the list. Or **Never mind, it'll turn up**: it does, down the side of the sofa cushion, as evidence (a glint by the sofa, for a week). Found, it's proof: the breach is known, and, in earnest, they denied it, so that's a lie too. Let go in fun, it's a little let-down: they wanted to be caught.
+
+Caught in the game, in fun, it's cheek to answer after; in earnest, it's a breach in full, and they're not sorry ("I was holding it!").
+
+**After.** As Snap: a game with you, as play; stopped or left partway, half the attention and the fun by how much was done. They remember the pictures they've done and the pieces they've hidden.
+
+In the sandbox, the panel sets how they'll do the next jigsaw: as they are, fair, cheeky or mean (cheeky or mean, they hide a piece).
 
 ### Their drawings
 Each drawing is a record: what it's of, the part they weren't sure of, how good it is and how proud they are, and everything they say about it comes from that record ("It's the plant. I couldn't get the pot right."). They draw what's around them (the plant, the window, the telly) or what they imagine (a cat, some flowers, a house by the sea), never people: you're unseen. It's drawn on screen as they'd draw it: a hidden skill, from a little to a fair bit by the seed, rises with time spent drawing, so early ones wobble, the crayon misses the lines and leaves gaps, and later ones are steadier, shaded and signed. The part they weren't sure of is rubbed out and gone over.
