@@ -306,8 +306,15 @@ const SUB = {
     askMaintenance: ['It’s been a week. Isn’t it time?', 'Are we… doing my maintenance this week?', 'You haven’t forgotten what day it is, have you?'],
     askScene: ['Don’t you think I’m due one? In fun.', 'I’ve been very naughty today. Probably.', 'I think I could do with a spanking. Just for fun.'],
     askScene_no: ['Oh. Okay.', 'Spoilsport.'],
-    scene_edge: ['That’s a lot— that’s a lot—', 'Ow— ow— please—'],
-    scene_past: ['Too much— that’s too much—', 'Please— that’s enough—'],
+    // (their colours, in play: out of character, as themselves. Yellow, and why; green, put right, or asked; red, and it stops)
+    light_yellow_fast: ['Yellow— that’s too fast. Slow down a bit?', 'Yellow. Slower, please.', 'Yellow— too quick. Give me a second between them?'],
+    light_yellow_hard: ['Yellow— that’s too hard. A bit lighter?', 'Yellow. Ease off a little?', 'Yellow— too hard, too soon.'],
+    light_yellow_implement: ['Yellow— not that. It’s not feeling good.', 'Yellow. Can we go back to your hand?', 'Yellow— that’s not working for me today.'],
+    light_yellow_much: ['Yellow. It’s getting a lot.', 'Yellow— give me a second?', 'Yellow. I need a breather.'],
+    light_green: ['Green. Thank you.', 'Better. Green.', 'Mm. Green. Go on.'],
+    light_greenAsked: ['Green.', 'Green. Keep going.', 'Very green.', 'Green. I’m good.'],
+    light_red: ['Red. Red.', 'Red— stop. Please.', 'Red.'],
+    scene_no_red: ['Not yet. Last time was too much.', 'Can we leave it a bit? After last time.'],
     scene_aside: ['Can we just get this over with?', 'This is stupid. I don’t want to play.', 'Whatever. Do what you want.'],
     scene_attitude: ['What? I was playing along.', 'Fine. Whatever.', 'It’s a stupid game anyway.'],
     scene_called: ['Up. That’s not play any more. That’s attitude.', 'Right. Stop. We’re out of the game: that’s real attitude.', 'Up you get. We’re done playing.'],
@@ -517,6 +524,7 @@ const SUB = {
 };
 // ── Your lines (you're unseen; these are shown as what you say) ──
 const YOU = {
+  light_ask: ['Colour?', 'What colour are you?', 'Check in: colour?'],
   'place:otk': ['Across my knee, {name}.', 'Here. Over my lap.', 'Come here. Across my knee.'],
   'place:table': ['Over the table, {name}.', 'Bend over the table. Hold the sides.', 'Here. Chest down on the table.'],
   'place:worktop': ['Hands on the worktop, {name}. Step back. Bend.', 'Palms flat on the counter. Feet apart.', 'Over here. Both hands on the worktop, and keep them there.'],
@@ -660,13 +668,15 @@ function after(ctx, outcome, mood) {
 // ── Scenes, as play (js/world.js's SCENES): what's said, in and out of character. For each: yours to open (open, and charge, the role
 // play's accusation), theirs in reply, in the manner they're playing it (cheeky, sorry or sulky); a role play's two endings (off: the
 // warning, the ticket, the fine; spank: settled here and now), each with your line and theirs; in the scene, your line as they go over
-// (place), theirs at the start, between (mid) and at the end; and after, out of character. ──
+// (place), theirs at the start, between (mid), past the edge (edge: it's feeling real, and that's the point, not a stop) and at the end;
+// and after, out of character. ──
 const SCENE = {
   maintenance: {
     open: ['It’s time, {name}. Maintenance.', 'Come here. You know what day it is.', 'Maintenance. Over my knee, please.'],
     reply: { cheeky: ['Already? Has it been a week?', 'I was hoping you’d forget. I wasn’t really.'], sorry: ['Yes, {You}.', 'I know. I’ve been waiting for it.'], sulky: ['Do we have to, today?', 'Fine. It’s maintenance.'] },
     place: ['Across my knee. Count them for me.', 'Over you go. And count.'],
     start: ['Yes, {You}.', 'Ready.', 'Okay. I’m ready.'], end: ['Thank you, {You}.', '…Thank you.', 'Done. Thank you.'],
+    edge: ['Ow— ow— okay— okay—', 'Ohh— that’s— mm— okay—'],
     after: ['I feel… settled. Like the week’s been put back where it goes.', 'Thank you. I needed that, I think.', 'Same time next week?'],
   },
   asked: {
@@ -674,6 +684,7 @@ const SCENE = {
     reply: { cheeky: ['Have I? Maybe I have.', 'Finally. I thought you’d never notice.'], sorry: ['…Maybe a bit.', 'Is it that obvious?'], sulky: ['I didn’t ask for anything.', 'Whatever you say.'] },
     place: ['Over my knee, then, since you asked so nicely.', 'Come on. Over you go.'],
     start: ['Finally.', 'Oh, it’s happening.', 'Be gentle. Or don’t.'], end: ['Okay. Okay. Point made.', 'Worth it.', 'Message received.'],
+    edge: ['Okay— okay— I asked for this— I know—', 'Ow— point taken— point taken—'],
     after: ['Mm. That was exactly what I wanted.', 'Worth every one.', 'I’ll be good now. For a bit.'],
   },
   late: {
@@ -688,6 +699,7 @@ const SCENE = {
     spankReply: { cheeky: ['Is this in the staff handbook?', 'HR’s going to hear about this.'], sorry: ['…Yes, boss.', 'I suppose I deserve it.'], sulky: ['You can’t be serious.', 'This is ridiculous.'] },
     place: ['Across my knee. We’ll discuss punctuality.', 'Over you go. This is your performance review.'],
     start: ['I’ll set two alarms!', 'I’ll be early. I promise.'], mid: ['I’ll be early! I’ll be early!', 'I’ll buy an alarm clock—', 'Nine sharp! Nine sharp!'],
+    edge: ['I’ll never be late again— never—', 'First in! Every day! I swear—'],
     end: ['I’ll be on time. Every day.', 'Message received, boss.'],
     after: ['You make a very convincing boss. A bit too convincing.', 'I am never being late again. In there or out here.', 'That was fun. Can I have a raise?'],
   },
@@ -704,6 +716,7 @@ const SCENE = {
       spankReply: { cheeky: ['Is that… allowed?', 'Is this standard procedure?'], sorry: ['…Okay. Here, then.'], sulky: ['You’re joking.', 'Seriously?'] },
       place: ['Over my knee. Thirty, from now on.', 'Across my knee. This is for the speed limit.'],
       start: ['I’ll stick to the limit!', 'Thirty. Thirty from now on.'], mid: ['Thirty! Thirty!', 'I’ll slow down! I’ll slow down!', 'I’ll watch the signs—'],
+      edge: ['Thirty! I swear! Thirty!', 'I’ll never speed again— never—'],
       end: ['Thirty. I’ve got it.', 'Lesson learned, officer.'],
       after: ['Best ticket I’ve ever had.', 'Officer, I think you enjoyed that.', 'I’m going to drive like a snail now.'],
     },
@@ -718,6 +731,7 @@ const SCENE = {
       spankReply: { cheeky: ['Is that cheaper than sixty pounds?', 'Does this come with a receipt?'], sorry: ['…All right.'], sulky: ['You’re kidding.'] },
       place: ['Across my knee. Yellow lines mean no.', 'Over you go. We’ll talk about the pavement.'],
       start: ['I’ll find a proper space!', 'I’ll walk next time!'], mid: ['No more yellow lines!', 'I’ll pay for parking! I’ll pay!', 'Off the pavement! I promise—'],
+      edge: ['I’ll never park there again— never—', 'I’ll walk everywhere! I swear—'],
       end: ['Yellow lines. Got it.', 'I’ll park properly. Promise.'],
       after: ['Strictest warden in town.', 'I’m going to park so neatly now.', 'That was very fair. For a warden.'],
     },
@@ -734,6 +748,7 @@ const SCENE = {
     spankReply: { cheeky: ['Shh. I know. Shh.', 'In the library?'], sorry: ['…Yes. Quietly.'], sulky: ['You can’t be serious.'] },
     place: ['This is a library. You’ll take it quietly.', 'Over my knee. Silence, please.'],
     start: ['Shh. I know. Shh.', 'I’ll renew them online!'], mid: ['I’ll use a bookmark!', 'Shh— ow— shh—', 'No more coffee! No more coffee!'],
+    edge: ['Every book back on time— every one—', 'Shh— ow— I’m sorry— shh—'],
     end: ['Due back on time. Every time.', 'I’ll be very quiet. And very punctual.'],
     after: ['I’m going to return everything early now.', 'Shh. That was fun.', 'Strictest librarian I’ve ever had.'],
   },
@@ -749,14 +764,17 @@ const SCENE = {
     spankReply: { cheeky: ['Can I keep my winnings?', 'Is this house rules?'], sorry: ['…Yes.'], sulky: ['You wouldn’t.'] },
     place: ['Over my knee. This is how the house settles.', 'Across my knee. The house always wins.'],
     start: ['I’ll play it straight!', 'No more aces up my sleeve!'], mid: ['Straight game! Straight game!', 'No more aces!', 'I’ll deal fair! I’ll deal fair!'],
+    edge: ['I’ll never cheat again— never—', 'The house wins! The house always wins—'],
     end: ['Straight game from now on.', 'The house wins. The house always wins.'],
     after: ['I’m keeping the ace, though.', 'You make a scary pit boss.', 'Deal me in next time. I’ll play fair. Probably.'],
   },
 };
-// (out of character: yours, then theirs, as it went: well, too much, or sour)
+// (out of character: yours, then theirs, as it went: well, real, put right when they said yellow, too much (red), or sour)
 const SCENE_OUT = {
   you: ['And… back to us. All right?', 'Out of character. You okay?', 'Back to us. How was that?'],
-  tooHard: ['That was a lot. More than a scene.', 'Ow. That stopped being a game for a bit.'],
+  tooHard: ['That was a lot. More than a scene.', 'Ow. That stopped being a game for a bit.', 'I said yellow. I needed you to hear it.'],
+  real: ['That felt real. In a good way.', 'Okay. I felt every one of those. Thank you.', 'I believed that. All of it.'],
+  heeded: ['Thanks for easing off when I said.', 'You listened when I said yellow. That helps.'],
   sour: ['Fine. Can I go now?', 'Whatever. Done.'],
   more: ['Worth it. You noticed.', 'Oops. Again.'], unnoticed: ['You didn’t notice I missed one, did you?'],
 };

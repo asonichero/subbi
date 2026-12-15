@@ -107,3 +107,35 @@ test('(Subbi) the pace: at a steady pace, firm, the hand over clothes reaches th
   assert.ok(hand > 80 && hand < 160, `the hand over clothes: ${hand}s`);
   assert.ok(brush > 25 && brush < 60, `the hairbrush on bare skin: ${brush}s`);
 });
+
+// Their colours, in play (lights): yellow, with why, when something's off; green, put right; red, carried on as you were; and asked.
+test('in play, their colours: yellow when it’s too fast, too hard or the implement, green once it’s put right, red if it isn’t', () => {
+  const play = (o, each, secs) => {
+    const p = profile(); p.limits.implements = ['hand', 'hairbrush'];
+    const x = scene(Object.assign({ profile: p, lights: true, covers: false, clothes: { bottoms: 'down', under: 'down' } }, o)), L = [];
+    x.c.on((t, d) => { if (t === 'light') L.push(d.color + (d.why ? ':' + d.why : '')); });
+    x.c.run(true);
+    run(x.c, secs || 60, c => { if (each) each(c); if (!c.st.running && !c.st.swing && !c.st.ending && c.lights.color !== 'yellow') c.run(true); });
+    return Object.assign(x, { L });
+  };
+  // (steady and firm: warmed up, then past the edge, and no colours at all: past the edge is what play's for)
+  const ok = play({}, null, 90); assert.deepEqual(ok.L, []); assert.ok(ok.c.lights.warm === 1 && ok.c.distress() > 1, 'warm, and past the edge');
+  // (fast from cold: yellow, and it pauses; slowed, green; carried on as it was, red, and it stops, as their word does)
+  const f = play({}, c => { if (c.hits === 0) c.set({ pace: 2 }); if (!c.st.running && !c.st.swing && c.st.phase === 'turn') c.run(true); }, 20); assert.equal(f.L[0], 'yellow:fast'); assert.ok(f.said.some(s => /Yellow/.test(s.text)));
+  assert.equal(f.c.result.outcome, 'red'); assert.ok(f.c.result.lights.red && f.events.includes('red')); assert.equal(f.c.phase().key, 'red');
+  const g = play({}, c => { if (c.hits === 0) c.set({ pace: 2 }); if (c.lights.color === 'yellow') c.set({ pace: 1 }); }, 30);
+  assert.deepEqual(g.L.slice(0, 2), ['yellow:fast', 'green']); assert.ok(!g.c.result); assert.ok(g.said.some(s => /Green/.test(s.text)));
+  // (the hairbrush from cold: yellow for it; the hand back, green. Once warm, it's fine)
+  const b = play({ implement: 'hairbrush' }, c => { if (c.lights.color === 'yellow') c.implement('hand'); }, 20);
+  assert.deepEqual(b.L.slice(0, 2), ['yellow:implement', 'green']);
+  const w = play({}, c => { if (c.lights.warm >= 0.8 && c.st.implement === 'hand' && !c.st.swing) c.implement('hairbrush'); }, 60);
+  assert.ok(!w.L.includes('yellow:implement') || w.c.lights.off === 'hairbrush', w.L.join(' '));
+  // (near their limit, too much: yellow, and a moment's rest is green; the third time, for the same thing, unasked, it's red)
+  const m = play({}, c => { if (c.lights.warm >= 1) c.set({ pace: 2, strength: 1.5 }); }, 200);
+  assert.ok(m.L.includes('yellow:much'), m.L.join(' ')); assert.equal(m.c.result && m.c.result.outcome, 'red'); assert.equal(m.L.filter(x => x === 'yellow:much').length, 2);
+  assert.ok(!m.events.includes('word'), 'red came first');
+  // (asked: green, or yellow early, before it's built; and a correction has no colours)
+  let a1 = false; const a = play({}, c => { if (c.hits >= 3 && !a1) { a1 = true; c.checkIn(); } }, 6);
+  assert.ok(a.said.some(s => s.who === 'you' && /[Cc]olour/.test(s.text)) && a.said.some(s => /Green/.test(s.text)), a.said.map(s => s.text).join(' / '));
+  const plain = scene({ clothes: { bottoms: 'down', under: 'down' } }); assert.equal(plain.c.lights, null); assert.equal(plain.c.checkIn(), false);
+});

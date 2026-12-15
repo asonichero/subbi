@@ -17,10 +17,12 @@ test('six scenes, each with its lines: in character, out of it, and every manner
   assert.deepEqual(Object.keys(World.SCENES), ['maintenance', 'asked', 'late', 'ticket', 'library', 'cards']);
   const S = ready(1), ctx = World.ctx(S, { rng: require('../js/rng.js').create(3) });
   for (const id of Object.keys(World.SCENES)) for (const v of World.SCENES[id].variants || [null]) for (const m of ['cheeky', 'sorry', 'sulky']) {
-    const parts = ['open', 'reply', 'place', 'start', 'end', 'after'].concat(World.SCENES[id].group === 'role' ? ['charge', 'off', 'offReply', 'spank', 'spankReply', 'mid'] : []);
+    const parts = ['open', 'reply', 'place', 'start', 'end', 'edge', 'after'].concat(World.SCENES[id].group === 'role' ? ['charge', 'off', 'offReply', 'spank', 'spankReply', 'mid'] : []);
     for (const p of parts) { const l = Lines.scene(id, p, ctx, v, m); assert.ok(l && !/[{}]/.test(l), `${id} ${v || ''} ${p} ${m}: ${l}`); }
   }
-  for (const p of ['you', 'tooHard', 'sour', 'more', 'unnoticed']) assert.ok(Lines.sceneOut(p, ctx));
+  for (const p of ['you', 'tooHard', 'sour', 'more', 'unnoticed', 'real', 'heeded']) assert.ok(Lines.sceneOut(p, ctx));
+  for (const k of ['light_yellow_fast', 'light_yellow_hard', 'light_yellow_implement', 'light_yellow_much', 'light_green', 'light_greenAsked', 'light_red', 'scene_no_red']) assert.ok(Lines.say(k, ctx), k);
+  assert.ok(Lines.you('light_ask', ctx));
 });
 
 test('maintenance: counted, nothing on the list, no verdict; it steadies them, and once it’s weekly they ask for it', () => {
@@ -58,9 +60,16 @@ test('a role play: the charge, their answer, and the ticket or over your knee; m
   const out = World.sceneDone(L, { outcome: 'done', hits: 30, peak: 0.6, marks: { cheek: 0.4 } }, t + 8 * MIN);
   assert.ok(out.you && out.text && !out.tooHard); assert.ok(L.marks.cheek > 0 && L.needs.fun > f0); assert.ok(L.flags.playUrge < 0.7);
   assert.ok(L.memory.log.some(e => e.type === 'scene' && e.d.id === 'late'));
-  // (too hard for play: it stung more than the scene, and they say so, out of character)
+  // (past the edge, and no red: that's what it's for. It felt real, and they say so)
+  const R = ready(13); World.sceneStart(R, 'cards', t); const rg = World.sceneSettle(R, 'spank', t + MIN); assert.ok(rg.lights, 'with their colours');
+  assert.ok(rg.profile.pain.tolerance > R.sub.pain.tolerance, 'in play, fond of you, a little more tolerance'); assert.notEqual(rg.profile, R.sub);
+  const rc = R.rel.comfort, rr = World.sceneDone(R, { outcome: 'done', hits: 120, peak: 1.6, marks: { cheek: 0.7 }, lights: { yellows: 1, heeded: 1, checks: 1, red: false, whys: ['fast'] } }, t + 9 * MIN);
+  assert.ok(!rr.tooHard && !rr.red && rr.real && rr.heeded === 1 && rr.text); assert.ok(R.rel.comfort > rc, 'yellow put right, and a check-in: trust');
+  // (red: more than a scene. Comfort down, resentment up, they say so; and not again for a while)
   const H = ready(6); World.sceneStart(H, 'cards', t); World.sceneSettle(H, 'spank', t + MIN);
-  const c0 = H.rel.comfort, h = World.sceneDone(H, { outcome: 'done', hits: 60, peak: 0.95, marks: { cheek: 0.7 } }, t + 9 * MIN); assert.ok(h.tooHard && h.text); assert.ok(H.rel.comfort < c0);
+  const c0 = H.rel.comfort, h = World.sceneDone(H, { outcome: 'red', hits: 40, peak: 0.9, marks: { cheek: 0.5 }, lights: { yellows: 2, heeded: 0, checks: 0, red: true, whys: ['hard', 'hard'] } }, t + 9 * MIN);
+  assert.ok(h.tooHard && h.red && h.text); assert.ok(H.rel.comfort < c0); assert.ok(H.memory.log.some(e => e.type === 'red'));
+  const hn = World.sceneStart(H, 'late', t + 4 * HOUR); assert.equal(hn.reason, 'red'); assert.ok(hn.text);
   // (their word: it stopped, and that's all; and the day after, not a scene)
   const W = ready(7); World.sceneStart(W, 'library', t); World.sceneSettle(W, 'spank', t + MIN);
   const w = World.sceneDone(W, { outcome: 'word', hits: 4, peak: 0.3, marks: {} }, t + 3 * MIN); assert.ok(w.word && !W.scene);

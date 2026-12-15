@@ -834,7 +834,7 @@ const RACE_FACE = { race_won: 'happy', race_gloat: 'smug', race_lost: 'happy', r
 const PRAISE_SAID = ['You’re clever, you know that?', 'I like the way you laugh.', 'You make the evenings better.'];
 function forfeitVoice(n, sour) {
   const ctx = World.ctx(S, { rng: uiRng }), base = Lines.voice(ctx), K = sour ? { start: 'race_swatStartSour', end: 'race_swatEndSour' } : { start: 'race_swatStart', end: 'race_swatEnd' };
-  return { react: k => (K[k] ? Lines.say(K[k], ctx) : ['word', 'soothe', 'salve_cool'].includes(k) ? base.react(k) : null),
+  return { react: k => (K[k] ? Lines.say(K[k], ctx) : String(k).startsWith('light_') || ['word', 'soothe', 'salve_cool'].includes(k) ? base.react(k) : null),
     you: k => (String(k).startsWith('place') ? `Forfeits are forfeits. ${cap(RaceView.NUM[n] || String(n))}, and count them.` : base.you(k)) };
 }
 async function raceFlow(o) {
@@ -890,7 +890,7 @@ async function raceFlow(o) {
         if (sc && sc.ok) {
           D.close();
           const sres = await Spank.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: sc.profile, rel: sc.rel, marks: sc.marks, implement: 'hand',
-            rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: forfeitVoice(sc.n, sc.attitude > 0), name: name(), word: S.sub.word, scale: roomK,
+            rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: forfeitVoice(sc.n, sc.attitude > 0), name: name(), word: S.sub.word, scale: roomK, lights: true,
             forfeit: { n: sc.n, more: sc.more, attitude: sc.attitude, say: (k, f) => say(k, { fills: f }) } });
           const sw = World.raceSwatted(S, sres, Clock.now()); save(); refresh();
           D = talker();
@@ -904,7 +904,7 @@ async function raceFlow(o) {
           } else if (sw) {
             await D.line({ who: 'you', text: 'All right?', react: 'soft' });
             await D.line({ who: 'sub', text: sw.text, expr: sw.tooHard ? 'hurt' : sw.more ? 'smug' : sw.unnoticed || sw.sour ? 'pout' : 'shy' });
-            if (sw.tooHard) toast('That was harder than a forfeit should be: it stung more than the swats.', 3600);
+            if (sw.tooHard) toast('{They} called red: that was more than a forfeit. Yellow’s the time to ease off, so it doesn’t get there.', 4200);
             else if (sw.unnoticed) toast('{They} missed a count, and you let it go: {they} wanted one more.', 3200);
             else if (sw.sour) toast('{They} paid it with attitude, and you let it go.', 3000);
           }
@@ -1622,13 +1622,14 @@ function scenesSheet() {
 function sceneVoice(sc, counted, place) {
   const ctx = World.ctx(S, { rng: uiRng }), base = Lines.voice(ctx), L = part => Lines.scene(sc.id, part, ctx, sc.variant, sc.manner);
   const MID = counted ? [] : ['first', 'flinching', 'struggling', 'plead', 'defy'];
+  // (past the edge, still in character: it's feeling real, and that's the point. Their colours, as themselves)
   return {
-    react: k => (k === 'start' || k === 'end' ? L(k) : MID.includes(k) ? L('mid') : k === 'edge' || k === 'past' ? Lines.say('scene_' + k, ctx)
-      : ['word', 'soothe', 'salve_cool', 'flushed', 'hairbrush', 'paddle', 'belt'].includes(k) ? base.react(k) : null),
+    react: k => (k === 'start' || k === 'end' ? L(k) : MID.includes(k) ? L('mid') : k === 'edge' || k === 'past' ? L('edge') || L('mid')
+      : String(k).startsWith('light_') || ['word', 'soothe', 'salve_cool', 'flushed', 'hairbrush', 'paddle', 'belt'].includes(k) ? base.react(k) : null),
     you: k => (String(k).startsWith('place') ? place || L('place') : base.you(k)),
   };
 }
-const SCENE_NO = { sore: '{Theyre} still sore.', again: 'You’ve only just had one.', word: 'Not so soon after {their} word.', guarded: '{Theyre} guarded with you just now.', sour: '{Theyre} not in the mood for play.', low: '{Theyre} feeling low.' };
+const SCENE_NO = { red: 'Not so soon after red.', sore: '{Theyre} still sore.', again: 'You’ve only just had one.', word: 'Not so soon after {their} word.', guarded: '{Theyre} guarded with you just now.', sour: '{Theyre} not in the mood for play.', low: '{Theyre} feeling low.' };
 // A scene: asked, and they may say no (not naughty). Into character, clearly: your opening, the charge in a role play, their answer in the
 // manner they're playing it. Counted (maintenance, asked): how many, then over your knee, one smack a tap, and they count, as a forfeit. A role
 // play: the warning, the ticket, the fine; or here and now, over your knee, with the full controls. Then out of character: a check-in, not
@@ -1658,18 +1659,19 @@ async function sceneFlow(id, o) {
     await D.line({ who: 'sub', text: r.reply, expr: face }, 'choices');
     if (r.counted) {
       const c = await D.choose(r.counted.map(n => ({ label: COUNT_WORD[n] || String(n), v: n })).concat([{ label: 'Not now, after all', v: 0 }]), null,
-        `How many? One smack a tap, with the hand, and {they} count{s} them.${id === 'asked' ? ' {They} may want more than you say.' : ''} {Their} word stops it, as ever.`);
+        `How many? One smack a tap, with the hand, and {they} count{s} them.${id === 'asked' ? ' {They} may want more than you say.' : ''} {They}’ll call yellow if something’s off; red, or {their} word, stops it.`);
       if (!c.v) { World.sceneSettle(S, 'stop', Clock.now()); save(); await D.line({ who: 'you', text: 'Actually, not now. Another time.', react: 'pout' }); return; }
       const g = World.sceneSettle(S, 'count', Clock.now(), { n: c.v }); save();
       D.close();
       res = await Spank.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: g.profile, rel: g.rel, marks: g.marks, implement: 'hand',
         rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: sceneVoice(sc, true, g.place), name: name(), word: S.sub.word, scale: roomK,
-        forfeit: { n: g.n, more: g.more, attitude: g.attitude, label: title, say: (k, f) => say(k === 'race_called' ? 'scene_called' : k, { fills: f }) } });
+        lights: true, forfeit: { n: g.n, more: g.more, attitude: g.attitude, label: title, say: (k, f) => say(k === 'race_called' ? 'scene_called' : k, { fills: f }) } });
     } else {
       // (sour underneath, and it shows, out of character: yours to call, or carry on)
       if (r.aside) await D.line({ who: 'sub', text: r.aside, expr: 'defiant' }, 'choices');
       const c = await D.choose([{ label: r.settle.spank, v: 'spank' }, { label: r.settle.off, v: 'off' }].concat(r.aside ? [{ label: 'That’s real attitude', v: 'attitude' }] : []), null,
-        r.aside ? 'That wasn’t in character: that’s {them}, sour. Call it, and it’s a rule broken, to answer for for real; or carry on.' : 'Here and now, over your knee, with the full controls; or the way it would be.');
+        r.aside ? 'That wasn’t in character: that’s {them}, sour. Call it, and it’s a rule broken, to answer for for real; or carry on.'
+          : 'Here and now, over your knee, with the full controls: warm up, then build, and past the edge it feels real. Or the way it would be.');
       if (c.v === 'attitude') {
         const x = World.sceneSettle(S, 'attitude', Clock.now()); save();
         await D.line({ who: 'you', text: say('scene_called'), react: 'defiant' }); await called(x); return;
@@ -1684,17 +1686,19 @@ async function sceneFlow(id, o) {
       await D.line({ who: 'you', text: g.you, react: face }); await D.line({ who: 'sub', text: g.text, expr: face });
       D.close();
       res = await Spank.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: g.profile, rel: g.rel, marks: g.marks, implement: g.implement,
-        rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: sceneVoice(sc, false), name: name(), word: S.sub.word, scale: roomK });
+        rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: sceneVoice(sc, false), name: name(), word: S.sub.word, scale: roomK, lights: true });
     }
     const out = World.sceneDone(S, res, Clock.now()); save(); refresh();
     D = talker();
     if (!out) return;
     if (out.word) { toast('{They} used {their} word. It stopped, as it always will. The scene’s over.', 4200); await D.line({ who: 'you', text: 'All right. It’s stopped. Come here.', react: 'soft' }); return; }
+    if (out.red) await D.line({ who: 'you', text: 'Red. It’s stopped. Come here.', react: 'soft' });
     if (out.called) return await called(out);
     toast('Out of the scene.', 1800);
-    await D.line({ who: 'you', text: out.you, react: 'soft' });
+    if (!out.red) await D.line({ who: 'you', text: out.you, react: 'soft' });
     await D.line({ who: 'sub', text: out.text, expr: out.tooHard ? 'hurt' : out.sour ? 'pout' : out.more || out.unnoticed ? 'smug' : 'tender' });
-    if (out.tooHard) toast('That was harder than play should be: it stopped being a game.', 3600);
+    if (out.red) toast('{They} called red: that was more than a scene. Yellow’s the time to ease off, so it doesn’t get there.', 4200);
+    else if (out.heeded && out.yellows) toast('{They} called yellow, and you put it right. That’s trust.', 3000);
     else if (out.unnoticed) toast('{They} missed a count, and you let it go: {they} wanted one more.', 3200);
     else if (out.sour) toast('{They} took it with attitude, and you let it go.', 3000);
     else if (out.more) toast('{They} wanted more, and you noticed.', 2600);
@@ -1964,6 +1968,7 @@ function helpSheet() {
       ['away', 'Time together', `The telly, a game, a book or a drawing, started or joined, is time with ${P.them} for as long as you choose: a bar fills while you keep the app open (a focus timer: get on with your own thing alongside ${P.them}). Stay the whole time and it means the most; leave early and it’s only less.`],
       ['rule', 'Rules', `Your rules are the list at the top of the room. ${cap(P.they)}’ll keep some and break some. You might catch ${P.them} at it, ${P.they} might own up, or there’ll be something to find (Look around: the magnifying glass beside {them}). Ask about it, and see if ${P.they}’${P.is === 'are' ? 're' : 's'} honest.`],
       ['warning', 'Correcting', `Anything to answer for is listed under Correct. Fit matters: too harsh, or for nothing, and ${P.they} resent${P.s} it; too soft, and it doesn’t land. Afterwards, aftercare.`],
+      ['spanking', 'Scenes, as play', `Correct also has scenes: maintenance, or a role play. Nothing goes on the list. Warm up first, steady and firm, then build: past the edge it feels real, and that’s the point. ${cap(P.they)}’ll call yellow if it’s too fast, too hard, or the implement isn’t feeling good: put it right and ${P.they}’ll say green. Ignore it and it’s red, and red stops it. Ask ${P.their} colour any time.`],
       ['salve', '{Their} marks', `While there are any, tap ${name()} to look at them: yours to see, as much as to give. Cream (from Care, or as the spanking ends) eases sitting on them for a few hours, and they heal twice as fast while it’s working: the marks go sooner, and so does the tenderness after them. Looking tells you when each will be gone. ${cap(P.they)} might ask for it.`],
       ['e_heart', '{Their} word', 'It stops anything, at once. Nothing you do can override it. Needed too often, {theyll} want to talk.'],
       ['e_exclaim', 'What needs you', 'Notes over the room: something to deal with, or to answer. Tap one to see to it.'],

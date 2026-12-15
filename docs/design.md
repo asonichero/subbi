@@ -187,7 +187,7 @@ They can turn house rules down, and that isn't naughty: it's them telling you ho
   - **Smack:** one smack a tap, and only once the last has landed and been counted. They count each aloud ("Three. Ow.", "Five, Sir."). It ends itself once the count's made.
   - **Wanting more.** Warm, fond and playful, not sore, and not sour, they may want more than the die said, and "forget" to count one, or two: nothing's said after the smack. *Call out the count* ("I didn't hear a count. That one doesn't count.") and that one doesn't count, so it's one more ("Counted 2 of 5 · one added back"); they grin ("Did I forget? Silly me."), and after, they've had what they wanted. Let it go by, with the next smack or a few seconds' quiet, and they catch it up themselves ("…Three. Four."): the total stands, and after, they mention you didn't notice. *Call out the count* is greyed out while they keep the count.
   - **Sour.** Sour, more so having lost the game or after playing it mean, and less so hoping it'd help, they pay it with attitude: a count with a dig ("Four. Happy now?"), or a mutter instead of a count ("I'm not counting."), which you can call out like any missed count, and which they answer with more ("Fine. Whatever."). A grumble's just that. After two, *That's attitude* appears: it stops the forfeit there, and it's a real correction now. Whatever else was owed goes with it; it's a breach of *No back-talk* if that's one of your rules, else of *Play fair*, known, on purpose, and the Correct sheet opens with it on the list ("attitude, paying a forfeit"). Let the attitude go by, and they got away with it, a little (defiance).
-  - **That's enough** ends it sooner. Their word stops it, as ever, and nothing more is owed. Too hard, and it stings more than the swats.
+  - **That's enough** ends it sooner. Their word stops it, as ever, and nothing more is owed. Their colours count here as in a scene (below): red, and it was more than a forfeit.
 - **Yours:** the cuddle, or something you like about them (three to choose from), or *Not now*, which they mind a little.
 
 Anything still owed is let go if you leave, or the app closes.
@@ -204,7 +204,35 @@ There are six, in two groups:
   - **You asked for it** (six or twelve): for when they've been angling for it in fun. It spends the urge to play that also drives bratting in fun. Warm, fond and with that urge high, they ask ("I think I could do with a spanking. Just for fun."). They're likelier than in maintenance to want more, and to "forget" a count.
 - **Role play**, with the full controls: **late for work** (you're the boss), **a ticket** (speeding, and you're the officer; or parking, and you're the warden), **overdue library books** (the librarian) and **cheating at cards** (the pit boss). Each has your opening and the charge ("Fifty-eight in a thirty. In a hurry?"), and their answer. Then it ends one of two ways: the way it would be (the written warning, the ticket, the fine at the desk, thrown out of the game), with your line and theirs; or here and now, over your knee. In the scene, they speak in character at the start, between and at the end ("Thirty! Thirty!", "I'll use a bookmark!"). Their real distress, and their word, they say as themselves.
 
-**Into character and out of it.** A toast marks each ("Into the scene: A speeding ticket.", "Out of the scene."). After, you check in ("Back to us. How was that?"), and they answer as themselves: as it went ("Officer, I think you enjoyed that."), too much ("That was a lot. More than a scene."), sour ("Whatever. Done."), or having got the extra they wanted ("Worth it. You noticed.").
+**Into character and out of it.** A toast marks each ("Into the scene: A speeding ticket.", "Out of the scene."). After, you check in ("Back to us. How was that?"), and they answer as themselves. They might say:
+- it felt real ("That felt real. In a good way.");
+- you listened ("Thanks for easing off when I said.");
+- it was too much, only after red ("I said yellow. I needed you to hear it.");
+- they're sour ("Whatever. Done.");
+- they got the extra they wanted ("Worth it. You noticed.");
+- or something in character about how it went ("Officer, I think you enjoyed that.").
+
+**It's meant to feel real.** Made up or not, the consequence should land, and a sub in play generally wants that too. So past the edge of resistance (the distress bar's middle mark) isn't too much: it's where a scene lands, and they stay in character there ("I'll never be late again— never—"). Fond of you and wanting it, they can take a little more in play than in a correction: their tolerance is lifted by 0.04, plus up to 0.1 more with fondness, but not if they're sour.
+
+**Their colours.** In a scene, and in a forfeit, they have a traffic light, shown beside the band, with *Colour?* to check in.
+- **Warming up.** They warm up over the first couple of dozen smacks. From the start, Steady and Firm are comfortable; once warm, up to Fast and Very hard. The hairbrush is comfortable from halfway warm, the paddle and the belt from three-quarters. Over clothes, pace and strength are felt less. Now and then they've gone off an implement for the day, and that one never sits right.
+- **Yellow.** Each smack over what's comfortable builds a strain, and enough of it and they call yellow, with why:
+  - too fast ("Yellow— too quick. Give me a second between them?");
+  - too hard ("Yellow— too hard, too soon.");
+  - the implement ("Yellow. Can we go back to your hand?");
+  - or, near their limit (1.75, short of the word's 2), too much ("Yellow. I need a breather.").
+
+  It pauses there. A banner says what's wrong and what would put it right, with a button for it (*Slower*, *Lighter*, *Back to the hand*; *Soothe* or *That's enough* for too much). Put it right and they say green ("Green. Thank you.").
+- **Red.** Carry on as you were for three smacks, or get a third yellow for the same thing, and it's red. It stops at once, as their word does, and nothing overrides it. Red is the only thing that makes a scene "more than a scene": comfort down, resentment up, a scene off the table for twelve hours ("Not yet. Last time was too much."), and they tell you so after.
+- **Asking.** *Colour?* pauses it and asks. They say green ("Green. I'm good."), or yellow early, before it's built. A yellow given when asked doesn't count towards red.
+- **On screen.** A line of guidance runs under the bar:
+  - "Warm up first: steady and firm, then build.";
+  - "Warming up: you can build a little now.";
+  - "Warmed up: build as you like. The edge is the bar's middle mark.";
+  - "Past the edge: this is where it feels real. Check in now and then.";
+  - "Near her limit: ease off, soothe, or bring it to an end."
+
+Their word is still theirs, at the too-harsh bar, as ever. A correction has no colours: there it's their word alone.
 
 **How they play it.** Cheeky, sorry or sulky, drawn from how playful they are and their urge to play, and from sourness for sulky. That's in character, and it's what they say.
 
@@ -219,7 +247,9 @@ Called either way, it's a breach of *No back-talk* if that's one of your rules, 
 **What it does.**
 - Maintenance: structure and attention, submission and comfort.
 - You asked for it, and the role plays: fun and attention, a little structure, and their feelings for you. You asked for it spends the urge to play entirely; a role play, some of it.
-- Too hard (near the top of the distress bar): comfort down, resentment up, and they say so.
+- Past the edge without red: it felt real. Maintenance does a little more for structure; the others, a little more fun and feeling for you.
+- Yellow called and put right, or a check-in: a little trust (comfort), up to twice.
+- Red: comfort down, resentment up, they say so, and no scene for twelve hours.
 - Their word: it stops, as ever, and a scene's off the table for a day.
 
 The ticket or the warning instead of a spanking is a little fun and attention, and no marks. If the app closes mid-scene, it's let go ("it was only play").

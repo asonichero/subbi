@@ -10,6 +10,8 @@
 //   how many times); after two, you can call that, and stop: it's a real correction now. The result has forfeit { counted, total, extra, forgot,
 //   missed, attitude, called })
 //   (clothes: how they start; dressed unless it says otherwise: the correction test's)
+//   (lights: play (a scene, a forfeit): their colours (js/correction.js), shown beside where it's got to, with Colour? to check in; a line of
+//   guidance under it, for warming up and building; yellow, with why, and what would put it right; red, and it stops, as their word does)
 (function (root) {
 'use strict';
 const { Correction, SceneView, Figure, Pix, Icons } = root;
@@ -27,7 +29,7 @@ function open(o) {
     const F = FF ? { total: Math.max(1, FF.n | 0), counted: 0, extra: 0, forgot: 0, missed: 0, attitude: 0, called: false, done: false, pending: null, since: 9, q: [],
       attLeft: FF.attitude | 0, moreLeft: FF.more | 0, face: null, faceT: 0 } : null;
     const c = Correction.create({ profile: o.profile, rel: o.rel, position: 'otk', implement: FF ? 'hand' : o.implement || 'hand', clothes: Object.assign({ top: 'down', bottoms: 'up', under: 'up' }, o.clothes),
-      marks: o.marks, rng: o.rng, voice: o.voice, coverWaits: true, covers: !FF });
+      marks: o.marks, rng: o.rng, voice: o.voice, coverWaits: true, covers: !FF, lights: !!o.lights });
     const skirt = (o.look && o.look.bottomsStyle) === 'skirt';
     // ── The view ──
     const wrap = el('div'); wrap.id = 'scene';
@@ -52,6 +54,35 @@ function open(o) {
     const hb = el('b', 'harsh'); hb.style.left = (c.harshAt / MAX * 100) + '%'; bar.append(hb, fill);
     dist.append(el('span', null, '{Them}'), bar);
     const bandRow = el('div', 'lab'); bandRow.appendChild(bandLab);
+    // ── Their colours (play): where they are, Colour? to ask, a line of guidance, and yellow's what-for and what'd put it right ──
+    const LIGHT = { green: 'Green', yellow: 'Yellow', red: 'Red' }, WHY = { fast: 'too fast', hard: 'too hard', implement: 'not that', much: 'it’s a lot' };
+    const FIX = { fast: 'Slow the pace, and {they}’ll say green.', hard: 'Go lighter, and {they}’ll say green.', implement: 'Back to your hand (or something else), and {they}’ll say green.', much: 'Let {them} breathe: soothe, or bring it to an end.' };
+    const lightL = el('span', 'light green'), askB = btn('Colour?', 'ask', () => { c.checkIn(); sync(); }), guide = el('div', 'guide');
+    askB.title = pn('Ask {them} {their} colour: green, or yellow before it builds');
+    const yel = el('div', 'yellow panel hide'), yelT = el('b'), yelS = el('small'), yelB = el('div', 'fixes');
+    yel.append(yelT, yelS, yelB);
+    if (o.lights) { bandRow.classList.add('lights'); bandRow.append(lightL, askB); }
+    function drawYellow(why) {
+      yelT.textContent = pn(`Yellow: ${WHY[why] || 'yellow'}.`); yelS.textContent = pn((FF && why === 'much' ? 'Give {them} a moment, and {they}’ll say green.' : FIX[why]) + ' Carry on as you were, and it’s red.'); yelB.innerHTML = '';
+      const fix = (label, fn) => yelB.appendChild(btn(label, 'big', () => { fn(); sync(); }));
+      if (!FF) {
+        if (why === 'fast') fix('Slower', () => c.set({ pace: Math.max(0.5, c.st.pace - 0.5) }));
+        if (why === 'hard') fix('Lighter', () => c.set({ strength: Math.max(0.5, c.st.strength - 0.25) }));
+        if (why === 'implement') fix('Back to the hand', () => c.implement('hand'));
+        if (why === 'much') { fix('Soothe', () => c.set({ soothe: true })); fix('That’s enough', () => c.end()); }
+      }
+    }
+    function guideText() {
+      const L = c.lights, D = c.distress(), k = c.phase().key;
+      if (!L || L.color !== 'green' || ['ending', 'over', 'word', 'red'].includes(k)) return '';
+      if (!c.hits) return FF ? 'One at a time. {They}’ll call yellow if something’s off, and red stops it.' : 'Warm up first: steady and firm, then build. {They}’ll call yellow if something’s off, and red stops it.';
+      if (D >= 1.5) return 'Near {their} limit: ease off, soothe, or bring it to an end.';
+      if (D >= 1) return 'Past the edge: this is where it feels real. Check in now and then.';
+      if (FF) return '';
+      if (L.warm < 0.5) return 'Warming up: keep it steady and firm for now.';
+      if (L.warm < 1) return 'Warming up: you can build a little now.';
+      return 'Warmed up: build as you like. The edge is the bar’s middle mark.';
+    }
     const runB = btn('Spank', 'go big run', () => { if (c.st.soothe) c.set({ soothe: false }); if (c.st.cream) c.cream(false); c.run(); sync(); });
     const sootheB = btn('Soothe', 'big', () => { c.set({ soothe: !c.st.soothe }); sync(); });
     // (the cream: on bare skin, so it lowers what's in the way; worked in after the last smack, it eases sitting on it for hours)
@@ -91,8 +122,9 @@ function open(o) {
     const callB = btn('Call out the count', 'big wide', () => callOut()), attB = btn('That’s attitude', 'big wide', () => callAttitude());
     callB.title = 'No count, no swat: it doesn’t count, and it’s one more'; attB.title = pn('Stop the forfeit there: {their} attitude is a real correction now');
     const attBox = el('div', 'att hide'); attBox.append(attB, el('small', null, 'Stop the forfeit there. It’s a real correction now.'));
-    if (F) ctl.append(dist, bandRow, countL, smackB, callB, attBox, endB);
-    else ctl.append(dist, bandRow, two, two2, areaS, sideS, implS, clothes, endB);
+    if (F) ctl.append(dist, bandRow, guide, yel, countL, smackB, callB, attBox, endB);
+    else ctl.append(dist, bandRow, guide, yel, two, two2, areaS, sideS, implS, clothes, endB);
+    if (!o.lights) { guide.remove(); yel.remove(); }
     // ── A hand back over their seat: the choice covers the controls (it's all you can do till it's dealt with), and leaves the view clear
     // to see it; their word, over the view ──
     const cover = el('div', 'cover panel hide');
@@ -107,12 +139,14 @@ function open(o) {
     c.on((type, d) => {
       if (type === 'say') { said.textContent = pn(d.text); said.className = 'said panel' + (d.who === 'you' ? ' you' : ''); saidT = 2.6 + d.text.length / 40; }
       if (type === 'word') { word.innerHTML = ''; word.append(el('div', null, `“${o.word}.”`), el('small', null, 'Everything stops.')); word.classList.remove('hide'); }
-      if (type === 'end') { result = d; setTimeout(close, d.outcome === 'word' ? 2600 : 1400); }
+      if (type === 'red') { word.innerHTML = ''; word.append(el('div', null, '“Red.”'), el('small', null, 'Everything stops.')); word.classList.remove('hide'); }
+      if (type === 'light') { if (d.color === 'yellow') drawYellow(d.why); sync(); }
+      if (type === 'end') { result = d; setTimeout(close, d.outcome === 'word' || d.outcome === 'red' ? 2600 : 1400); }
       if (type === 'hit' && root.Sound) root.Sound.impact(d.implement, { strength: d.strength, cushion: d.cushion });
       if (type === 'hit' && F) counted();
       if (type === 'state' || type === 'cover' || type === 'pin' || (type === 'hit' && d.hits === 1)) sync();
     });
-    let result = null, raf = 0, last = performance.now(), faceKey = '', T = 0;
+    let result = null, raf = 0, last = performance.now(), faceKey = '', T = 0, lightsT = 0;
     // ── The count ──
     const NUM = ['nought', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen',
       'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'].concat(['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'].map(w => 'twenty-' + w), ['thirty']);
@@ -161,25 +195,34 @@ function open(o) {
       F.since += dt; if (F.faceT > 0 && (F.faceT -= dt) <= 0) F.face = null;
       if (F.q.length && (F.q[0].t -= dt) <= 0) { show(F.q.shift()); sync(); }
       // (a missed count you let go by: they catch up on their own, after a moment)
-      if (F.pending && F.since > 4 && !c.swing && !F.called) {
+      if (F.pending && F.since > 4 && !c.swing && !F.called && !c.st.red) {
         const m = F.pending; F.pending = null; F.missed++; F.counted++;
         speak('sub', m.sour ? 'race_countSelfSour' : 'race_countSelf', { num: num(F.counted) }, 0, m.sour ? 'defiant' : null); sync();
       }
-      if (!F.done && !F.called && F.counted >= F.total && !F.pending && !F.q.length && !c.swing) { F.done = true; setTimeout(() => { c.end(); sync(); }, 600); }
+      if (!F.done && !F.called && !c.st.red && F.counted >= F.total && !F.pending && !F.q.length && !c.swing) { F.done = true; setTimeout(() => { c.end(); sync(); }, 600); }
+    }
+    function syncLights() {
+      const L = c.lights; if (!L) return;
+      lightL.className = 'light ' + L.color; lightL.textContent = LIGHT[L.color] + (L.color === 'yellow' && L.why ? `: ${WHY[L.why]}` : '');
+      askB.disabled = c.st.phase !== 'turn' || !!c.st.ending || c.st.word || c.st.red || L.color !== 'green';
+      yel.classList.toggle('hide', L.color !== 'yellow');
+      const g = pn(guideText()); if (guide.textContent !== g) guide.textContent = g; guide.classList.toggle('hide', !g);
     }
     function sync() {
+      syncLights();
       if (F) return syncF();
       runB.textContent = c.st.running ? 'Stop' : 'Spank'; runB.classList.toggle('on', c.st.running);
       sootheB.classList.toggle('on', !!c.st.soothe); creamB.classList.toggle('on', !!(c.st.cream || c.st.creamNext));
-      const busy = c.st.phase !== 'turn' || !!c.st.ending || c.st.word;
+      const busy = c.st.phase !== 'turn' || !!c.st.ending || c.st.word || c.st.red;
       for (const b of ctl.querySelectorAll('button')) b.disabled = busy;
+      askB.disabled = busy || !c.lights || c.lights.color !== 'green';
       pace.draw(); hard.draw(); segs.forEach(f => f()); drawClothes();
       if (!c.hits) creamB.disabled = true;
       if (busy) for (const b of ctl.querySelectorAll('button')) b.disabled = true;
       cover.classList.toggle('hide', !c.covering);
     }
     function syncF() {
-      const busy = c.st.phase !== 'turn' || !!c.st.ending || c.st.word, off = busy || F.done || F.called;
+      const busy = c.st.phase !== 'turn' || !!c.st.ending || c.st.word || c.st.red, off = busy || F.done || F.called;
       // (Smack: one at a time, when the last has landed and been counted; calling out the count: only for one they didn't count)
       smackB.disabled = off || !!c.swing || F.q.length > 0 || (!!F.pending && F.since < 0.6);
       callB.disabled = off || !F.pending || F.since < 0.6;
@@ -192,9 +235,10 @@ function open(o) {
       const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
       if (!result) { c.update(dt); if (F) forfeitStep(dt); }
       if (F && !result) syncF();
+      if (o.lights && !result && (lightsT -= dt) <= 0) { lightsT = 0.25; syncLights(); }
       const D = c.distress(); fill.style.width = Math.min(100, D / MAX * 100) + '%'; bandLab.textContent = c.band()[0].toUpperCase() + c.band().slice(1);
-      const ph = c.phase(); phase.textContent = pn(F && !['over', 'word', 'ending'].includes(ph.key) ? (F.called ? 'Attitude' : `${FF.label || 'Forfeit'}: ${F.counted} of ${F.total}`) : ph.label);
-      const f = F && F.face && !c.st.word ? F.face : c.face(), bl = c.blush > 0.3 ? 1 : 0, key = f + bl;
+      const ph = c.phase(); phase.textContent = pn(F && !['over', 'word', 'ending', 'red'].includes(ph.key) ? (F.called ? 'Attitude' : `${FF.label || 'Forfeit'}: ${F.counted} of ${F.total}`) : ph.label);
+      const f = F && F.face && !c.st.word && !c.st.red ? F.face : c.face(), bl = c.blush > 0.3 ? 1 : 0, key = f + bl;
       if (key !== faceKey) { faceKey = key; const P = Figure.portrait(o.look, { body: o.body, expr: f, blush: !!bl }); Pix.toCanvas(P.data, P.w, P.h, face); }
       if (saidT > 0) { saidT -= dt; if (saidT <= 0) said.classList.add('gone'); }
       V.draw({ t: T, swing: c.swing, area: c.st.area, implement: c.st.implement, soothe: (c.st.soothe || c.st.cream) && !c.swing, salve: c.creamed, clothes: c.clothes, marks: c.marks,

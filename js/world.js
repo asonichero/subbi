@@ -1001,7 +1001,7 @@ function raceSettle(S, what, now) {
         if (rng.chance(w)) more = 1 + (O.swats > 2 && rng.chance(w * 0.5) ? 1 : 0);
       }
       S.scene = { kind: 'forfeit', n: O.swats, t: now, implement: 'hand', attitude, more };
-      return Object.assign(out, { n: O.swats, attitude, more, profile: S.sub, rel: Object.assign({}, S.rel), marks: Object.assign({}, S.marks), implement: 'hand' });
+      return Object.assign(out, { n: O.swats, attitude, more, profile: S.sub, rel: Object.assign({}, S.rel), marks: Object.assign({}, S.marks), implement: 'hand', lights: true });
     }
     if (what === 'letOff') { out.text = line(S, S.rel.desire >= WARM && (S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful) > 0.55 ? 'race_letOffAw' : 'race_letOff', rng); O.swats = 0; }
     else if (what === 'cuddle' || what === 'praise') {
@@ -1028,7 +1028,8 @@ function raceSwatted(S, res, now) {
   return withRng(S, rng => {
     const out = { word, tooHard: false, text: null, more: false, unnoticed: false, sour: false, called: false, breach: null };
     if (word) { Memory.add(S.memory, now, 'word', { forfeit: true }, 0.9); return out; }
-    out.tooHard = (res.peak || 0) >= 0.9;
+    out.tooHard = res.outcome === 'red';
+    if (out.tooHard) Memory.add(S.memory, now, 'red', { forfeit: true }, 0.7);
     if (F.called) {
       const m = ruleOfType(S, 'manners'), b = breach(S, rng, m || Rules.PLAYFAIR, 'caught', now, { deliberate: true, game: 'race', forfeit: true }); b.knownAt = now;
       applyRel(S, { defiance: 0.01 }); out.called = true; out.breach = b.id; out.rule = b.rule; out.text = line(S, 'race_attitude', rng);
@@ -1049,8 +1050,10 @@ function raceSwatted(S, res, now) {
 // is: one smack a tap, and they count): maintenance, an agreed ritual that tops up structure, and once it's been weekly they'll come to expect
 // it, and ask; and "you asked for it", for a sub who's been angling for it in fun, and may want more. Four role plays, with the full controls:
 // late for work, a ticket (speeding or parking), overdue library books, cheating at cards. Into character and out of it, clearly; a check-in
-// after, not aftercare. They play it their way (cheeky, sorry or sulky), and may say no, which isn't naughty: sore, only just done, after
-// their word, guarded with you, sour (unless they're hoping it'll set them right) or low. Real attitude isn't play: counted, it's yours to
+// after, not aftercare. They play it their way (cheeky, sorry or sulky), and may say no, which isn't naughty: red last time (within twelve
+// hours), sore, only just done, after their word, guarded with you, sour (unless they're hoping it'll set them right) or low. In it, their
+// colours (js/correction.js's lights): yellow, with why, to put right; red, if it isn't, and only red is more than a scene. Past the edge,
+// no red, it felt real, and that's what it's for; fond of you and wanting it, they can take a little more in play than in a correction. Real attitude isn't play: counted, it's yours to
 // call as a forfeit's is; in a role play, it shows before you start, out of character, and you can call that. Called, it's a rule broken
 // (no back-talk if that's one of yours, else playing fair), to answer for as a real correction. Their word stops it, as ever.
 const SCENES = {
@@ -1061,9 +1064,10 @@ const SCENES = {
   library: { group: 'role', label: 'Overdue books' },
   cards: { group: 'role', label: 'Cheating at cards' },
 };
-const SCENE_GAP = 2 * HOUR, MAINT_DAYS = 7, MAINT_ASK = 0.6, ASK_SCENE_AT = 0.5, ASK_SCENE_AGAIN = 6 * HOUR;
+const SCENE_GAP = 2 * HOUR, RED_HOURS = 12, MAINT_DAYS = 7, MAINT_ASK = 0.6, ASK_SCENE_AT = 0.5, ASK_SCENE_AGAIN = 6 * HOUR;
 // (why not, if not)
 function sceneNo(S, now) {
+  if (Memory.since(S.memory, 'red', now) < RED_HOURS * HOUR) return 'red';
   if (sore(S, now) && now - (S.flags.markedAt || 0) < 12 * HOUR) return 'sore';
   if (Memory.since(S.memory, 'spanking', now) < 3 * HOUR) return 'sore';
   if (Math.min(Memory.since(S.memory, 'scene', now), Memory.since(S.memory, 'forfeit', now)) < SCENE_GAP) return 'again';
@@ -1120,7 +1124,9 @@ function sceneStart(S, id, now, o) {
 function sceneSettle(S, how, now, o) {
   const sc = S.scene; if (!sc || sc.kind !== 'play') return null;
   o = o || {};
-  const base = { profile: S.sub, rel: Object.assign({}, S.rel), marks: Object.assign({}, S.marks), implement: 'hand' };
+  // (in play, wanting it and fond of you, they can take a little more: it's meant to feel real)
+  const tol = S.sub.pain && S.sub.pain.tolerance != null ? S.sub.pain.tolerance : 0.5, lift = sc.attitude >= 2 ? 0 : 0.04 + 0.1 * fondness(S);
+  const base = { profile: Object.assign({}, S.sub, { pain: Object.assign({}, S.sub.pain, { tolerance: r3(c01(tol + lift)) }) }), rel: Object.assign({}, S.rel), marks: Object.assign({}, S.marks), implement: 'hand', lights: true };
   if (how === 'count') {
     const D = SCENES[sc.id]; sc.n = D.counted && D.counted.includes(o.n) ? o.n : (D.counted || [10])[0];
     return Object.assign(base, { ok: true, n: sc.n, attitude: sc.attitude, more: sc.more, place: sceneSay(S, sc, 'place') });
@@ -1152,10 +1158,16 @@ function sceneDone(S, res, now) {
     const out = { id: sc.id, word, tooHard: false, called: false, sour: false, more: false, unnoticed: false, breach: null, you: null, text: null };
     if (word) { Memory.add(S.memory, now, 'word', { scene: sc.id }, 0.9); Memory.add(S.memory, now, 'scene', { id: sc.id, word: true }, 0.4); return out; }
     if (F.called) return Object.assign(out, sceneCalled(S, sc, now, rng));
-    out.tooHard = (res.peak || 0) >= 0.9;
+    // (only red is more than a scene: past the edge, and no red, is what it's for; yellow, put right, is trust)
+    const Lt = res.lights || {};
+    out.tooHard = out.red = res.outcome === 'red';
+    out.real = !out.red && (res.peak || 0) >= 1; out.heeded = Math.min(2, Lt.heeded || 0); out.yellows = Lt.yellows || 0;
     const x = F.extra || 0, sour = F.attitude > 0 && !out.tooHard;
-    if (out.tooHard) applyRel(S, { comfort: -0.02, resentment: 0.015 });
+    if (out.tooHard) { applyRel(S, { comfort: -0.03, resentment: 0.02 }); Memory.add(S.memory, now, 'red', { scene: sc.id, why: Lt.whys && Lt.whys[Lt.whys.length - 1] }, 0.7); }
     else {
+      if (out.heeded) applyRel(S, { comfort: 0.006 * out.heeded });
+      if (Lt.checks) applyRel(S, { comfort: 0.003 * Math.min(2, Lt.checks) });
+      if (out.real) { if (sc.id === 'maintenance') applyNeeds(S, { structure: 0.05 }); else { applyNeeds(S, { fun: 0.04 }); applyRel(S, { desire: 0.005 }); } }
       // (what it was for: maintenance, the week put back where it goes; asked, what they were after; a role play, fun together)
       if (sc.id === 'maintenance') { applyNeeds(S, { structure: sour ? 0.1 : 0.25, attention: 0.05 }); applyRel(S, { submission: 0.01, comfort: 0.005 }); }
       else { applyNeeds(S, { fun: 0.08 + 0.02 * x, attention: 0.06, structure: 0.05 }); applyRel(S, { desire: feeling(S) === 'warm' ? 0.01 : 0.005 }); S.flags.playUrge = r3(c01((S.flags.playUrge || 0) - (sc.id === 'asked' ? 1 : 0.3))); }
@@ -1164,8 +1176,9 @@ function sceneDone(S, res, now) {
     }
     if (sc.id === 'maintenance' && !out.tooHard) S.flags.lastMaintenance = now;
     out.you = sceneOutSay(S, 'you');
-    out.text = out.tooHard ? sceneOutSay(S, 'tooHard') : out.sour ? sceneOutSay(S, 'sour') : out.more ? sceneOutSay(S, 'more') : out.unnoticed ? sceneOutSay(S, 'unnoticed') : sceneSay(S, sc, 'after');
-    Memory.add(S.memory, now, 'scene', { id: sc.id, variant: sc.variant, hits: res.hits, tooHard: out.tooHard, extra: x, attitude: F.attitude || 0 }, 0.4);
+    out.text = out.tooHard ? sceneOutSay(S, 'tooHard') : out.sour ? sceneOutSay(S, 'sour') : out.more ? sceneOutSay(S, 'more') : out.unnoticed ? sceneOutSay(S, 'unnoticed')
+      : out.heeded && out.yellows ? sceneOutSay(S, 'heeded') : out.real ? sceneOutSay(S, 'real') : sceneSay(S, sc, 'after');
+    Memory.add(S.memory, now, 'scene', { id: sc.id, variant: sc.variant, hits: res.hits, peak: res.peak, red: out.red, yellows: out.yellows, extra: x, attitude: F.attitude || 0 }, 0.4);
     return out;
   });
 }
