@@ -577,7 +577,7 @@ function create(cv) {
     }
     // (the book: taken down, put back, or left by the bed, while you watch: they go and do it, and it shows where it was till they have)
     const V0 = st.view, bk = V0.book ? V0.book.at : 'shelf';
-    if (st.lastBook !== undefined && bk !== st.lastBook && !V0.scene && !V0.gone && V0.activity !== 'asleep') {
+    if (st.lastBook !== undefined && bk !== st.lastBook && !V0.scene && !V0.gone && V0.activity !== 'asleep' && V0.activity !== 'poorly') {
       const was = st.lastBookObj;
       st.errand = { spot: bk === 'reading' ? (st.lastBook === 'bedside' ? 'bedside' : 'shelf') : bk === 'bedside' ? 'bedside' : 'shelf', t: 1.2, show: was };
     }
@@ -589,7 +589,8 @@ function create(cv) {
     // (now and then, how they feel shows)
     if (!st.emote && !st.path.length && !st.outside && Math.random() < dt / 9) {
       const V = st.view, coin = Math.random() < 0.5;
-      if (V.activity === 'poorly') emote(coin ? 'e_sick' : 'e_cloud', 2, coin ? 'Poorly, in bed.' : 'Fed up of being ill.');
+      if (V.activity === 'poorly' && V.doing) emote(coin ? 'e_sick' : 'e_dots', 2, coin ? 'Poorly, in bed.' : V.doing === 'tv' ? 'Watching the telly from bed.' : 'Reading in bed, to pass the time.');
+      else if (V.activity === 'poorly') emote(coin ? 'e_sick' : 'e_cloud', 2, coin ? 'Poorly, in bed.' : 'Fed up of being ill.');
       else if (V.tuckWait) emote(coin ? 'e_dots' : 'e_heart', 1.8, 'In bed, waiting for you to say goodnight.');
       else if (V.sulking) emote('e_cloud', 2.2, 'Sulking: {they} want{s} you to notice.');
       else if (V.sore && st.pose === 'sit') emote('e_ouch', 1.2, 'Still sore from {their} spanking, sitting down. Some cream would ease it.');
@@ -816,11 +817,11 @@ function create(cv) {
     if (n >= 6) g.drawImage(bitCanvas('pan'), 156, 34);
     if (n >= 8) g.drawImage(bitCanvas('mug'), 150, 33);
   }
-  // (the telly's on: they're watching it, up late or not, or it's on through a meal; the computer, while they play)
+  // (the telly's on: they're watching it, up late or not, or poorly, from bed, or it's on through a meal; the computer, while they play)
   const free = V => V.activity === 'idle' || V.activity === 'upLate';
   function tvOn() {
     const V = st.view;
-    return placed('sofa') && ((V.doing === 'tv' && free(V)) || (V.activity === 'upLate' && !V.doing)) || !!(st.act && st.act.tv && placed(st.act.spot));
+    return placed('sofa') && ((V.doing === 'tv' && free(V)) || (V.activity === 'upLate' && !V.doing)) || (V.activity === 'poorly' && V.doing === 'tv') || !!(st.act && st.act.tv && placed(st.act.spot));
   }
   function pcOn() { const V = st.view; return V.doing === 'games' && placed('desk') && free(V) || !!(st.act && st.act.pc && placed(st.act.spot)); }
   function darkScreen(S, col, glint) { g.fillStyle = col; g.fillRect(S.x, S.y, S.w, S.h); if (glint) { g.fillStyle = glint; g.fillRect(S.x + 1, S.y + 2, 1, 6); } }

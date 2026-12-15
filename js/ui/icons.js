@@ -49,6 +49,7 @@ const ART = {
   search: ['..kkk....', '.kcwck...', 'kcwcck...', 'kccccck..', '.kccck...', '..kkkkk..', '.....kk..', '......kk.'],
   // (a pager, its screen lit; an old telly, its aerial up)
   pager: ['.........', 'kkkkkkkk.', 'kSSSSSSkk', 'kSgggggSk', 'kSgGgGgSk', 'kSSSSSSSk', 'kSkSSkSSk', 'kkkkkkkkk'],
+  book: ['.........', 'kkk...kkk', 'kwwkkkwwk', 'kwswkwswk', 'kwwwkwwwk', 'kwswkwswk', 'kbbbkbbbk', '.kkk.kkk.'],
   telly: ['..k...k..', '...k.k...', 'kkkkkkkkk', 'kcccccSSk', 'kcwcccSSk', 'kcccccSrk', 'kkkkkkkkk', '.k.....k.'],
   away: ['....kkk..', '...kwwwk.', '..kwkwkwk', '..kwkkkwk', '..kwwwwwk', '...kwwwk.', '....kkk..', '.........'],
   menu: ['.........', 'kkkkkkkkk', '.........', 'kkkkkkkkk', '.........', 'kkkkkkkkk', '.........', '.........'],

@@ -504,13 +504,14 @@ test('the sandbox keeps its own save, apart from the real one', () => {
 });
 
 test('their own time: left to themselves they watch TV, play a game, read, play patience, draw or do a puzzle; never the screens without their privileges; and it keeps boredom off', () => {
-  // (over a few days: each of them, only ever at a loose end, cards, drawing and puzzles at the table, and the same however the save's opened)
+  // (over a few days: each of them, only ever at a loose end (or poorly, in bed), cards, drawing and puzzles at the table, and the same however
+  // the save's opened)
   const seen = new Set(); let S, copy;
   for (const seed of [5, 6, 7, 8]) {
     S = make({}, seed); copy = clone(S);
     for (let t = T0; t < T0 + 3 * DAY; t += World.STEP) {
       for (const e of World.advance(S, t + World.STEP, { present: false })) if (e.type === 'pastime') { seen.add(e.what); if (['cards', 'drawing', 'puzzle'].includes(e.what)) assert.equal(e.at, 'table'); }
-      if (S.pastime) assert.ok(S.pastime.at === 'inBed' ? S.activity.kind === 'asleep' : S.pastime.late ? S.activity.kind === 'upLate' : S.activity.kind === 'idle' && !(S.flags.sulkUntil > S.clock.t), 'only at a loose end, or up late');
+      if (S.pastime) assert.ok(S.pastime.at === 'inBed' ? S.activity.kind === (S.pastime.ill ? 'poorly' : 'asleep') : S.pastime.late ? S.activity.kind === 'upLate' : S.activity.kind === 'idle' && !(S.flags.sulkUntil > S.clock.t), 'only at a loose end, or up late');
     }
   }
   assert.deepEqual([...seen].sort(), ['cards', 'drawing', 'games', 'puzzle', 'reading', 'tv']);

@@ -431,6 +431,7 @@ const SUB = {
     // (something to do, suggested: taken up; their favourite; already at it; in the middle of their own; rather something else; low, and
     // why; wanting you near; asked again after a no; and what they asked for instead, agreed)
     suggest_yes: ['Ooh, {thing}? Okay.', 'Yeah, go on then.', 'That sounds nice, actually.', 'Okay. Good idea.', '{Thing}. Yes, alright.'],
+    suggest_yesIll: ['Mm. That’d be nice.', 'Yes please. Something I don’t have to think about.', 'Okay. I can manage that, I think.', 'Mm, go on. Thank you.'],
     suggest_fav: ['Yes! You know me.', 'Ooh, my favourite.', 'You read my mind.', '{Thing}? Yes please.'],
     suggest_already: ['I’m already on it.', 'Way ahead of you.', 'That’s what I’m doing.'],
     suggest_busy: ['I’m in the middle of this.', 'After this, maybe?', 'Let me finish this first.', 'I’ve only just started this.'],
@@ -467,6 +468,7 @@ const SUB = {
     focus_done_games: ['Good game. Thanks for playing.', 'Did you see that bit? That was all me.', 'That was fun. Same again soon?', 'You’re getting better. Still lost, though.'],
     focus_done_drawing: ['That was nice. Thanks for sitting with me.', 'I like drawing with you there.', 'Pencils down.'],
     focus_done_tv: ['That was nice.', 'Thanks for watching with me.', 'I like this. Us, on the sofa.'],
+    focus_done_ill: ['That helped. Thanks for staying with me.', 'I feel a bit less rubbish now.', 'Thanks for keeping me company.', 'Mm. I like being looked after.'],
     focus_more: ['Just five more minutes?', 'Five more minutes? Please?', 'Can we have five more minutes?', 'Aw. Five more minutes?'],
     focus_moreYes: ['Yay.', 'Thank you!', 'Best.'],
     focus_moreNo: ['Okay. Fair enough.', 'Aw. Okay.', 'Worth a try.'],

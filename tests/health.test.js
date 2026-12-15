@@ -141,3 +141,53 @@ test('tucked in, poorly: it counts as looking after them; and they stay in bed, 
   const ev = World.advance(S, World.status(S).wakeAt + HOUR), w = ev.find(e => e.type === 'wake');
   assert.ok(w && w.ill && !w.washed); assert.equal(S.activity.kind, 'poorly');
 });
+
+test('poorly, in bed: a book or the telly from bed, to pass the time; grounded, only a book; it keeps them from being bored stiff', () => {
+  for (const seed of [1, 2, 3]) {
+    const S = make(seed), t = T0 + 2 * HOUR; World.advance(S, t);
+    World.force(S, 'ill', {}, t); World.force(S, 'needs', { fun: 0.6, fed: 0.9 }, t);
+    const seen = new Set(); let at = 0, n = 0;
+    for (let k = 1; k <= 72; k++) {
+      World.advance(S, t + k * 10 * MIN); n++;
+      assert.equal(S.activity.kind, 'poorly', 'in bed all day');
+      if (S.pastime) { at++; seen.add(S.pastime.what); assert.equal(S.pastime.at, 'inBed'); assert.ok(S.pastime.ill); }
+    }
+    assert.ok([...seen].every(w => ['reading', 'tv'].includes(w)) && seen.size, [...seen].join());
+    assert.ok(at / n > 0.4, `at something ${Math.round(100 * at / n)}% of the day`);
+    assert.ok(S.needs.fun > 0.3, `fun ${S.needs.fun.toFixed(2)} after twelve hours`);
+  }
+  // (grounded: only a book)
+  const G = make(4), t = T0 + 2 * HOUR; World.advance(G, t); World.force(G, 'ill', {}, t); G.flags.groundedUntil = t + 2 * DAY;
+  const what = new Set(); for (let k = 1; k <= 72; k++) { World.advance(G, t + k * 10 * MIN); if (G.pastime) what.add(G.pastime.what); }
+  assert.deepEqual([...what], ['reading']);
+  // (to sleep: the book's put down, the telly off)
+  World.advance(G, t + 13 * HOUR + 30 * MIN); assert.equal(G.activity.kind, 'asleep'); assert.equal(G.pastime, null);
+});
+
+test('poorly: sat with them in bed at the telly or a book, it’s looking after them; better while you’re there, they get up and carry on on the sofa', () => {
+  const Lines = require('../js/lines.js');
+  const S = make(), t = T0 + 2 * HOUR; World.advance(S, t); World.force(S, 'ill', {}, t);
+  // (only what can be done from bed; low as they are with it, the telly's welcome)
+  for (const k of ['games', 'cards', 'drawing', 'puzzle']) assert.equal(World.suggest(S, k, t).reason, 'poorly');
+  World.force(S, 'needs', { fun: 0.1, clean: 0.1, fed: 0.6 }, t);
+  const r = World.suggest(S, 'tv', t + MIN, { together: true });
+  assert.ok(r.ok, r.reason); assert.equal(S.pastime.at, 'inBed'); assert.ok(S.pastime.ill);
+  assert.ok(Lines.SUB.any.suggest_yesIll.includes(r.text) || r.fav, r.text);
+  assert.ok(World.joinable(S, t + MIN), 'there’s room for you');
+  const until = S.ill.until, f = World.focusStart(S, 25, t + 2 * MIN);
+  assert.ok(f.ok && f.nursed); assert.equal(S.ill.until, until - 3 * HOUR); assert.ok(S.focus.ill); assert.equal(S.activity.kind, 'poorly');
+  const fun = S.needs.fun, rest = S.needs.rest, ev = World.advance(S, t + 30 * MIN, { present: true }), e = ev.find(x => x.type === 'focus');
+  assert.ok(e && e.how === 'done' && e.ill, 'the whole time, in bed');
+  assert.ok(e.more || Lines.SUB.any.focus_done_ill.includes(e.text), e.text);
+  assert.ok(S.needs.fun > fun + 0.2, `fun ${fun.toFixed(2)} → ${S.needs.fun.toFixed(2)}`); assert.ok(S.needs.rest > rest - 0.01, `not tiring: rest ${rest.toFixed(3)} → ${S.needs.rest.toFixed(3)}`);
+  // (a book, an hour on: and over it while you're there, up, and on with it on the sofa, you still with them)
+  World.advance(S, t + 2 * HOUR, { present: true }); World.force(S, 'pastime', { what: 'reading' }, t + 2 * HOUR);
+  assert.equal(S.pastime.at, 'inBed');
+  assert.ok(World.focusStart(S, 45, t + 2 * HOUR).nursed);
+  S.ill.until = t + 2 * HOUR + 10 * MIN;
+  const ev2 = World.advance(S, t + 2 * HOUR + 15 * MIN, { present: true });
+  assert.ok(ev2.some(x => x.type === 'better')); assert.equal(S.activity.kind, 'idle');
+  assert.equal(S.pastime.what, 'reading'); assert.equal(S.pastime.at, 'sofa'); assert.ok(!S.pastime.ill);
+  assert.ok(S.focus && !S.focus.ill, 'still together');
+  World.advance(S, t + 2 * HOUR + 50 * MIN, { present: true }); assert.equal(S.focus, null);
+});

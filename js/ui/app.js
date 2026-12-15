@@ -359,7 +359,7 @@ function view() {
   const st = World.status(S);
   const P = S.pastime, B = S.room.book;
   return { activity: S.activity.kind, sulking: st.sulking, marks: st.marks, sore: st.sore, mess: S.room.mess, dishes: S.room.dishes, moved: S.room.moved, bed: S.room.bed, plant: World.choreState(S).plant,
-    doing: P ? P.what : null, doingAt: P ? P.at : null, readingInBed: !!(P && P.at === 'inBed'), book: B ? { slot: B.slot, at: B.at } : null,
+    doing: P ? P.what : null, doingAt: P ? P.at : null, readingInBed: !!(P && P.at === 'inBed' && P.what === 'reading'), book: B ? { slot: B.slot, at: B.at } : null,
     evidence: S.evidence.filter(e => !e.gone), localMin: World.localMin(Clock.now(), S.clock.tz), gone: S.bond.status === 'ended', scene: !!S.scene,
     mood: st.mood, low: Needs.low(S.needs)[0] || null, feeling: st.feeling, blush: false, ill: st.ill, tuckWait: st.tuck,
     fridge: (S.art ? S.art.fridge : []).map(d => Drawing.swatch(d)), task: taskView(st.task), paused: SANDBOX && !SBX.speed, corner: cornerView() };
@@ -455,7 +455,7 @@ const UP_LATE = { tv: 'in front of the telly', games: 'playing a game', reading:
 const UP_LATE_SHORT = { tv: 'with the telly', games: 'gaming', reading: 'reading', cards: 'at patience', drawing: 'drawing', puzzle: 'at a jigsaw' };
 const UP_LATE_ICON = { tv: 'telly', games: 'play', reading: 'fun', cards: 'fun', drawing: 'fun', puzzle: 'fun' };
 // (their own time: what it says they're at)
-const PASTIME = { tv: () => 'Watching TV', games: () => 'Playing video games', reading: at => ({ sofa: 'Reading on the sofa', bed: 'Reading on the bed', table: 'Reading at the table', inBed: 'Reading in bed' }[at] || 'Reading'),
+const PASTIME = { tv: at => (at === 'inBed' ? 'Watching TV in bed' : 'Watching TV'), games: () => 'Playing video games', reading: at => ({ sofa: 'Reading on the sofa', bed: 'Reading on the bed', table: 'Reading at the table', inBed: 'Reading in bed' }[at] || 'Reading'),
   cards: () => 'Playing patience', drawing: () => 'Drawing', puzzle: () => 'Doing a jigsaw' };
 // (out of sight, in the bathroom)
 const BATHROOM = { bath: 'In the bath', wash: 'Having a wash' };
@@ -475,6 +475,7 @@ function refresh() {
   if (doing && (S.activity.kind === 'corner' || S.activity.kind === 'lines')) doing += ` · ${left} min`;
   if (S.activity.kind === 'out') doing += ' till ' + hhmm(World.localMin(S.activity.until, S.clock.tz));
   if (S.activity.kind === 'upLate' && UP_LATE_SHORT[S.activity.what]) doing += ' ' + UP_LATE_SHORT[S.activity.what];
+  if (S.activity.kind === 'poorly' && S.pastime) doing = 'Poorly, ' + doing[0].toLowerCase() + doing.slice(1);
   if (S.activity.kind === 'asleep' && S.activity.nap) doing = 'Napping';
   else if (S.activity.kind === 'asleep' && World.status(S).tuck && !(S.pastime && S.pastime.at === 'inBed')) doing = 'Waiting to be tucked in';
   const ra = room && room.st.act; if (ra && BATHROOM[ra.kind] && S.activity.kind === 'idle') doing = BATHROOM[ra.kind];
@@ -832,12 +833,19 @@ async function wakeFlow() {
 function poorlySheet() {
   if (modal || !S.ill) return;
   sheet('Poorly', (body, sh) => {
-    body.appendChild(el('p', null, `${name()}’s got a cold, and is staying in bed. Looking after ${pr().them} gets ${pr().them} over it sooner: soup, a talk, a cuddle, tucking ${pr().them} in. Once an hour counts.`));
-    body.appendChild(el('p', 'small', `Till ${theyre()} better, the rules wait, and so does correcting ${pr().them}. ${cap(theyre())} not up to a bath, a game or a chore.`));
-    const l = el('div', 'list');
-    for (const [k, label] of [['meal', `Bring ${pr().them} soup`], ['talk', 'Sit and talk'], ['cuddle', 'A cuddle']]) l.appendChild(btn(label, 'wide', () => { sh.close(); if (k === 'talk') talkTo(); else doCare(k, k === 'meal' ? 'soup' : undefined); }));
+    body.appendChild(el('p', null, `${name()}’s got a cold, and is staying in bed. Looking after ${pr().them} gets ${pr().them} over it sooner: soup, a talk, a cuddle, keeping ${pr().them} company, tucking ${pr().them} in. Once an hour counts.`));
+    body.appendChild(el('p', 'small', `Till ${theyre()} better, the rules wait, and so does correcting ${pr().them}. ${cap(theyre())} not up to a bath, a game or a chore, but a book or the telly in bed passes the time.`));
+    const l = el('div', 'list'), P = S.pastime, at = w => !!(P && P.ill && P.what === w);
+    for (const [k, label] of [['meal', `Bring ${pr().them} soup`], ['talk', 'Sit and talk'], ['cuddle', 'A cuddle'],
+      ['tv', at('tv') ? 'Watch the telly with {them}' : 'Put the telly on, and watch with {them}'], ['reading', 'Sit with {them} while {they} read{s}']])
+      l.appendChild(btn(label, 'wide', () => { sh.close(); if (k === 'talk') talkTo(); else if (k === 'tv' || k === 'reading') keepCompany(k); else doCare(k, k === 'meal' ? 'soup' : undefined); }));
     body.appendChild(l);
   });
+}
+// (poorly, in bed: sat with them at the telly or a book there, for as long as you choose; already at it, you join them)
+function keepCompany(what) {
+  const P = S.pastime, B = S.room.book, join = !!(P && P.ill && P.what === what);
+  flow(() => suggestTalk(what, { withYou: true, join, book: what === 'reading' ? (B ? B.slot : Math.floor(Math.random() * World.BOOKS.length)) : undefined }));
 }
 // Their drawing, shown you: one they've brought you, proud of it; one on the go; or one finished and not shown you yet, shy of it. What they
 // say is from the drawing itself, and it's held up for you to see. Finished: praise it, thank them for it, or put it on the fridge (full,
@@ -1315,15 +1323,15 @@ const SUGGEST_AT = { tv: 'The telly', computer: 'The computer', shelf: 'The book
 const LOW_WHY = { rest: 'worn out', fed: 'hungry', clean: 'feeling grubby', attention: 'wanting you', structure: 'unsettled', fun: 'flat and bored' };
 const AT_IT = { tv: 'watching the telly', games: 'playing a game', reading: 'reading', cards: 'playing patience', drawing: 'drawing', puzzle: 'doing the jigsaw' };
 function suggestSheet(id) {
-  const B = S.room.book, P = S.pastime, F = S.focus, title = b => World.BOOKS[b], at = w => P && P.what === w && P.at !== 'inBed';
+  const B = S.room.book, P = S.pastime, F = S.focus, title = b => World.BOOKS[b], at = w => P && P.what === w && (P.at !== 'inBed' || P.ill);
   sheet(SUGGEST_AT[id], (body, sh) => {
     const l = el('div', 'list'), add = (label, what, o) => l.appendChild(btn(label, 'wide', () => { sh.close(); flow(() => suggestTalk(what, o || {})); }));
     const note = t => body.appendChild(el('p', null, t));
-    if (P && P.at !== 'inBed') note(`${name()}’s ${AT_IT[P.what] || 'busy'}${P.what === 'reading' && B ? `: ${title(B.slot)}` : ''}.`);
+    if (P && (P.at !== 'inBed' || P.ill)) note(`${name()}’s ${AT_IT[P.what] || 'busy'}${P.what === 'reading' && B ? `: ${title(B.slot)}` : ''}.`);
     if (id === 'book' && B) note(`${cap(title(B.slot))}, on the bedside table, about ${Math.min(95, Math.round(100 * B.read / B.of))}% read.`);
     else if (id === 'shelf' && B && !at('reading')) note(`${cap(pr().they)}’${pr().is === 'are' ? 're' : 's'} partway through ${title(B.slot)}.`);
     const why = F ? `You’re with ${pr().them}: ${Math.max(1, Math.ceil((F.until - Clock.now()) / World.MIN))} minutes to go.`
-      : !free() ? (S.activity.kind === 'asleep' ? '{Theyre} asleep.' : REFUSED[S.activity.kind] || 'Not now.') : S.activity.kind === 'upLate' ? 'It’s past {their} bedtime: tap the bed to send {them}.' : S.ill ? REFUSED.poorly : null;
+      : !free() ? (S.activity.kind === 'asleep' ? '{Theyre} asleep.' : REFUSED[S.activity.kind] || 'Not now.') : S.activity.kind === 'upLate' ? 'It’s past {their} bedtime: tap the bed to send {them}.' : S.ill && !['tv', 'shelf', 'book'].includes(id) ? REFUSED.poorly : null;
     const gNote = { tv: 'a film', computer: 'video games' }[id] && groundedNote({ tv: 'a film', computer: 'video games' }[id]);
     if (why) note(why);
     else {
@@ -1410,7 +1418,7 @@ async function howLong(D, what, joined, leave) {
   if (!r.ok) { if (r.text) await D.line({ who: 'sub', text: r.text, expr: 'sulk' }); else toast('Not now.'); return; }
   wakeLock(true); Sound.play('care');
   D.close(); refresh();
-  toast(`${FOCUS_LABEL[c.v] || c.v + ' minutes'} together. Keep the app open: leaving ends it.`, 3200);
+  toast(`${FOCUS_LABEL[c.v] || c.v + ' minutes'} together. Keep the app open: leaving ends it.${r.nursed ? ` Looked after, ${pr().they}’ll be over it sooner.` : ''}`, r.nursed ? 4200 : 3200);
 }
 
 // ── With them, for a while: the bar, the screen kept on, leaving, the end ──
@@ -1459,7 +1467,7 @@ function focusSaid(e) {
 }
 async function focusDone(e) {
   wakeLock(false); Sound.play('wake');
-  if (e.extra) { bubble(say('focus_done_' + e.what), 'happy'); return; }
+  if (e.extra) { bubble(say(e.ill ? 'focus_done_ill' : 'focus_done_' + e.what), 'happy'); return; }
   // (drawing: the end of the session's the end of the sitting, and they hold up what they've done)
   if (e.drawing) { room.emote('e_heart', 2, 'Glad of the time with you.'); return await drawingFlow({ id: e.drawing, withYou: true }); }
   if (!e.more) { bubble(e.text, 'happy'); room.emote('e_heart', 2, 'Glad of the time with you.'); if (e.owed) toast('You’ve kept your end of the deal.'); return; }
@@ -1762,9 +1770,14 @@ const FOCUS_OF = { 'a film': 'tv', 'video games': 'games', drawing: 'drawing' };
 // then: Snap, a puzzle, a board game. Their favourite starred, once you know it.)
 const PLAY_TOGETHER = [['a film', 'Watch TV', 'telly'], ['video games', 'Video games', 'pc'], ['drawing', 'Drawing', 'pencil']];
 const PLAY_GAMES = [['cards', 'Snap', 'cards'], ['a puzzle', 'A puzzle', 'jigsaw'], ['a board game', 'A board game', 'board']];
+// (poorly: no games, but company in bed, the telly or a book, which is looking after them too)
+const PLAY_ILL = [['tv', 'Watch TV', 'telly'], ['reading', 'A book', 'book']];
 function playSheet() {
   if (modal || atWork()) return;
-  if (S.ill) return toast(`${name()}’s not up to a game. Not till ${theyre()} better.`);
+  if (S.ill) return sheet('Keep {them} company', (body, sh) => {
+    grid(body, PLAY_ILL, k => { sh.close(); keepCompany(k); });
+    body.appendChild(el('p', 'small', `${cap(theyre())} poorly, and not up to a game till ${theyre()} better. Sitting with ${pr().them} in bed, for as long as you choose with the app open, is looking after ${pr().them} too.`));
+  });
   sheet('Play with {them}', (body, sh) => list(sh));
   const go = x => (FOCUS_OF[x] ? flow(() => suggestTalk(FOCUS_OF[x], { withYou: true })) : x === 'cards' ? flow(() => snapFlow({})) : x === 'a puzzle' ? flow(() => puzzleFlow({})) : x === 'a board game' ? flow(() => raceFlow({})) : doCare('play', x));
   function list(sh) {
