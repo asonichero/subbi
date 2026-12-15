@@ -752,6 +752,29 @@ test('together, for a while (the focus timer): the share of a game with you that
   const G = ready(5); G.flags.groundedUntil = t + 5 * HOUR; assert.equal(World.suggest(G, 'tv', t, { agreed: true }).reason, 'grounded'); assert.ok(World.suggest(G, 'tv', t, { agreed: true, together: true }).ok);
 });
 
+test('back from time away after bedtime, or kept up late: still up and at a loose end, they turn in, with no rule kept or broken', () => {
+  const MIN = World.MIN, day2 = T0 + DAY;
+  const run = (seed, rules, sulk) => {
+    const S = make(rules ? { rules } : {}, seed);
+    for (let t = T0; t < day2 + 11 * HOUR; t += 15 * MIN) World.advance(S, t + 15 * MIN, { present: true });
+    // (away from seven in the evening: time stands still for them; back at half one in the morning)
+    S.activity = { kind: 'idle', since: S.clock.t }; S.pastime = null; S.pending = []; S.flags.sulkUntil = sulk ? S.clock.t + HOUR : 0; S.ill = null;
+    World.setAway(S, true, day2 + 11 * HOUR); const back = day2 + 17.5 * HOUR; World.setAway(S, false, back);
+    const breaches = S.breaches.length, kept = S.memory.log.filter(e => e.type === 'kept').length;
+    const ev = World.advance(S, back + 10 * MIN, { present: true });
+    return { S, ev, breaches, kept };
+  };
+  for (const [seed, rules, sulk] of [[1], [2, [{ type: 'checkin' }]], [3, null, true]]) {
+    const { S, ev, breaches, kept } = run(seed, rules, sulk);
+    assert.equal(S.activity.kind, 'asleep', `seed ${seed}: off to bed`); assert.ok(ev.some(e => e.type === 'bed'));
+    assert.equal(S.breaches.length, breaches, 'no rule broken'); assert.equal(S.memory.log.filter(e => e.type === 'kept').length, kept, 'nor kept');
+    assert.ok(S.flags.tuck, 'waiting to be tucked in');
+  }
+  // (the day you met, late: a couple of hours first, whenever it is)
+  const N = World.create({ now: T0 + 16 * HOUR, tz: 0, seed: 4, title: 'Sir', sub: { name: 'Robin', age: 27, pronouns: 'she', style: 'overt', word: 'Lantern', reasons: ['habits'] }, rules: [{ type: 'bedtime', params: { time: '23:00' } }] });
+  World.advance(N, T0 + 16 * HOUR + 30 * MIN, { present: true }); assert.notEqual(N.activity.kind, 'asleep', 'just met: still up');
+});
+
 test('their drawings: only the newest one unshown is brought up, for a day; one waiting to be shown, they don’t start drawing again', () => {
   const t = T0 + 9 * HOUR;
   const MIN = World.MIN, ready = (seed, prefs) => { const S = make(prefs ? { sub: { name: 'Robin', age: 27, pronouns: 'she', style: 'overt', word: 'Lantern', reasons: ['habits'], prefs } } : {}, seed); World.advance(S, t, { present: true }); S.activity = { kind: 'idle', since: t }; S.pastime = null; S.pending = []; S.flags.sulkUntil = 0; for (const k in S.needs) S.needs[k] = 0.6; return S; };

@@ -296,9 +296,9 @@ function pastimeOptions(S, privileges, only) {
 }
 // (what they'd pick for themselves: not a drawing while one's waiting to be shown you)
 const ownPick = (S, opts) => (S.pending.some(p => p.kind === 'drawing') ? opts.filter(([k]) => k !== 'drawing') : opts);
-// (at a loose end: up, free, not sulking, and not waiting on you for aftercare or a talk)
+// (at a loose end: up, free, not sulking (sulkingToo: or sulking), and not waiting on you for aftercare or a talk)
 // (with you, for a while (S.focus), they aren't: nothing of their own takes them off it, but bedtime's deadline still comes)
-const atLooseEnd = (S, t) => S.activity.kind === 'idle' && !(S.flags.sulkUntil > t) && !S.scene && S.bond.status === 'together' && !S.pending.some(p => p.kind === 'aftercare') && !S.focus && !S.snap && !S.puzzle && !S.race;
+const atLooseEnd = (S, t, sulkingToo) => S.activity.kind === 'idle' && (sulkingToo || !(S.flags.sulkUntil > t)) && !S.scene && S.bond.status === 'together' && !S.pending.some(p => p.kind === 'aftercare') && !S.focus && !S.snap && !S.puzzle && !S.race;
 // (the morning shower, as it comes round: once they're up and free; a day that's gone by without it, it's gone too)
 function morningWash(S, t, ev) {
   const at = S.flags.washAt; if (!at || t < at) return;
@@ -1294,6 +1294,13 @@ function intendedBed(S, t) {
   const aim = (Rules.minutesOf(rule.params.time) - 5 * Math.round((5 + 25 * conscientious(S)) / 5) + 1440) % 1440;
   return eveMin(own) < eveMin(aim) ? own : aim;
 }
+// (past the later of their time and the rule's, and before six in the morning or their time up, whichever's first: their night. The day you
+// met, a couple of hours' grace, whenever you met)
+const FIRST_NIGHT = 2 * HOUR;
+function pastBed(m, bed, dl, wake) {
+  const late = eveMin(dl != null && eveMin(dl) > eveMin(bed) ? dl : bed), e = eveMin(m), w = eveMin(wake);
+  return e > late && (w <= late || e < w);
+}
 // (the rule's time, and its grace: still up past it, they've broken it)
 function bedDeadline(S) { const r = ruleOfType(S, 'bedtime'); return r && S.flags.earlyBed == null ? (Rules.minutesOf(r.params.time) + Rules.grace(r)) % 1440 : null; }
 // (worn right out in the evening, in the two hours before they'd turn in: the more tired, the likelier they go now. Only really worn
@@ -1335,6 +1342,13 @@ function step(S, t0, t1, present, rng, ev) {
     // (turning in, at their time or worn out; still up at the rule's time, meaning to be or not, it's decided then)
     else if (!meaning && !S.focus && (crossed(m0, m1, bed) || tiredBed(S, m1, bed, hours, rng))) turnIn(S, t1, present, rng, ev);
     else if (dl != null && crossed(m0, m1, dl)) bedtime(S, t1, present, rng, ev, meaning);
+    // (still up past their time and the rule's, with nothing keeping them: back from time away, which doesn't count against either of you,
+    // or kept busy till late. They turn in now, sulking or not, with no rule kept or broken; meaning to stay up, it's decided now, as at the
+    // rule's time)
+    else if (!S.focus && pastBed(m1, bed, dl, wakeMin(S)) && atLooseEnd(S, t1, true) && t1 - (S.created || 0) > FIRST_NIGHT) {
+      if (meaning && dl != null) bedtime(S, t1, present, rng, ev, true);
+      else { goToSleep(S, t1, rng); ev.push({ t: t1, type: 'bed', late: true }); readInBed(S, t1); }
+    }
     else if (S.needs.rest < 0.05) { doze(S, t1, rng); ev.push({ t: t1, type: 'dozed' }); }
     else if (napTime(S, t1)) pastRng(S, r => { if (r.chance(1 - Math.exp(-1.5 * hours))) nap(S, t1, r, ev); });
   }
