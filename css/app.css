@@ -200,8 +200,9 @@ body.still *, body.still *::before, body.still *::after { animation: none !impor
 
 /* ── The correction, close up ── */
 #scene { position: fixed; inset: 0; z-index: 25; background: var(--night); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
-#scene .view { position: relative; flex: none; margin-top: calc(var(--u) * 4); }
-#scene .view canvas.main { display: block; }
+/* (the picture as wide as the controls under it, edge to edge with the buttons, and as tall as that makes it) */
+#scene .view { position: relative; flex: none; margin-top: var(--u); width: calc(min(100%, calc(var(--u) * 210)) - var(--u) * 12); }
+#scene .view canvas.main { display: block; width: 100%; height: auto; aspect-ratio: 192 / 120; }
 #scene .face { position: absolute; left: calc(var(--u) * 4); top: calc(var(--u) * 4); width: calc(var(--u) * 48); height: calc(var(--u) * 48); background: #e8d0b0; box-shadow: 0 0 0 var(--u) var(--ink); }
 #scene .phase { position: absolute; right: calc(var(--u) * 4); top: calc(var(--u) * 4); padding: calc(var(--u) * 2) calc(var(--u) * 4); }
 #scene .corner { position: absolute; right: calc(var(--u) * 4); top: calc(var(--u) * 4); display: flex; align-items: flex-start; gap: calc(var(--u) * 3); }
@@ -209,14 +210,14 @@ body.still *, body.still *::before, body.still *::after { animation: none !impor
 #scene .said { position: absolute; left: calc(var(--u) * 4); right: calc(var(--u) * 4); bottom: calc(var(--u) * 4); padding: calc(var(--u) * 3) calc(var(--u) * 5); transition: opacity 0.3s; }
 #scene .said.you { color: var(--blue); } #scene .said.gone { opacity: 0; }
 #scene .deck { position: relative; width: min(100%, calc(var(--u) * 210)); flex: 0 1 auto; min-height: 0; display: flex; }
-#scene .ctl { width: 100%; padding: calc(var(--u) * 6); display: flex; flex-direction: column; gap: calc(var(--u) * 6); overflow-y: auto; flex: 1 1 auto; min-height: 0; -webkit-overflow-scrolling: touch; }
+#scene .ctl { width: 100%; padding: calc(var(--u) * 3) calc(var(--u) * 6); display: flex; flex-direction: column; gap: calc(var(--u) * 4); overflow-y: auto; flex: 1 1 auto; min-height: 0; -webkit-overflow-scrolling: touch; }
 #scene .ctl > * { flex: none; }
 #scene .dist { display: flex; align-items: center; gap: calc(var(--u) * 5); color: var(--paper2); }
 #scene .dist .bar { flex: 1; height: calc(var(--u) * 6); background: #4a3a40; position: relative; box-shadow: 0 0 0 var(--u) var(--ink); }
 #scene .dist .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #6aa07a, #e8c050 45%, #e07a4a 70%, #b02a3a); }
 #scene .dist .bar b { position: absolute; top: calc(var(--u) * -2); bottom: calc(var(--u) * -2); width: var(--u); background: var(--paper); }
 #scene .dist .bar b.harsh { background: var(--red); width: calc(var(--u) * 2); }
-#scene .lab { color: #c8a8a0; margin-bottom: calc(var(--u) * 2); }
+#scene .lab { color: #c8a8a0; margin-bottom: calc(var(--u) * 1); line-height: 1.15; }
 #scene .two { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 6); }
 #scene .two.three { grid-template-columns: 1.2fr 1fr 1fr; gap: calc(var(--u) * 4); }
 #scene .step { display: flex; align-items: center; gap: calc(var(--u) * 3); } #scene .step .v { flex: 1; text-align: center; color: var(--gold); }

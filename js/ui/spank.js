@@ -44,7 +44,7 @@ function open(o) {
     }
     sndIcon(); corner.append(phase, snd);
     view.append(cv, face, corner, said);
-    const k = o.scale || 2; cv.style.width = SceneView.W * k / (devicePixelRatio || 1) + 'px'; cv.style.height = SceneView.H * k / (devicePixelRatio || 1) + 'px';
+    // (as wide as the controls under it: css/app.css)
     const V = SceneView.create(cv, { look: o.look, body: o.body, hideMarks: !!o.hideMarks, still: !!o.still });
     // ── The controls ──
     const ctl = el('div', 'ctl');
@@ -98,17 +98,19 @@ function open(o) {
     const hard = stepper('How hard', 'strength', 0.5, 1.5, 0.25, x => x <= 0.75 ? 'Light' : x <= 1.0 ? 'Firm' : x <= 1.25 ? 'Hard' : 'Very hard');
     const two2 = el('div', 'two'); two2.append(pace.box, hard.box);
     const segs = [];
-    const seg = (label, opts, get, set) => {
-      const box = el('div'), d = el('div', 'seg'); box.append(el('div', 'lab', label), d);
+    // (quiet: no heading over it, the buttons say what they're for; it's there for a screen reader. Fewer lines, so it all fits a phone)
+    const seg = (label, opts, get, set, quiet) => {
+      const box = el('div'), d = el('div', 'seg'); d.setAttribute('role', 'group'); d.setAttribute('aria-label', pn(label));
+      if (quiet) box.append(d); else box.append(el('div', 'lab', label), d);
       const draw = () => { d.innerHTML = ''; for (const [v, l] of opts()) d.appendChild(btn(l, v === get() ? 'on' : '', () => { set(v); sync(); })); };
       segs.push(draw); return box;
     };
     const areaS = seg('Where', () => AREAS, () => c.st.area, v => c.set({ area: v }));
-    const sideS = seg('Which side', () => SIDES, () => c.st.side, v => c.set({ side: v }));
-    const implS = seg('With', () => c.implements().map(k => [k, IMPL[k]]), () => c.st.implement, v => c.implement(v));
+    const sideS = seg('Which side', () => SIDES, () => c.st.side, v => c.set({ side: v }), true);
+    const implS = seg('With', () => c.implements().map(k => [k, IMPL[k]]), () => c.st.implement, v => c.implement(v), true);
     // (clothes: the bottoms and the underwear, as they are; the underwear can't come down with the bottoms still up. The top stays down: it
     // comes to just above their seat)
-    const clothes = el('div'), cl = el('div', 'seg'); clothes.append(el('div', 'lab', '{Their} clothes'), cl);
+    const clothes = el('div'), cl = el('div', 'seg'); cl.setAttribute('role', 'group'); cl.setAttribute('aria-label', pn('{Their} clothes')); clothes.append(cl);
     const drawClothes = () => {
       const C = c.clothes; cl.innerHTML = '';
       cl.appendChild(btn(C.bottoms === 'up' ? (skirt ? 'Lift skirt' : 'Lower bottoms') : (skirt ? 'Skirt down' : 'Pull bottoms up'), '', () => { c.dress({ bottoms: C.bottoms === 'up' ? 'down' : 'up' }); sync(); }));
