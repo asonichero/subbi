@@ -1377,7 +1377,9 @@ function step(S, t0, t1, present, rng, ev) {
   if (!asleep(S) && !busy(S) && !isOut(S) && !S.scene && S.needs.fed < (poorly ? FEND / 2 : FEND)) {
     applyNeeds(S, { fed: FENDED, attention: -0.03 });
     // (up and free, they sit down to it, and the plate goes in the sink after; up late, or poorly in bed, it's eaten where they are)
-    if (S.activity.kind === 'idle') startMeal(S, t1, rng.int(FEND_MINS[0], FEND_MINS[1]), true); else S.room.dishes = Math.min(DISHES_MAX, (S.room.dishes || 0) + 1);
+    // (cooked, and sat down to; work due before it would be eaten, something quick, eaten on the go)
+    const eat = rng.int(MEAL_MINS[0], MEAL_MINS[1]), cook = rng.int(COOK_MINS[0], COOK_MINS[1]), rushed = atWork(S, t1 + (eat + cook) * MIN);
+    if (S.activity.kind === 'idle' && !rushed) startMeal(S, t1, eat, true, cook); else S.room.dishes = Math.min(DISHES_MAX, (S.room.dishes || 0) + 1);
     Memory.add(S.memory, t1, 'fended', {}, 0.35); today(S).fended++; ev.push({ t: t1, type: 'fended', text: line(S, 'self_fed', rng) });
   }
   // 3b. a wash in the evening, if they skipped the morning's and feel it; not when they're skipping it against your rule
@@ -1872,17 +1874,21 @@ function remindDay(S, whats, now) {
 // mean to keep it); the rule's time is when it's judged. These draw on an Rng of their own, so the rest of the day plays out as it would have.
 const BED_MINS = 30, TOLD_MINS = 30, REMIND_DAYS = 7, OWED_HOURS = 6, DISHES_MAX = 12;
 // ── How long things take ──
-// A meal you give them takes a quarter of an hour or so to eat (MEAL_MINS), one of their own, ten minutes; the plate goes in the sink when
-// they've done. The washing-up takes two minutes a dish (DISH_MINS); tidying, a minute and a half for each thing lying about (TIDY_MINS: over
+// A meal you give them takes a quarter of an hour or so to eat (MEAL_MINS); one of their own, they cook first: from the fridge, then a
+// while at the hob (COOK_MINS), then as long to eat. The plate goes in the sink when they've done. The washing-up takes two minutes a dish (DISH_MINS); tidying, a minute and a half for each thing lying about (TIDY_MINS: over
 // to it, picked up, and put away), as many as the room shows, by how messy it is (messItems: up to eight). Under way, the sink empties and
 // the floor clears as they go. It plays out as long as it takes, and it isn't interrupted: nothing else is taken up, or given, till it's done
 // (busy). Done late in the evening, past their time, they turn in after; at something you told them to do, they just go to bed, and it
 // isn't held against them, past the rule's time or not (S.flags.tuck.lateChore: you say so as you tuck them in).
-const MEAL_MINS = [15, 25], FEND_MINS = [8, 12], DISH_MINS = 2, TIDY_MINS = 1.5, MESS_N = 8;
+const MEAL_MINS = [15, 25], COOK_MINS = [10, 20], DISH_MINS = 2, TIDY_MINS = 1.5, MESS_N = 8;
 const messItems = m => clamp(Math.round(clamp(m || 0, 0, 1) * MESS_N * 1.1 - 1.2), 0, MESS_N), messOf = k => (k <= 0 ? 0.05 : (k + 1.2) / (MESS_N * 1.1));
 const choreCount = (S, what) => (what === 'dishes' ? S.room.dishes || 0 : messItems(S.room.mess));
 const choreMins = (S, what, half) => { const n = choreCount(S, what); return Math.max(1, half ? Math.ceil(n / 2) : n) * (what === 'dishes' ? DISH_MINS : TIDY_MINS); };
-function startMeal(S, t, mins, own) { stopPastime(S, t); S.activity = { kind: 'eating', since: t, until: t + mins * MIN, own: !!own }; }
+// (cook: minutes at the hob first, for a meal of their own; cooked: when it's on the table)
+function startMeal(S, t, mins, own, cook) {
+  stopPastime(S, t); const c = t + (cook || 0) * MIN;
+  S.activity = { kind: 'eating', since: t, until: c + mins * MIN, own: !!own, cooked: c };
+}
 function finishMeal(S, t, present, rng, ev) {
   const A = S.activity; S.room.dishes = Math.min(DISHES_MAX, (S.room.dishes || 0) + 1);
   doneWith(S, t, present, rng, ev, null); ev.push({ t, type: 'ate', own: !!A.own });
@@ -2335,7 +2341,7 @@ function setAway(S, on, now) {
   if (S.flags.tuck) S.flags.tuck = null;
   if (S.activity.until) S.activity.until += gap;
   // (at a meal or a chore, it's where it was: the sink and the floor clear from there)
-  if (occupied(S)) S.activity.since += gap;
+  if (occupied(S)) { S.activity.since += gap; if (S.activity.cooked) S.activity.cooked += gap; }
   if (S.flags.choreDue) for (const w in S.flags.choreDue) S.flags.choreDue[w].t += gap;
   if (S.pastime) { S.pastime.since += gap; S.pastime.until += gap; }
   for (const e of S.evidence) e.expires += gap;
@@ -3107,7 +3113,7 @@ function hushPraise(S, now) { S.flags.praiseHush = now + PRAISE_WHILE * HOUR; re
 // long each takes (per, minutes): for the room to show it as it goes)
 function task(S) {
   const A = S.activity;
-  if (A.kind === 'eating') return { kind: 'eating', since: A.since, until: A.until, own: A.own, tv: !!A.tv };
+  if (A.kind === 'eating') return { kind: 'eating', since: A.since, until: A.until, cooked: A.cooked || A.since, own: A.own, tv: !!A.tv };
   if (A.kind === 'chore') return { kind: 'chore', what: A.what, since: A.since, until: A.until, n0: A.n0, goal: A.goal, per: A.per, told: A.told, late: !!A.late };
   return null;
 }

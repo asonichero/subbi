@@ -280,7 +280,7 @@ test('sent to bed, up past their bedtime: they go, with attitude or not; five mo
   // (left to themselves, which they answer is up to them: the naughtier they are, the likelier no)
   let no = { good: 0, naughty: 0 };
   for (let seed = 1; seed <= 40; seed++) for (const k of ['good', 'naughty']) {
-    const W = up(null, seed); if (k === 'naughty') Object.assign(W.rel, { defiance: 0.9, submission: 0.05, compliance: 0 }); else Object.assign(W.rel, { defiance: 0, submission: 0.6, compliance: 0.6 });
+    const W = up(null, seed); W.flags.sulkUntil = 0; if (k === 'naughty') Object.assign(W.rel, { defiance: 0.9, submission: 0.05, compliance: 0 }); else Object.assign(W.rel, { defiance: 0, submission: 0.6, compliance: 0.6 });
     if (World.chore(W, 'sleep', 'tell', W.clock.t).answer === 'refuses') no[k]++;
   }
   assert.ok(no.naughty > 5 && no.naughty > no.good, `refused: ${JSON.stringify(no)}`); assert.equal(no.good, 0);

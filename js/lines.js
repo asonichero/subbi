@@ -98,7 +98,7 @@ const SUB = {
     need_fun: ['I’m so bored.', 'There’s nothing to do.', 'Can we do something?'],
     need_structure: ['Nobody minds what I do anyway.', 'Does anything I do even matter?', 'I could do anything I liked, couldn’t I.'],
     // (getting by on their own)
-    self_fed: ['I made myself some toast.', 'Just a bowl of cereal. It’ll do.', 'Found some crackers.', 'Beans on toast, again.'],
+    self_fed: ['I’m doing myself some pasta.', 'Just beans on toast. It’ll do.', 'There’s not much in. Omelette, I think.', 'Cheese on toast, again.', 'I’m starving. Stir-fry.'],
     self_wash: ['That’s better.', 'I feel human again.', 'Clean, finally.'],
     self_nap: ['Just resting my eyes…', 'Five minutes. Ten, at most.', '*yawns* I’m having a lie down.'],
     care_meal: ['Thank you. That’s lovely.', 'Oh, that smells good.', 'Thank you, {you}.', { t: '{food}! You remembered.', if: c => c.fav }],

@@ -38,7 +38,7 @@
 //   view: { activity ('poorly': a cold, in bed, awake; 'out': at work, out of the front door, and back in at it), sulking, marks, sore (marks, not eased by cream), mess, dishes, bed, plant, moved, evidence: [{ id, kind, found }],
 //           localMin, gone, scene, doing, doingAt, readingInBed, tuckWait (in bed, the lamp on, to be tucked in), ill, book: { slot, at },
 //           mood, low (their lowest need, if it's low), feeling (their feelings for you: 'warm', 'hurt' or 'guarded'),
-//           task (activity 'eating' or 'chore': { kind: 'eating', own, f, tv } | { kind: 'chore', what: 'dishes'|'tidy', n0, goal, f, done }:
+//           task (activity 'eating' or 'chore': { kind: 'eating', own, cooking (at the hob still), f, tv } | { kind: 'chore', what: 'dishes'|'tidy', n0, goal, f, done }:
 //           how far on, by the clock; the room plays it out as long as it takes), paused (the sandbox's clock stopped: they hold still) }
 (function (root) {
 'use strict';
@@ -99,6 +99,7 @@ const SPOTS = {
   rug: { x: 62, y: 152, view: 'down', pose: 'stand', node: 'rug' }, rugSit: { x: 64, y: 158, view: 'down', pose: 'floor', node: 'rug' },
   front: { x: 96, y: 190, view: 'down', pose: 'stand', node: 'fore' }, plant: { x: 160, y: 198, view: 'right', pose: 'stand', node: 'low' },
   bathroom: { x: 210, y: 92, view: 'right', pose: 'stand', node: 'bath' }, bedMake: { x: 47, y: 97, view: 'left', pose: 'stand', node: 'left' },
+  hob: { x: 151, y: 90, view: 'up', pose: 'stand', node: 'kitchen' },
 };
 // (past the telly, they go in front of it or behind it, between it and the table; never level with it, beside it, where it's neither)
 const NODES = { bed: [36, 122], left: [50, 94], back: [98, 82], kitchen: [148, 98], mid: [142, 112], desk: [146, 168], rug: [60, 146], aisle: [120, 138], sofa: [42, 168],
@@ -514,7 +515,9 @@ function create(cv) {
     }
     const K = st.task;
     if (T.kind === 'eating') {
-      if (K.fridge > 0) { goTo('fridge'); if (placed('fridge')) K.fridge -= dt; return; }
+      // (their own: from the fridge, then at the hob till it's cooked; then sat down to it)
+      if (K.fridge > 0 && T.cooking) { goTo('fridge'); if (placed('fridge')) K.fridge -= dt; return; }
+      if (T.cooking) { if (!K.hob) { K.hob = true; st.pendingEmote = ['e_munch', 'Cooking.']; } return goTo('hob'); }
       if (!st.act || st.act.kind !== 'meal') { st.act = { kind: 'meal', spot: 'table', t: 1e9, tv: false, pc: false, prop: null, was: null, chore: null, limit: 1e9, task: true }; if (T.own) st.pendingEmote = ['e_munch', 'Eating.']; }
       st.act.tv = !!T.tv;
       return goTo('table');
@@ -587,6 +590,7 @@ function create(cv) {
       else if (V.activity === 'corner') emote(coin ? 'e_dots' : 'e_sweat', 1.8, coin ? 'Facing the wall, waiting it out.' : 'Fidgeting in the corner.');
       else if (V.activity === 'lines') emote(coin ? 'e_dots' : 'e_sweat', 1.8, coin ? 'Working through {their} lines.' : '{Their} hand’s getting tired.');
       else if (V.activity === 'eating' && st.spot === 'table') emote('e_munch', 1.6, 'Eating.');
+      else if (V.activity === 'eating' && st.spot === 'hob') emote('e_munch', 1.6, 'Cooking.');
       else if (V.activity === 'chore' && !st.path.length && Math.random() < 0.5) emote('e_sweat', 1.6, V.task && V.task.what === 'tidy' ? 'Tidying up.' : 'Washing up.');
       else if (V.mood != null && V.mood < 0.25) emote(coin ? 'e_dots' : 'e_cloud', 1.8, LOW[V.low] || 'Feeling low.');
       else if (V.doing && DO_EMOTES[V.doing] && !st.errand && Math.random() < 0.45) { const E = Object.entries(DO_EMOTES[V.doing]), [n, why] = E[Math.floor(Math.random() * E.length)]; emote(n, 1.6, why); }
@@ -675,6 +679,12 @@ function create(cv) {
     const has = k => ev.some(e => e.kind === k);
     st.lateTelly = has('lateTelly'); st.lateGame = has('lateGame');
     sink(dishes || (has('chore') && Hd.dishes == null ? 1 : 0));
+    // (cooking: a pan on the hob, steaming)
+    if (V.task && V.task.cooking) {
+      // (on the right-hand ring, clear of them stood at it)
+      g.drawImage(bitCanvas('pan'), 160, 34);
+      for (let i = 0; i < 4; i++) { const f = (st.t * 0.45 + i / 4) % 1; g.fillStyle = `rgba(255,255,255,${(0.95 * (1 - f)).toFixed(3)})`; g.fillRect(Math.round(161 + (i % 3) + Math.sin(st.t * 2 + i * 2)), Math.round(33 - f * 14), 1, 2); }
+    }
     // (a blanket on the sofa's arm: drawn with the arm)
     const onSofa = V.activity === 'upLate' && (!V.doing || (V.doing && DO_AT[V.doing] && DO_AT[V.doing](V.doingAt) === 'sofa'));
     const blanket = has('lateTelly') || onSofa;

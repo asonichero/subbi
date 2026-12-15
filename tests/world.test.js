@@ -224,7 +224,10 @@ test('aftercare: none after a warning; after privileges lost, once they’re bac
   assert.equal(w.aftercare, undefined); assert.ok(!S.pending.some(p => p.kind === 'aftercare'), 'a warning needs no aftercare');
   const g = World.consequence(S, [], 'privileges', { hours: 3 }, S.clock.t);
   assert.ok(g.aftercareBack && !g.aftercare && !S.pending.some(p => p.kind === 'aftercare'), 'privileges lost: not till they have them back');
-  const gev = World.advance(S, S.clock.t + 3 * HOUR + 10 * 60e3, { present: true }), gp = S.pending.find(x => x.kind === 'aftercare');
+  const gev = World.advance(S, S.clock.t + 3 * HOUR + 10 * 60e3, { present: true });
+  // (a meal of their own takes a while: it comes up once they're free)
+  if (S.activity.until) gev.push(...World.advance(S, S.activity.until + 10 * 60e3, { present: true }));
+  const gp = S.pending.find(x => x.kind === 'aftercare');
   assert.ok(gev.some(x => x.type === 'aftercareDue' && x.back) && gp && gp.back); World.aftercare(S, { id: gp.id, approaches: ['ask'] }, S.clock.t);
   const e = World.consequence(S, [], 'earlyBed', { hours: 1 }, S.clock.t);
   assert.ok(e.aftercareMorning); assert.ok(!S.pending.some(p => p.kind === 'aftercare'), 'not tonight');
@@ -324,7 +327,8 @@ test('doing as they’re told: they start half as minded as their nature, it fad
   // (four days left alone, without a correction: down by a third (a week, and it'd be halved))
   World.advance(S, T0 + 4 * DAY); assert.equal(S.bond.status !== 'ended', true);
   assert.ok(Math.abs(S.rel.compliance / start - Math.exp(-0.4)) < 0.01, `${start} → ${S.rel.compliance}`);
-  // (a fair correction brings it back up)
+  // (a fair correction brings it back up, once they've finished what they're at)
+  while (S.activity.kind === 'eating' || S.activity.kind === 'chore') World.advance(S, S.activity.until + MIN);
   const r = S.rules.find(x => x.type === 'manners'), before = S.rel.compliance;
   S.breaches.push({ id: 'b-c', rule: r.id, type: r.type, t: S.clock.t, how: 'caught', deliberate: false, status: 'known', knownAt: S.clock.t });
   S.rel.defiance = 0; S.rel.resentment = 0;

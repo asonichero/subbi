@@ -41,17 +41,20 @@ test('a reminder to praise them, not praised in a while: a rule kept or a thing 
   const att = S.needs.attention; const r = World.care(S, 'praise', t + 10 * MIN);
   assert.ok(r.ok); assert.ok(r.effect > 0.9, `praise counted for more: ${r.effect}`); assert.ok(S.needs.attention > att);
   assert.equal(World.praiseDue(S, t + 10 * MIN), null, 'praised, there’s nothing more to praise for that');
-  // (done as you asked, too: but only as a reminder, once you've not praised them in a while)
-  World.force(S, 'chores', { mess: 0.8 }); World.force(S, 'answer', { next: 'does' }); World.chore(S, 'tidy', 'tell', t + 2 * HOUR);
+  // (done as you asked, too: but only as a reminder, once you've not praised them in a while. Fed, and not sulking, so free when you ask)
+  S.needs.fed = 1; World.advance(S, t + 2 * HOUR); S.flags.sulkUntil = 0; World.force(S, 'chores', { mess: 0.8 }); World.force(S, 'answer', { next: 'does' });
+  const told = World.chore(S, 'tidy', 'tell', t + 2 * HOUR); assert.ok(told.started);
   assert.equal(World.praiseDue(S, t + 2 * HOUR), null, 'praised two hours ago: no need of a reminder');
+  // (once it's done, as long as it takes)
+  World.advance(S, told.until); S.flags.sulkUntil = 0; const x = told.until + 5 * MIN;
   S.last.praise -= 8 * HOUR;                     // (as if it had been a while)
   const clear = () => { for (const b of S.breaches) if (b.status === 'known') b.status = 'excused'; S.pending = S.pending.filter(p => p.kind !== 'brat'); };
-  clear(); assert.deepEqual(World.praiseDue(S, t + 3.5 * HOUR), { what: 'tidy', t: t + 2 * HOUR });
+  clear(); assert.deepEqual(World.praiseDue(S, x), { what: 'tidy', t: told.until });
   // (put away: not now, nor for as long again)
-  assert.equal(World.hushPraise(S, t + 3.5 * HOUR).until, t + 11.5 * HOUR); assert.equal(World.praiseDue(S, t + 3.5 * HOUR), null);
-  S.flags.praiseHush = 0; assert.ok(World.praiseDue(S, t + 3.5 * HOUR), 'only that held it back');
+  assert.equal(World.hushPraise(S, x).until, x + 8 * HOUR); assert.equal(World.praiseDue(S, x), null);
+  S.flags.praiseHush = 0; assert.ok(World.praiseDue(S, x), 'only that held it back');
   // (not with something still to answer for: a kept rule doesn't outweigh it)
-  World.force(S, 'breach', { type: 'manners', how: 'caught' }, t + 3.5 * HOUR); assert.equal(World.praiseDue(S, t + 3.5 * HOUR), null);
+  World.force(S, 'breach', { type: 'manners', how: 'caught' }, x); assert.equal(World.praiseDue(S, x), null);
   // (asking before a treat isn't for praising: answering them is)
   const T = make(4, [{ type: 'treats' }]); World.advance(T, T0 + HOUR); T.memory.log.push({ t: T.clock.t, type: 'kept', d: { rule: T.rules[0].id }, s: 0.15 });
   assert.equal(World.praiseDue(T, T.clock.t), null);

@@ -29,7 +29,7 @@ test('off to work on a weekday, home when it’s over; at home at the weekend', 
   const S = make(WORK), ev = runTo(S, MON + 2 * HOUR + 15 * MIN);
   const out = ev.find(e => e.type === 'out'); assert.ok(out, 'gone to work');
   assert.equal(S.activity.kind, 'out'); assert.equal(World.status(S).out, Date.UTC(2026, 0, 5, 17, 0)); assert.equal(S.pastime, null);
-  const home = runTo(S, Date.UTC(2026, 0, 5, 17, 15)).find(e => e.type === 'home'); assert.ok(home); assert.equal(S.activity.kind, 'idle');
+  const home = runTo(S, Date.UTC(2026, 0, 5, 17, 15)).find(e => e.type === 'home'); assert.ok(home); assert.ok(['idle', 'eating'].includes(S.activity.kind), 'home, and free (or cooking their dinner)');
   // (Saturday: home all day)
   const W = make(WORK); const sat = runTo(W, Date.UTC(2026, 0, 10, 13, 0));
   assert.ok(!sat.filter(e => e.t >= Date.UTC(2026, 0, 10)).some(e => e.type === 'out'), 'no work on Saturday');
@@ -72,7 +72,7 @@ test('a chore come due while they’re out is seen to once they’re home; the c
 test('a save from before working hours: nobody goes out; asked how their day’s been, work comes first', () => {
   const S = make(null); delete S.schedule.work;
   assert.ok(!runTo(S, Date.UTC(2026, 0, 5, 12, 0)).some(e => e.type === 'out'));
-  const W = make(WORK); runTo(W, Date.UTC(2026, 0, 5, 17, 30)); W.flags.sulkUntil = 0;
+  const W = make(WORK); runTo(W, Date.UTC(2026, 0, 5, 17, 30)); if (W.activity.kind === 'eating') runTo(W, W.activity.until + 15 * MIN); W.flags.sulkUntil = 0;
   const r = World.dayTalk(W, W.clock.t); assert.ok(r.ok, r.reason); assert.match(r.done[0], /work/);
 });
 

@@ -353,7 +353,7 @@ function view() {
 function taskView(k) {
   if (!k) return null;
   const now = Math.min(Clock.now(), k.until), f = (now - k.since) / Math.max(1, k.until - k.since);
-  return k.kind === 'eating' ? { kind: 'eating', own: k.own, f, tv: !!k.tv } : { kind: 'chore', what: k.what, n0: k.n0, goal: k.goal, f, done: Math.min(k.goal, (now - k.since) / (k.per * World.MIN)) };
+  return k.kind === 'eating' ? { kind: 'eating', own: k.own, cooking: Clock.now() < k.cooked, f, tv: !!k.tv } : { kind: 'chore', what: k.what, n0: k.n0, goal: k.goal, f, done: Math.min(k.goal, (now - k.since) / (k.per * World.MIN)) };
 }
 // What happened just now, in front of you. (BRAT_THOUGHT: what their bratting means, in the bubble over their head.)
 const BRAT_THOUGHT = { sass: 'Cheeky, and testing you.', deliberate: 'Breaking a rule on purpose, to see what you’ll do.', mischief: 'Up to mischief: {theyre} bored.',
@@ -435,8 +435,10 @@ function refresh() {
   const left = S.activity.until ? Math.max(0, Math.ceil((S.activity.until - t) / World.MIN)) : 0;
   let doing = S.pastime && (S.activity.kind === 'idle' || S.pastime.at === 'inBed') ? PASTIME[S.pastime.what](S.pastime.at) : DOING[S.activity.kind] || null;
   // (a meal, the washing-up, tidying: what, and how long it'll be)
-  if (S.activity.kind === 'eating' || S.activity.kind === 'chore') doing = (S.activity.kind === 'eating' ? 'Eating' : S.activity.what === 'tidy' ? 'Tidying up' : 'Washing up')
-    + ` · ${Math.max(1, Math.ceil((S.activity.until - t) / World.MIN))} min`;
+  // (cooking: the minutes till it's on the table; then eating, till it's eaten)
+  if (S.activity.kind === 'eating' || S.activity.kind === 'chore') { const ck = S.activity.kind === 'eating' && t < (S.activity.cooked || 0);
+    doing = (ck ? 'Cooking' : S.activity.kind === 'eating' ? 'Eating' : S.activity.what === 'tidy' ? 'Tidying up' : 'Washing up')
+      + ` · ${Math.max(1, Math.ceil(((ck ? S.activity.cooked : S.activity.until) - t) / World.MIN))} min`; }
   if (doing && (S.activity.kind === 'corner' || S.activity.kind === 'lines')) doing += ` · ${left} min`;
   if (S.activity.kind === 'out') doing += ' till ' + hhmm(World.localMin(S.activity.until, S.clock.tz));
   if (S.activity.kind === 'upLate' && UP_LATE_SHORT[S.activity.what]) doing += ' ' + UP_LATE_SHORT[S.activity.what];
@@ -1131,7 +1133,7 @@ const atWork = () => {
 const CHORE_AT = { dishes: 'doing the washing-up', tidy: 'tidying up' };
 function taskSaid() {
   const A = S.activity, mins = Math.max(1, Math.ceil((A.until - Clock.now()) / World.MIN)), left = mins === 1 ? 'a minute' : `${mins} minutes`;
-  if (A.kind === 'eating') return `${name()}’s eating. It’ll keep till {theyve} finished: about ${left}.`;
+  if (A.kind === 'eating') return Clock.now() < (A.cooked || 0) ? `${name()}’s cooking. It’ll keep till {theyve} eaten: about ${left}.` : `${name()}’s eating. It’ll keep till {theyve} finished: about ${left}.`;
   return `${name()}’s ${CHORE_AT[A.what] || 'busy'}${A.told ? ', as you asked' : ''}. It’ll keep till {theyve} finished: about ${left}.`;
 }
 async function thingFlow(id) {
