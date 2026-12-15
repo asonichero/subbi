@@ -361,11 +361,11 @@ test('changing who they are: their day, their nature, what they call you, their 
   assert.equal(S.sub.meters.mindfulness, 0.65);
   assert.equal(JSON.stringify(S.sub.prefs), prefs);
   // (their terms: a warning's always allowed; no spanking, so nothing to give one with; and what isn't in them can't be given)
-  assert.equal(S.sub.word, 'Harbour'); assert.deepEqual(S.sub.limits, { consequences: ['warning', 'lines', 'corner'], implements: [], later: [] });
+  assert.equal(S.sub.word, 'Harbour'); assert.deepEqual(S.sub.limits, { consequences: ['warning', 'lines', 'corner'], implements: [], later: [], bare: true });
   const b = S.breaches.find(x => x.status === 'known') || World.force(S, 'breach', { type: 'bedtime', how: 'caught' }) && S.breaches.find(x => x.status === 'known');
   assert.throws(() => World.consequence(S, [b.id], 'spanking', {}, S.clock.t), /terms/);
   World.editSub(S, { sub: { limits: { consequences: ['warning', 'spanking'], implements: ['hairbrush'] } } });
-  assert.deepEqual(S.sub.limits, { consequences: ['warning', 'spanking'], implements: ['hand', 'hairbrush'], later: [] });
+  assert.deepEqual(S.sub.limits, { consequences: ['warning', 'spanking'], implements: ['hand', 'hairbrush'], later: [], bare: false });
   assert.throws(() => World.editSub(S, { sub: { age: 17 } }), /adult/); assert.throws(() => World.editSub(S, { sub: { name: 'harbour' } }), /safeword/);
   assert.throws(() => World.editSub(S, { sub: { word: ' ' } }), /safeword/); assert.equal(S.sub.word, 'Harbour');
   assert.throws(() => World.editSub(S, { schedule: { wake: 'soon' } }), /hh:mm/); assert.equal(S.sub.age, 30);

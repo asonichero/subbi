@@ -458,6 +458,15 @@ const SUB = {
     // (their time up, in the corner or at their lines: how they come out of it is how they are. Quiet, mostly; sorry, after a spanking that
     // reached them; sour, real attitude, which is back-talk; warm and fond after something light, a little cheek, in fun)
     corner_done: ['…Am I done?', 'Can I come out now?', '…Is it time?'],
+    // (in the corner, called on it: caught shifting about, hands slipping, looking round, rubbing; caught sat down, or hands down, while you
+    // weren't looking; sour, any of them; and, out of the corner while you weren't looking, what they say for it)
+    corner_called_fidget: ['Sorry. Standing still.', '…Yes, {You}.', 'Sorry. My legs ache.'],
+    corner_called_hands: ['Sorry! They slipped.', 'My arms ache…', 'Yes, {You}. Hands on my head.'],
+    corner_called_peek: ['I wasn’t looking!', 'Sorry. Eyes on the wall.', 'Just checking you were still there.'],
+    corner_called_rub: ['It stings…', 'Sorry. It’s sore.', 'Sorry, {You}. Hands on my head.'],
+    corner_called_sat: ['I was only resting my legs.', 'Oh. How long were you there?', 'Sorry! Up. I’m up.'],
+    corner_called_sour: ['Fine.', 'Whatever.', 'I wasn’t doing anything.', 'Tch.'],
+    corner_left: ['It was long enough.', 'I was done standing there.', 'My legs hurt. So I stopped.'],
     corner_done_contrite: ['…Can I come out? I’m sorry.', 'I’ve had a think. I’m sorry.', '…I’m ready to say sorry properly.'],
     corner_done_sour: ['Can I come out now, or what?', 'That was pointless.', '…Satisfied?'],
     corner_done_cheeky: ['I know every crack in that wall now. Intimately.', 'Done. I counted the dots on the wallpaper. Twice.'],
@@ -602,13 +611,15 @@ const YOU = {
   trust_fine: ['Of course. There’s no hurry. I’ll ask again another time.', 'That’s all right. Not yet is an answer.'],
   warn: ['That’s a warning, {name}. Don’t make me give you another.', 'I saw that. Consider yourself warned.', 'Once. That’s your warning.'],
   give_lines: ['Lines. “I will keep to the rules.” Twenty of them, neatly.', 'Paper and pen. You’ll write it out until you mean it.'],
-  give_corner: ['Corner. Nose to the wall, hands by your sides.', 'Go and stand in the corner. I’ll tell you when.'],
+  give_corner: ['Corner. Nose to the wall, hands on your head.', 'Go and stand in the corner, hands on your head. I’ll tell you when.'],
+  give_cornerBare: ['Lower them, and into the corner. Nose to the wall, hands on your head.', 'Into the corner, bare. Hands on your head, and leave them there.'],
   give_earlyBed: ['Early night for you. Bed, now.', 'You’re going to bed early tonight.'],
   give_privileges: ['The remote. Hand it over. You’ll get it back when I say.', 'No telly, no games, no treats. Until I say.'],
   give_spanking: ['Come here.', 'You know what happens now.', 'Right. Come here, {name}.'],
   // (after a spanking, before its aftercare)
   follow_lines: ['Up you get. Table. Twenty lines, neatly, and then we’ll talk.', 'On your feet. Twenty lines, your best handwriting. Then we’re done.'],
-  follow_corner: ['Up. Corner, nose to the wall, hands behind your back. Ten minutes.', 'On your feet. Into the corner, and stay there till I say.'],
+  follow_corner: ['Up. Corner, nose to the wall, hands on your head. Ten minutes.', 'On your feet. Into the corner, hands on your head, and stay there till I say.'],
+  follow_cornerBare: ['Up. Into the corner as you are, and leave them down. Hands on your head.', 'On your feet. Corner, bare, hands on your head. Ten minutes.'],
   follow_privileges: ['And no telly, no games, no treats. Not till this time tomorrow.', 'You’re grounded, too. Till tomorrow. The remote stays with me.'],
   follow_bed: ['Straight to bed, {name}. We’ll talk in the morning.', 'Bed. Now. We’ll talk when you’ve slept.'],
 };

@@ -392,10 +392,13 @@ function create(cv) {
   const st = { look: null, body: 'f', x: 88, y: 152, dir: 'down', hx: 1, pose: 'stand', path: [], spot: 'rug', t: 0, walkT: 0, wait: 2, act: null, emote: null, blink: 0, sparkle: 0, view: {},
     errand: null, lastBook: undefined, emoteBox: null, hold: {}, drawn: {}, picked: new Set(), fade: null, task: null };
   // (their figure, Habbo's way: three-quarters on, facing you or away, and to the right or (mirrored) the left)
-  function fig(facing, flip, pose, frame, eyes, blush) {
-    const key = [facing, flip ? 1 : 0, pose, frame, eyes, blush ? 1 : 0].join();
+  // (x: in the corner, { arms, bare, peek }: js/ui/avatar.js)
+  function fig(facing, flip, pose, frame, eyes, blush, x) {
+    const X = x || {}, bare = X.bare == null ? null : Math.round(X.bare * 10) / 10;
+    const key = [facing, flip ? 1 : 0, pose, frame, eyes, blush ? 1 : 0, X.arms || '', bare == null ? '' : bare, X.peek ? 1 : 0].join();
     let c = figs.get(key);
-    if (!c) { const F = Avatar.draw(st.look, { body: st.body, facing, flip, pose, frame, eyes, blush }); c = Pix.toCanvas(F.data, F.w, F.h); c.ay = F.ay; figs.set(key, c); }
+    if (!c) { const F = Avatar.draw(st.look, { body: st.body, facing, flip, pose, frame, eyes, blush, arms: X.arms, bare, peek: X.peek }); c = Pix.toCanvas(F.data, F.w, F.h); c.ay = F.ay; figs.set(key, c); }
+    if (figs.size > 120) figs.delete(figs.keys().next().value);
     return c;
   }
   function set(o) { if (o.look) st.look = o.look; if (o.body) st.body = o.body; figs.clear(); }
@@ -590,7 +593,7 @@ function create(cv) {
       else if (V.tuckWait) emote(coin ? 'e_dots' : 'e_heart', 1.8, 'In bed, waiting for you to say goodnight.');
       else if (V.sulking) emote('e_cloud', 2.2, 'Sulking: {they} want{s} you to notice.');
       else if (V.sore && st.pose === 'sit') emote('e_ouch', 1.2, 'Still sore from {their} spanking, sitting down. Some cream would ease it.');
-      else if (V.activity === 'corner') emote(coin ? 'e_dots' : 'e_sweat', 1.8, coin ? 'Facing the wall, waiting it out.' : 'Fidgeting in the corner.');
+      else if (V.activity === 'corner') { /* (in the corner, what they're up to shows on them, not in a thought) */ }
       else if (V.activity === 'lines') emote(coin ? 'e_dots' : 'e_sweat', 1.8, coin ? 'Working through {their} lines.' : '{Their} hand’s getting tired.');
       else if (V.activity === 'eating' && st.spot === 'table') emote('e_munch', 1.6, 'Eating.');
       else if (V.activity === 'eating' && st.spot === 'hob') emote('e_munch', 1.6, 'Cooking.');
@@ -753,10 +756,22 @@ function create(cv) {
       return;
     }
     // (sat sideways, on a chair or the sofa: side on)
-    const frame = st.pose === 'walk' ? Math.floor(st.walkT * 7) % 4 : 0, flip = st.hx < 0;
-    const facing = st.dir === 'up' ? 'back' : st.pose === 'sit' && (st.dir === 'right' || st.dir === 'left') ? 'side' : 'front';
-    const c = fig(facing, flip, st.pose, frame, eyes, V.blush);
-    const hop = st.swatT > 0.22 && facing === 'back' ? 1 : 0, x = Math.round(st.x - Avatar.AX), y = Math.round(st.y - c.ay) - hop;
+    let frame = st.pose === 'walk' ? Math.floor(st.walkT * 7) % 4 : 0, pose = st.pose, sway = 0;
+    const flip = st.hx < 0, facing = st.dir === 'up' ? 'back' : st.pose === 'sit' && (st.dir === 'right' || st.dir === 'left') ? 'side' : 'front';
+    // (in the corner: hands on their head, and bare if they're to be; what they're up to shows on them: shifting their weight from foot to
+    // foot, hands slipped to their shoulders, a look back over their shoulder, a hand rubbing their seat; relaxed while you weren't watching,
+    // hands down, or sat on the floor. Paused, they hold as they are)
+    const K = V.corner && st.spot === 'corner' && !st.path.length && facing === 'back' ? V.corner : null;
+    let X = null;
+    if (K) {
+      const tt = V.paused ? 0 : st.t;
+      X = { bare: K.bare, arms: K.relaxed ? null : K.act === 'hands' ? 'nape' : K.act === 'rub' ? 'rub' : 'head', peek: !K.relaxed && K.act === 'peek' };
+      if (K.relaxed && K.act === 'sat') { pose = 'floor'; X.bare = null; }
+      if (!K.relaxed && K.act === 'fidget') { pose = 'walk'; frame = Math.floor(tt * 2.5) % 2 ? 1 : 3; sway = frame === 1 ? 1 : 0; }
+      if (!K.relaxed && K.act === 'rub') frame = Math.floor(tt * 6) % 2;
+    }
+    const c = fig(facing, flip, pose, frame, eyes, V.blush, X);
+    const hop = st.swatT > 0.22 && facing === 'back' ? 1 : 0, x = Math.round(st.x - Avatar.AX) + sway, y = Math.round(st.y - c.ay) - hop;
     // (through the bathroom doorway, the wall hides them: nothing of them past its line)
     const through = st.spot === 'bathroom' || st.x > 180; if (through) { g.save(); g.beginPath(); g.rect(0, -TOP, BATH.x, H); g.clip(); }
     sprite(c, x, y);

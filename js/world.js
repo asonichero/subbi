@@ -1389,6 +1389,7 @@ function step(S, t0, t1, present, rng, ev) {
   else if (A.kind === 'eating') { if (t1 >= A.until) finishMeal(S, t1, present, rng, ev); }
   else if (A.kind === 'chore') choreStep(S, t1, present, rng, ev);
   else if (A.kind === 'lines') linesStep(S, t0, t1, present, rng, ev);
+  else if (A.kind === 'corner') cornerStep(S, t0, t1, present, rng, ev);
   else if (busy(S)) { if (t1 >= A.until) finishConsequence(S, t1, rng, ev, present); }
   else {
     const bed = intendedBed(S, t1), dl = bedDeadline(S), meaning = S.flags.stayingUp != null && t1 - S.flags.stayingUp < 6 * HOUR;
@@ -2666,6 +2667,7 @@ function consequence(S, ids, kind, opts, now) {
       case 'corner': case 'lines': {
         const mins = kind === 'corner' ? (o.minutes || 10) : Math.ceil((o.count || 20) * 0.5);
         S.activity = { kind, since: now, until: now + mins * MIN, after }; if (kind === 'lines') S.activity.count = o.count || 20;
+        if (kind === 'corner' && o.bare && Sub.allows(S.sub, 'corner', 'bare')) S.activity.bare = true;
         out.until = S.activity.until; break;
       }
     }
@@ -2694,6 +2696,7 @@ function finishConsequence(S, t, rng, ev, present) {
   const mood = servedMood(S, A, rng), e = { t, type: 'served', kind: A.kind, mood, aftercare: A.after.id };
   e.text = line(S, (A.kind === 'corner' ? 'corner_done' : 'lines_done') + (L && L.how !== 'done' ? '_' + L.how + (L.how === 'short' && !L.owned ? '_sly' : '') : mood === 'quiet' ? '' : '_' + mood), rng);
   if (L) e.lines = { how: L.how, written: L.written, count: L.count };
+  if (A.kind === 'corner') e.corner = { calls: A.calls || 0, added: Math.round((A.added || 0) / MIN), bare: !!A.bare };
   if (mood === 'sour') {
     applyRel(S, { defiance: 0.01 });
     const m = present !== false && ruleOfType(S, 'manners');
@@ -2767,6 +2770,75 @@ function checkLines(S, id, answer, now) {
     Memory.add(S.memory, now, 'linesAgain', { how: p.how }, 0.3);
     return { ok: true, until: S.activity.until, text: line(S, p.playful ? 'lines_again_fun' : 'lines_again', rng) };
   });
+}
+// ── Corner time, done properly ──
+// Hands on their head, facing the wall, and bare if you said so (and their terms allow it). Watched, they don't keep perfectly still: now and
+// then, more the sourer, more defiant, more tired or more restless they are and the longer it drags, less after a spanking that reached them
+// and less each time you've called them on it, they shift their weight, let their hands slip, look back over their shoulder, or, sore, rub
+// their seat. It's on the sprite, not in a thought; it lasts a few seconds; and if you catch it (World.cornerCall) it's two more minutes (to
+// ten more at most), and they settle for a while. Unwatched, they may relax: hands down, or sat on the floor. Back in sight, they may hear
+// you coming and be as they should be; else it's there to see, till they notice you (three more minutes, caught). Or they slip off out of the
+// corner altogether: refusing a consequence, on the list, as giving up on lines is. Each half-minute's doing is worked out on its own, by its
+// own generator, so it's the same however often it's asked, and the rest of the day plays out as it would have.
+const CORNER = { bucket: 15000, add: 2 * MIN, caught: 3 * MIN, addMax: 10 * MIN, quiet: 45000, seen: 30000, leave: 0.2 };
+const cornerRng = (S, A, n) => Rng.create(((S.seed >>> 0) ^ Math.imul(((Math.floor(A.since / 1000) >>> 0) + Math.imul(n, 7919)) >>> 0, 2654435761)) >>> 0);
+function cornerRestless(S, A, t) {
+  const R = S.rel, spent = A.follow && !(A.after && A.after.mood === 'unbroken') ? 0.6 : 1, f = c01((t - A.since) / Math.max(MIN, A.until - A.since));
+  const r = 0.06 + 0.35 * sourness(S) + 0.2 * Math.max(0, R.defiance - 0.4) + 0.1 * (1 - (R.compliance || 0)) + 0.1 * (S.flags.playUrge || 0) + 0.15 * Math.max(0, 0.4 - S.needs.rest) + 0.08 * f;
+  return clamp(r * spent * Math.max(0.4, 1 - 0.15 * (A.calls || 0)), 0, 0.5);
+}
+// (what they're doing in the corner just now: null, still with their hands on their head; or { act: 'fidget' | 'hands' | 'peek' | 'rub', n }
+// for a few seconds; or, relaxed while you weren't watching, { act: 'hands' | 'sat', relaxed: true } till they're called on it or notice you)
+function cornerAct(S, now) {
+  const A = S.activity; if (A.kind !== 'corner' || !(now >= A.since)) return null;
+  if (A.relaxed) return { act: A.relaxed, relaxed: true, n: -1 };
+  const n = Math.floor((now - A.since) / CORNER.bucket);
+  if (n < 1 || (A.quietUntil && now < A.quietUntil) || A.calledN === n) return null;
+  const r = cornerRng(S, A, n);
+  if (!r.chance(cornerRestless(S, A, now))) return null;
+  const t0 = A.since + n * CORNER.bucket + r.next() * 6000, t1 = t0 + 5000 + r.next() * 4000;
+  if (now < t0 || now >= t1) return null;
+  const rs = S.sub.resist, sore = tender(S) || !!A.follow;
+  return { act: r.weighted([['fidget', 1], ['hands', 0.5 + rs.overt], ['peek', 0.4 + rs.covert]].concat(sore ? [['rub', 0.9]] : [])), n };
+}
+// (you've called them on it: caught at something, more time and they settle; caught relaxing, more still. Still as they should be, nothing)
+function cornerCall(S, now) {
+  advance(S, now, { present: true });
+  const A = S.activity; if (A.kind !== 'corner') return { ok: false, reason: 'gone' };
+  const x = cornerAct(S, now); if (!x) return { ok: false, reason: 'still' };
+  return withRng(S, rng => {
+    const more = Math.min(x.relaxed ? CORNER.caught : CORNER.add, Math.max(0, CORNER.addMax - (A.added || 0)));
+    A.until += more; A.added = (A.added || 0) + more; A.calls = (A.calls || 0) + 1; A.quietUntil = now + CORNER.quiet; A.calledN = x.n;
+    if (x.relaxed) { A.relaxed = null; Memory.add(S.memory, now, 'cornerCaught', { how: x.act }, 0.4); }
+    applyNeeds(S, { structure: 0.01, attention: 0.01 }); applyRel(S, { compliance: 0.01 });
+    const sour = sourness(S) >= SOUR && rng.chance(0.5); if (sour) applyRel(S, { defiance: 0.005 });
+    return { ok: true, act: x.act, relaxed: !!x.relaxed, added: Math.round(more / MIN), until: A.until, sour, text: line(S, 'corner_called_' + (sour ? 'sour' : x.relaxed && x.act === 'sat' ? 'sat' : x.act), rng) };
+  });
+}
+function cornerStep(S, t0, t1, present, rng, ev) {
+  const A = S.activity, dt = Math.max(0, Math.min(t1, A.until) - Math.max(t0, A.since)) / MIN;
+  if (present) {
+    A.watched = (A.watched || 0) + dt;
+    // (back in sight, relaxed: they may hear you first; else it's there to see, till they notice you)
+    if (A.relaxed && !A.seenAt) { if (cornerRng(S, A, -1 - Math.floor(t0 / STEP)).chance(0.25 + 0.5 * S.sub.resist.covert)) A.relaxed = null; else A.seenAt = t0; }
+    else if (A.relaxed && t1 > A.seenAt + CORNER.seen) { A.relaxed = null; A.missed = (A.missed || 0) + 1; }
+    if (!A.relaxed) A.seenAt = null;
+  } else if (t1 < A.until) {
+    A.seenAt = null;
+    const r = cornerRng(S, A, 100000 + Math.floor(t1 / STEP)), risk = cornerRestless(S, A, t1);
+    if (r.chance(CORNER.leave * linesRisk(S, A).overt * dt / 10)) return leaveCorner(S, t1, r, ev);
+    if (!A.relaxed && r.chance(c01(0.2 + 1.5 * risk) * dt / 5)) A.relaxed = r.chance(c01(0.15 + 1.2 * Math.max(0, 0.5 - S.needs.rest))) ? 'sat' : 'hands';
+  }
+  if (t1 >= A.until) finishConsequence(S, t1, rng, ev, present);
+}
+// (out of the corner while you weren't looking: refusing a consequence, on the list; after a spanking, its aftercare still stands)
+function leaveCorner(S, t, rng, ev) {
+  const A = S.activity, left = Math.max(1, Math.round((A.until - t) / MIN));
+  S.activity = { kind: 'idle', since: t };
+  const d = breach(S, rng, Rules.DEFIED, 'caught', t); d.knownAt = t;
+  applyRel(S, { defiance: 0.01 }); Memory.add(S.memory, t, 'refused', { kind: 'corner' }, 0.6);
+  if (A.follow) S.pending.push(A.after);
+  ev.push({ t, type: 'cornerLeft', left, breach: d.id, text: line(S, 'corner_left', rng) });
 }
 // (their time up, in the corner or at their lines, how they are as they come out of it. After a spanking that reached them, sorry; one that
 // didn't (unbroken), and sour's likelier. Real attitude comes of resentment, defiance well up, a mood gone flat, and a spanking just had takes
@@ -2907,6 +2979,7 @@ function followUp(S, id, kind, opts, now) {
       S.pending = S.pending.filter(x => x !== p);
       const mins = kind === 'corner' ? (o.minutes || 10) : Math.ceil((o.count || 20) * 0.5);
       S.activity = { kind, since: now, until: now + mins * MIN, after: p, follow: kind }; if (kind === 'lines') S.activity.count = o.count || 20;
+      if (kind === 'corner' && o.bare && Sub.allows(S.sub, 'corner', 'bare')) S.activity.bare = true;
       out.until = S.activity.until; break;
     }
     case 'privileges':
@@ -3258,7 +3331,7 @@ function status(S) {
 }
 
 const api = { again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, SCENES, sceneNo, sceneStart, sceneSettle, sceneDone, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
-  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_AFTER, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
+  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_AFTER, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;
 })(typeof window !== 'undefined' ? window : globalThis);

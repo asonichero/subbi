@@ -98,15 +98,17 @@ function create(input, rng) {
     feelings: { rate: feelings },
     traits: { needy: T.needy != null ? c01(T.needy) : 0.5, playful: T.playful != null ? c01(T.playful) : 0.5,
       appetite: T.appetite != null ? c01(T.appetite) : 0.5, tidy: T.tidy != null ? c01(T.tidy) : 0.5 },
-    limits: { consequences, implements: implements_, later },
+    limits: { consequences, implements: implements_, later, bare: consequences.includes('corner') && L.bare !== false },
     prefs,
   };
 }
 
 const pronouns = p => PRONOUNS[p && p.pronouns] || PRONOUNS.they;
 // (whether the terms allow it: a consequence, and for a spanking, what it's given with)
+// (and for corner time, 'bare': in their terms unless they've taken it out)
 function allows(p, consequence, implement) {
   if (!p.limits.consequences.includes(consequence)) return false;
+  if (consequence === 'corner' && implement === 'bare') return p.limits.bare !== false;
   return consequence !== 'spanking' || !implement || p.limits.implements.includes(implement);
 }
 // How much of what they feel goes into squirming and kicking (Thorn's Cast.wriggle, without the height and build Subbi doesn't keep).

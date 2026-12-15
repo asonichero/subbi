@@ -47,7 +47,7 @@ function fromWorld(S) {
   const feel = Object.keys(Sub.FEELINGS).reduce((a, k) => (Math.abs(Sub.FEELINGS[k] - P.feelings.rate) < Math.abs(Sub.FEELINGS[a] - P.feelings.rate) ? k : a), 'usual');
   return { name: P.name, age: String(P.age), pronouns: P.pronouns, body: P.body, style: P.style, feelings: feel, tolerance: near(TOL, P.pain.tolerance),
     reasons: P.reasons.slice(), title: S.player.title, word: P.word, look: Object.assign({}, P.look), traits: Object.assign({}, P.traits), rules: [],
-    schedule: Object.assign({}, S.schedule, { work: S.schedule.work ? Object.assign({}, S.schedule.work) : null }), limits: { consequences: P.limits.consequences.slice(), implements: P.limits.implements.slice(), later: (P.limits.later || []).slice() } };
+    schedule: Object.assign({}, S.schedule, { work: S.schedule.work ? Object.assign({}, S.schedule.work) : null }), limits: { consequences: P.limits.consequences.slice(), implements: P.limits.implements.slice(), later: (P.limits.later || []).slice(), bare: P.limits.bare !== false } };
 }
 function open(root_, o) {
   const E = o.edit || null;
@@ -57,7 +57,7 @@ function open(root_, o) {
     traits: { needy: 0.5, playful: 0.5, appetite: 0.5, tidy: 0.5 },
     rules: Object.keys(Rules.TYPES).map(k => ({ type: k, on: k in DEFAULT_RULES, time: (Rules.TYPES[k].params || {}).time ? DEFAULT_RULES[k] || Rules.TYPES[k].params.time : null, strictness: 'firm' })),
     schedule: { wake: '07:30', bed: '23:30', work: null },
-    limits: { consequences: Sub.CONSEQUENCES.slice(), implements: ['hand', 'hairbrush'], later: [] },
+    limits: { consequences: Sub.CONSEQUENCES.slice(), implements: ['hand', 'hairbrush'], later: [], bare: true },
   };
   chosen = C;
   let step = 0;
@@ -208,6 +208,12 @@ function open(root_, o) {
       if (!fixed) c.onclick = () => { L.consequences = L.consequences.includes(k) ? L.consequences.filter(x => x !== k) : L.consequences.concat(k); draw(); };
       const img = el('img'); img.src = Icons.url(k, 1); img.style.width = 'calc(var(--u) * 9)';
       row.append(c, img, el('span', 'grow', root.Discipline.LABELS[k])); p.appendChild(row);
+      // (corner time, bare: in the terms unless taken out)
+      if (k === 'corner' && on) {
+        const b = el('div', 'li'), bc = check(L.bare !== false, false); b.style.padding = 'calc(var(--u) * 1) 0 calc(var(--u) * 3) calc(var(--u) * 12)';
+        bc.onclick = () => { L.bare = L.bare === false; draw(); };
+        b.append(bc, el('span', 'grow', 'Bare, if you say so')); p.appendChild(b);
+      }
     }
     if (L.consequences.includes('spanking')) {
       p.appendChild(el('h2', null, 'A spanking, with')).style.marginTop = 'calc(var(--u) * 8)';

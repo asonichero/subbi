@@ -348,7 +348,13 @@ function view() {
     doing: P ? P.what : null, doingAt: P ? P.at : null, readingInBed: !!(P && P.at === 'inBed'), book: B ? { slot: B.slot, at: B.at } : null,
     evidence: S.evidence.filter(e => !e.gone), localMin: World.localMin(Clock.now(), S.clock.tz), gone: S.bond.status === 'ended', scene: !!S.scene,
     mood: st.mood, low: Needs.low(S.needs)[0] || null, feeling: st.feeling, blush: false, ill: st.ill, tuckWait: st.tuck,
-    fridge: (S.art ? S.art.fridge : []).map(d => Drawing.swatch(d)), task: taskView(st.task), paused: SANDBOX && !SBX.speed };
+    fridge: (S.art ? S.art.fridge : []).map(d => Drawing.swatch(d)), task: taskView(st.task), paused: SANDBOX && !SBX.speed, corner: cornerView() };
+}
+// (in the corner: what they're doing just now, and bare, how red (none shown if you've hidden the marks))
+function cornerView() {
+  if (S.activity.kind !== 'corner') return null;
+  const x = World.cornerAct(S, Clock.now()), M = S.marks || {};
+  return { act: x ? x.act : null, relaxed: !!(x && x.relaxed), bare: S.activity.bare ? (prefs.marks ? Math.max(M.cheekL || 0, M.cheekR || 0, M.sitspotL || 0, M.sitspotR || 0) : 0) : null };
 }
 // (a meal or a chore, as it goes: how far through, in things done (a chore) or of the whole (a meal), by the clock)
 function taskView(k) {
@@ -398,11 +404,16 @@ function events(evs) {
       case 'checkin': { const m = S.inbox[S.inbox.length - 1]; Sound.play('pager'); room.act('call'); toast(`${name()} paged you${m ? `: “${m.text}”` : '.'}`, 3200); break; }
       // (their time up: how they come out of it. Sour, it's back-talk, and the manners rule if it's one)
       case 'served': bubble(e.text, SERVED[e.mood] ? SERVED[e.mood][0] : 'sad'); room.emote(...(SERVED[e.mood] || SERVED.quiet).slice(1));
-        if (e.breach) toast('Back-talk, as {they} finished. That’s the manners rule broken.', 3200); break;
+        if (e.breach) toast('Back-talk, as {they} finished. That’s the manners rule broken.', 3200);
+        else if (e.corner && e.corner.calls) toast(`Out of the corner. You called ${pr().them} on it ${e.corner.calls === 1 ? 'once' : e.corner.calls === 2 ? 'twice' : (NUM_WORD[e.corner.calls] || e.corner.calls) + ' times'}: ${NUM_WORD[e.corner.added] || e.corner.added} minute${e.corner.added === 1 ? '' : 's'} more, all told.`, 3200);
+        break;
       // (lines given up partway: refusing a consequence, on the list)
       case 'linesQuit': Sound.play('caught'); room.emote('e_anger', 2.4, 'Gave up on {their} lines.');
         if (e.present) bubble(e.text, 'defiant');
         toast(`${e.present ? '' : 'While you weren’t looking, '}${name()} gave up on {their} lines at ${e.written} of ${e.count}. Refusing a consequence is on the list.`, 3600); break;
+      case 'cornerLeft':
+        if (e.text) bubble(e.text, 'defiant');
+        toast(`While you weren’t looking, ${name()} left the corner with ${e.left} minute${e.left === 1 ? '' : 's'} to go. Refusing a consequence is on the list.`, 3600); break;
       case 'talk': Sound.play('caught'); bubble(e.text, 'concerned'); room.emote('e_exclaim', 2.4, '{They} need{s} a serious talk with you.'); break;
       // (the chores, done on their own, or as asked; the plant gone; a deal you didn't keep)
       case 'madeBed': room.act('makeBed'); break;
@@ -538,6 +549,19 @@ function hideTip() { const tip = $('#tip'); clearTimeout(tipTimer); tipHover = f
 // with a drawing to show you, and not up late, in bed, in the corner, at their lines or out.)
 const marksOpen = () => !!World.status(S).marks && S.bond.status === 'together' && !S.scene && !['asleep', 'upLate', 'corner', 'lines', 'out'].includes(S.activity.kind);
 const MARKS_OPT = { label: 'Let me see your marks', v: 'marks' };
+// In the corner: tapping them calls them on what they're doing (two more minutes, three if they'd relaxed while you weren't looking); still as
+// they should be, they're left to it.
+const CORNER_YOU = { fidget: ['Stand still.', 'Still. Feet together.'], hands: ['Hands on your head.', 'Hands back up, please.'], peek: ['Eyes on the wall.', 'Face the wall.'],
+  rub: ['Leave it alone. Hands on your head.', 'No rubbing. Hands on your head.'], down: ['Hands on your head. I saw that.', 'Hands up. I can see you.'], sat: ['Up. On your feet. I saw that.', 'On your feet, and back to the wall.'] };
+function cornerTap() {
+  const r = World.cornerCall(S, Clock.now()); save();
+  if (!r.ok) { room.emote('e_dots', 1.4, 'Facing the wall, hands on {their} head.'); return; }
+  const Y = CORNER_YOU[r.relaxed ? (r.act === 'sat' ? 'sat' : 'down') : r.act], words = Y[Math.floor(uiRng.next() * Y.length)];
+  toast(`“${words}”` + (r.added ? ` ${cap(NUM_WORD[r.added] || String(r.added))} more minute${r.added === 1 ? '' : 's'}.` : ' (No more time: that’s as long as it goes.)'), 2600);
+  setTimeout(() => { if (r.text) bubble(r.text, r.sour ? 'defiant' : r.relaxed ? 'shy' : 'pout'); }, 900);
+  refresh();
+}
+const NUM_WORD = ['nought', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 function poke() {
   if (S.bond.status !== 'together') return;
   const a = S.activity.kind;
@@ -551,7 +575,8 @@ function poke() {
     return toast(`${name()}’s asleep. ${cap(theyre())} usually up at ${hhmm(World.localMin(st.wakeAt, S.clock.tz))}.`);
   }
   if (a === 'asleep') { room.emote('e_zzz', 1.6, 'Napping.'); return toast(`${name()}’s having a nap.`); }
-  if (a === 'corner' || a === 'lines') { room.emote('e_dots', 1.4, a === 'corner' ? 'Facing the wall, waiting it out.' : 'Working through {their} lines.'); return; }
+  if (a === 'corner') return cornerTap();
+  if (a === 'lines') { room.emote('e_dots', 1.4, 'Working through {their} lines.'); return; }
   if (a === 'eating' || a === 'chore') { room.emote(a === 'eating' ? 'e_munch' : 'e_sweat', 1.6, a === 'eating' ? 'Eating.' : S.activity.what === 'tidy' ? 'Tidying up.' : 'Washing up.'); return toast(taskSaid(), 3000); }
   const P = S.pastime, sulk = S.flags.sulkUntil > S.clock.t;
   if (a === 'upLate') return flow(upLateFlow);
@@ -1503,10 +1528,12 @@ async function followFlow(id) {
   const D = talker();
   try {
     await D.line({ who: 'sub', text: say('follow_wait') || '…', expr: 'teary' }, 'choices');
-    const o = await D.choose(ks.map(k => ({ label: FOLLOW[k], v: k })));
-    const r = World.followUp(S, id, o.v, {}, Clock.now()); save(); refresh();
+    // (corner time, bare, if their terms allow it)
+    const opts = ks.flatMap(k => k === 'corner' && Sub.allows(S.sub, 'corner', 'bare') ? [{ label: FOLLOW.corner, v: k }, { label: 'Corner time, bare, then aftercare', v: k, bare: true }] : [{ label: FOLLOW[k], v: k }]);
+    const o = await D.choose(opts);
+    const r = World.followUp(S, id, o.v, { bare: !!o.bare }, Clock.now()); save(); refresh();
     if (o.v === 'end') return true;
-    await D.line({ who: 'you', text: you('follow_' + o.v), react: o.v === 'bed' ? 'sad' : 'wistful' });
+    await D.line({ who: 'you', text: you('follow_' + o.v + (o.bare ? 'Bare' : '')), react: o.v === 'bed' ? 'sad' : 'wistful' });
     await D.line({ who: 'sub', text: say('follow_' + o.v) || 'Yes.', expr: r && r.stings ? 'hurt' : 'sad' });
     if (o.v === 'lines' || o.v === 'corner') { toast(`Aftercare when ${theyre()} done.`, 2800); return false; }
     if (o.v === 'bed') { toast(`Aftercare in the morning, when ${pr().they} wake${pr().s}.`, 3000); return false; }
@@ -1852,7 +1879,7 @@ function correctSheet() {
   if (modal || atWork()) return;
   const known = () => S.breaches.filter(b => b.status === 'known');
   const sel = new Set(known().map(b => b.id));
-  const C = { kind: null, count: 20, minutes: 10, hours: 24, bedHours: 1, implement: 'hand', strokes: Discipline.DETAILS.spanking.strokes[2], position: 'otk' };
+  const C = { kind: null, count: 20, minutes: 10, hours: 24, bedHours: 1, implement: 'hand', strokes: Discipline.DETAILS.spanking.strokes[2], position: 'otk', bare: false };
   const sh = sheet('Correct {them}', body => {
     const ks = known();
     for (const id of [...sel]) if (!ks.some(b => b.id === id)) sel.delete(id);
@@ -1886,6 +1913,7 @@ function correctSheet() {
       const step = (label, key, [lo, hi], d, fmt) => { const s = el('span', 'step'); s.append(btn('−', '', e => { e.stopPropagation(); C[key] = Math.max(lo, C[key] - d); C.kind = k; sh.redraw(); }), el('span', 'v', fmt(C[key])), btn('+', '', e => { e.stopPropagation(); C[key] = Math.min(hi, C[key] + d); C.kind = k; sh.redraw(); })); opts.append(el('span', 'small', label), s); };
       if (k === 'lines') step('Lines', 'count', Discipline.DETAILS.lines.count, 10, v => String(v));
       if (k === 'corner') step('Minutes', 'minutes', Discipline.DETAILS.corner.minutes, 5, v => String(v));
+      if (k === 'corner' && Sub.allows(S.sub, 'corner', 'bare')) opts.appendChild(btn('Bare', C.bare && C.kind === k ? 'on' : '', e => { e.stopPropagation(); C.bare = !C.bare; C.kind = k; sh.redraw(); }));
       if (k === 'privileges') step('Hours', 'hours', Discipline.DETAILS.privileges.hours, 12, v => String(v));
       if (k === 'earlyBed') step('Hours early', 'bedHours', Discipline.DETAILS.earlyBed.hours, 1, v => String(v));
       if (k === 'spanking') for (const i of S.sub.limits.implements) opts.appendChild(btn(i === 'hand' ? 'Hand' : cap(i), C.implement === i && C.kind === k ? 'on' : '', e => { e.stopPropagation(); C.implement = i; C.kind = k; sh.redraw(); }));
@@ -1902,7 +1930,7 @@ function correctSheet() {
     const go = btn(C.kind ? `Give ${Discipline.LABELS[C.kind].toLowerCase().replace(/^an? /, m => m)}` : 'Choose a consequence', 'go big wide', () => { const k = C.kind, o = optsOf(), ids = [...sel]; sh.close(); flow(() => give(k, ids, o)); });
     go.disabled = !C.kind; body.appendChild(go);
   }, { centred: true });
-  function optsOf() { const k = C.kind; return k === 'lines' ? { count: C.count } : k === 'corner' ? { minutes: C.minutes } : k === 'privileges' ? { hours: C.hours } : k === 'earlyBed' ? { hours: C.bedHours } : k === 'spanking' ? { implement: C.implement, position: World.positionFor(C.implement, C.position), strokes: World.COUNTED_WITH.includes(C.implement) ? C.strokes : undefined } : {}; }
+  function optsOf() { const k = C.kind; return k === 'lines' ? { count: C.count } : k === 'corner' ? { minutes: C.minutes, bare: C.bare && Sub.allows(S.sub, 'corner', 'bare') } : k === 'privileges' ? { hours: C.hours } : k === 'earlyBed' ? { hours: C.bedHours } : k === 'spanking' ? { implement: C.implement, position: World.positionFor(C.implement, C.position), strokes: World.COUNTED_WITH.includes(C.implement) ? C.strokes : undefined } : {}; }
 }
 async function give(kind, ids, opts) {
   if (S.ill) return toast('{Theyre} poorly. It’ll keep till {theyre} better.');
@@ -1911,7 +1939,7 @@ async function give(kind, ids, opts) {
   const r = World.consequence(S, ids, kind, opts, Clock.now()); save();
   const D = talker();
   try {
-    await D.line({ who: 'you', text: you(kind === 'warning' ? 'warn' : 'give_' + kind) || 'Come here.', react: kind === 'spanking' ? 'shy' : kind === 'warning' ? 'pout' : 'sad' });
+    await D.line({ who: 'you', text: you(kind === 'warning' ? 'warn' : 'give_' + kind + (kind === 'corner' && opts.bare ? 'Bare' : '')) || 'Come here.', react: kind === 'spanking' ? 'shy' : kind === 'warning' ? 'pout' : 'sad' });
     if (r.refused) { await D.line({ who: 'sub', text: r.text, expr: 'defiant' }); toast('{They} refused. That’s a breach of its own.', 3200); return; }
     if (r.scene) {
       // (what they remember of the last time, or the rule broken again; else a plea, or nothing much)

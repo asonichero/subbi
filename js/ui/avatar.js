@@ -6,7 +6,10 @@
 // jaw (squarer for a man's), shoulders, a waist, and hips.
 //
 //   Avatar.draw(look, { body: 'f'|'m', facing: 'front'|'back'|'side' (side: sitting only), pose: 'stand'|'walk'|'sit'|'floor', frame, eyes:
-//   'open'|'closed', blush, flip })
+//   'open'|'closed', blush, flip, arms?, bare?, peek? })
+//   (in the corner, from behind, standing: arms 'head', their hands on their head, the elbows out; 'nape', slipped down to the back of their
+//   neck; 'rub', one hand down rubbing their seat (frame: where it is). bare: their bottoms and underwear lowered, bunched above the knees (a
+//   skirt tucked up), the seat bare, as red as bare (0–1) says, a touch of pink at 0. peek: a look back over their shoulder, the face turned)
 //   → { w, h, data, ax, ay } (ax, ay: where their feet are, to stand them on a spot) · Avatar.W · Avatar.H · Avatar.HEAD (where the head is)
 //   · Avatar.tall(body, pose): how many rows taller than Avatar.H the figure is (a man's: drawn as a woman's is, then lengthened)
 //
@@ -504,7 +507,9 @@ function draw(look, opts) {
   const swing = pose === 'walk' ? (f === 1 ? 1 : f === 3 ? -1 : 0) : 0;
   const armOpt = near => ({ split: longSleeve ? 13 : 5, R2: near ? K.skin : K.skinFar });
   const armTop = near => near ? K.top : K.topFar;
+  const corner = back && o.arms && (pose === 'stand' || pose === 'walk');
   if (side) sideArm(C, K, longSleeve, TORSO + dy, Z.armNear);
+  else if (corner) cornerArms(C, K, longSleeve, o.arms, dy, f);
   else {
     stamp(C, T.arm, 4 - swing, TORSO + 1 + dy + (swing < 0 ? -1 : 0), Z.armFar, armTop(false), Object.assign(armOpt(false), { Z2: Z.armFar - 0.1 }));
     stamp(C, T.arm, 19, TORSO + 1 + dy + (swing > 0 ? -1 : 0), Z.armNear, armTop(true), Object.assign(armOpt(true), { Z2: Z.armNear - 0.1 }));
@@ -512,24 +517,76 @@ function draw(look, opts) {
   // torso, hips, skirt: the top to the hem, over the tops of the hips; below it the trousers' waist, on the legs' layer, so it joins them with
   // no line and meets the top with one (the hem)
   stamp(C, torso, tx, TORSO + dy, Z.torso, K.top, { split: hem, R2: K.bottoms, Z2: Z.legNear + 0.4 });
+  const bared = back && o.bare != null && o.bare !== false && !sit && !floor && !side;
   if (bs === 'skirt' && side) stamp(C, T.skirtS, 8, TORSO + hem - 1 + dy, Z.skirt, K.bottoms);
-  else if (bs === 'skirt' && !floor) stamp(C, T.skirt, 7, TORSO + hem + dy, Z.skirt, K.bottoms);
+  else if (bs === 'skirt' && !floor && !bared) stamp(C, T.skirt, 7, TORSO + hem + dy, Z.skirt, K.bottoms);
+  if (bared) bare(C, K, bs, +o.bare || 0, dy, Z);
   // neck, head, face
   stamp(C, T.neck, 12, NECK + dy, Z.neck, K.skin);
   const hx = HX, hy = HY + dy;
-  stamp(C, back ? T.headB : m ? T.headM : T.headF, hx, hy, Z.head, K.skin);
-  if (!back) face(C, K, hx, hy, o, m);
+  // (a look back over their shoulder, from the corner: the face, turned, on a body that's still facing the wall)
+  const peek = back && o.peek && !side;
+  stamp(C, back && !peek ? T.headB : m ? T.headM : T.headF, hx, hy, Z.head, K.skin);
+  if (!back || peek) face(C, K, hx, hy, o, m);
   // hair
   const Hs = HAIR[L.hairStyle] || HAIR.short;
   // (side on, only what falls down their back, behind them; nothing over a shoulder you can't see)
   if (!back && Hs.back) for (const [x, y, row] of Hs.back) if (!side || x < 12) stamp(C, [row], x, y + dy, Z.hairBack, K.hairBack);
   if (!back && !side && Hs.side) for (const [x, y, row] of Hs.side) stamp(C, [row], x, y + dy, Z.skirt + 0.5, K.hair);
-  stamp(C, back ? Hs.b : Hs.f, hx - 1, hy - 2, Z.hair, K.hair);
+  stamp(C, back && !peek ? Hs.b : Hs.f, hx - 1, hy - 2, Z.hair, K.hair);
   let data = finish(C);
   if (o.flip) data = mirror(data);
   if (!m) return { w: W, h: H, data, ax: o.flip ? W - AX : AX, ay: AY };
   const rows = side ? LONGER_SIDE : LONGER[pose] || LONGER.stand;
   return { w: W, h: H + rows.length, data: longer(data, rows), ax: o.flip ? W - AX : AX, ay: AY + rows.length };
+}
+// In the corner, from behind. (a limb: a segment so many pixels wide, lit, with its shade along the side away from the light)
+function limb(C, x0, y0, x1, y1, w, Zl, R) {
+  const dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy || 1, r = w / 2;
+  for (let y = Math.floor(Math.min(y0, y1) - r); y <= Math.ceil(Math.max(y0, y1) + r); y++) for (let x = Math.floor(Math.min(x0, x1) - r); x <= Math.ceil(Math.max(x0, x1) + r); x++) {
+    const t = Math.max(0, Math.min(1, ((x + 0.5 - x0) * dx + (y + 0.5 - y0) * dy) / L2)), px = x0 + t * dx - x - 0.5, py = y0 + t * dy - y - 0.5;
+    const d = Math.hypot(px, py); if (d > r) continue;
+    // (the side away from the light: right and below)
+    C.put(x, y, Zl, R, px < -r * 0.3 || py < -r * 0.5 ? 'd' : 'b');
+  }
+}
+// (hands on their head: from each shoulder out to an elbow, then in to the hand on the back of the head; slipped, to the nape; or one down,
+// rubbing their seat, the hand slipped down to their shoulders. The sleeve as far as it goes: a tee's past the shoulder, a long one to the wrist)
+const CORNER_ARMS = {
+  head: [[[8, 23], [2, 14], [9, 8]], [[19, 23], [25, 14], [18, 8]]],
+  nape: [[[8, 23], [3, 26], [8, 20]], [[19, 23], [24, 26], [19, 20]]],
+};
+function cornerArms(C, K, longSleeve, how, dy, f) {
+  const sets = how === 'rub' ? [CORNER_ARMS.head[0], [[19, 23], [22, 30], [17 + (f % 2), 35]]] : CORNER_ARMS[how] || CORNER_ARMS.head;
+  sets.forEach(([sh, el, hd], i) => {
+    const near = i === 1, top = near ? K.top : K.topFar, skin = near ? K.skin : K.skinFar, down = how === 'rub' && near;
+    const zu = 4.5, zf = down ? 6.5 : 8.5, sx = sh[0], sy = sh[1] + dy, ex = el[0], ey = el[1] + dy, hx = hd[0], hy = hd[1] + dy;
+    // (the upper arm, then the forearm, then the hand)
+    const mx = sx + (ex - sx) * 0.55, my = sy + (ey - sy) * 0.55;
+    limb(C, sx, sy, mx, my, 4.4, zu, top); limb(C, mx, my, ex, ey, 4, zu, longSleeve ? top : skin);
+    const wx = ex + (hx - ex) * 0.75, wy = ey + (hy - ey) * 0.75;
+    limb(C, ex, ey, wx, wy, 3.8, zf, longSleeve ? top : skin); limb(C, wx, wy, hx, hy, 4, zf + 0.1, skin);
+  });
+}
+// (bare, from behind: the bottoms and underwear lowered and bunched just above the knees, or a skirt tucked up at the waist; the seat bare,
+// the line between and the curve underneath in shade; as red as it's been made, a little pink even unmarked)
+const SEAT = { y0: 33, y1: 43 };
+function bare(C, K, bs, red, dy, Z) {
+  const tint = (R, k) => ({ o: R.o, d: Pix.mix(R.d, [196, 60, 74], k), b: Pix.mix(R.b, [226, 96, 104], k), l: Pix.mix(R.l, [236, 130, 130], k * 0.7) });
+  const k = 0.08 + 0.5 * Math.min(1, red), near = tint(K.skin, k), far = tint(K.skinFar, k);
+  for (let y = SEAT.y0 + dy; y < SEAT.y1 + dy; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, R = C.ramp[i];
+    if (C.z[i] < 0 || (R !== K.bottoms && R !== K.bottomsFar && R !== K.skin && R !== K.skinFar)) continue;
+    if (C.z[i] >= 4.4) continue;
+    C.ramp[i] = R === K.bottomsFar || R === K.skinFar ? far : near;
+    // (the line between, and the curve where the seat meets the legs)
+    if (x === 13 && y >= SEAT.y0 + 1 + dy && y < SEAT.y0 + 7 + dy) C.tone[i] = 'd';
+    else if (y === SEAT.y0 + 7 + dy && x > 8 && x < 19) C.tone[i] = 'd';
+  }
+  if (bs === 'skirt') { for (let x = 7; x < 21; x++) { C.put(x, SEAT.y0 - 1 + dy, Z.skirt, K.bottoms, x > 18 ? 'd' : 'b'); C.put(x, SEAT.y0 + dy, Z.skirt, K.bottoms, 'd'); } return; }
+  // (bunched above the knees: a band a pixel wider than the legs each side, creased)
+  for (let y = SEAT.y1 + dy; y < SEAT.y1 + 3 + dy; y++) for (let x = 7; x < 21; x++) C.put(x, y, Z.legNear + 0.3, K.bottoms, (x + y) % 4 === 0 || x > 18 ? 'd' : 'b');
+  if (bs === 'shorts') for (let y = SEAT.y1 + 3 + dy; y < FEET; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (C.ramp[i] === K.bottoms) C.ramp[i] = K.skin; if (C.ramp[i] === K.bottomsFar) C.ramp[i] = K.skinFar; }
 }
 // (the frame with some of its rows drawn twice)
 function longer(d, rows) {

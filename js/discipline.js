@@ -29,7 +29,8 @@ function weight(kind, o) {
   o = o || {};
   switch (kind) {
     case 'lines': return 0.8 + 0.4 * span(o.count == null ? 20 : o.count, DETAILS.lines.count);
-    case 'corner': return 1.0 + 0.6 * span(o.minutes == null ? 10 : o.minutes, DETAILS.corner.minutes);
+    // (bare in the corner: a little more)
+    case 'corner': return 1.0 + 0.6 * span(o.minutes == null ? 10 : o.minutes, DETAILS.corner.minutes) + (o.bare ? 0.2 : 0);
     case 'privileges': return 1.6 + 0.8 * span(o.hours == null ? 24 : o.hours, DETAILS.privileges.hours);
     case 'earlyBed': return 1.4 + 0.4 * span(o.hours == null ? 1 : o.hours, DETAILS.earlyBed.hours);
     // (before it's given: as it's likely to go. The paddle and the belt are counted: a dozen at Firm takes most to the edge)

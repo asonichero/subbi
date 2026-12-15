@@ -27,11 +27,8 @@ Your ideas, written down at the end of the session that built timed meals and ch
 - Ways in: tap them or the sofa and choose "Come and sit with me".
 - To settle: can they doze off on you? And what ends it from their side, such as hunger or needing the loo?
 
-## Corner time, done properly
-- Hands on head. Baring is optional and within their terms.
-- Fidgeting shown on the sprite rather than in a thought bubble: shifting their weight, hands slipping, a look over the shoulder.
-- When you're not watching, they may relax or even sneak off. "Watching" would use the presence model that's already built.
-- When you are watching, there are things to call out, each adding time.
+## Corner time, done properly (built)
+- See design.md, under Discipline: "Corner time": hands on head, bare within their terms, what they do watched and unwatched, calling it out, slipping off.
 
 ## A playful swat (built)
 - Settled: a hidden feature. Only while they're facing away, and only a tap on their seat or legs. Their head, their body or the space round a thought doesn't count. See design.md, "A playful swat".
