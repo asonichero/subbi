@@ -44,14 +44,20 @@ const POLICY = {
 // (you're there for the visit, not for the hours before it: the time since you last looked plays out without you, and you arrive a few
 // minutes before you do anything, as you would opening the app)
 const ARRIVE = 10 * World.MIN;
+// (at a meal, or a chore: you wait till they've done, as you would, there with them)
+function waitOut(S, now) {
+  if (!['eating', 'chore'].includes(S.activity.kind)) return now;
+  const t = S.activity.until + World.MIN; World.tick(S, t); return t;
+}
 function visit(S, now, P, rng, log) {
   if (now - S.clock.t > ARRIVE) World.advance(S, now - ARRIVE, { present: false });
   World.tick(S, now);
   if (S.bond.status === 'ended') return;
+  now = waitOut(S, now);
   const st = World.status(S);
   if (S.bond.status === 'talk') { const r = World.talk(S, P.deal === 'harsh' ? 'dismiss' : 'listen', now); log.push(`talk: ${r.ended ? 'ended' : 'put right'}`); if (r.ended) return; }
   if (P.care && st.activity !== 'asleep') {
-    if (S.needs.fed < 0.6) World.care(S, 'meal', now);
+    if (S.needs.fed < 0.6) { World.care(S, 'meal', now); now = waitOut(S, now); }
     World.care(S, 'talk', now);
     if (S.needs.fun < 0.6) World.care(S, 'play', now);
     if (S.needs.attention < 0.6) World.care(S, 'cuddle', now);
@@ -68,6 +74,7 @@ function visit(S, now, P, rng, log) {
   }
   for (const e of S.evidence.slice()) { World.find(S, e.id, now); if (S.evidence.includes(e)) { const a = World.ask(S, e.id, now); if (a && a.answer === 'denied') { const r = World.press(S, e.id, now); if (!r.shown) World.believe(S, e.id, now); } } }
   // (poorly: it keeps till they're better)
+  now = waitOut(S, now);
   const known = S.ill ? [] : World.known(S);
   if (known.length && P.deal === 'letGo') for (const b of known) World.letGo(S, b.id, now);
   else if (known.length) {
@@ -86,6 +93,7 @@ function visit(S, now, P, rng, log) {
       if (out.until) World.tick(S, out.until + 1000);
     }
   }
+  now = waitOut(S, Math.max(now, S.clock.t));
   if (P.unfair && rng.chance(P.unfair) && !S.ill) { const r = World.consequence(S, [], 'corner', {}, now); log.push(`unfair corner (${r.verdict || 'refused'})`); if (r.until) World.tick(S, r.until + 1000); }
   // (aftercare: one answer. An attentive player gives the one they've learned helps, or tries each in turn till they find it; then, with
   // care, a cuddle while it still counts as sitting with you)
@@ -101,6 +109,8 @@ function run(policy, days, style, seed, traits) {
   const r2 = x => x.toFixed(2), daily = [];
   // (the brat pressure at the end of each day, for a look at how it's gone over a week, not only where it stands at the last midnight)
   Object.defineProperty(S, 'daily', { value: daily, enumerable: false });
+  // (and the plant's soil, as each day ends: how well they keep it watered)
+  const soil = []; Object.defineProperty(S, 'soil', { value: soil, enumerable: false });
   console.log(`${policy}, ${days} days, ${style}`);
   console.log('day  fed  rest clean attn struc fun | press | sub  des  com  def  res | broken caught kept | bond');
   for (let d = 0; d < days; d++) {
@@ -108,7 +118,7 @@ function run(policy, days, style, seed, traits) {
     const weekend = d % 7 >= 5, hours = P.weekendOnly ? (weekend ? P.visits.concat(P.weekendOnly).sort((a, b) => a - b) : P.visits) : P.visits;
     for (const h of hours) { const t = dayStart + h * HOUR; if (t > S.clock.t) visit(S, t, P, rng, log); }
     World.advance(S, dayStart + DAY);
-    daily.push(World.pressure(S));
+    daily.push(World.pressure(S)); soil.push(S.room.plant.dead ? 0 : S.room.plant.water);
     const N = S.needs, R = S.rel, b = S.breaches.filter(x => x.t >= dayStart && x.t < dayStart + DAY);
     const kept = S.memory.log.filter(e => e.type === 'kept' && e.t >= dayStart && e.t < dayStart + DAY).length;
     console.log(`${String(d + 1).padStart(3)}  ${[N.fed, N.rest, N.clean, N.attention, N.structure, N.fun].map(r2).join(' ')} | ${r2(World.pressure(S))} | ${[R.submission, R.desire, R.comfort, R.defiance, R.resentment].map(r2).join(' ')} | ${String(b.length).padStart(6)} ${String(b.filter(x => x.status !== 'missed' && x.status !== 'unknown').length).padStart(6)} ${String(kept).padStart(4)} | ${S.bond.status}${S.bond.reason ? ' (' + S.bond.reason + ')' : ''}${log.length ? '  ' + log.join('; ') : ''}`);

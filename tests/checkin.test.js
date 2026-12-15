@@ -19,7 +19,7 @@ const unknownBreach = (S, how) => { World.force(S, 'breach', { type: 'treats', h
 test('how’s your day been: what they’ve done, from the day itself, and nothing they’ve let slip; what’s still to do, by its time', () => {
   const S = make(); free(S, T0 + 3 * HOUR);
   World.force(S, 'needs', { fed: 0.2, clean: 0.2 }, S.clock.t);
-  World.care(S, 'meal', S.clock.t); World.care(S, 'bath', S.clock.t); World.force(S, 'mess', { mess: 0.8 }, S.clock.t); World.chore(S, 'tidy', 'help', S.clock.t);
+  World.care(S, 'meal', S.clock.t); free(S, S.clock.t + 30 * MIN); World.care(S, 'bath', S.clock.t); World.force(S, 'mess', { mess: 0.8 }, S.clock.t); World.chore(S, 'tidy', 'help', S.clock.t);
   World.force(S, 'chores', { dishes: 3 }, S.clock.t); unknownBreach(S);
   const r = World.dayTalk(S, S.clock.t);
   assert.ok(r.ok && r.opener);
@@ -143,6 +143,8 @@ test('still to do, made sure of: reminded of the shower, they can still have it 
   L.flags.nextAnswer = null; L.rel.compliance = 0; L.rel.defiance = 1; L.sub.traits.tidy = 0;
   const ev = World.advance(L, L.clock.t + HOUR);
   assert.ok(ev.some(e => e.type === 'didAsked' && e.what === 'shower') || L.evidence.some(e => e.kind === 'toldShower'));
+  // (at a meal, the washing-up or the tidying by now, it's once they've done)
+  for (let i = 0; i < 3 && ['eating', 'chore'].includes(L.activity.kind); i++) World.advance(L, L.activity.until + MIN);
   assert.equal(World.chore(L, 'shower', 'tell', L.clock.t, {}).ok, true);
   assert.throws(() => World.chore(L, 'shower', 'help', L.clock.t));
   assert.equal(Rules.evidence(Rules.TOLD, 'shower').kind, 'toldShower');

@@ -45,8 +45,10 @@ test('the bed: unmade when they get up; with a rule, made within the half hour o
 test('the washing-up: a dish in the sink for every meal, up to twelve; with a rule, done by its time or not, and less often the fuller the sink', () => {
   const S = make(); World.advance(S, T0 + HOUR); World.force(S, 'needs', { fed: 0.2 });
   const n = World.choreState(S).dishes;
-  assert.ok(World.care(S, 'meal', T0 + HOUR).ok); assert.equal(World.choreState(S).dishes, n + 1);
-  World.force(S, 'chores', { dishes: 12 }); World.force(S, 'needs', { fed: 0.2 }); World.care(S, 'meal', T0 + HOUR); assert.equal(World.choreState(S).dishes, 12);
+  // (the plate goes in the sink once they've eaten)
+  assert.ok(World.care(S, 'meal', T0 + HOUR).ok); assert.equal(World.choreState(S).dishes, n);
+  World.advance(S, S.activity.until + MIN); assert.equal(World.choreState(S).dishes, n + 1);
+  World.force(S, 'chores', { dishes: 12 }); World.force(S, 'needs', { fed: 0.2 }); World.care(S, 'meal', S.clock.t); World.advance(S, S.activity.until + MIN); assert.equal(World.choreState(S).dishes, 12);
   assert.equal(World.choreState(S).sink, 'overflowing');
   World.force(S, 'chores', { dishes: 2 }); assert.equal(World.choreState(S).sink, 'some');
   // (the rule at seven: with a sink full, more of them leave it)
@@ -87,11 +89,15 @@ test('the plant: dries out over three days and is watered as tidy as they are; l
   assert.deepEqual(World.chore(S, 'plant', 'replace', t + HOUR), { ok: false, reason: 'notYet' });
   World.advance(S, t + DAY + HOUR); assert.ok(World.choreState(S).replaceable);
   assert.ok(World.chore(S, 'plant', 'replace', t + DAY + HOUR).ok); assert.equal(World.choreState(S).plant, 'fine');
-  // (looked after for a fortnight, the plant left to them: the tidy keep it well, the untidy let it flag)
-  const health = n => { let h = 0; for (const seed of [1, 2, 3, 4]) { const W = quiet(() => Sim.run('attentive', 14, 'overt', seed, { tidy: n })); h += W.room.plant.dead ? 0 : W.room.plant.health; } return h; };
-  const neat = health(0.95), slob = health(0.05);
-  assert.ok(neat > slob, `tidy ${neat.toFixed(2)}, untidy ${slob.toFixed(2)}`);
-  assert.ok(neat > 3.6, `the tidy keep it well: ${neat.toFixed(2)} of 4`);
+  // (looked after for a fortnight, the plant left to them: the tidy keep it well, the untidy let the soil go dry more often)
+  const kept = n => {
+    let h = 0, dry = 0;
+    for (const seed of [1, 2, 3, 4]) { const W = quiet(() => Sim.run('attentive', 14, 'overt', seed, { tidy: n })); h += W.room.plant.dead ? 0 : W.room.plant.health; dry += W.soil.filter(x => x < 0.2).length; }
+    return { h, dry };
+  };
+  const neat = kept(0.95), slob = kept(0.05);
+  assert.ok(neat.dry < slob.dry, `days ended with the soil dry: tidy ${neat.dry}, untidy ${slob.dry}`);
+  assert.ok(neat.h > 3.6, `the tidy keep it well: ${neat.h.toFixed(2)} of 4`);
   // (and settled: a day with the soil dry, kept to the rules or not)
   const watered = st => {
     let n = 0;
@@ -155,17 +161,22 @@ test('the plant, reminded: they water it more; let go dry again a day on, it’s
 test('told to do it now: they do it, with attitude, in a minute, by half, for something in return, or not at all', () => {
   const S = make(); World.advance(S, T0 + HOUR); let t = T0 + HOUR;
   const tell = (what, next, o) => { World.force(S, 'answer', { next }); return World.chore(S, what, 'tell', t, o); };
-  // (does)
+  // (the washing-up and the tidying take as long as they take, and you're told when it's done)
+  const done = () => { const ev = World.advance(S, S.activity.until + MIN); t = S.clock.t; return ev; };
+  // (does: two minutes a dish, the sink emptying as they go; nothing else till it's done)
   World.force(S, 'chores', { dishes: 4 }); let r = tell('dishes', 'does');
-  assert.equal(r.answer, 'does'); assert.ok(r.did); assert.equal(S.room.dishes, 0); assert.ok(r.text);
+  assert.equal(r.answer, 'does'); assert.ok(r.started && !r.did); assert.equal(r.until, t + 8 * MIN); assert.ok(r.text);
+  World.advance(S, t + 4 * MIN); assert.equal(S.room.dishes, 2);
+  assert.equal(World.care(S, 'talk', t + 4 * MIN).reason, 'chore');
+  let ev = done(); assert.equal(S.room.dishes, 0); assert.ok(ev.some(x => x.type === 'didAsked' && x.what === 'dishes'));
   // (with attitude: done, and the back-talk breaks your rule on manners)
   World.force(S, 'chores', { mess: 0.8 }); r = tell('tidy', 'attitude');
-  assert.ok(r.did); assert.ok(S.room.mess < 0.2);
-  assert.equal(S.breaches.find(b => b.id === r.breach).type, 'manners');
-  // (half: half the sink, and the rest is the evidence)
+  assert.ok(r.started); assert.equal(S.breaches.find(b => b.id === r.breach).type, 'manners');
+  done(); assert.ok(S.room.mess < 0.2);
+  // (half: half the sink, and the rest is the evidence, once they've done)
   World.force(S, 'chores', { dishes: 6 }); r = tell('dishes', 'half');
-  assert.ok(r.half); assert.equal(S.room.dishes, 3);
-  const e = S.evidence.find(x => x.breach === r.breach); assert.equal(e.kind, 'toldDishes');
+  assert.ok(r.half && r.started); assert.equal(r.until, t + 6 * MIN); done(); assert.equal(S.room.dishes, 3);
+  const e = S.evidence.find(x => x.kind === 'toldDishes'); assert.ok(e); assert.equal(S.breaches.find(b => b.id === e.breach).rule, 'told');
   World.force(S, 'chores', { bed: 'unmade' }); r = tell('bed', 'half'); assert.equal(World.choreState(S).bed, 'half');
   // (in a minute: on their list, done in the half hour, or left)
   World.force(S, 'chores', { bed: 'unmade' }); r = tell('bed', 'later');
@@ -184,7 +195,7 @@ test('told to do it now: they do it, with attitude, in a minute, by half, for so
   World.force(S, 'chores', { dishes: 5 }); r = tell('dishes', 'refuses');
   assert.ok(r.brat); const p = S.pending.find(x => x.id === r.brat); assert.equal(p.chore, 'dishes');
   assert.equal(S.breaches.find(b => b.id === p.breach).rule, 'told');
-  const h = World.handleBrat(S, r.brat, 'firm', t); assert.equal(h.did, 'dishes'); assert.equal(S.room.dishes, 0);
+  const h = World.handleBrat(S, r.brat, 'firm', t); assert.equal(h.started, 'dishes'); assert.equal(h.did, null); assert.equal(S.activity.kind, 'chore'); done(); assert.equal(S.room.dishes, 0);
   // (you can't tell them to see to the plant; the bed's theirs to make)
   assert.throws(() => World.chore(S, 'plant', 'tell', t), /remind {them}/);
   assert.throws(() => World.chore(S, 'bed', 'help', t), /theirs/);
@@ -200,7 +211,7 @@ test('a bargain: refused, they do it anyway; agreed, it’s owed them, kept by a
     assert.equal(r.answer, 'bargain'); assert.ok(r.want); assert.equal(S.room.dishes, 5, 'not yet');
     if (keep == null) { const n = World.chore(S, 'dishes', 'tell', t, { deal: false }); assert.notEqual(n.answer, 'bargain'); assert.ok(n.text); return S; }
     const d = World.chore(S, 'dishes', 'tell', t, { deal: true });
-    assert.equal(d.answer, 'deal'); assert.equal(S.room.dishes, 0); assert.equal(World.choreState(S).owed, r.want);
+    assert.equal(d.answer, 'deal'); assert.ok(d.started); World.advance(S, S.activity.until + MIN); assert.equal(S.room.dishes, 0); assert.equal(World.choreState(S).owed, r.want);
     if (keep) {
       const c = World.care(S, 'play', t + 2 * HOUR, { pastime: r.want });
       assert.ok(c.owed); assert.equal(World.choreState(S).owed, null);
@@ -298,4 +309,75 @@ test('keeping on top of it as they go: the tidy sort wash up and tidy long befor
   B.sub.meters.wilfulness = 0; World.force(B, 'needs', { rest: 0.9, structure: 1, attention: 1, fun: 1, fed: 1 }, B.clock.t);
   const bed = World.advance(B, Date.UTC(2026, 0, 5, 23, 30)).find(e => e.type === 'bed');
   assert.ok(bed && bed.t < Date.UTC(2026, 0, 5, 23, 0), 'in bed before eleven: ' + (bed && new Date(bed.t).toISOString()));
+});
+
+test('meals and chores take as long as they take: a meal a quarter of an hour or so; the washing-up two minutes a dish, the tidying a minute and a half a thing; nothing else till they’re done', () => {
+  const S = make({ rules: [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'manners' }] }); World.advance(S, T0 + HOUR); const t = S.clock.t;
+  // (the tidying: as many things as the room shows, put away one by one)
+  World.force(S, 'mess', { mess: 0.8 }, t); World.force(S, 'chore', { what: 'tidy' }, t);
+  const k = World.status(S).task; assert.equal(k.kind, 'chore'); assert.equal(k.what, 'tidy'); assert.equal(k.n0, 6); assert.equal(k.until - t, 9 * MIN);
+  World.advance(S, t + 3 * MIN); const m3 = S.room.mess; assert.ok(m3 < 0.8 && m3 > 0.2, `two things put away: ${m3}`);
+  for (const [what, how] of [['meal', 'care'], ['talk', 'care'], ['dishes', 'tell']]) {
+    const r = how === 'care' ? World.care(S, what, t + 4 * MIN) : World.chore(S, what, how, t + 4 * MIN);
+    assert.deepEqual([r.ok, r.reason], [false, 'chore'], `${what}: not while they’re at it`);
+  }
+  assert.throws(() => World.consequence(S, [], 'corner', {}, t + 4 * MIN), /middle of a chore/);
+  const ev = World.advance(S, t + 10 * MIN); assert.ok(ev.some(e => e.type === 'tidied')); assert.ok(S.room.mess < 0.2); assert.equal(S.activity.kind, 'idle');
+  // (a meal: they eat it, and only then is the plate in the sink, and they're free)
+  World.force(S, 'needs', { fed: 0.4 }); const d0 = S.room.dishes, m = World.care(S, 'meal', S.clock.t);
+  assert.ok(m.ok && m.until); assert.equal(World.status(S).task.kind, 'eating');
+  assert.equal(World.care(S, 'cuddle', S.clock.t + MIN).reason, 'eating');
+  World.advance(S, m.until + MIN); assert.equal(S.room.dishes, d0 + 1); assert.notEqual(S.activity.kind, 'eating');
+  // (back from time away mid-way: it picks up where it was)
+  const A = make({ rules: [{ type: 'manners' }] }); World.advance(A, T0 + HOUR); World.force(A, 'chores', { dishes: 5 }); World.force(A, 'chore', { what: 'dishes' });
+  World.advance(A, A.clock.t + 4 * MIN); World.setAway(A, true, A.clock.t); World.setAway(A, false, A.clock.t + DAY);
+  assert.equal(A.room.dishes, 3); assert.equal(A.activity.kind, 'chore'); World.advance(A, A.activity.until + MIN); assert.equal(A.room.dishes, 0);
+});
+
+test('the rule’s time comes while they’re still at it: they carry on and go over (done, but late, which weighs less), or leave it there (broken, and what’s done stays done)', () => {
+  let over = 0, left = 0;
+  const Discipline = require('../js/discipline.js');
+  for (let seed = 1; seed <= 30; seed++) {
+    const S = make({ rules: [{ type: 'chores', params: { time: '19:00' } }] }, seed), rule = S.rules.find(r => r.type === 'chores');
+    // (a few minutes before its time, with a full sink: too late to finish by then)
+    const due = World.nextAt(T0, 0, 19 * 60 + 15), t = due - 10 * MIN;
+    World.advance(S, t); S.activity = { kind: 'idle', since: t }; S.pastime = null; S.room.dishes = 10; World.force(S, 'chore', { what: 'dishes' }, t);
+    const ev = World.advance(S, due + HOUR);
+    const b = S.breaches.find(x => x.rule === rule.id);
+    assert.ok(b, 'not done by its time, either way');
+    if (ev.some(e => e.type === 'goingOver')) {
+      over++; assert.ok(b.late, 'done, but late'); assert.ok(ev.some(e => e.type === 'washedUp'));
+      const plain = Discipline.severity(Object.assign({}, b, { late: false }), rule), late = Discipline.severity(b, rule);
+      assert.ok(late < plain, `late ${late} < ${plain}`);
+    } else {
+      left++; assert.ok(!b.late); assert.ok(S.room.dishes > 0 && S.room.dishes < 10, `left part done: ${S.room.dishes}`);
+      assert.ok(ev.some(e => e.type === 'breach' && e.left === 'dishes'));
+    }
+  }
+  assert.ok(over > 0 && left > 0, `went over ${over}, left it ${left}`);
+  // (meaning to keep it, with time to spare: they start in time, and it's kept, rule's time and all)
+  let kept = 0, early = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    const S = make({ rules: [{ type: 'chores', params: { time: '19:00' } }] }, seed), rule = S.rules.find(r => r.type === 'chores');
+    World.advance(S, T0 + 9 * HOUR); S.room.dishes = 6; S.needs.fed = 0.95; S.flags.intent = { chores: { due: World.nextAt(T0, 0, 19 * 60 + 15), keep: true } };
+    const ev = World.advance(S, T0 + 12 * HOUR);
+    const start = ev.find(e => e.type === 'choreStart' && e.what === 'dishes'), k = ev.find(e => e.type === 'kept' && e.rule === rule.id);
+    if (k) kept++;
+    if (start && start.t < World.nextAt(T0, 0, 19 * 60 + 15) - 12 * MIN) early++;
+  }
+  assert.ok(kept >= 24, `kept ${kept} of 30`); assert.ok(early >= 20, `started in time: ${early} of 30`);
+});
+
+test('told to do the washing-up late on: past their bedtime, it isn’t held against them, and you say so as you tuck them in', () => {
+  const S = make({ rules: [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'manners' }] }), rule = S.rules.find(r => r.type === 'bedtime');
+  const t = World.nextAt(T0, 0, 22 * 60 + 50);
+  World.force(S, 'needs', { rest: 0.9, fed: 0.9, clean: 0.9 }); World.advance(S, t); S.activity = { kind: 'idle', since: t }; S.pastime = null; S.flags.stayingUp = null;
+  S.room.dishes = 12; World.force(S, 'answer', { next: 'does' });
+  const r = World.chore(S, 'dishes', 'tell', t); assert.ok(r.started); assert.equal(r.until, t + 24 * MIN);
+  const ev = World.advance(S, t + HOUR);
+  assert.ok(ev.some(e => e.type === 'didAsked')); assert.equal(S.activity.kind, 'asleep');
+  assert.ok(!S.breaches.some(b => b.rule === rule.id), 'not a breach');
+  assert.ok(!ev.some(e => e.type === 'upLate'));
+  assert.equal(S.flags.tuck.lateChore, 'dishes');
+  const tk = World.tuckIn(S, t + 40 * MIN); assert.ok(tk.ok); assert.equal(tk.lateChore, 'dishes');
 });

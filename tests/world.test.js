@@ -2,7 +2,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 globalThis.window = globalThis;
 const World = require('../js/world.js'), Save = require('../js/save.js'), Rng = require('../js/rng.js'), Correction = require('../js/correction.js'), Sim = require('../tools/simulate.js'), BratM = require('../js/brat.js');
-const { HOUR, DAY } = World;
+const { HOUR, DAY, MIN } = World;
 const T0 = Date.UTC(2026, 0, 5, 8, 0);      // (a Monday, eight in the morning, in UTC: tz 0)
 const make = (o, seed) => World.create(Object.assign({
   now: T0, tz: 0, seed: seed == null ? 5 : seed, title: 'Sir',
@@ -235,10 +235,11 @@ test('aftercare: none after a warning; after privileges lost, once they’re bac
   assert.match(World.aftercareSteps(S, p.id)[0].text, /Morning/);
   // (then they're free; for five minutes, a meal is eating with you and a cuddle sitting with you, once each)
   const now = S.clock.t; World.aftercare(S, { id: p.id, approaches: ['ask'] }, now);
-  S.needs.fed = 0; S.needs.attention = 0.2;
-  const meal = World.care(S, 'meal', now + 2 * 60e3); assert.ok(meal.together); const fed = S.needs.fed;
+  S.needs.attention = 0.2;
+  // (the cuddle first: at a meal, they're eating till it's done)
+  const hug = World.care(S, 'cuddle', now + 2 * 60e3); assert.ok(hug.together);
+  S.needs.fed = 0; const meal = World.care(S, 'meal', now + 2 * 60e3); assert.ok(meal.together); const fed = S.needs.fed;
   assert.ok(fed > 0.55 + 0.3, `a meal together gives more than a meal: ${fed}`);
-  const hug = World.care(S, 'cuddle', now + 3 * 60e3); assert.ok(hug.together);
   assert.ok(S.memory.log.filter(x => x.type === 'together').length === 2);
   const T = make({ sub: { name: 'Robin', age: 27, style: 'overt', word: 'Lantern', limits: { consequences: ['warning', 'lines'] } } }); World.tick(T, T0 + 2 * HOUR);
   T.pending.push({ id: 'pa', kind: 'aftercare', t: T.clock.t, consequence: 'lines', weight: 1, outcome: 'done', compliance: 0 });
@@ -253,9 +254,15 @@ test('care: diminishing returns, refused when full, their favourite found out; s
   S.needs.fed = 0.95; assert.equal(World.care(S, 'meal', T0 + HOUR + 120e3).reason, 'full');
   S.needs.fed = 0.3; const fav = World.care(S, 'meal', T0 + 2 * HOUR, { food: S.sub.prefs.food });
   assert.ok(fav.fav); assert.equal(S.memory.known.food, S.sub.prefs.food); assert.ok(fav.text.includes(S.sub.prefs.food));
-  S.flags.sulkUntil = T0 + 10 * HOUR; S.pending.push({ id: 'ps', kind: 'brat', act: 'sulk', t: T0 + 2 * HOUR });
-  assert.equal(World.care(S, 'play', T0 + 2 * HOUR + 1000).reason, 'sulking');
-  assert.ok(World.care(S, 'cuddle', T0 + 2 * HOUR + 2000).ok); assert.equal(S.flags.sulkUntil, 0); assert.ok(!S.pending.some(p => p.id === 'ps'));
+  // (a meal takes as long as it takes: nothing else till they've eaten)
+  assert.equal(fav.until, S.activity.until); assert.ok(fav.until - (T0 + 2 * HOUR) >= 15 * MIN && fav.until - (T0 + 2 * HOUR) <= 25 * MIN);
+  assert.equal(World.care(S, 'talk', T0 + 2 * HOUR + 1000).reason, 'eating');
+  // (and then, as like as not, the washing-up: that too, till it's done)
+  let t2 = fav.until + MIN; World.tick(S, t2); assert.notEqual(S.activity.kind, 'eating');
+  if (S.activity.kind === 'chore') { t2 = S.activity.until + MIN; World.tick(S, t2); } assert.equal(S.activity.kind, 'idle');
+  S.flags.sulkUntil = T0 + 10 * HOUR; S.pending.push({ id: 'ps', kind: 'brat', act: 'sulk', t: t2 });
+  assert.equal(World.care(S, 'play', t2 + 1000).reason, 'sulking');
+  assert.ok(World.care(S, 'cuddle', t2 + 2000).ok); assert.equal(S.flags.sulkUntil, 0); assert.ok(!S.pending.some(p => p.id === 'ps'));
   S.activity = { kind: 'asleep', since: 0, wakeAt: T0 + 30 * HOUR }; assert.equal(World.care(S, 'talk', T0 + 3 * HOUR).reason, 'asleep');
 });
 
@@ -551,7 +558,10 @@ test('getting by on their own: something scrappy when they’re hungry, a wash i
   const F = make(); F.needs.fed = 0.29; F.room.dishes = 0;
   const fe = World.advance(F, T0 + World.STEP, { present: false }).find(e => e.type === 'fended');
   assert.ok(fe && Lines.SUB.any.self_fed.includes(fe.text), 'they made themselves something');
-  assert.ok(F.needs.fed > 0.6 && F.needs.fed < 0.66, `fed ${F.needs.fed}`); assert.equal(F.room.dishes, 1);
+  assert.ok(F.needs.fed > 0.6 && F.needs.fed < 0.66, `fed ${F.needs.fed}`);
+  // (ten minutes or so to eat it, and the plate in the sink after)
+  assert.equal(F.activity.kind, 'eating'); assert.equal(F.room.dishes, 0);
+  World.advance(F, F.activity.until + MIN, { present: false }); assert.equal(F.room.dishes, 1);
   const G = make(); G.needs.fed = 0.36; assert.ok(!World.advance(G, T0 + World.STEP, { present: false }).some(e => e.type === 'fended'), 'not yet');
   // (left grubby, it wears on them, a little)
   const N = Needs.create({ fed: 0.8, rest: 0.8, clean: 0.6, attention: 0.6, structure: 0.6, fun: 0.6 }), M = make();
@@ -700,7 +710,8 @@ test('something to do, suggested: taken up when they’re well, and no’s allow
   assert.ok(wellNo / well < 0.3, `well, they mostly take it up: ${wellNo}/${well} no`);
   assert.ok(lowNo / low > 0.7, `low, they mostly can’t face it: ${lowNo}/${low} no`);
   // (asked again straight after a no: it costs a little; a while later, it doesn't)
-  const P = make({}, 3); at(P, t); for (const k in P.needs) P.needs[k] = 0.3; P.needs.rest = 0.1;
+  // (napped already today: worn out, they'd drop off otherwise, and not be there to ask)
+  const P = make({}, 3); at(P, t); for (const k in P.needs) P.needs[k] = 0.3; P.needs.rest = 0.1; P.needs.fed = 0.4; P.flags.napDay = World.dayOf(t, 0);
   let first; for (let i = 0; i < 10 && !(first && !first.ok); i++) { P.flags.suggestNo = null; first = World.suggest(P, 'cards', t); if (first.ok) { P.pastime = null; } }
   assert.equal(first.ok, false); const R0 = P.rel.resentment, again = World.suggest(P, 'drawing', t + 5 * World.MIN);
   assert.equal(again.reason, 'pushed'); assert.ok(P.rel.resentment > R0, 'pushing after a no costs a little');

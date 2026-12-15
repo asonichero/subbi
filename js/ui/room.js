@@ -37,7 +37,9 @@
 //   go, unplayed); R.fade() goes to black and back on a tidy room (tidying together).
 //   view: { activity ('poorly': a cold, in bed, awake; 'out': at work, out of the front door, and back in at it), sulking, marks, sore (marks, not eased by cream), mess, dishes, bed, plant, moved, evidence: [{ id, kind, found }],
 //           localMin, gone, scene, doing, doingAt, readingInBed, tuckWait (in bed, the lamp on, to be tucked in), ill, book: { slot, at },
-//           mood, low (their lowest need, if it's low), feeling (their feelings for you: 'warm', 'hurt' or 'guarded') }
+//           mood, low (their lowest need, if it's low), feeling (their feelings for you: 'warm', 'hurt' or 'guarded'),
+//           task (activity 'eating' or 'chore': { kind: 'eating', own, f, tv } | { kind: 'chore', what: 'dishes'|'tidy', n0, goal, f, done }:
+//           how far on, by the clock; the room plays it out as long as it takes), paused (the sandbox's clock stopped: they hold still) }
 (function (root) {
 'use strict';
 const Pix = root.Pix, Avatar = root.Avatar, Icons = root.Icons;
@@ -384,7 +386,7 @@ function create(cv) {
   let built = null;
   const figs = new Map();
   const st = { look: null, body: 'f', x: 88, y: 152, dir: 'down', hx: 1, pose: 'stand', path: [], spot: 'rug', t: 0, walkT: 0, wait: 2, act: null, emote: null, blink: 0, sparkle: 0, view: {},
-    errand: null, lastBook: undefined, emoteBox: null, hold: {}, drawn: {}, picked: new Set(), fade: null };
+    errand: null, lastBook: undefined, emoteBox: null, hold: {}, drawn: {}, picked: new Set(), fade: null, task: null };
   // (their figure, Habbo's way: three-quarters on, facing you or away, and to the right or (mirrored) the left)
   function fig(facing, flip, pose, frame, eyes, blush) {
     const key = [facing, flip ? 1 : 0, pose, frame, eyes, blush ? 1 : 0].join();
@@ -408,6 +410,8 @@ function create(cv) {
     const V = st.view, A = st.act;
     st.wait -= dt;
     if (V.gone || V.scene) return;
+    // (a meal or a chore over, whatever's next: the room as the world has it again)
+    if (st.task && V.activity !== 'eating' && V.activity !== 'chore') endTask();
     // (out at work: to the front door, and out of it; there already, out of sight, if they'd gone when the room was first drawn. Home: in at it.)
     if (V.activity === 'out') {
       if (st.outside) return;
@@ -420,6 +424,8 @@ function create(cv) {
     if (V.activity === 'asleep' || V.activity === 'poorly') { if (st.act) endAct(); st.spot = 'bed'; st.path = []; st.x = 30; st.y = 118; st.errand = null; return; }
     if (V.activity === 'corner') return goTo('corner');
     if (V.activity === 'lines') return goTo('table');
+    // (a meal, the washing-up, tidying: played out by the clock, as long as it takes)
+    if (V.activity === 'eating' || V.activity === 'chore') return taskStep(dt);
     if (A) {
       // (their own errands, a wash, something from the fridge, a chore, give way to anything else they're about: a new pastime too)
       const own = ['wash', 'fend', 'makeBed', 'washUp', 'water'].includes(A.kind);
@@ -484,6 +490,69 @@ function create(cv) {
     if (A.pick > 0.5) st.picked.add(i);
     if (A.pick > 1.2) { A.items.shift(); A.pick = 0; }
   }
+  // (at a meal or a chore that takes as long as it takes (view.task: what, and how far on by the clock). A meal: of their own making,
+  // something from the fridge first; then sat at the table till it's eaten, the telly on if they put it on. The washing-up: at the sink,
+  // the pile going down a plate at a time. Tidying: round what they'll see to, nearest first: down for each, and away with it to where it
+  // goes, then on to the next as the clock comes round to it; behind, they catch up at once.)
+  const AWAY = { shirt: 'bedMake', sock: 'bathroom', book: 'shelf', mug: 'kitchen', paper: 'kitchen', crisps: 'kitchen' };
+  function taskStep(dt) {
+    const V = st.view, T = V.task || { kind: V.activity === 'eating' ? 'eating' : 'chore' }, key = T.kind + (T.what || '');
+    if (!st.task || st.task.key !== key) {
+      if (st.task) endTask();
+      if (st.act) endAct(); st.errand = null; st.wait = 0;
+      const K = st.task = { key, fridge: T.kind === 'eating' && T.own ? 2.5 : 0, at: 0, stage: 'go', pick: 0, put: 0, carry: null, items: [] };
+      if (T.kind === 'eating') st.pendingEmote = T.own ? ['e_munch', 'Making {themself} something to eat.'] : ['e_munch', 'Eating.'];
+      else st.pendingEmote = ['e_sweat', T.what === 'tidy' ? 'Tidying up.' : 'Washing up.'];
+      if (T.what === 'tidy') {
+        // (the ones they'll see to: the last of what's lying about, as the world has it, in the order they'll go round them)
+        const n0 = Math.min(MESS_N, T.n0 || 0), left = [];
+        for (let i = n0 - 1; i >= Math.max(0, n0 - (T.goal || 0)); i--) left.push(i);
+        st.picked.clear(); st.hold.mess = n0;
+        let x = st.x, y = st.y;
+        while (left.length) { left.sort((a, b) => Math.hypot(PICK[a][0] - x, PICK[a][1] - y) - Math.hypot(PICK[b][0] - x, PICK[b][1] - y)); const i = left.shift(); K.items.push(i); [x, y] = PICK[i]; }
+      }
+    }
+    const K = st.task;
+    if (T.kind === 'eating') {
+      if (K.fridge > 0) { goTo('fridge'); if (placed('fridge')) K.fridge -= dt; return; }
+      if (!st.act || st.act.kind !== 'meal') { st.act = { kind: 'meal', spot: 'table', t: 1e9, tv: false, pc: false, prop: null, was: null, chore: null, limit: 1e9, task: true }; if (T.own) st.pendingEmote = ['e_munch', 'Eating.']; }
+      st.act.tv = !!T.tv;
+      return goTo('table');
+    }
+    if (T.what === 'dishes') {
+      // (the sink as the clock has it: a plate fewer as each is done)
+      if (T.n0 != null) st.hold.dishes = Math.max(0, T.n0 - Math.floor((T.done || 0) + 1e-6));
+      return goTo('kitchen');
+    }
+    if (T.what === 'tidy') return tidyTask(dt, T);
+    return goTo('kitchen');
+  }
+  function tidyTask(dt, T) {
+    const K = st.task, done = Math.floor((T.done || 0) + 1e-6);
+    // (more than one behind the clock: what's done, done at once)
+    if (done > K.at + 1 || (done > K.at && K.stage === 'wait')) {
+      for (let j = 0; j < Math.min(done, K.items.length); j++) st.picked.add(K.items[j]);
+      K.at = done; K.stage = 'go'; K.carry = null; K.pick = 0; K.put = 0;
+    }
+    if (K.at >= K.items.length) { K.carry = null; return; }
+    const i = K.items[K.at], [px, py, node] = PICK[i], thing = MESS[i][0];
+    if (K.stage === 'go') { goPoint(px, py, node, 'pick' + i); if (!st.path.length) { K.stage = 'pick'; K.pick = 0; } return; }
+    if (K.stage === 'pick') {
+      st.dir = 'down'; K.pick += dt; st.pose = K.pick < 0.9 ? 'floor' : 'stand';
+      if (K.pick > 0.5 && !st.picked.has(i)) { st.picked.add(i); K.carry = thing; }
+      if (K.pick > 1.2) { K.stage = 'carry'; K.put = 0; }
+      return;
+    }
+    if (K.stage === 'carry') {
+      const to = AWAY[thing] || 'kitchen'; goTo(to);
+      if (placed(to)) { K.put += dt; if (K.put > 0.6) { K.carry = null; K.stage = 'wait'; } }
+    }
+  }
+  function endTask() {
+    st.task = null;
+    if (st.act && st.act.task) st.act = null;
+    delete st.hold.mess; delete st.hold.dishes; st.picked.clear(); st.wait = 2;
+  }
   // (tidying with you: the screen goes to black, and comes back on a tidy room, them on the rug)
   function fade() { st.fade = { t: 0, mid: false }; }
   function keep(thing, on) { if (on === false) { delete st.hold[thing]; if (thing === 'mess') st.picked.clear(); } else if (st.hold[thing] == null && st.drawn[thing] != null) st.hold[thing] = st.drawn[thing]; }
@@ -504,7 +573,8 @@ function create(cv) {
       st.errand = { spot: bk === 'reading' ? (st.lastBook === 'bedside' ? 'bedside' : 'shelf') : bk === 'bedside' ? 'bedside' : 'shelf', t: 1.2, show: was };
     }
     st.lastBook = bk; st.lastBookObj = V0.book ? { slot: V0.book.slot, at: V0.book.at } : null;
-    behave(dt); move(dt);
+    // (the sandbox's clock paused: they hold still where they are, mid-step or not, till time runs again)
+    if (!st.view.paused) { behave(dt); move(dt); }
     st.blink -= dt; if (st.blink < -4 - Math.random() * 3) st.blink = 0.14;
     if (st.emote && !st.emote.held) { st.emote.t -= dt; if (st.emote.t <= 0) { st.lastEmote = { why: st.emote.why, until: st.t + AFTER }; st.emote = null; } }
     // (now and then, how they feel shows)
@@ -516,6 +586,8 @@ function create(cv) {
       else if (V.sore && st.pose === 'sit') emote('e_ouch', 1.2, 'Still sore from {their} spanking, sitting down. Some cream would ease it.');
       else if (V.activity === 'corner') emote(coin ? 'e_dots' : 'e_sweat', 1.8, coin ? 'Facing the wall, waiting it out.' : 'Fidgeting in the corner.');
       else if (V.activity === 'lines') emote(coin ? 'e_dots' : 'e_sweat', 1.8, coin ? 'Working through {their} lines.' : '{Their} hand’s getting tired.');
+      else if (V.activity === 'eating' && st.spot === 'table') emote('e_munch', 1.6, 'Eating.');
+      else if (V.activity === 'chore' && !st.path.length && Math.random() < 0.5) emote('e_sweat', 1.6, V.task && V.task.what === 'tidy' ? 'Tidying up.' : 'Washing up.');
       else if (V.mood != null && V.mood < 0.25) emote(coin ? 'e_dots' : 'e_cloud', 1.8, LOW[V.low] || 'Feeling low.');
       else if (V.doing && DO_EMOTES[V.doing] && !st.errand && Math.random() < 0.45) { const E = Object.entries(DO_EMOTES[V.doing]), [n, why] = E[Math.floor(Math.random() * E.length)]; emote(n, 1.6, why); }
       else if (V.feeling === 'warm' && Math.random() < 0.3) emote('e_heart', 1.6, 'Fond of you.');
@@ -675,6 +747,8 @@ function create(cv) {
     // (through the bathroom doorway, the wall hides them: nothing of them past its line)
     const through = st.spot === 'bathroom' || st.x > 180; if (through) { g.save(); g.beginPath(); g.rect(0, -TOP, BATH.x, H); g.clip(); }
     sprite(c, x, y);
+    // (tidying: what they've picked up, in their hands, on the way to where it goes)
+    if (st.task && st.task.carry && st.pose !== 'floor') g.drawImage(bitCanvas(st.task.carry), Math.round(st.x + st.hx * 4 - 3), Math.round(st.y - 26 - lift()));
     if (through) g.restore();
     if (st.pendingEmote && !st.path.length) { emote(st.pendingEmote[0], 2, st.pendingEmote[1]); st.pendingEmote = null; }
   }

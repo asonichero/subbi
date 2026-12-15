@@ -142,7 +142,9 @@ const ruleById = (S, id) => S.rules.find(r => r.id === id) || Rules.BUILT_IN[id]
 const ruleOfType = (S, type) => S.rules.find(r => r.type === type);
 const pressure = S => Brat.pressure(S.needs, S.rel, S.sub);
 const asleep = S => S.activity.kind === 'asleep';
-const busy = S => ['corner', 'lines'].includes(S.activity.kind);
+const busy = S => ['corner', 'lines', 'eating', 'chore'].includes(S.activity.kind);
+// (at a meal, or a chore under way: it plays out as long as it takes, and nothing else is taken up, or given, till it's done)
+const occupied = S => S.activity.kind === 'eating' || S.activity.kind === 'chore';
 // (out at work: on their working days, between the hours you've set, as you are)
 const isOut = S => S.activity.kind === 'out';
 const weekday = (t, tz) => (((dayOf(t, tz) + 4) % 7) + 7) % 7;      // (0 Sunday … 6 Saturday: the first of January 1970 was a Thursday)
@@ -1334,6 +1336,8 @@ function step(S, t0, t1, present, rng, ev) {
   if (A.kind === 'asleep') { if (t1 >= A.wakeAt) { if (A.nap) napEnd(S, t1, ev); else wakeUp(S, t1, rng, ev); } }
   else if (A.kind === 'upLate') { if (t1 >= A.until) goToSleep(S, t1, rng); }
   else if (A.kind === 'out') { if (t1 >= A.until) comeHome(S, t1, present, rng, ev); }
+  else if (A.kind === 'eating') { if (t1 >= A.until) finishMeal(S, t1, present, rng, ev); }
+  else if (A.kind === 'chore') choreStep(S, t1, present, rng, ev);
   else if (busy(S)) { if (t1 >= A.until) finishConsequence(S, t1, rng, ev); }
   else {
     const bed = intendedBed(S, t1), dl = bedDeadline(S), meaning = S.flags.stayingUp != null && t1 - S.flags.stayingUp < 6 * HOUR;
@@ -1369,7 +1373,9 @@ function step(S, t0, t1, present, rng, ev) {
   if (!asleep(S) && !poorly && !isOut(S)) S.room.mess = c01(S.room.mess + 0.03 * hours * (1.2 - S.sub.traits.tidy));
   // 3. fending for themselves, getting hungry: something scrappy, and the dishes left (poorly, only once they're really hungry)
   if (!asleep(S) && !busy(S) && !isOut(S) && !S.scene && S.needs.fed < (poorly ? FEND / 2 : FEND)) {
-    applyNeeds(S, { fed: FENDED, attention: -0.03 }); S.room.dishes = Math.min(DISHES_MAX, (S.room.dishes || 0) + 1);
+    applyNeeds(S, { fed: FENDED, attention: -0.03 });
+    // (up and free, they sit down to it, and the plate goes in the sink after; up late, or poorly in bed, it's eaten where they are)
+    if (S.activity.kind === 'idle') startMeal(S, t1, rng.int(FEND_MINS[0], FEND_MINS[1]), true); else S.room.dishes = Math.min(DISHES_MAX, (S.room.dishes || 0) + 1);
     Memory.add(S.memory, t1, 'fended', {}, 0.35); today(S).fended++; ev.push({ t: t1, type: 'fended', text: line(S, 'self_fed', rng) });
   }
   // 3b. a wash in the evening, if they skipped the morning's and feel it; not when they're skipping it against your rule
@@ -1387,7 +1393,7 @@ function step(S, t0, t1, present, rng, ev) {
   if (!['upLate'].includes(S.activity.kind) && !S.ill) dailyRules(S, m0, m1, t1, day, present, rng, ev);
   if (!S.ill && !isOut(S)) hazardRules(S, hours, t1, present, rng, ev);
   // 5. bratting (not at work: nobody to brat at)
-  if (!asleep(S) && S.activity.kind !== 'upLate' && !S.ill && !isOut(S)) brat(S, hours, t1, present, rng, ev);
+  if (!asleep(S) && S.activity.kind !== 'upLate' && !S.ill && !isOut(S) && !occupied(S)) brat(S, hours, t1, present, rng, ev);
   playful(S, hours, t1, present, rng, ev);
   // 6. owning up, while you're there
   if (present && !asleep(S) && !isOut(S)) confessions(S, hours, t1, rng, ev);
@@ -1473,16 +1479,23 @@ function judge(S, rule, t, day, present, rng, ev) {
         if (asleep(S) || rng.chance(Rules.chance(rule, c))) { outOfSight(S, rng, rule, t, false); ev.push({ t, type: 'breach', rule: rule.id }); }
         else { kept(S, rule, t, ev); S.inbox.push({ t, kind: 'checkin', text: line(S, 'greetMorning', rng) }); ev.push({ t, type: 'checkin' }); }
         break;
-      case 'tidy':
-        if (S.room.mess < 0.35) { nextTime(S, rule, t, rng); kept(S, rule, t, ev); break; }
-        if (meant(S, rule, t, rng)) { outOfSight(S, rng, rule, t, present); ev.push({ t, type: 'breach', rule: rule.id }); }
-        else { S.room.mess = 0.05; noteChore(S, 'tidy'); kept(S, rule, t, ev); }
-        break;
-      case 'chores': {
-        // (nothing in the sink: kept. The more that's piled up, the less they want to start; reminded today, they can't have forgotten)
-        if (!S.room.dishes) { nextTime(S, rule, t, rng); kept(S, rule, t, ev); break; }
-        if (meant(S, rule, t, rng)) { outOfSight(S, rng, rule, t, present); ev.push({ t, type: 'breach', rule: rule.id }); }
-        else { S.room.dishes = 0; noteChore(S, 'dishes'); kept(S, rule, t, ev); ev.push({ t, type: 'washedUp' }); }
+      case 'tidy': case 'chores': {
+        // (nothing in the sink, or tidy enough: kept. The more that's piled up, the less they want to start; reminded today, they can't
+        // have forgotten)
+        const what = rule.type === 'tidy' ? 'tidy' : 'dishes', A = S.activity;
+        if (what === 'dishes' ? !S.room.dishes : S.room.mess < 0.35) { nextTime(S, rule, t, rng); kept(S, rule, t, ev); break; }
+        // (at it as its time comes: something you told them to do goes on, and isn't held against them; their own, started too late, they
+        // carry on and go over, or leave it there)
+        if (A.kind === 'chore' && A.what === what) {
+          nextTime(S, rule, t, rng);
+          if (A.told) break;
+          if (goesOver(S, present, rng)) { A.late = rule.id; ev.push({ t, type: 'goingOver', what }); break; }
+          leaveChore(S, t); const b = outOfSight(S, rng, rule, t, present); ev.push({ t, type: 'breach', rule: rule.id, breach: b.id, left: what }); break;
+        }
+        const broke = meant(S, rule, t, rng);
+        if (broke) { outOfSight(S, rng, rule, t, present); ev.push({ t, type: 'breach', rule: rule.id }); break; }
+        // (meaning to, and kept from starting (with you, at something, out): it isn't held against them; they see to it once they're free)
+        S.flags.choreDue = Object.assign({}, S.flags.choreDue, { [what]: { t, rule: rule.id } });
         break;
       }
       case 'shower':
@@ -1694,7 +1707,7 @@ function tuckIn(S, now) {
     S.activity.wakeAt = Math.min(S.activity.wakeAt, usualWake(S));
     const nursed = nurse(S, now);
     Memory.add(S.memory, now, 'tucked', {}, 0.25);
-    return { ok: true, streak: S.flags.tuckStreak, nursed, text: line(S, S.ill ? 'goodnight_ill' : 'goodnight', rng) };
+    return { ok: true, streak: S.flags.tuckStreak, nursed, lateChore: T.lateChore || null, text: line(S, S.ill ? 'goodnight_ill' : 'goodnight', rng) };
   });
 }
 // ── Talking it over: their day, and anything they need to tell you ──
@@ -1826,6 +1839,91 @@ function remindDay(S, whats, now) {
 // for every meal, yours or theirs; they wash up as they go, and tidy, as tidy as they are, and more with a rule for it (as far as they
 // mean to keep it); the rule's time is when it's judged. These draw on an Rng of their own, so the rest of the day plays out as it would have.
 const BED_MINS = 30, TOLD_MINS = 30, REMIND_DAYS = 7, OWED_HOURS = 6, DISHES_MAX = 12;
+// ── How long things take ──
+// A meal you give them takes a quarter of an hour or so to eat (MEAL_MINS), one of their own, ten minutes; the plate goes in the sink when
+// they've done. The washing-up takes two minutes a dish (DISH_MINS); tidying, a minute and a half for each thing lying about (TIDY_MINS: over
+// to it, picked up, and put away), as many as the room shows, by how messy it is (messItems: up to eight). Under way, the sink empties and
+// the floor clears as they go. It plays out as long as it takes, and it isn't interrupted: nothing else is taken up, or given, till it's done
+// (busy). Done late in the evening, past their time, they turn in after; at something you told them to do, they just go to bed, and it
+// isn't held against them, past the rule's time or not (S.flags.tuck.lateChore: you say so as you tuck them in).
+const MEAL_MINS = [15, 25], FEND_MINS = [8, 12], DISH_MINS = 2, TIDY_MINS = 1.5, MESS_N = 8;
+const messItems = m => clamp(Math.round(clamp(m || 0, 0, 1) * MESS_N * 1.1 - 1.2), 0, MESS_N), messOf = k => (k <= 0 ? 0.05 : (k + 1.2) / (MESS_N * 1.1));
+const choreCount = (S, what) => (what === 'dishes' ? S.room.dishes || 0 : messItems(S.room.mess));
+const choreMins = (S, what, half) => { const n = choreCount(S, what); return Math.max(1, half ? Math.ceil(n / 2) : n) * (what === 'dishes' ? DISH_MINS : TIDY_MINS); };
+function startMeal(S, t, mins, own) { stopPastime(S, t); S.activity = { kind: 'eating', since: t, until: t + mins * MIN, own: !!own }; }
+function finishMeal(S, t, present, rng, ev) {
+  const A = S.activity; S.room.dishes = Math.min(DISHES_MAX, (S.room.dishes || 0) + 1);
+  doneWith(S, t, present, rng, ev, null); ev.push({ t, type: 'ate', own: !!A.own });
+}
+// (o: { told, half, rule }; a chore of their own for a rule (o.rule) can run into its time)
+function startChore(S, what, t, o, ev) {
+  stopPastime(S, t);
+  const n = choreCount(S, what), goal = o.half ? Math.ceil(n / 2) : n, per = what === 'dishes' ? DISH_MINS : TIDY_MINS;
+  S.activity = { kind: 'chore', what, since: t, until: t + Math.max(1, goal) * per * MIN, n0: n, goal, per, told: !!o.told, half: !!o.half, rule: o.rule || null, keep: !!o.keep, late: null, upLate: !!o.upLate };
+  if (ev) ev.push({ t, type: 'choreStart', what, told: !!o.told });
+}
+// (as it goes: the sink emptying a dish at a time, the floor clearing a thing at a time)
+function choreProgress(S, t) {
+  const A = S.activity, R = S.room, done = Math.min(A.goal, Math.floor((Math.min(t, A.until) - A.since) / (A.per * MIN) + 1e-9));
+  if (A.what === 'dishes') R.dishes = Math.max(0, A.n0 - done); else R.mess = Math.min(R.mess, messOf(A.n0 - done));
+  return done;
+}
+function choreStep(S, t, present, rng, ev) { choreProgress(S, t); if (t >= S.activity.until) finishChore(S, t, present, rng, ev); }
+function finishChore(S, t, present, rng, ev) {
+  const A = S.activity, R = S.room, what = A.what;
+  if (what === 'dishes') R.dishes = A.half ? Math.max(0, A.n0 - A.goal) : 0; else R.mess = A.half ? Math.min(R.mess, messOf(A.n0 - A.goal)) : 0.05;
+  if (!A.half) noteChore(S, what);
+  if (A.told) {
+    Memory.add(S.memory, t, 'didAsked', { what }, 0.2); ev.push({ t, type: 'didAsked', what, half: A.half });
+    if (A.half) { const b = leaveEvidence(S, rng, Rules.TOLD, t, { what }); ev.push({ t, type: 'breach', rule: Rules.TOLD.id, how: 'evidence', breach: b.id }); }
+  } else ev.push({ t, type: what === 'dishes' ? 'washedUp' : 'tidied' });
+  // (carried on past the rule's time to finish it: done, but late. Seen at it, you know; not, it's theirs to own up to)
+  // (meaning to keep the rule, and kept from it at its time: seen to once they were free, it's kept)
+  const owed = A.keep && S.rules.find(r => r.id === A.rule); if (owed) kept(S, owed, t, ev);
+  const rule = A.late && S.rules.find(r => r.id === A.late);
+  if (rule) { const b = breach(S, rng, rule, present ? 'caught' : 'hidden', t, { late: true }); if (present) b.knownAt = t; ev.push({ t, type: 'breach', rule: rule.id, breach: b.id, late: true }); }
+  doneWith(S, t, present, rng, ev, A);
+}
+// (stopped where it is, as the rule's time comes: what's done stays done, and what's left is the proof)
+function leaveChore(S, t) { choreProgress(S, t); S.activity = { kind: 'idle', since: t }; }
+// (a meal or a chore done: free again. Late in the evening, past their time, they turn in: told to do it, straight to bed, and it isn't held
+// against them; past the rule's time, as when they're still up for nothing of their own doing; otherwise, as they would at their time)
+function doneWith(S, t, present, rng, ev, A) {
+  S.activity = { kind: 'idle', since: t };
+  const m = localMin(t, S.clock.tz), bed = intendedBed(S, t), dl = bedDeadline(S), w = eveMin(wakeMin(S)), e = eveMin(m);
+  if (!(e > eveMin(bed) && (w <= eveMin(bed) || e < w)) || S.bond.status !== 'together') return;
+  const rule = ruleOfType(S, 'bedtime'), given = A && (A.told || (A.kind === 'eating' && !A.own)), late = () => { ev.push({ t, type: 'bed', late: true }); readInBed(S, t); };
+  // (at what you gave them: no rule kept or broken. Told to do it, past the rule's time (and not up late of their own doing already), you
+  // say so as you tuck them in)
+  if (given) { goToSleep(S, t, rng); if (A.told && rule && !A.upLate && e > eveMin(Rules.minutesOf(rule.params.time))) S.flags.tuck.lateChore = A.what; late(); }
+  // (at something of their own, past the rule's time and its grace: kept from bed till now, it's decided now (bedtime), as with you)
+  else if (pastBed(m, bed, dl, wakeMin(S))) {
+    const meaning = S.flags.stayingUp != null && t - S.flags.stayingUp < 6 * HOUR;
+    if (dl != null && !(A && A.upLate)) bedtime(S, t, present, rng, ev, meaning); else { goToSleep(S, t, rng); late(); }
+  }
+  else turnIn(S, t, present, rng, ev);
+}
+// (a chore's rule, meaning to keep it: they start in time to have it done by then, give or take. When, from how much there is to do and how
+// conscientious they are, settled as they make up their minds (lead, minutes to spare: a careless sub can leave it too late). Free, they
+// put down what they're at for it, sulking or not; not free, it waits till they are.)
+function leadOf(S, rng) { return rng.int(0, 30) + Math.round(20 * (conscientious(S) - 0.5)); }
+function chorePlan(S, t, rng, ev) {
+  if (S.activity.kind !== 'idle' || S.scene || S.focus || S.snap || S.puzzle || S.race || S.ill || S.bond.status !== 'together' || S.pending.some(p => p.kind === 'aftercare')) return;
+  for (const type of ['chores', 'tidy']) {
+    const rule = ruleOfType(S, type), what = type === 'tidy' ? 'tidy' : 'dishes'; if (!rule) continue;
+    if (what === 'dishes' ? !S.room.dishes : S.room.mess < 0.35) continue;
+    if ((S.told || []).some(x => x.what === what) || owing(S, type, what) || !intends(S, rule, t, rng)) continue;
+    const I = S.flags.intent[type]; if (I.lead == null) I.lead = leadOf(S, rng);
+    // (in the step it falls in: not left till the next)
+    if (t + STEP > I.due - (choreMins(S, what) + I.lead) * MIN && t < I.due) { startChore(S, what, t, { rule: rule.id }, ev); return; }
+  }
+}
+// (its time come, and they're at it: carry on and go over, or leave it there. Conscientious, compliant, rested, or with you watching, they
+// see it through)
+function goesOver(S, present, rng) {
+  const R = S.rel;
+  return rng.chance(clamp(0.35 + 0.35 * (R.compliance || 0) + 0.3 * conscientious(S) - 0.4 * R.defiance - 0.25 * (1 - S.needs.rest) + (present ? 0.15 : 0), 0.1, 0.95));
+}
 const tidyOf = S => (S.sub.traits.tidy == null ? 0.5 : S.sub.traits.tidy);
 function choreRng(S, fn) { const r = Rng.create(1); r.state = S.choreRng || (S.seed ^ 0x68e31da4); try { return fn(r); } finally { S.choreRng = r.state; } }
 function freshPlant() { return { water: 1, health: 1, dead: 0, reminded: 0 }; }
@@ -1838,6 +1936,15 @@ function chores(S, t, hours, present, ev) {
       if (t >= P.at && !S.scene && !asleep(S) && !isOut(S) && (atLooseEnd(S, t) || t >= S.flags.bedBy)) { S.flags.bedBy = null; S.flags.bedPlan = null; makeBed(S, t, rng, ev, P.make); }
     }
     plantStep(S, t, hours, awake, rng, ev);
+    chorePlan(S, t, rng, ev);
+    const CD = S.flags.choreDue;
+    if (CD && S.activity.kind === 'idle' && !S.scene && !S.focus && !S.snap && !S.puzzle && !S.race && !S.ill && S.bond.status === 'together') {
+      for (const w of Object.keys(CD)) {
+        const x = CD[w]; delete CD[w];
+        if (t - x.t > 12 * HOUR || choreDone(S, w)) continue;
+        startChore(S, w, t, { rule: x.rule, keep: true }, ev); break;
+      }
+    }
     keepUp(S, t, hours, rng, ev);
     toldStep(S, t, hours, rng, ev);
   });
@@ -1859,12 +1966,12 @@ function keepUp(S, t, hours, rng, ev) {
   const n = R.dishes || 0;
   if (n && !told('dishes') && !owing(S, 'chores', 'dishes')) {
     const k = mean('chores');
-    if (k && rng.chance(1 - Math.exp(-(0.05 + 0.9 * td * td) * (1 + 0.2 * Math.min(n - 1, 5)) * k * hours))) { R.dishes = 0; noteChore(S, 'dishes'); ev.push({ t, type: 'washedUp' }); }
+    if (k && rng.chance(1 - Math.exp(-(0.05 + 0.9 * td * td) * (1 + 0.2 * Math.min(n - 1, 5)) * k * hours))) { startChore(S, 'dishes', t, {}, ev); return; }
   }
   const over = R.mess - KEEP_MESS(td);
   if (over > 0 && !told('tidy') && !owing(S, 'tidy', 'tidy')) {
     const k = mean('tidy');
-    if (k && rng.chance(1 - Math.exp(-(0.1 + 0.8 * td) * (1 + 3 * over) * k * hours))) { R.mess = 0.05; noteChore(S, 'tidy'); ev.push({ t, type: 'tidied' }); }
+    if (k && rng.chance(1 - Math.exp(-(0.1 + 0.8 * td) * (1 + 3 * over) * k * hours))) startChore(S, 'tidy', t, {}, ev);
   }
 }
 // (whether they mean to keep a chore's rule, this time round. Each time it comes round, how they feel about it then, as they'd have
@@ -1944,8 +2051,11 @@ function toldStep(S, t, hours, rng, ev) {
     const drop = () => { S.told = S.told.filter(y => y !== x); };
     if (choreDone(S, x.what)) { drop(); continue; }
     if (!asleep(S) && !busy(S) && !isOut(S) && !S.scene && rng.chance(1 - Math.exp(-toldRate(S) * hours))) {
-      drop(); doChore(S, x.what, false, null, ev); Memory.add(S.memory, t, 'didAsked', { what: x.what }, 0.2); ev.push({ t, type: 'didAsked', what: x.what }); continue;
+      drop(); if (doTold(S, x.what, t, false, ev)) continue;
+      Memory.add(S.memory, t, 'didAsked', { what: x.what }, 0.2); ev.push({ t, type: 'didAsked', what: x.what }); continue;
     }
+    // (at a meal, or another chore, as the half hour's up: once they're done)
+    if (t >= x.due && occupied(S)) { x.due = t + 10 * MIN; continue; }
     if (t >= x.due) { drop(); const b = leaveEvidence(S, rng, Rules.TOLD, t, { what: x.what }); ev.push({ t, type: 'breach', rule: Rules.TOLD.id, how: 'evidence', breach: b.id }); }
   }
 }
@@ -1957,6 +2067,12 @@ function choreDone(S, what) {
   const R = S.room;
   return what === 'tidy' ? R.mess < 0.2 : what === 'dishes' ? !R.dishes : what === 'bed' ? R.bed === 'made' : what === 'plant' ? !!R.plant.dead || R.plant.water > 0.5
     : what === 'shower' ? S.flags.washedDay === dayOf(S.clock.t, S.clock.tz) : true;
+}
+// (told to do it, and doing it: the washing-up and the tidying take their time (startChore), and what you're told when it's done comes
+// then; the rest is done there and then. true: under way)
+function doTold(S, what, t, half, ev) {
+  if ((what !== 'dishes' && what !== 'tidy') || !choreCount(S, what)) { doChore(S, what, half); return false; }
+  startChore(S, what, t, { told: true, half, upLate: S.activity.kind === 'upLate' }, ev); return true;
 }
 // (done, or half done: the mess shoved about, half the washing-up, the duvet thrown over)
 function doChore(S, what, half, rng, ev) {
@@ -2000,8 +2116,10 @@ function tell(S, what, now, o) {
     if (what === 'sleep' && (a === 'half' || a === 'bargain' || a === 'deal')) a = 'later';
     out.answer = a;
     if (a === 'does' || a === 'deal' || a === 'attitude') {
-      doChore(S, what, false, rng); out.did = true; S.told = (S.told || []).filter(x => x.what !== what);
-      applyNeeds(S, { structure: 0.02 }); Memory.add(S.memory, now, 'didAsked', { what }, 0.25);
+      S.told = (S.told || []).filter(x => x.what !== what);
+      if (what === 'sleep' || !doTold(S, what, now, false)) { if (what === 'sleep') doChore(S, what, false, rng); out.did = true; Memory.add(S.memory, now, 'didAsked', { what }, 0.25); }
+      else { out.started = true; out.until = S.activity.until; }
+      applyNeeds(S, { structure: 0.02 });
       out.text = line(S, a === 'deal' ? 'tell_deal' : a === 'attitude' ? 'tell_attitude' : 'tell_does_' + what, rng, { fills });
       if (a === 'deal') S.flags.owed = { what: fills.want, until: now + OWED_HOURS * HOUR };
       if (a === 'attitude') { const m = ruleOfType(S, 'manners'); if (m) { const b = breach(S, rng, m, 'caught', now, { deliberate: true }); b.knownAt = now; out.breach = b.id; } }
@@ -2013,8 +2131,9 @@ function tell(S, what, now, o) {
       S.told = (S.told || []).filter(x => x.what !== what).concat([{ id: uid(S, 'k'), what, t: now, due: now + TOLD_MINS * MIN }]);
       out.text = line(S, 'tell_later', rng, { fills });
     } else if (a === 'half') {
-      doChore(S, what, true); out.did = true; out.half = true;
-      const b = leaveEvidence(S, rng, Rules.TOLD, now, { what }); out.breach = b.id;
+      out.half = true;
+      if (doTold(S, what, now, true)) { out.started = true; out.until = S.activity.until; }
+      else { out.did = true; const b = leaveEvidence(S, rng, Rules.TOLD, now, { what }); out.breach = b.id; }
       out.text = line(S, 'tell_half', rng, { fills });
     } else if (a === 'bargain') {
       out.want = fills.want; out.text = line(S, 'tell_bargain', rng, { fills });
@@ -2183,6 +2302,9 @@ function setAway(S, on, now) {
   if (S.ill) S.ill.until += gap;
   if (S.flags.tuck) S.flags.tuck = null;
   if (S.activity.until) S.activity.until += gap;
+  // (at a meal or a chore, it's where it was: the sink and the floor clear from there)
+  if (occupied(S)) S.activity.since += gap;
+  if (S.flags.choreDue) for (const w in S.flags.choreDue) S.flags.choreDue[w].t += gap;
   if (S.pastime) { S.pastime.since += gap; S.pastime.until += gap; }
   for (const e of S.evidence) e.expires += gap;
   if (S.flags.groundedUntil > since) S.flags.groundedUntil += gap;
@@ -2252,7 +2374,12 @@ function care(S, action, now, opts) {
       if (key === 'care_' + action) key = action === 'meal' ? 'care_togetherMeal' : 'care_togetherCuddle';
       Memory.add(S.memory, now, 'together', { action }, 0.3);
     }
-    if (action === 'meal') { S.room.dishes = Math.min(DISHES_MAX, (S.room.dishes || 0) + 1); const tv = ruleOfType(S, 'telly'); if (tv && !S.ill) tellyAtMeal(S, tv, now, rng, out); }
+    if (action === 'meal') {
+      // (up and about, they sit down to it, and the plate goes in the sink when they've done; poorly, soup in bed, and the bowl's in the sink)
+      if (S.activity.kind === 'idle' && !S.ill) { startMeal(S, now, rng.int(MEAL_MINS[0], MEAL_MINS[1]), false); out.until = S.activity.until; }
+      else S.room.dishes = Math.min(DISHES_MAX, (S.room.dishes || 0) + 1);
+      const tv = ruleOfType(S, 'telly'); if (tv && !S.ill) tellyAtMeal(S, tv, now, rng, out);
+    }
     // (poorly: soup in bed, a word, a cuddle, looking after them)
     if (S.ill && ['meal', 'talk', 'cuddle'].includes(action)) { out.nursed = nurse(S, now); key = 'care_' + action + 'Ill'; }
     // (what they bargained for, doing as they were asked: given, in time)
@@ -2269,7 +2396,7 @@ function care(S, action, now, opts) {
   });
 }
 function tellyAtMeal(S, rule, t, rng, out) {
-  if (rng.chance(Rules.chance(rule, ruleCtx(S)))) { const b = breach(S, rng, rule, 'caught', t); b.knownAt = t; out.breach = b.id; }
+  if (rng.chance(Rules.chance(rule, ruleCtx(S)))) { const b = breach(S, rng, rule, 'caught', t); b.knownAt = t; out.breach = b.id; if (S.activity.kind === 'eating') S.activity.tv = true; }
   else { kept(S, rule, t); out.kept = rule.id; }
 }
 
@@ -2304,8 +2431,9 @@ function handleBrat(S, id, response, now) {
   // (the telly or a game put on in front of you, grounded: firmness, and it goes off)
   if (response === 'firm' && p.rule === Rules.GROUNDED.id && S.pastime && S.pastime.sneak === p.breach) stopPastime(S, now);
   // (a chore refused to your face: firmness, and they go and do it)
-  if (response === 'firm' && p.chore) { doChore(S, p.chore); S.told = (S.told || []).filter(x => x.what !== p.chore); }
-  return { right: H.right, breach: p.breach || null, did: response === 'firm' && p.chore ? p.chore : null, playful: !!p.playful, followed };
+  const started = response === 'firm' && p.chore ? (S.told = (S.told || []).filter(x => x.what !== p.chore), doTold(S, p.chore, now, false)) : false;
+  return { right: H.right, breach: p.breach || null, did: response === 'firm' && p.chore && !started ? p.chore : null, started: started ? p.chore : null,
+    until: started ? S.activity.until : null, playful: !!p.playful, followed };
 }
 // (a request of theirs, answered: a treat, asked for properly)
 function answer(S, id, yes, now) {
@@ -2404,6 +2532,7 @@ function consequence(S, ids, kind, opts, now) {
   advance(S, now, { present: true });
   if (S.ill) throw new Error('{Theyre} poorly. It’ll keep till {theyre} better.');
   if (isOut(S)) throw new Error('{Theyre} at work. It’ll keep till {theyre} home.');
+  if (occupied(S)) throw new Error(S.activity.kind === 'eating' ? '{Theyre} eating. It’ll keep till {theyre} done.' : '{Theyre} in the middle of a chore. It’ll keep till {theyre} done.');
   if (!Sub.allows(S.sub, kind)) throw new Error('That isn’t in your terms with {them}.');
   if (kind !== 'warning') stopPastime(S, now);
   const o = opts || {}, bs = (ids || []).map(id => S.breaches.find(b => b.id === id && b.status === 'known')).filter(Boolean);
@@ -2825,6 +2954,13 @@ function force(S, what, opts, now) {
       case 'sleep': if (!asleep(S)) { goToSleep(S, t, rng); ev.push({ t, type: 'bed' }); } break;
       case 'wake': if (S.activity.nap) napEnd(S, t, ev); else if (asleep(S) || S.activity.kind === 'upLate') wakeUp(S, t, rng, ev); break;
       case 'nap': if (S.activity.kind !== 'idle') throw new Error('{Theyre} not free.'); nap(S, t, rng, ev); break;
+      // (the washing-up or the tidying, of their own accord, now: for the sandbox, and to see the rule's time come mid-way)
+      case 'chore': {
+        const w = o.what === 'tidy' ? 'tidy' : 'dishes', rule = ruleOfType(S, w === 'tidy' ? 'tidy' : 'chores');
+        if (S.activity.kind !== 'idle') throw new Error('{Theyre} not free.');
+        if (!choreCount(S, w)) throw new Error(w === 'tidy' ? 'The room’s tidy.' : 'The sink’s empty.');
+        startChore(S, w, t, { rule: rule ? rule.id : null }, ev); break;
+      }
       case 'upLate': {
         const rule = ruleOfType(S, 'bedtime');
         const what = stayUp(S, t, rng.int(40, 90), true, rng, ev, PASTIMES[o.what] ? o.what : null);
@@ -2914,13 +3050,21 @@ function praiseDue(S, now) {
 }
 // (the prompt put away: not this time, and nothing more for a while)
 function hushPraise(S, now) { S.flags.praiseHush = now + PRAISE_WHILE * HOUR; return { until: S.flags.praiseHush }; }
+// (at a meal or a chore: what, from when till when, and for a chore, how many there were (n0), how many they'll see to (goal), and how
+// long each takes (per, minutes): for the room to show it as it goes)
+function task(S) {
+  const A = S.activity;
+  if (A.kind === 'eating') return { kind: 'eating', since: A.since, until: A.until, own: A.own, tv: !!A.tv };
+  if (A.kind === 'chore') return { kind: 'chore', what: A.what, since: A.since, until: A.until, n0: A.n0, goal: A.goal, per: A.per, told: A.told, late: !!A.late };
+  return null;
+}
 function status(S) {
   const P = pressure(S);
   return { t: S.clock.t, away: !!S.clock.away, bond: S.bond.status, activity: S.activity.kind, sulking: sulking(S),
     grounded: S.flags.groundedUntil > S.clock.t, needs: Object.assign({}, S.needs), mood: r3(Needs.mood(S.needs)), pressure: r3(P), bratty: P > Brat.THRESHOLD,
     rel: Object.assign({}, S.rel), known: known(S).map(b => b.id), evidence: S.evidence.filter(e => !e.gone).map(e => ({ id: e.id, kind: e.kind, found: e.found })),
     pending: S.pending.map(p => ({ id: p.id, kind: p.kind, act: p.act, what: p.what })), marks: marked(S), sore: sore(S, S.clock.t), salved: marked(S) && salved(S, S.clock.t), room: Object.assign({}, S.room),
-    pastime: S.pastime ? { what: S.pastime.what, at: S.pastime.at, until: S.pastime.until } : null,
+    pastime: S.pastime ? { what: S.pastime.what, at: S.pastime.at, until: S.pastime.until } : null, task: task(S),
     book: S.room.book ? { slot: S.room.book.slot, at: S.room.book.at, title: BOOKS[S.room.book.slot], read: S.room.book.read / S.room.book.of } : null,
     ill: !!S.ill, tuck: !!(S.flags.tuck && !S.flags.tuck.done && asleep(S) && S.clock.t <= S.flags.tuck.until),
     wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, trust: trustReady(S), dayTalk: canDayTalk(S, S.clock.t), feeling: feeling(S) };
