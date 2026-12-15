@@ -333,9 +333,18 @@ const SUB = {
     scene_no_sour: ['I’m not playing.', 'No. I’m not in the mood.'],
     scene_no_low: ['I’m not up for it. Sorry.', 'Not today. I’m a bit flat.'],
     scene_yes: ['Okay.', 'Go on, then.', 'Mm. All right.'],
+    scene_yesFav: ['Ooh. This one’s my favourite.', 'Oh, I love this one.', 'Yes! My favourite.'],
     scene_waiting: ['Aren’t we dealing with the other thing first?', 'What about… you know. The other thing?', 'Is this instead of the other thing? Because I’m not complaining.'],
     askMaintenance: ['It’s been a week. Isn’t it time?', 'Are we… doing my maintenance this week?', 'You haven’t forgotten what day it is, have you?'],
     askScene: ['Don’t you think I’m due one? In fun.', 'I’ve been very naughty today. Probably.', 'I think I could do with a spanking. Just for fun.'],
+    askScene_withdrawSore: ['Ow— actually, I’m still a bit sore. Can I take a raincheck?', 'Hm. On second thoughts, my seat says not today. Later?'],
+    askScene_withdraw: ['Actually… not now. I’ve gone off the idea. Another time?', 'Hm. Can we leave it? I’m not feeling it now.'],
+    // (in fun, their favourite role, hinted at in its own terms)
+    askRole_late: ['I might be a bit late tomorrow. Just so you know, {You}.', 'Do you think the boss would mind if I was late again? Asking for a friend.'],
+    askRole_speeding: ['I’ve been driving terribly lately. Someone should pull me over.', 'I might have been speeding. If anyone wanted to pull me over.'],
+    askRole_library: ['I’ve had those library books out for ages. Someone should do something about it.', 'I think my books are overdue. Very overdue.'],
+    askRole_cards: ['Fancy a game of cards? I might cheat.', 'Deal me in? I can’t promise to play fair.'],
+    askRole_chef: ['I burnt the toast. Someone should shout at me. In a kitchen voice.', 'Do you ever wish you ran a kitchen? Just asking.'],
     askScene_no: ['Oh. Okay.', 'Spoilsport.'],
     // (their colours, in play: out of character, as themselves. Yellow, and why; green, put right, or asked; red, and it stops)
     light_yellow_fast: ['Yellow— that’s too fast. Slow down a bit?', 'Yellow. Slower, please.', 'Yellow— too quick. Give me a second between them?'],
@@ -809,11 +818,10 @@ function after(ctx, outcome, mood) {
   ];
 }
 
-// ── Scenes, as play (js/world.js's SCENES): what's said, in and out of character. For each: yours to open (open, and charge, the role
-// play's accusation), theirs in reply, in the manner they're playing it (cheeky, sorry or sulky); a role play's two endings (off: the
-// warning, the ticket, the fine; spank: settled here and now), each with your line and theirs; in the scene, your line as they go over
-// (place), theirs at the start, between (mid), past the edge (edge: it's feeling real, and that's the point, not a stop) and at the end;
-// and after, out of character. ──
+// ── Scenes, as play (js/world.js's SCENES): what's said, in and out of character. For each: yours to open (open); an everyday scene's
+// answer, theirs, in the manner they're taking it (cheeky, sorry or sulky); in the scene, your line as they go over (place), theirs at the
+// start, between (mid), past the edge (edge: it's feeling real, and that's the point, not a stop) and at the end; and after, out of
+// character. A role play's manners are the parts they play: contrite (innocent and sorry), stubborn (reluctant) or cheeky. ──
 const SCENE = {
   maintenance: {
     open: ['It’s time, {name}. Maintenance.', 'Come here. You know what day it is.', 'Maintenance. Over my knee, please.'],
@@ -831,88 +839,177 @@ const SCENE = {
     edge: ['Okay— okay— I asked for this— I know—', 'Ow— point taken— point taken—'],
     after: ['Mm. That was exactly what I wanted.', 'Worth every one.', 'I’ll be good now. For a bit.'],
   },
+  // (a role play: the charge, with what they did; two exchanges, each theirs then your three ways of answering it (press: the role's own;
+  // hear them out; call their bluff), with yours and theirs after; what it comes to (reckon: the warm-up, then the role's part; reckonHand,
+  // with the hand, when the part's implement isn't in their terms); in it, as above, and the part: you (move) as they get up, the implement
+  // (part), theirs once they're there (there); the count in its own voice, where it has one. {you}, {You}: what they call you in the role,
+  // and a line with it is passed over when it's nothing. The role's facts are its fills, as words.)
   late: {
-    about: 'You’re the boss; {theyre} late for the third time this week.',
-    open: ['{name}. My office. Close the door.', 'In here, {name}. Now.'],
-    charge: ['Nine forty. Again. That’s the third time this week.', 'Do you know what time we start here? Because I’m starting to wonder.'],
-    reply: { cheeky: ['The bus was late. And the other bus. And my alarm. It’s a conspiracy.', 'Technically I was early. For tomorrow.'], sorry: ['I know. I’m sorry. It won’t happen again.', 'I don’t have an excuse. I’m sorry.'], sulky: ['Everyone’s late sometimes.', 'It was ten minutes. Hardly a crime.'] },
-    settle: { off: 'A written warning', spank: 'Close the door' },
-    off: ['Consider this a written warning. Don’t make me write another.', 'A written warning. On your file. Go on.'],
-    offReply: { cheeky: ['Yes, boss. I’ll frame it.', 'On my file. Fancy.'], sorry: ['Thank you. It won’t happen again.'], sulky: ['Fine.', 'Can I go now?'] },
-    spank: ['Warnings haven’t worked. Over my knee.', 'We’ve tried warnings. Across my knee.'],
-    spankReply: { cheeky: ['Is this in the staff handbook?', 'HR’s going to hear about this.'], sorry: ['…Yes, boss.', 'I suppose I deserve it.'], sulky: ['You can’t be serious.', 'This is ridiculous.'] },
-    place: ['Across my knee. We’ll discuss punctuality.', 'Over you go. This is your performance review.'],
+    open: ['{name}. My office. Close the door.', 'In here, {name}. Now. Shut the door behind you.'],
+    charge: ['{Mon} minutes late on Monday. {Wed} on Wednesday. {Today} this morning. That’s {total} minutes of my time.', 'I’ve got your times here. {Mon} minutes on Monday, {wed} on Wednesday, {today} today. {Total} minutes, {name}.'],
+    labels: { press: 'Take it apart', hear: 'Hear {them} out', bluff: 'Call {their} bluff' },
+    beats: [
+      { her: { contrite: ['I’m so sorry, {You}. My alarm didn’t go off.', 'I know. I’m sorry. The bus never came.'], stubborn: ['The trains were cancelled. That’s hardly my fault.', 'There were roadworks. Everyone was late.'],
+          cheeky: ['There was a family of ducks crossing the road. I couldn’t just drive through them.', 'I was helping an old lady across the road. Several old ladies, actually.'] },
+        press: { you: ['Funny. I checked: everything ran on time this morning. Five more.', 'Three mornings running? Five more for that.', 'I came in the same way. There was nothing. Five more.'],
+          her: { contrite: ['…Okay. That wasn’t true. Sorry.', 'Oh. I— yes, {You}.', 'Oh. Sorry.'], stubborn: ['Well, it felt cancelled.', 'That’s not fair. …Fine.'], cheeky: ['They were very slow ducks.', 'Okay, it was one old lady. And she was quite quick.'] } },
+        hear: { you: ['Go on. I’m listening.', 'Go on, then. Tell me.'],
+          her: { contrite: ['…There wasn’t a reason. I just didn’t get up. I’m sorry, {You}.', 'Honestly? I stayed in bed. I’m sorry.'], stubborn: ['I shouldn’t have to explain ten minutes.', 'Everyone else strolls in whenever they like.'],
+            cheeky: ['And then the ducks had more ducks. It was a whole thing.', 'And then I stopped for coffee. For you! Mostly for me.'] } },
+        bluff: { you: ['Shall I ring the station and ask?', 'So if I called the bus company, they’d say the same?'],
+          her: { contrite: ['…No. Don’t. It was me.'], stubborn: ['…Fine. I overslept.'], cheeky: ['Please don’t call the ducks.'] } } },
+      { her: { contrite: ['I’ll stay late tonight. I’ll make it all up, I promise.', 'It won’t happen again. Really.'], stubborn: ['You never say anything to the others.', 'I get my work done. What does it matter when I start?'],
+          cheeky: ['Technically I was early. For tomorrow.', 'Have you considered that nine o’clock is too early?'] },
+        press: { you: ['Staying late doesn’t start the day on time. Five more.', 'The others aren’t in my office. You are. Five more.', 'Nine o’clock is in your contract. Five more.'],
+          her: { contrite: ['…Yes, {You}.', 'I know. Sorry.'], stubborn: ['Fine.', 'Whatever you say.'], cheeky: ['Worth a try.', 'Was that a no?'] } },
+        hear: { you: ['Anything else you’d like to say?', 'Go on.'],
+          her: { contrite: ['No, {You}. I was late, and I knew it. I’m sorry.', 'Only that I’m sorry. Really.'], stubborn: ['Only that this is a ridiculous fuss over a few minutes.'], cheeky: ['Only that you look very stern when you do that. It suits you.'] } },
+        bluff: { you: ['Do you want to keep this job?', 'Shall we ask HR what they think?'],
+          her: { contrite: ['Yes! Yes, {You}. Sorry.', 'Yes. Sorry.'], stubborn: ['…Yes. Fine.'], cheeky: ['…Okay, okay. I surrender.'] } } },
+    ],
+    reckon: ['That comes to {n}. Across my knee first; then you’ll bend over the desk.', '{N}. You’ll warm up across my knee, and then it’s over the desk.'],
+    reckonHand: ['That comes to {n}. Across my knee, and you’ll count every one.', '{N}. Over my knee. Count them out.'],
+    reckonReply: { contrite: ['…Yes, {You}.', 'I suppose I’ve earned that.'], stubborn: ['You can’t be serious.', 'This is not in my contract.'], cheeky: ['Is this in the staff handbook?', 'HR is going to hear about this.'] },
+    place: ['Across my knee. We’ll start with your punctuality.', 'Over you go. This is your performance review.'],
     start: ['I’ll set two alarms!', 'I’ll be early. I promise.'], mid: ['I’ll be early! I’ll be early!', 'I’ll buy an alarm clock—', 'Nine sharp! Nine sharp!'],
     edge: ['I’ll never be late again— never—', 'First in! Every day! I swear—'],
-    end: ['I’ll be on time. Every day.', 'Message received, boss.'],
+    end: ['I’ll be on time. Every day.', 'Message received, {You}.', 'Message received.'],
+    move: ['Up. Bend over the desk.', 'On your feet. Over the desk, hands flat.'], part: ['This is the company paddle. Count them.', 'Count them. Out loud.'],
+    there: ['The paddle? For being late?', '*a small gulp*', 'Yes, {You}.'],
     after: ['You make a very convincing boss. A bit too convincing.', 'I am never being late again. In there or out here.', 'That was fun. Can I have a raise?'],
   },
-  ticket: {
-    about: 'Speeding, and you’re the officer; or parking, and you’re the warden. A ticket, or settled here and now.',
-    speeding: {
-      open: ['Licence and registration, please.', 'Wind the window down, please. Thank you.'],
-      charge: ['Fifty-eight in a thirty. In a hurry?', 'Do you know how fast you were going?'],
-      reply: { cheeky: ['Was I? I thought the sign said fifty. Ish.', 'Is there any way we can sort this out, officer?'], sorry: ['I’m sorry, officer. I wasn’t watching.', 'I know. I’m sorry.'], sulky: ['Everyone was going that fast.', 'Just give me the ticket.'] },
-      settle: { off: 'Write the ticket', spank: 'Settle it here' },
-      off: ['Here’s your ticket. Slow down.', 'Three points and a fine. Drive safely.'],
-      offReply: { cheeky: ['Can you sign it for me?', 'Worth it. Nice drive.'], sorry: ['Thank you, officer.'], sulky: ['Great. Thanks.'] },
-      spank: ['There’s another way we can settle this, here and now. Over my knee.', 'Or we settle it here. Over my knee.'],
-      spankReply: { cheeky: ['Is that… allowed?', 'Is this standard procedure?'], sorry: ['…Okay. Here, then.'], sulky: ['You’re joking.', 'Seriously?'] },
-      place: ['Over my knee. Thirty, from now on.', 'Across my knee. This is for the speed limit.'],
-      start: ['I’ll stick to the limit!', 'Thirty. Thirty from now on.'], mid: ['Thirty! Thirty!', 'I’ll slow down! I’ll slow down!', 'I’ll watch the signs—'],
-      edge: ['Thirty! I swear! Thirty!', 'I’ll never speed again— never—'],
-      end: ['Thirty. I’ve got it.', 'Lesson learned, officer.'],
-      after: ['Best ticket I’ve ever had.', 'Officer, I think you enjoyed that.', 'I’m going to drive like a snail now.'],
-    },
-    parking: {
-      open: ['Is this your car?', 'Excuse me. This vehicle yours?'],
-      charge: ['Double yellows. And two wheels on the pavement.', 'You’re in a loading bay. For forty minutes.'],
-      reply: { cheeky: ['I was only gone a minute. Two. Twenty.', 'Do I look like I’m loading? I might be.'], sorry: ['I’m sorry. I couldn’t find a space.', 'I know. I’m sorry.'], sulky: ['There’s nowhere else to park round here.', 'Oh, come on.'] },
-      settle: { off: 'Issue the ticket', spank: 'Settle it here' },
-      off: ['Ticket’s on the windscreen. Move it.', 'There you go. Sixty pounds. Move the car.'],
-      offReply: { cheeky: ['I’ll add it to the collection.'], sorry: ['Thank you. I’ll move it.'], sulky: ['Brilliant.'] },
-      spank: ['Or we settle it here and now. Over my knee.', 'I could write the ticket. Or. Over my knee.'],
-      spankReply: { cheeky: ['Is that cheaper than sixty pounds?', 'Does this come with a receipt?'], sorry: ['…All right.'], sulky: ['You’re kidding.'] },
-      place: ['Across my knee. Yellow lines mean no.', 'Over you go. We’ll talk about the pavement.'],
-      start: ['I’ll find a proper space!', 'I’ll walk next time!'], mid: ['No more yellow lines!', 'I’ll pay for parking! I’ll pay!', 'Off the pavement! I promise—'],
-      edge: ['I’ll never park there again— never—', 'I’ll walk everywhere! I swear—'],
-      end: ['Yellow lines. Got it.', 'I’ll park properly. Promise.'],
-      after: ['Strictest warden in town.', 'I’m going to park so neatly now.', 'That was very fair. For a warden.'],
-    },
+  speeding: {
+    open: ['Licence and registration, please.', 'Wind the window down, please. Thank you. Licence?'],
+    charge: ['{Speed} in a thirty. That’s {over} over.', 'Do you know how fast you were going? {Speed}. In a thirty.'],
+    labels: { press: 'Check the radar again', hear: 'Hear {them} out', bluff: 'Out of the car' },
+    beats: [
+      { her: { contrite: ['I’m so sorry, {You}. I didn’t see the sign.', 'Was I? I’m sorry. I wasn’t watching.'], stubborn: ['It said thirty on my dash. Your thing must be broken.', 'I was keeping up with the traffic.'],
+          cheeky: ['{Speed}? I was going for sixty.', 'Is there any way we can sort this out, {You}?', 'Was I? It felt slower. It’s a very smooth car.'] },
+        press: { you: ['Let’s just check that again. …{Speed}. Higher, not lower.', 'One more look. …{Speed}, actually.'],
+          her: { contrite: ['Oh no.', 'That’s… worse.'], stubborn: ['That can’t be right.', 'You’re making that up.'], cheeky: ['Ooh. Personal best.', 'Is that a record?'] } },
+        hear: { you: ['Go on.', 'I’m listening.'],
+          her: { contrite: ['…No, you’re right. I was speeding. I knew I was. Sorry.'], stubborn: ['Your radar’s broken. It said thirty on mine. Check it.', 'I wasn’t speeding. Check it again.'],
+            cheeky: ['I was late for a very important date. With you, as it happens.'] },
+          radar: ['All right. …{Speed}. It’s gone up.', 'Fine. Checked. …{Speed}.'] },
+        bluff: { you: ['Step out of the car, please.', 'Out of the car, please.'],
+          her: { contrite: ['Yes, {You}.', 'Okay. Okay.'], stubborn: ['…Fine.'], cheeky: ['Do I get to sit in the police car?', 'Can I keep the ticket as a souvenir?'] } } },
+      { her: { contrite: ['Please don’t take my licence. I’ll slow down. I promise.'], stubborn: ['Just write the ticket, then.', 'Everyone was doing it.'],
+          cheeky: ['Can’t you let me off with a warning? I’ll smile nicely.', 'I’ll slow down if you smile.'] },
+        press: { label: 'Read out {their} record', you: ['Second time this month, it says here. Three more.', 'And you’ve had a warning already, it says here. Three more.'],
+          her: { contrite: ['That was ages ago… Sorry.', 'I know. Sorry.'], stubborn: ['That one wasn’t my fault either.'], cheeky: ['I’m a regular. Do I get a loyalty card?'] } },
+        hear: { you: ['Go on.', 'Anything else?'],
+          her: { contrite: ['I’ll take whatever’s fair, {You}.', 'I know I deserve it.'], stubborn: ['It’s a stupid limit on an empty road.'], cheeky: ['Has anyone ever told you the uniform suits you?'] } },
+        bluff: { label: 'The ticket, or here', you: ['So: the ticket, or we settle it here?', 'Do you want the ticket, or shall we settle it here?'],
+          her: { contrite: ['Here. Please.'], stubborn: ['…Here. Fine.'], cheeky: ['Here. Obviously.'] } } },
+    ],
+    reckon: ['{N}. That’s what it comes to. Over my knee first; then over the bonnet.', 'Here’s how we settle it: {n}. You’ll warm up across my knee, and then it’s the bonnet.'],
+    reckonHand: ['{N}. Over my knee, and you’ll count every one.', 'Here’s how we settle it: {n}, across my knee.'],
+    reckonReply: { contrite: ['…Yes, {You}.', 'Okay. Here, then.'], stubborn: ['You’re joking.', 'Is that even allowed?'], cheeky: ['Is this standard procedure?', 'Do I get points on my licence as well?'] },
+    place: ['Over my knee. We’ll start on the speed limit.', 'Across my knee. Thirty, from now on.'],
+    start: ['I’ll stick to the limit!', 'Thirty. Thirty from now on.'], mid: ['Thirty! Thirty!', 'I’ll slow down! I’ll slow down!', 'I’ll watch the signs—'],
+    edge: ['Thirty! I swear! Thirty!', 'I’ll never speed again— never—'],
+    end: ['Thirty. I’ve got it.', 'Lesson learned, {You}.', 'Lesson learned.'],
+    move: ['Up. Hands on the bonnet. Bend over.', 'On your feet. Over the bonnet.'], part: ['This is the belt. Count them.', 'Count them for me. Clearly.'],
+    there: ['The belt? {You}—', '*a shaky breath*', 'The belt?'],
+    after: ['Best ticket I’ve ever had.', 'You make a very strict officer.', 'I’m going to drive like a snail now.'],
   },
   library: {
-    about: 'A strict librarian, and a borrower with a pile of excuses.',
-    open: ['These books are three weeks overdue.', 'A word. About these books.'],
-    charge: ['And this one has a coffee ring on the cover.', 'And you’ve folded the corners down. On every page.'],
-    reply: { cheeky: ['In my defence, it was a really good book.', 'Three weeks? Time flies when you’re reading.'], sorry: ['I’m so sorry. I lost track.', 'I know. I meant to bring them back.'], sulky: ['It’s a library. They’re meant to be read.', 'It’s a coffee ring. Calm down.'] },
-    settle: { off: 'A fine at the desk', spank: 'Over my knee. Quietly.' },
-    off: ['That’s a fine at the desk. And no more borrowing for a week.', 'Pay the fine on your way out. Quietly.'],
-    offReply: { cheeky: ['Can I pay in coffee?'], sorry: ['Of course. Sorry.'], sulky: ['Fine.', 'Whatever.'] },
-    spank: ['Fines haven’t worked. Over my knee. And quietly: this is a library.', 'Over my knee. Not a sound.'],
-    spankReply: { cheeky: ['Shh. I know. Shh.', 'In the library?'], sorry: ['…Yes. Quietly.'], sulky: ['You can’t be serious.'] },
+    open: ['A word. About these books.', 'Excuse me. Over here, please. Quietly.'],
+    charge: ['{Books} books. {Days} days overdue.', 'These are {days} days overdue. All {books} of them.'],
+    labels: { press: 'Read out the damage', hear: 'Hear {them} out', bluff: 'Shh' },
+    beats: [
+      { her: { contrite: ['I’m so sorry. I lost track of the days.', 'I meant to bring them back. I really did.'], stubborn: ['They’re library books. They’re meant to be read.', 'It’s a few days. Nobody else wanted them.'],
+          cheeky: ['In my defence, it was a really good book.', '{Days} days? Time flies when you’re reading.'] },
+        press: { you: null, her: { contrite: ['Oh no. Sorry.', 'I didn’t notice that. Sorry.'], stubborn: ['That was there when I got it.', 'It’s barely a mark.'], cheeky: ['It was a very good bookmark.', 'I improved it, if anything.'] } },
+        hear: { you: ['Explain yourself. Quietly.', 'Go on. Quietly.'],
+          her: { contrite: ['…I forgot. That’s all. I’m sorry.'], stubborn: ['It’s not a crime to finish a book!', 'IT’S A LIBRARY, NOT A— *catches {themself}*'], cheeky: ['I was reading them to a cat. She’s a slow listener.'] } },
+        bluff: { you: ['Shh.', 'Shh. Not another word.'], her: { contrite: ['*nods*'], stubborn: ['*a sulky silence*'], cheeky: ['*mimes zipping {their} lips*'] } } },
+      { her: { contrite: ['I’ll pay the fine. Whatever it is.', 'I’ll bring them back early from now on.'], stubborn: ['This is a lot of fuss over some books.'], cheeky: ['Can I renew them? While we’re here?'] },
+        press: { you: null, her: { contrite: ['Sorry. Sorry.', '*winces*'], stubborn: ['Oh, come on.'], cheeky: ['That one’s a long story.'] } },
+        hear: { you: ['Go on. Quietly.'],
+          her: { contrite: ['…I’ll bring them back on time from now on. I promise.'], stubborn: ['I pay my taxes. I paid for those books.'], cheeky: ['I could reshelve the whole section. As a penance.'] } },
+        bluff: { you: ['Shh.', 'Shh. Not another word.'], her: { contrite: ['*nods quickly*'], stubborn: ['*folds {their} arms*'], cheeky: ['*whispers* shh yourself'] } } },
+    ],
+    reckon: ['{N}. Across my knee: my hand first, then the paddle. And quietly. Every noise is one more.', '{N}, then. Over my knee, quietly. Make a sound, and I’ll add one.'],
+    reckonHand: ['{N}. Across my knee. Quietly: every noise is one more.', '{N}, then. Over my knee, quietly. Make a sound, and I’ll add one.'],
+    reckonReply: { contrite: ['…Yes. Quietly.', '*a small nod*'], stubborn: ['You can’t be serious. In the library?'], cheeky: ['Shh. I know. Shh.'] },
     place: ['This is a library. You’ll take it quietly.', 'Over my knee. Silence, please.'],
     start: ['Shh. I know. Shh.', 'I’ll renew them online!'], mid: ['I’ll use a bookmark!', 'Shh— ow— shh—', 'No more coffee! No more coffee!'],
     edge: ['Every book back on time— every one—', 'Shh— ow— I’m sorry— shh—'],
     end: ['Due back on time. Every time.', 'I’ll be very quiet. And very punctual.'],
+    part: ['The paddle. Count them. In a whisper.', 'Count them. Quietly.'], there: ['*whispers* oh no', '…The paddle? *whispers* okay.'],
+    count: { count: ['*whispers* {num}.', '{Num}… *barely a whisper*', '*whispers* {num}, {you}.'], countLast: ['*whispers* {num}. That’s all of them.', '{Num}… *a shaky whisper*'],
+      loud: ['{Num}— OW!', 'Ow! {Num}!', '*a yelp* {Num}!'], shh: ['Shh.', 'Shh! That’s one more.', 'This is a library. One more.'], shhd: ['*whispers* sorry…', 'Sorry— sorry. *whispers*', '*a muffled squeak*'] },
     after: ['I’m going to return everything early now.', 'Shh. That was fun.', 'Strictest librarian I’ve ever had.'],
   },
   cards: {
-    about: 'The pit boss, and a player with a card up {their} sleeve.',
     open: ['A word, please. Away from the table.', 'You. With me. Now.'],
-    charge: ['That’s the third ace you’ve played this hand.', 'Empty your sleeves.'],
-    reply: { cheeky: ['Lucky deck?', 'I can explain. No, I can’t.'], sorry: ['I’m sorry. I just wanted to win once.', 'All right. It was me.'], sulky: ['Prove it.', 'Everyone at that table cheats.'] },
-    settle: { off: 'Thrown out of the game', spank: 'The back room' },
-    off: ['You’re out of the game. Don’t come back tonight.', 'Cash in your chips and go.'],
-    offReply: { cheeky: ['I was winning, though.'], sorry: ['That’s fair. Sorry.'], sulky: ['Your loss.'] },
-    spank: ['We deal with cheats in the back room. Over my knee.', 'Back room. Over my knee.'],
-    spankReply: { cheeky: ['Can I keep my winnings?', 'Is this house rules?'], sorry: ['…Yes.'], sulky: ['You wouldn’t.'] },
+    charge: ['{Hands} hands in a row. Nobody’s that lucky.', 'You’ve won {hands} hands running. That’s not luck.'],
+    labels: { press: 'Empty {their} sleeves', hear: 'Hear {them} out', bluff: 'I saw you' },
+    beats: [
+      { her: { contrite: ['I’m sorry. I just wanted to win for once.', 'It was only a few hands…'], stubborn: ['Prove it.', 'I’m just good at cards.'], cheeky: ['Lucky deck?', 'Beginner’s luck. Very advanced beginner’s luck.'] },
+        press: { you: ['Empty your sleeves.', 'Sleeves. Now. Let’s see.'],
+          her: { contrite: ['*slides out an ace* …Just the one.'], stubborn: ['There’s nothing up there. *aces flutter down* …Those aren’t mine.', '*shakes {their} sleeves* See? *aces flutter down*'],
+            cheeky: ['*pulls out an ace. And another. And another* …Huh. How did those get there?'] },
+          found: ['{Found}. Two for every ace.', 'That’s {found}. Two more for each one.'] },
+        hear: { you: ['Go on, then. Explain.', 'Let’s hear it.'],
+          her: { contrite: ['…I had one up my sleeve. I’m sorry.'], stubborn: ['Everyone at that table cheats. I’m just better at it.'], cheeky: ['I can explain. …No, I can’t.'] } },
+        bluff: { you: ['I watched you do it.', 'The cameras saw everything.'], her: { contrite: ['…All right. It was me.'], stubborn: ['…Fine.'], cheeky: ['Did they get my good side?'] } } },
+      { her: { contrite: ['What happens now?', 'Am I in a lot of trouble?'], stubborn: ['So what now?'], cheeky: ['So. Double or nothing?'] },
+        cut: { label: 'Have {them} cut the deck', you: ['Cut the deck. High card, I’m lenient. Low, I’m not.', 'Let’s let the cards decide. Cut.'],
+          her: ['*cuts* …{Card}.', '*cuts the deck, slowly* {Card}.'],
+          high: ['The house is feeling generous. Four off.', 'High. Four off.'], low: ['Unlucky. Four more.', 'Low. Four more.'], mid: ['Nothing doing. It stands.', 'Middling. It stands.'],
+          cheat: ['An ace. Of course it is.', 'An ace. What are the chances?'] },
+        call: { label: 'Call it', you: ['That ace came out of your sleeve. Five more.', 'Nice try. That’s from your sleeve. Five more.'], her: ['…It’s a lucky deck?', 'Worth a try.'] },
+        stand: { label: 'Let it stand', you: ['An ace is an ace. The house keeps its word. Four off.', 'Fine. The house keeps its word. Four off.'], her: ['Told you. Lucky deck.', '*a very innocent smile*'] } },
+    ],
+    reckon: ['{N}. You’ll warm up across my knee, and then over the table in the back.', 'The house settles at {n}. My knee first; then over the table.'],
+    reckonHand: ['The house settles at {n}. Across my knee, and you count.', '{N}. Over my knee. Count them out.'],
+    reckonReply: { contrite: ['…Yes.', 'That’s fair.'], stubborn: ['You wouldn’t.'], cheeky: ['Can I keep my winnings?', 'Is this house rules?'] },
     place: ['Over my knee. This is how the house settles.', 'Across my knee. The house always wins.'],
     start: ['I’ll play it straight!', 'No more aces up my sleeve!'], mid: ['Straight game! Straight game!', 'No more aces!', 'I’ll deal fair! I’ll deal fair!'],
     edge: ['I’ll never cheat again— never—', 'The house wins! The house always wins—'],
     end: ['Straight game from now on.', 'The house wins. The house always wins.'],
+    move: ['Up. Over the table.', 'On your feet. Bend over the table.'], part: ['The house paddle. Count them.', 'Count them, nice and clear.'],
+    there: ['…The paddle?', '*a gulp*'],
     after: ['I’m keeping the ace, though.', 'You make a scary pit boss.', 'Deal me in next time. I’ll play fair. Probably.'],
   },
+  chef: {
+    open: ['You. The pass. Now.', '{name}! Here. Now.'],
+    charge: ['{Plates} plates back from table {table}. Burnt. In my kitchen.', 'Table {table} sent it back. {Plates} plates. Burnt black.'],
+    labels: { press: 'Taste it', hear: 'Hear {them} out', bluff: 'What do we say?' },
+    beats: [
+      { her: { contrite: ['Yes, Chef. Sorry, Chef.', 'I’m sorry, Chef. It won’t happen again.'], stubborn: ['The oven runs hot, Chef. Everyone knows it.', 'It was the tickets. Too many orders at once.'],
+          cheeky: ['It’s not burnt, Chef. It’s blackened. It’s a style.', 'Table {table} has no taste, Chef.'] },
+        press: { you: ['*tastes it* Charcoal. You’d serve that? Three more.', '*a forkful* That’s not food. Three more.'],
+          her: { contrite: ['No, Chef.', 'Sorry, Chef.'], stubborn: ['It’s not that bad…'], cheeky: ['Smoky notes, Chef?'] } },
+        hear: { you: ['Go on.', 'I’m listening. Quickly.'],
+          her: { contrite: ['I wasn’t watching it, Chef. I’m sorry.'], stubborn: ['If the tickets didn’t come in so fast—'], cheeky: ['To be fair, Chef, table {table} did ask for it well done.'] } },
+        bluff: { you: ['What do we say in this kitchen?', 'What do we say?'], her: { contrite: ['Yes, Chef!'], stubborn: ['…Yes, Chef.'], cheeky: ['Yes, Chef! *salutes*'] } } },
+      { her: { contrite: ['I’ll remake them, Chef. All of them.'], stubborn: ['Everyone burns something sometimes.'], cheeky: ['Can I at least have the burnt bits? I like the burnt bits.'] },
+        press: { label: 'Taste the sauce', you: ['*tastes the sauce* And the sauce has split. Three more.', 'And the garnish is upside down. Three more.'],
+          her: { contrite: ['Yes, Chef. Sorry, Chef.'], stubborn: ['The sauce was fine when it left me.'], cheeky: ['The garnish was making a statement.'] } },
+        hear: { you: ['Go on.'], her: { contrite: ['It was me, Chef. No excuses.'], stubborn: ['It’s one table.'], cheeky: ['You’re very scary when you whisper, Chef.'] } },
+        bluff: { you: ['What do we say?', 'What do we say in this kitchen?'], her: { contrite: ['Yes, Chef!'], stubborn: ['…Yes, Chef.'], cheeky: ['Yes, Chef! Sorry, Chef!'] } } },
+    ],
+    reckon: ['{N}. Across my knee, and you’ll count them like orders. And what do we say?', '{N}. Over my knee. Every one with a “Chef”.'],
+    reckonHand: ['{N}. Across my knee, and you’ll count them like orders. And what do we say?', '{N}. Over my knee. Every one with a “Chef”.'],
+    reckonReply: { contrite: ['Yes, Chef!'], stubborn: ['…Yes, Chef.'], cheeky: ['Yes, Chef! …Sorry, Chef.'] },
+    place: ['Across my knee. Service is starting.', 'Over my knee. Now.'],
+    start: ['Yes, Chef!', 'Ready, Chef.'], mid: ['Yes, Chef! Yes, Chef!', 'Sorry, Chef!', 'Never again, Chef!'],
+    edge: ['Yes— Chef— yes, Chef—', 'I’ll watch the oven— I’ll watch it, Chef—'],
+    end: ['Thank you, Chef.', 'Yes, Chef. Understood, Chef.'],
+    part: ['Now count them. Like orders.', 'Count. And what do we say?'], there: ['Yes, Chef!'],
+    count: { count: ['{Num}, Chef!', '{Num}, Chef.', '{Num}— Chef!'], countLast: ['{Num}, Chef! Thank you, Chef!', '{Num}, Chef. That’s all of them, Chef.'],
+      noChef: ['{Num}!', '{Num}.', 'Ow— {num}!'], remindChef: ['What do we say?', 'And?', 'I didn’t hear “Chef”. That one’s again.'], remindedChef: ['Chef! Sorry, Chef!', 'Yes, Chef! Sorry, Chef!'],
+      countLate: ['…Chef! {Num}, Chef!', 'Sorry— Chef! {Num}, Chef!'], countSelf: ['…Chef. Sorry, Chef.', '…Chef! Sorry, Chef.'] },
+    after: ['I’m never burning anything again. In there or in here.', 'You were terrifying. Five stars.', '“Yes, Chef” is going to be stuck in my head all week.'],
+  },
 };
+// (the library's damage, read out: dealt like a pack, so it's different each time it's pressed)
+SCENE.library.beats[0].press.you = SCENE.library.beats[1].press.you = ['A coffee ring. On the cover. Three more.', 'You’ve folded the corners down. On every page. Three more.',
+  'There’s a rasher of bacon in this one. As a bookmark. Three more.', 'Someone’s done the crossword. In pen. In a library book. Three more.', 'Sand. Why is there sand in this one? Three more.',
+  'The last page has been torn out. Three more.'];
 // (out of character: yours, then theirs, as it went: well, real, put right when they said yellow, too much (red), or sour)
 const SCENE_OUT = {
   you: ['And… back to us. All right?', 'Out of character. You okay?', 'Back to us. How was that?'],
@@ -921,16 +1018,26 @@ const SCENE_OUT = {
   heeded: ['Thanks for easing off when I said.', 'You listened when I said yellow. That helps.'],
   sour: ['Fine. Can I go now?', 'Whatever. Done.'],
   more: ['Worth it. You noticed.', 'Oops. Again.'], unnoticed: ['You didn’t notice I missed one, did you?'],
+  fav: ['That one’s my favourite. You know that, right?', 'My favourite. Can we do that one again sometime?', 'Mm. That one. Every time.'],
 };
 // (a scene's line: its part, the variant's if it has them, the manner's if it's split by manner)
+// (part: a path, as 'beats.0.press.you')
 function scene(id, part, ctx, variant, manner) {
   const base = SCENE[id] || {}, S = variant && base[variant] ? base[variant] : base;
-  let L = S[part] != null ? S[part] : base[part];
-  if (L && !Array.isArray(L) && typeof L === 'object') L = L[manner] || L.sorry;
+  const at = o => String(part).split('.').reduce((x, k) => (x == null ? null : x[k]), o);
+  let L = at(S); if (L == null && S !== base) L = at(base);
+  if (L && !Array.isArray(L) && typeof L === 'object') L = L[manner] || L.sorry || L.contrite;
   return from(L, ctx);
 }
+// (a number, in words: a role play's facts, and its count)
+const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+function words(n, capital) {
+  n = Math.round(n); const w = n < 0 || n > 99 ? String(n) : n < 20 ? ONES[n] : TENS[Math.floor(n / 10)] + (n % 10 ? '-' + ONES[n % 10] : '');
+  return capital ? cap(w) : w;
+}
 const sceneOut = (part, ctx) => from(SCENE_OUT[part], ctx);
-const api = { SUB, YOU, APPROACH, AFTER, ASK, DID, BACK, SCENE, SENTENCE, say, you, voice, terms, after, fill, did, deal, scene, sceneOut, sentence };
+const api = { SUB, YOU, APPROACH, AFTER, ASK, DID, BACK, SCENE, SCENE_OUT, SENTENCE, say, you, voice, terms, after, fill, did, deal, scene, sceneOut, sentence, words };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Lines = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -16,7 +16,7 @@
 // back over the seat waits for you by default (opts.coverWaits); implements are limited by their terms (profile.limits); and they blush
 // rather than respond (no sexual content).
 //
-//   const c = Correction.create({ profile, rel, position: 'otk' | 'arm' | 'table' | 'worktop', implement, clothes: { top, bottoms, under }, marks, rng,
+//   const c = Correction.create({ profile, rel, position: 'otk' | 'arm' | 'table' | 'worktop', implement, clothes: { top, bottoms, under }, marks, rng, keep? (play: an implement they won't have gone off today: a role play's own),
 //     voice: { react(key) → line | null, you(key) → line | null }, coverWaits, covers (false: no hand back over their seat), lights (play: their colours) })
 //   c.run(on?) · c.strike() (one smack) · c.stop() (up they get, as it is) · c.checkIn() (play: "Colour?") · c.set({ pace, strength, side, area, soothe }) · c.cream(on) (lowering what's in the way first) · c.implement(k) · c.implements() · c.dress({ top, bottoms, under })
 //   · c.move(position, implement, { counted }) (up, and over the arm for the paddle or the belt, counted; or back across your knee) · c.counts() (what can be counted, within their terms)
@@ -92,7 +92,7 @@ function create(opts) {
   const used = new Set();
   // (their colours, in play: how warmed up they are, the strain building on each count, and an implement they've gone off today, maybe)
   const LT = o.lights ? { color: 'green', why: null, warm: 0, strain: { fast: 0, hard: 0, implement: 0, much: 0 }, over: 0, yellows: 0, heeded: 0, checks: 0, whys: [], off: null } : null;
-  if (LT) { const others = ['hairbrush', 'paddle', 'belt'].filter(k => Sub.allows(profile, 'spanking', k)); if (others.length && rng.chance(0.25)) LT.off = rng.pick(others); }
+  if (LT) { const others = ['hairbrush', 'paddle', 'belt'].filter(k => Sub.allows(profile, 'spanking', k) && k !== o.keep); if (others.length && rng.chance(0.25)) LT.off = rng.pick(others); }
 
   // ── Delays, counted in update() ──
   const timers = [];

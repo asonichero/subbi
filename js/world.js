@@ -37,7 +37,8 @@
 //   · World.setAway(S, on, now) · World.care(S, action, now, opts?) · World.suggest(S, pastime, now, { kind?, book?, agreed?, together? }) · World.focusStart(S, mins, now, { joined? }) / focusLeave(S, now, at?, stopped?) / focusMore(S, now) · World.handleBrat(S, id, response, now) · World.answer(S, id, yes, now)
 //   · World.find(S, evidenceId, now) · World.ask(S, evidenceId, now) · World.press(S, evidenceId, now) · World.believe(S, evidenceId, now)
 //   · World.consequence(S, breachIds, kind, opts, now) · World.spanked(S, result, now) · World.cancelScene(S) · World.letGo(S, breachId, now)
-//   · World.sceneStart(S, id, now, { variant?, asked? }) · World.sceneSettle(S, 'count' | 'spank' | 'off' | 'attitude' | 'stop', now, { n? }) · World.sceneDone(S, result, now)
+//   · World.sceneStart(S, id, now, { asked? }) · World.sceneBeat(S, 'press' | 'hear' | 'bluff' | 'cut' | 'call' | 'stand', now) (a role play's back-and-forth)
+//   · World.sceneSettle(S, 'count' | 'spank' | 'attitude' | 'stop', now, { n? }) · World.sceneDone(S, result, now) · World.favRole(S) · World.strangers(S)
 //     (a scene, as play: World.SCENES; World.answer on their asking for one gives the scene to start)
 //   · World.followUps(S, aftercareId, now) · World.followUp(S, aftercareId, kind, opts, now) (after a spanking, before its aftercare)
 //   · World.aftercare(S, { id, approaches }, now) · World.talk(S, response, now) · World.addRule / editRule / removeRule
@@ -72,7 +73,7 @@ function create(o) {
   const S = {
     v: V, created: now, seed, rng: rng.state, seq: 0,
     clock: { t: now, tz, away: null },
-    player: { title: (o.title || 'Sir').slice(0, 24) },
+    player: { title: (o.title || 'Sir').slice(0, 24), address: o.address in ADDRESS ? o.address : undefined },
     schedule: schedule(Object.assign({ wake: '07:30', bed: '23:30', work: null }, o.schedule || {})),
     sub, needs: Needs.create(), rel: Sub.startRel(sub),
     rules: [], breaches: [], evidence: [], pending: [], inbox: [],
@@ -84,6 +85,7 @@ function create(o) {
     memory: Memory.create(), last: {}, coins: 0, termsDone: false,
   };
   for (const r of o.rules || []) addRule(S, r.type, r, now);
+  strangers(S); favRole(S);
   Memory.add(S.memory, now, 'met', { name: sub.name }, 1);
   return S;
 }
@@ -201,6 +203,7 @@ function editSub(S, o, now) {
     word: N.word, limits: N.limits });
   P.pain.tolerance = N.pain.tolerance; P.feelings.rate = N.feelings.rate;
   S.player.title = title;
+  if (o && o.address in ADDRESS) S.player.address = o.address;
   // (a new waking time, while they're asleep: they wake by it)
   const wakeWas = S.schedule.wake; S.schedule = sched;
   if (S.activity.kind === 'asleep' && sched.wake !== wakeWas) S.activity.wakeAt = nextAt(S.clock.t, S.clock.tz, wakeMin(S));
@@ -1054,9 +1057,14 @@ function raceSwatted(S, res, now) {
 // ── Scenes, as play (js/ui/app.js: Correct, then "A scene, as play") ──
 // A spanking that isn't a correction: nothing on the list, no verdict, nothing settled. Two everyday ones, counted, over your knee (as a forfeit
 // is: one smack a tap, and they count): maintenance, an agreed ritual that tops up structure, and once it's been weekly they'll come to expect
-// it, and ask; and "you asked for it", for a sub who's been angling for it in fun, and may want more. Four role plays, with the full controls:
-// late for work, a ticket (speeding or parking), overdue library books, cheating at cards. Into character and out of it, clearly; a check-in
-// after, not aftercare. They play it their way (cheeky, sorry or sulky), and may say no, which isn't naughty: red last time (within twelve
+// it, and ask; and "you asked for it", for a sub who's been angling for it in fun, and may want more. Five role plays: late for work (you're
+// the boss), a speeding ticket (the officer), overdue library books (the librarian), cheating at cards (the pit boss) and a kitchen (the
+// head chef). A role play is there to lead to a spanking, so nobody's let off: the charge, then a back-and-forth (two exchanges: press them,
+// hear them out, or call their bluff) that builds the count, as they play it innocent and contrite, stubborn and reluctant, or cheeky. All an
+// act: they agreed to it. Then a warm-up across your knee with your hand, and the role's own part, counted: its implement, and where (over
+// the desk, the bonnet, the back room's table: the arm of the sofa), or the hand, if that isn't in their terms. They call you as the role
+// would: Boss, Officer, Chef; Sir or Ma'am, as strangers do (player.address), or nothing. Each sub has a favourite role, found out in play.
+// Into character and out of it, clearly; a check-in after, not aftercare. They may say no, which isn't naughty: red last time (within twelve
 // hours), sore, only just done, after their word, guarded with you, sour (unless they're hoping it'll set them right) or low. In it, their
 // colours (js/correction.js's lights): yellow, with why, to put right; red, if it isn't, and only red is more than a scene. Past the edge,
 // no red, it felt real, and that's what it's for; fond of you and wanting it, they can take a little more in play than in a correction. Real attitude isn't play: counted, it's yours to
@@ -1065,16 +1073,37 @@ function raceSwatted(S, res, now) {
 const SCENES = {
   maintenance: { group: 'everyday', label: 'Maintenance', counted: [10, 20, 30] },
   asked: { group: 'everyday', label: 'You asked for it', counted: [6, 12] },
-  late: { group: 'role', label: 'Late for work' },
-  ticket: { group: 'role', label: 'A ticket', variants: ['speeding', 'parking'] },
-  library: { group: 'role', label: 'Overdue books' },
-  cards: { group: 'role', label: 'Cheating at cards' },
+  late: { group: 'role', label: 'Late for work', address: 'Boss', part: { implement: 'paddle', position: 'arm', where: 'Over the desk' } },
+  speeding: { group: 'role', label: 'A speeding ticket', address: 'Officer', part: { implement: 'belt', position: 'arm', where: 'Over the bonnet' } },
+  library: { group: 'role', label: 'Overdue books', address: 'honour', part: { implement: 'paddle', position: 'otk', where: 'Across my knee, quietly', shh: true } },
+  cards: { group: 'role', label: 'Cheating at cards', address: 'honour', part: { implement: 'paddle', position: 'arm', where: 'In the back room' } },
+  chef: { group: 'role', label: 'In the kitchen', address: 'Chef', part: { implement: 'hand', position: 'otk', where: 'Across my knee', chef: true } },
 };
-const SCENE_GAP = 2 * HOUR, RED_HOURS = 12, MAINT_DAYS = 7, MAINT_ASK = 0.6, ASK_SCENE_AT = 0.5, ASK_SCENE_AGAIN = 6 * HOUR;
+const ROLES = Object.keys(SCENES).filter(k => SCENES[k].group === 'role');
+const SCENE_ASK_LAPSE = 3 * HOUR, SCENE_GAP = 2 * HOUR, RED_HOURS = 12, MAINT_DAYS = 7, MAINT_ASK = 0.6, ASK_SCENE_AT = 0.5, ASK_SCENE_AGAIN = 6 * HOUR;
+// (a role play's count: from what they did, then the back-and-forth; never fewer than four, nor more than thirty. Two exchanges. Heard out,
+// they play their part: owning up takes some off, digging in or a cheeky answer adds)
+const ROLE_N = [4, 30], BEATS = 2, HEAR = { contrite: -3, stubborn: 2, cheeky: 3 };
+// (what strangers call you: Sir, Ma'am, or neither; an older save's, from what they call you)
+const ADDRESS = { sir: 'Sir', maam: 'Ma’am', neither: null };
+function strangers(S) {
+  const P = S.player;
+  if (!(P.address in ADDRESS)) { const t = String(P.title || '').trim().toLowerCase().replace(/[’'.]/g, ''); P.address = t === 'sir' ? 'sir' : ['maam', 'madam', 'miss'].includes(t) ? 'maam' : 'neither'; }
+  return P.address;
+}
+// (what they call you in the role: its own title, or Sir or Ma'am as strangers do, or nothing)
+const roleAddress = (S, id) => { const a = SCENES[id] && SCENES[id].address; return a === 'honour' ? ADDRESS[strangers(S)] : a || null; };
+// (their favourite role: decided from the start, without touching the save's dice, and found out when they ask for it or play it)
+function favRole(S) {
+  const P = S.sub.prefs;
+  if (!ROLES.includes(P.role)) P.role = ROLES[(Math.imul((S.seed >>> 0) ^ 0x9e3779b9, 2654435761) >>> 0) % ROLES.length];
+  return P.role;
+}
 // (why not, if not)
 function sceneNo(S, now) {
   if (Memory.since(S.memory, 'red', now) < RED_HOURS * HOUR) return 'red';
-  if (sore(S, now) && now - (S.flags.markedAt || 0) < 12 * HOUR) return 'sore';
+  // (tender: cream eases sitting on it, not another spanking)
+  if (tender(S) && now - (S.flags.markedAt || 0) < 12 * HOUR) return 'sore';
   if (Memory.since(S.memory, 'spanking', now) < 3 * HOUR) return 'sore';
   if (Math.min(Memory.since(S.memory, 'scene', now), Memory.since(S.memory, 'forfeit', now)) < SCENE_GAP) return 'again';
   if (Memory.since(S.memory, 'word', now) < DAY) return 'word';
@@ -1083,15 +1112,35 @@ function sceneNo(S, now) {
   if (Needs.mood(S.needs) < 0.4) return 'low';
   return null;
 }
-// (a line of the scene's own: js/lines.js scene())
-function sceneSay(S, sc, part, manner) { const r = lineRng(S); try { return Lines.scene(sc.id, part, ctx(S, { rng: r }), sc.variant, manner || sc.manner); } finally { S.lineRng = r.state; } }
+// (a line of the scene's own: js/lines.js scene(); in a role play, they call you as the role would, and its facts fill in, as words)
+function sceneFills(S, sc) {
+  if (!SCENES[sc.id] || SCENES[sc.id].group !== 'role') return {};
+  const a = roleAddress(S, sc.id), F = { you: a, You: a, n: Lines.words(sc.n), N: Lines.words(sc.n, true) };
+  for (const k in sc.facts || {}) F[k] = typeof sc.facts[k] === 'number' ? Lines.words(sc.facts[k]) : sc.facts[k];
+  return F;
+}
+function sceneSay(S, sc, part, manner) { const r = lineRng(S); try { return Lines.scene(sc.id, part, ctx(S, { rng: r, fills: sceneFills(S, sc) }), null, manner || sc.manner); } finally { S.lineRng = r.state; } }
 function sceneOutSay(S, part) { const r = lineRng(S); try { return Lines.sceneOut(part, ctx(S, { rng: r })); } finally { S.lineRng = r.state; } }
-// (how they'll play it; and, under that, how they really are: attitude, as a forfeit's, or wanting more than you said)
+// (how they'll play it; and, under that, how they really are: attitude, as a forfeit's, or wanting more than you said. A role play: innocent
+// and contrite, stubborn and reluctant, or cheeky; playful and in good spirits, cheekier, the more so in their favourite)
 function sceneManner(S, id, rng) {
   const pl = S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful, U = S.flags.playUrge || 0, sour = sourness(S) >= SOUR;
   if (id === 'maintenance') return sour ? 'sulky' : rng.weighted([['sorry', 2], ['cheeky', 0.4 + pl], ['sulky', 0.2]]);
+  if (SCENES[id].group === 'role') {
+    const fav = id === favRole(S), mood = Needs.mood(S.needs);
+    return rng.weighted([['cheeky', 0.3 + pl + U + 0.5 * (mood - 0.5) + (fav ? 0.4 : 0)], ['contrite', 0.5 + 0.8 * (1 - pl) + 0.4 * fondness(S)], ['stubborn', 0.4 + 0.8 * S.rel.defiance + (sour ? 0.8 : 0)]]);
+  }
   return rng.weighted([['cheeky', 0.5 + pl + U], ['sorry', 0.8], ['sulky', 0.2 + (sour ? 1.2 : 0) + 0.5 * S.rel.defiance]]);
 }
+// (a role play's facts, and the count they make: minutes late this week; miles an hour over; days overdue; hands won running; plates sent back)
+function roleFacts(id, rng) {
+  if (id === 'late') { const m = [rng.int(2, 5), rng.int(3, 6), rng.int(6, 10)], n = m[0] + m[1] + m[2]; return { n, facts: { mon: m[0], wed: m[1], today: m[2], total: n } }; }
+  if (id === 'speeding') { const over = rng.int(8, 16); return { n: over, facts: { over, speed: 30 + over } }; }
+  if (id === 'library') { const days = rng.int(8, 14); return { n: days, facts: { days, books: rng.int(2, 4) } }; }
+  if (id === 'cards') { const hands = rng.int(6, 10); return { n: hands, facts: { hands, aces: 0 } }; }
+  const plates = rng.int(3, 5); return { n: plates * 3, facts: { plates, table: rng.int(2, 12) } };
+}
+const roleN = n => clamp(Math.round(n), ROLE_N[0], ROLE_N[1]);
 function sceneStart(S, id, now, o) {
   o = o || {};
   advance(S, now, { present: true });
@@ -1102,7 +1151,7 @@ function sceneStart(S, id, now, o) {
     if (sulking(S)) return { ok: false, reason: 'sulking', text: line(S, 'care_refuse', rng) };
     const why = sceneNo(S, now);
     if (why) return { ok: false, reason: why, text: line(S, 'scene_no_' + why, rng) };
-    const manner = sceneManner(S, id, rng), pl = S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful;
+    const manner = sceneManner(S, id, rng), pl = S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful, role = D.group === 'role';
     const a = c01(sourness(S) - (hopingForIt(S) ? 0.1 : 0) + (S.rel.defiance > 0.5 ? 0.1 : 0));
     let attitude = 0, more = 0;
     if (rng.chance(c01(2 * (a - 0.2)))) attitude = 2 + (rng.chance(a) ? 1 : 0);
@@ -1111,40 +1160,89 @@ function sceneStart(S, id, now, o) {
       const w = c01(0.2 + 0.6 * fondness(S) + 0.8 * (pl - 0.5) + 0.5 * (S.flags.playUrge || 0) + (id === 'asked' ? 0.25 : 0));
       if (rng.chance(w)) more = 1 + (rng.chance(w * 0.5) ? 1 : 0);
     }
-    const variant = D.variants ? (D.variants.includes(o.variant) ? o.variant : rng.pick(D.variants)) : null;
     stopPastime(S, now);
-    const sc = S.scene = { kind: 'play', id, variant, manner, attitude, more, t: now, implement: 'hand', asked: !!o.asked, n: null };
+    const sc = S.scene = { kind: 'play', id, variant: null, manner, attitude, more, t: now, implement: 'hand', asked: !!o.asked, n: null };
+    // (their favourite: they say so, and now you know)
+    const fav = role && id === favRole(S);
+    if (fav) Memory.learn(S.memory, 'role', id, now);
+    if (role) { const f = roleFacts(id, rng); sc.n = f.n; sc.facts = f.facts; sc.beat = 0; sc.said = []; }
     // (something real still to answer for: they may wonder aloud whether this is instead of it)
     const waiting = !o.asked && known(S).length > 0 && rng.chance(0.6) ? line(S, 'scene_waiting', rng) : null;
     const say = part => sceneSay(S, sc, part);
-    const out = { ok: true, id, variant, manner, attitude, more, counted: D.counted || null, role: D.group === 'role', yes: o.asked ? null : line(S, 'scene_yes', rng), waiting,
-      open: say('open'), charge: D.group === 'role' ? say('charge') : null, reply: say('reply') };
+    const out = { ok: true, id, manner, attitude, more, fav, counted: D.counted || null, role, address: role ? roleAddress(S, id) : null,
+      yes: o.asked ? null : line(S, fav ? 'scene_yesFav' : 'scene_yes', rng), waiting, open: say('open'), charge: role ? say('charge') : null, reply: role ? null : say('reply') };
     // (a role play, sour underneath: it shows, out of character, before you start; yours to call)
-    if (out.role && attitude >= 2) out.aside = line(S, 'scene_aside', rng);
-    if (out.role) out.settle = Object.assign({}, (Lines.SCENE[id][variant] || Lines.SCENE[id]).settle);
+    if (role && attitude >= 2) out.aside = line(S, 'scene_aside', rng);
+    if (role) { out.n = sc.n; out.beat = beatOut(S, sc); }
     return out;
   });
 }
-// (a role play settled: off with the warning, the ticket, the fine; or here and now, over your knee. Counted: how many. Or their attitude,
+// (an exchange in a role play: what they say, and your three ways of answering it; in the back room, the second is the cut of the deck)
+function beatOut(S, sc) {
+  const i = sc.beat, P = 'beats.' + i;
+  if (sc.cut === 'cheat') return { i, her: null, opts: ['call', 'stand'].map(v => ({ v, label: sceneSay(S, sc, `${P}.${v}.label`) })) };
+  const kinds = sc.id === 'cards' && i === 1 ? ['cut'] : ['press', 'hear', 'bluff'];
+  return { i, her: sceneSay(S, sc, P + '.her'), opts: kinds.map(v => ({ v, label: sceneSay(S, sc, `${P}.${v}.label`) || sceneSay(S, sc, 'labels.' + v) })) };
+}
+// (pressed: what it adds, the role's own way. An excuse taken apart; the radar read again, and it's higher, then their record read out;
+// the damage read out; their sleeves searched, and every ace in them; the plate tasted, then the sauce)
+function rolePress(S, sc, rng) {
+  const F = sc.facts;
+  if (sc.id === 'late') return 5;
+  if (sc.id === 'speeding') { if (sc.beat > 0) return 3; const d = rng.int(2, 5); F.speed += d; F.over += d; return d; }
+  if (sc.id === 'library') return 3;
+  if (sc.id === 'cards') { const n = sc.manner === 'contrite' ? 1 : sc.manner === 'stubborn' ? rng.int(2, 3) : rng.int(3, 4); F.aces += n; F.found = n; return 2 * n; }
+  return 3;
+}
+const SUITS = ['clubs', 'diamonds', 'hearts', 'spades'], RANKS = { 11: 'jack', 12: 'queen', 13: 'king', 14: 'ace' };
+// (an exchange answered: yours, then theirs, and the count as it stands. Their bluff called, and that's the back-and-forth done)
+function sceneBeat(S, how, now) {
+  const sc = S.scene; if (!sc || sc.kind !== 'play' || sc.beat == null || sc.beat >= BEATS) return null;
+  const i = sc.beat, P = 'beats.' + i, kinds = sc.cut === 'cheat' ? ['call', 'stand'] : sc.id === 'cards' && i === 1 ? ['cut'] : ['press', 'hear', 'bluff'];
+  if (!kinds.includes(how)) return null;
+  return withRng(S, rng => {
+    const was = sc.n; let d = 0, after = null;
+    if (how === 'press') { d = rolePress(S, sc, rng); if (sc.id === 'cards') after = 'found'; }
+    else if (how === 'hear') {
+      d = HEAR[sc.manner] || 0;
+      // (arguing with the radar: you read it again, and it's higher)
+      if (sc.id === 'speeding' && sc.manner === 'stubborn') { d = rng.int(2, 5); sc.facts.speed += d; sc.facts.over += d; after = 'radar'; }
+    } else if (how === 'cut') {
+      // (high, and the house is lenient; low, it isn't. Cheeky, they may cut themselves an ace: yours to call, or let stand)
+      const cheat = sc.manner === 'cheeky' && rng.chance(0.6), rank = cheat ? 14 : rng.int(2, 14);
+      sc.facts.card = `the ${RANKS[rank] || Lines.words(rank)} of ${rng.pick(SUITS)}`;
+      if (cheat) { sc.cut = 'cheat'; after = 'cheat'; } else { d = rank >= 11 ? -4 : rank <= 5 ? 4 : 0; after = rank >= 11 ? 'high' : rank <= 5 ? 'low' : 'mid'; }
+    } else if (how === 'call') d = 5;
+    else if (how === 'stand') d = -4;
+    sc.n = roleN(sc.n + d); sc.said.push(how);
+    const you = sceneSay(S, sc, `${P}.${how}.you`), text = sceneSay(S, sc, `${P}.${how}.her`), then = after ? sceneSay(S, sc, `${P}.${how}.${after}`) : null;
+    if (how === 'call' || how === 'stand') sc.cut = 'done';
+    if (sc.cut !== 'cheat') sc.beat = how === 'bluff' ? BEATS : i + 1;
+    return { ok: true, you, text, then, d: sc.n - was, n: sc.n, cheat: sc.cut === 'cheat', next: sc.beat < BEATS ? beatOut(S, sc) : null };
+  });
+}
+// (the role's own part: its implement, and where; the hand across your knee, if that isn't in their terms)
+function rolePart(S, sc) {
+  const p = SCENES[sc.id].part, ok = p.implement === 'hand' || Sub.allows(S.sub, 'spanking', p.implement);
+  return Object.assign({ n: sc.n }, p, ok ? {} : { implement: 'hand', position: 'otk', where: 'Across my knee', fallback: true });
+}
+// (a scene settled: counted, how many; a role play, the count it's come to, warmed up across your knee, then its own part. Or their attitude,
 // called (a role play's, as it showed), and it's real now.)
 function sceneSettle(S, how, now, o) {
   const sc = S.scene; if (!sc || sc.kind !== 'play') return null;
   o = o || {};
-  // (in play, wanting it and fond of you, they can take a little more: it's meant to feel real)
-  const tol = S.sub.pain && S.sub.pain.tolerance != null ? S.sub.pain.tolerance : 0.5, lift = sc.attitude >= 2 ? 0 : 0.04 + 0.1 * fondness(S);
+  // (in play, wanting it and fond of you, they can take a little more: it's meant to feel real; a little more again in their favourite)
+  const tol = S.sub.pain && S.sub.pain.tolerance != null ? S.sub.pain.tolerance : 0.5, lift = sc.attitude >= 2 ? 0 : 0.04 + 0.1 * fondness(S) + (sc.id === favRole(S) ? 0.04 : 0);
   const base = { profile: Object.assign({}, S.sub, { pain: Object.assign({}, S.sub.pain, { tolerance: r3(c01(tol + lift)) }) }), rel: Object.assign({}, S.rel), marks: Object.assign({}, S.marks), implement: 'hand', lights: true };
   if (how === 'count') {
     const D = SCENES[sc.id]; sc.n = D.counted && D.counted.includes(o.n) ? o.n : (D.counted || [10])[0];
     return Object.assign(base, { ok: true, n: sc.n, attitude: sc.attitude, more: sc.more, place: sceneSay(S, sc, 'place') });
   }
-  if (how === 'spank') return Object.assign(base, { ok: true, you: sceneSay(S, sc, 'spank'), text: sceneSay(S, sc, 'spankReply') });
-  S.scene = null;
-  if (how === 'off') {
-    const you = sceneSay(S, sc, 'off'), text = sceneSay(S, sc, 'offReply'), after = sceneSay(S, sc, 'after');
-    applyNeeds(S, { fun: 0.04, attention: 0.04 });
-    Memory.add(S.memory, now, 'scene', { id: sc.id, variant: sc.variant, off: true }, 0.3);
-    return { ok: true, you, text, out: sceneOutSay(S, 'you'), after };
+  if (how === 'spank') {
+    const part = rolePart(S, sc); sc.part = part;
+    return Object.assign(base, { ok: true, part, attitude: sc.attitude, address: roleAddress(S, sc.id), you: sceneSay(S, sc, part.fallback ? 'reckonHand' : 'reckon'), text: sceneSay(S, sc, 'reckonReply') });
   }
+  S.scene = null;
   if (how === 'attitude') return withRng(S, rng => sceneCalled(S, sc, now, rng));
   return { ok: true };      // (stopped before it started: nothing more)
 }
@@ -1157,11 +1255,11 @@ function sceneCalled(S, sc, now, rng) {
 function sceneDone(S, res, now) {
   const sc = S.scene; if (!sc || sc.kind !== 'play') return null;
   S.scene = null;
-  const F = res.forfeit || {}, word = res.outcome === 'word';
+  const F = res.forfeit || {}, word = res.outcome === 'word', role = SCENES[sc.id].group === 'role', fav = role && sc.id === favRole(S);
   setMarks(S, res.marks, now);
   if (res.salve && marked(S)) salveOn(S, now, { during: true });
   return withRng(S, rng => {
-    const out = { id: sc.id, word, tooHard: false, called: false, sour: false, more: false, unnoticed: false, breach: null, you: null, text: null };
+    const out = { id: sc.id, word, tooHard: false, called: false, sour: false, more: false, unnoticed: false, fav: false, breach: null, you: null, text: null };
     if (word) { Memory.add(S.memory, now, 'word', { scene: sc.id }, 0.9); Memory.add(S.memory, now, 'scene', { id: sc.id, word: true }, 0.4); return out; }
     if (F.called) return Object.assign(out, sceneCalled(S, sc, now, rng));
     // (only red is more than a scene: past the edge, and no red, is what it's for; yellow, put right, is trust)
@@ -1174,23 +1272,30 @@ function sceneDone(S, res, now) {
       if (out.heeded) applyRel(S, { comfort: 0.006 * out.heeded });
       if (Lt.checks) applyRel(S, { comfort: 0.003 * Math.min(2, Lt.checks) });
       if (out.real) { if (sc.id === 'maintenance') applyNeeds(S, { structure: 0.05 }); else { applyNeeds(S, { fun: 0.04 }); applyRel(S, { desire: 0.005 }); } }
-      // (what it was for: maintenance, the week put back where it goes; asked, what they were after; a role play, fun together)
+      // (what it was for: maintenance, the week put back where it goes; asked, what they were after; a role play, fun together, and their
+      // favourite, more so)
       if (sc.id === 'maintenance') { applyNeeds(S, { structure: sour ? 0.1 : 0.25, attention: 0.05 }); applyRel(S, { submission: 0.01, comfort: 0.005 }); }
       else { applyNeeds(S, { fun: 0.08 + 0.02 * x, attention: 0.06, structure: 0.05 }); applyRel(S, { desire: feeling(S) === 'warm' ? 0.01 : 0.005 }); S.flags.playUrge = r3(c01((S.flags.playUrge || 0) - (sc.id === 'asked' ? 1 : 0.3))); }
+      if (fav && !sour) { applyNeeds(S, { fun: 0.05 }); applyRel(S, { desire: 0.005 }); out.fav = true; }
       if (sour) { applyRel(S, { defiance: 0.005 * Math.min(3, F.attitude) }); out.sour = true; }
-      out.more = x > 0; out.unnoticed = !x && F.forgot > 0 && F.missed > 0;
+      // (more: theirs, wanting it; a role play's extras (a Shh, a count without "Chef") are the play itself)
+      out.more = x > 0 && !role; out.unnoticed = !x && F.forgot > 0 && F.missed > 0;
     }
     if (sc.id === 'maintenance' && !out.tooHard) S.flags.lastMaintenance = now;
     out.you = sceneOutSay(S, 'you');
     out.text = out.tooHard ? sceneOutSay(S, 'tooHard') : out.sour ? sceneOutSay(S, 'sour') : out.more ? sceneOutSay(S, 'more') : out.unnoticed ? sceneOutSay(S, 'unnoticed')
-      : out.heeded && out.yellows ? sceneOutSay(S, 'heeded') : out.real ? sceneOutSay(S, 'real') : sceneSay(S, sc, 'after');
-    Memory.add(S.memory, now, 'scene', { id: sc.id, variant: sc.variant, hits: res.hits, peak: res.peak, red: out.red, yellows: out.yellows, extra: x, attitude: F.attitude || 0 }, 0.4);
+      : out.heeded && out.yellows ? sceneOutSay(S, 'heeded') : out.fav && rng.chance(0.6) ? sceneOutSay(S, 'fav') : out.real ? sceneOutSay(S, 'real') : sceneSay(S, sc, 'after');
+    Memory.add(S.memory, now, 'scene', { id: sc.id, hits: res.hits, peak: res.peak, red: out.red, yellows: out.yellows, extra: x, attitude: F.attitude || 0,
+      n: sc.n || undefined, implement: res.part && res.part.done && res.part.implement !== 'hand' ? res.part.implement : undefined, fav: fav || undefined }, 0.4);
     return out;
   });
 }
 // (they ask: maintenance, once it's been a habit and a week's gone by, more as things feel slack; or a spanking in fun, from the same urge as
 // bratting in fun, warm and fond. With you there, free, and not if they'd say no to it. A draw of its own, as asking for cream is.)
 function askScene(S, hours, t, present, ev) {
+  // (asked, and not answered: it lapses after a while, or once it couldn't be, after all (sore, say, or low))
+  const lapsed = p => p.kind === 'request' && (p.what === 'scene' || p.what === 'maintenance') && (t - p.t > SCENE_ASK_LAPSE || sceneNo(S, t));
+  if (S.pending.some(lapsed)) S.pending = S.pending.filter(p => !lapsed(p));
   if (!present || asleep(S) || busy(S) || isOut(S) || S.ill || S.scene || sulking(S) || S.bond.status !== 'together' || !Sub.allows(S.sub, 'spanking')) return;
   if (!atLooseEnd(S, t) || S.pending.some(p => p.kind === 'request' || p.kind === 'aftercare' || p.kind === 'brat') || (S.flags.afterWake || []).length) return;
   if (t - (S.flags.askedScene || 0) < ASK_SCENE_AGAIN || sceneNo(S, t)) return;
@@ -1201,8 +1306,11 @@ function askScene(S, hours, t, present, ev) {
   const r = Rng.create(((S.seed >>> 0) ^ Math.imul(Math.floor(t / STEP), 2246822519)) >>> 0);
   if (!r.chance(1 - Math.exp(-rate * hours))) return;
   S.flags.askedScene = t;
-  const p = { id: uid(S, 'p'), kind: 'request', what, t, text: line(S, maint ? 'askMaintenance' : 'askScene', r) };
-  S.pending.push(p); ev.push({ t, type: 'request', what, id: p.id, text: p.text });
+  // (in fun, now and then, it's their favourite role they're after: they hint at it, in its terms, and now you know)
+  const role = !maint && r.chance(Memory.count(S.memory, 'scene') ? 0.4 : 0.2) ? favRole(S) : null;
+  if (role) Memory.learn(S.memory, 'role', role, t);
+  const p = { id: uid(S, 'p'), kind: 'request', what, t, role: role || undefined, text: line(S, maint ? 'askMaintenance' : role ? 'askRole_' + role : 'askScene', r, { fills: role ? { you: roleAddress(S, role), You: roleAddress(S, role) } : undefined }) };
+  S.pending.push(p); ev.push({ t, type: 'request', what, id: p.id, text: p.text, role: role || undefined });
 }
 // ── A playful swat: a smack on the seat in passing, while they stand with their back to you (js/ui/room.js finds it: a tap on their
 // seat or legs, facing away; never the head, the body or a thought). It's on no menu. Nothing's said when it can't be one: in the corner
@@ -2800,7 +2908,10 @@ function answer(S, id, yes, now) {
   if (p.what === 'salve') { if (!yes) { applyRel(S, { comfort: -0.01 }); S.flags.askedSalve = now; } return { ok: true, what: 'salve' }; }
   // (a scene: yes is the scene, there and then (World.sceneStart, asked); not now, and it's fine, a little flat, and not again for a while)
   if (p.what === 'maintenance' || p.what === 'scene') {
-    if (yes) return { ok: true, what: p.what, scene: p.what === 'maintenance' ? 'maintenance' : 'asked' };
+    // (yes, but it can't be now, after all: they take it back themselves, and that's all)
+    const no = yes && sceneNo(S, now);
+    if (no) return { ok: true, what: p.what, withdrawn: no, text: withRng(S, rng => line(S, no === 'sore' ? 'askScene_withdrawSore' : 'askScene_withdraw', rng)) };
+    if (yes) return { ok: true, what: p.what, scene: p.what === 'maintenance' ? 'maintenance' : SCENES[p.role] ? p.role : 'asked' };
     applyNeeds(S, { attention: -0.01 }); if (p.what === 'maintenance') applyRel(S, { comfort: -0.005 }); S.flags.askedScene = now;
     return { ok: true, what: p.what, text: withRng(S, rng => line(S, 'askScene_no', rng)) };
   }
@@ -3608,7 +3719,7 @@ function status(S) {
     wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, trust: trustReady(S), dayTalk: canDayTalk(S, S.clock.t), earlyNight: canEarlyNight(S, S.clock.t), bedSoon: S.flags.bedSoon || null, feeling: feeling(S) };
 }
 
-const api = { again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, cuddleStart, cuddleDo, cuddleAnswer, cuddleEnd, KISS, CUDDLE, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, SCENES, sceneNo, sceneStart, sceneSettle, sceneDone, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+const api = { again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, cuddleStart, cuddleDo, cuddleAnswer, cuddleEnd, KISS, CUDDLE, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_AFTER, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;

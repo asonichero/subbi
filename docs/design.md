@@ -214,11 +214,28 @@ In the sandbox, the panel sets how they'll play the next race (as they are, fair
 
 Correct opens on a choice of two: **Something to answer for (n)**, the Correct sheet as it always was (greyed, saying "Nothing to answer for right now", when there's nothing), and **A scene, as play** (greyed, saying so, if a spanking isn't in their terms). A request for a scene skips the choice and goes straight to it. A scene is a spanking that isn't a correction. Nothing goes on the list, there's no verdict and nothing's settled. Marks are left as any spanking leaves them. Out of character after, it's a check-in, not aftercare.
 
-There are six, in two groups:
+There are seven, in two groups:
 - **Everyday**, counted, as a forfeit is: you choose how many, then one smack a tap with the hand, and they count.
   - **Maintenance** (ten, twenty or thirty): an agreed ritual. It tops up structure. They're usually *sorry* about it ("Yes, Sir."), sometimes cheeky, and sulky only if they're sour. Once they've had it, and a week's gone by with things feeling slack, they ask for it ("It's been a week. Isn't it time?"), more readily the more they trust you.
   - **You asked for it** (six or twelve): for when they've been angling for it in fun. It spends the urge to play that also drives bratting in fun. Warm, fond and with that urge high, they ask ("I think I could do with a spanking. Just for fun."). They're likelier than in maintenance to want more, and to "forget" a count.
-- **Role play**, with the full controls: **late for work** (you're the boss), **a ticket** (speeding, and you're the officer; or parking, and you're the warden), **overdue library books** (the librarian) and **cheating at cards** (the pit boss). Each has your opening and the charge ("Fifty-eight in a thirty. In a hurry?"), and their answer. Then it ends one of two ways: the way it would be (the written warning, the ticket, the fine at the desk, thrown out of the game), with your line and theirs; or here and now, over your knee. In the scene, they speak in character at the start, between and at the end ("Thirty! Thirty!", "I'll use a bookmark!"). Their real distress, and their word, they say as themselves.
+- **Role play.** Five roles, each a scene that's there to lead to a spanking, so nobody's let off:
+  - **Late for work.** You're the boss, and they call you Boss. The count starts at the minutes they were late this week ("Three minutes on Monday. Six on Wednesday. Seven today."). Each excuse you take apart is five more. Then over the desk (the arm of the sofa), with the paddle.
+  - **A speeding ticket.** You're the officer: Officer. The count starts at how far over the limit they were (forty-two in a thirty is twelve). Check the radar again and it reads higher; argue with it and you check it anyway. Their record read out is three more. Then over the bonnet (the arm), with the belt.
+  - **Overdue books.** You're the librarian. The count starts at the days overdue, and each piece of damage you read out (a coffee ring, a rasher of bacon as a bookmark) is three more. Then the paddle across your knee, and it's taken quietly: past the edge, a count may come out as a cry, and *Shh!* is one more (up to six).
+  - **Cheating at cards.** You're the pit boss. The count starts at the hands they've won running. Empty their sleeves and every ace is two more: one if they're contrite, more if not. Then they cut the deck: a high card is four off, a low one four more. Cheeky, they may cut themselves an ace, yours to call (five more) or let stand (four off). Then the back room (the arm), with the paddle.
+  - **In the kitchen.** You're the head chef: Chef. The count is three for every plate sent back. Tasting the plate, then the sauce, is three more each. Then across your knee, with your hand, counted, and every count ends in "Chef": a number without it, and *What do we say?* is that one again, and one more.
+
+  The librarian and the pit boss are Sir or Ma'am, as strangers call you, a choice in set-up beside what they call you (*Strangers call you: Sir · Ma'am · Neither*). An older save takes it from what they call you: Sir is Sir, Ma'am or Miss is Ma'am, anything else is neither. With neither, it's left out.
+
+  **The back-and-forth.** After the charge, two exchanges: each, they say their piece, and you choose how to answer. **Press them** (the role's own way, above), and the count goes up. **Hear them out**, and they play their part: owning up takes three off, digging in adds two, cheek adds three. **Call their bluff** ("Shall I ring the station and ask?", "Shh.", "What do we say?"), and they give in, and that's the back-and-forth done. The count shows as it builds, and stays between four and thirty.
+
+  **The parts they play**, all an act, since they agreed to the scene and want how it ends: **contrite**, innocent and sorry ("I'm so sorry, Boss. My alarm didn't go off."); **stubborn**, digging in and reluctant ("The trains were cancelled. That's hardly my fault."); or **cheeky** ("There was a family of ducks crossing the road."). Playful, in good spirits and keen to play, cheekier; less playful and fond of you, contrite; defiant or sour, stubborn.
+
+  **Then.** What it comes to ("That comes to twenty-six. Across my knee first; then you'll bend over the desk."), and their answer. Every role play starts across your knee, with your hand and the full controls, to warm up. Once they're warmed up (three-quarters, as the paddle and the belt are comfortable from), the role's part is a button ("Over the desk: the paddle, 26"): up they get and over, and it's a stroke a tap, and they count, as a counted correction is, in the role's voice ("Six, Chef!", a whisper in the library). The count done, back across your knee with your hand, or *That's enough*. If the role's implement isn't in their terms, its part is your hand across your knee, counted, and the scenes sheet says so. The role's own implement is never the one they've gone off for the day.
+
+  In the scene, they speak in character at the start, between and at the end ("Thirty! Thirty!", "I'll use a bookmark!"). Their real distress, and their word, they say as themselves.
+
+- **Their favourite.** Every sub has a favourite role, there from the start and found out in play: they say so when it's picked ("Ooh. This one's my favourite."), or they ask for it in fun, in its own terms ("I've been driving terribly lately. Someone should pull me over."), and say yes, and it's that scene. Once you know, the scenes sheet marks it. In it, they're cheekier, can take a little more (another 0.04 of tolerance), and get more out of it (fun and feeling for you), and may tell you after ("That one's my favourite. You know that, right?").
 
 **Into character and out of it.** A toast marks each ("Into the scene: A speeding ticket.", "Out of the scene."). After, you check in ("Back to us. How was that?"), and they answer as themselves. They might say:
 - it felt real ("That felt real. In a good way.");
@@ -252,11 +269,11 @@ Their word is still theirs, at the too-harsh bar, as ever. A correction has no c
 
 **How they play it.** Cheeky, sorry or sulky, drawn from how playful they are and their urge to play, and from sourness for sulky. That's in character, and it's what they say.
 
-**They can say no, and it isn't naughty:** still sore, or a spanking in the last three hours; a scene or forfeit in the last two; within a day of their word; guarded with you; sour (unless they're hoping a spanking would set them right); or low. Sulking, they won't. With something real still to answer for, they may wonder aloud: "Is this instead of the other thing? Because I'm not complaining."
+**They can say no, and it isn't naughty:** still tender (cream or not: it eases sitting, not another spanking), or a spanking in the last three hours; a scene or forfeit in the last two; within a day of their word; guarded with you; sour (unless they're hoping a spanking would set them right); or low. Sulking, they won't. With something real still to answer for, they may wonder aloud: "Is this instead of the other thing? Because I'm not complaining."
 
 **Real attitude isn't play.** Sour underneath (as for a forfeit, and a little more if they're defiant), it shows:
 - Counted, it works as a forfeit's does: a dig with the count, or a mutter instead of one. After two, *That's attitude* stops it ("Up. That's not play any more. That's attitude.").
-- In a role play, it shows before you start, out of character ("Can we just get this over with?"), and *That's real attitude* is a third choice beside the two endings.
+- In a role play, it shows before you start, out of character ("Can we just get this over with?"): *Carry on*, or *That's real attitude*. Carried on, it shows in their count.
 
 Called either way, it's a breach of *No back-talk* if that's one of your rules, else *Play fair*: known, on purpose, and the Correct sheet opens with it on the list. Let go by, they got away with it a little (defiance), and maintenance does less for structure.
 
@@ -268,7 +285,7 @@ Called either way, it's a breach of *No back-talk* if that's one of your rules, 
 - Red: comfort down, resentment up, they say so, and no scene for twelve hours.
 - Their word: it stops, as ever, and a scene's off the table for a day.
 
-The ticket or the warning instead of a spanking is a little fun and attention, and no marks. If the app closes mid-scene, it's let go ("it was only play").
+A Shh or a count without "Chef" is the scene, not wanting more. If the app closes mid-scene, it's let go ("it was only play").
 
 In the sandbox, the panel can have them ask for maintenance or for a spanking in fun.
 

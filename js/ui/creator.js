@@ -39,6 +39,7 @@ const DEFAULT_RULES = { bedtime: '23:00', checkin: '09:00', treats: null, bed: n
 const TITLES = ['Sir', 'Ma’am', 'Miss', 'Boss'];
 const FEEL = [['slowly', 'Slowly'], ['usual', 'In time'], ['easily', 'Easily']];
 const TOL = [[0.3, 'Low'], [0.5, 'Middling'], [0.7, 'High']];
+const ADDRESSES = [['sir', 'Sir'], ['maam', 'Ma’am'], ['neither', 'Neither']], STRANGER = { Sir: 'sir', 'Ma’am': 'maam', Miss: 'maam' };
 const TRAITS = [['needy', 'Needs you', 'How much {they} need{s} your attention'], ['playful', 'Playful', 'How quickly {they} get{s} bored'], ['appetite', 'Appetite', 'How often {theyre} hungry'], ['tidy', 'Tidy', 'How tidy {they} keep{s} things']];
 
 // (who they are now, to change: from the world)
@@ -46,13 +47,13 @@ function fromWorld(S) {
   const P = S.sub, near = (list, v) => list.reduce((a, b) => (Math.abs(b[0] - v) < Math.abs(a[0] - v) ? b : a))[0];
   const feel = Object.keys(Sub.FEELINGS).reduce((a, k) => (Math.abs(Sub.FEELINGS[k] - P.feelings.rate) < Math.abs(Sub.FEELINGS[a] - P.feelings.rate) ? k : a), 'usual');
   return { name: P.name, age: String(P.age), pronouns: P.pronouns, body: P.body, style: P.style, feelings: feel, tolerance: near(TOL, P.pain.tolerance),
-    reasons: P.reasons.slice(), title: S.player.title, word: P.word, look: Object.assign({}, P.look), traits: Object.assign({}, P.traits), rules: [],
+    reasons: P.reasons.slice(), title: S.player.title, address: root.World.strangers(S), word: P.word, look: Object.assign({}, P.look), traits: Object.assign({}, P.traits), rules: [],
     schedule: Object.assign({}, S.schedule, { work: S.schedule.work ? Object.assign({}, S.schedule.work) : null }), limits: { consequences: P.limits.consequences.slice(), implements: P.limits.implements.slice(), later: (P.limits.later || []).slice(), bare: P.limits.bare !== false, kisses: (P.limits.kisses || Sub.KISSES).slice() } };
 }
 function open(root_, o) {
   const E = o.edit || null;
   const C = E ? fromWorld(E) : {
-    name: '', age: '', pronouns: 'she', body: 'f', style: 'charm', feelings: 'usual', tolerance: 0.5, reasons: ['habits'], title: 'Sir', word: '',
+    name: '', age: '', pronouns: 'she', body: 'f', style: 'charm', feelings: 'usual', tolerance: 0.5, reasons: ['habits'], title: 'Sir', address: 'sir', word: '',
     look: Object.assign({}, Figure.LOOK, { skin: pick(Figure.SKIN), hair: pick(Figure.HAIRS.slice(0, 7)), eyes: pick(Figure.EYES), top: pick(Figure.CLOTH.slice(2, 11)) }),
     traits: { needy: 0.5, playful: 0.5, appetite: 0.5, tidy: 0.5 },
     rules: Object.keys(Rules.TYPES).map(k => ({ type: k, on: k in DEFAULT_RULES, time: (Rules.TYPES[k].params || {}).time ? DEFAULT_RULES[k] || Rules.TYPES[k].params.time : null, strictness: 'firm' })),
@@ -172,8 +173,14 @@ function open(root_, o) {
   function house(p) {
     p.appendChild(el('h2', null, 'You'));
     const t = el('input'); t.type = 'text'; t.maxLength = 24; t.value = C.title; t.oninput = () => { C.title = t.value; };
-    const q = el('div', 'seg'); for (const x of TITLES) q.appendChild(btn(x, '', () => { C.title = x; t.value = x; }));
+    // (a title picked: what strangers call you follows it, Sir or Ma'am, unless you say otherwise below)
+    const q = el('div', 'seg'); for (const x of TITLES) q.appendChild(btn(x, '', () => { C.title = x; t.value = x; if (STRANGER[x]) { C.address = STRANGER[x]; drawAddr(); } }));
     p.append(field('What {they} call{s} you', t), q);
+    // (what strangers call you: a role play's librarian or pit boss is Sir or Ma'am, or neither)
+    const a = el('div', 'seg'); a.setAttribute('role', 'group'); a.setAttribute('aria-label', 'Strangers call you');
+    function drawAddr() { a.innerHTML = ''; for (const [k, l] of ADDRESSES) a.appendChild(btn(l, C.address === k ? 'on' : '', () => { C.address = k; drawAddr(); })); }
+    drawAddr();
+    p.append(field('Strangers call you', a), el('small', null, 'In role play, as a librarian or a pit boss: Sir or Ma’am, as a stranger would. Neither, and it’s left out.'));
     if (!E) p.appendChild(el('h2', null, 'House rules')).style.marginTop = 'calc(var(--u) * 10)';
     for (const r of C.rules) {
       const T = Rules.TYPES[r.type], row = el('div', 'rulepick'), c = check(r.on);
@@ -260,7 +267,7 @@ function open(root_, o) {
   }
   function finish(err) {
     const input = {
-      title: C.title.trim(), schedule: C.schedule,
+      title: C.title.trim(), address: C.address, schedule: C.schedule,
       sub: { name: C.name.trim(), age: Math.floor(+C.age), pronouns: C.pronouns, body: C.body, style: C.style, word: C.word.trim(), reasons: C.reasons, look: C.look,
         traits: C.traits, pain: { tolerance: C.tolerance, resilience: 0.5 }, feelings: C.feelings, limits: C.limits },
       rules: C.rules.filter(r => r.on).map(r => ({ type: r.type, params: r.time ? { time: r.time } : {}, strictness: r.strictness })),
