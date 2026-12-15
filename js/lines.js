@@ -574,6 +574,27 @@ const SUB = {
     talk_hurt: ['Can we talk? I don’t think you even like me any more.', 'I need to say something. I keep getting hurt, and you don’t seem to notice. I don’t know what I am to you now.'],
     talk_slack: ['Can we talk? You said you’d hold me to it. You don’t. I need you to.', 'I asked you for this because I can’t do it on my own. And you just… let me.'],
     talk_repaired: ['…Okay. Thank you for hearing me.', 'Okay. Let’s try again. Properly.'],
+    // (poorly, with nothing to pass the time: asking for a book, or the telly brought round (grounded, warily); not now; reminded
+    // they're grounded; brought it; surprised by it, unasked; grounded, and they know it; the grounding let go, or held over; you with them)
+    askIll_book: ['There’s no book by the bed. Would you bring me one? Any one.', 'Could you bring me a book? I’ve nothing to read, and I can’t face getting up.',
+      'Would you fetch me something to read? I’m going spare just lying here.'],
+    askIll_tv: ['Could you move the telly round, so I can see it from bed? I’m so bored.', 'Would you turn the telly to face the bed? Please? Just while I’m ill.',
+      'I can’t see the telly from here. Could you bring it round to the end of the bed?'],
+    askIll_tvGrounded: ['I know I’m grounded. I know. But… could I have the telly, just while I’m ill? You can say no.',
+      '…Can I ask something? I know I’m not allowed the telly. But I’m so bored, lying here. Could I, just while I’m poorly?',
+      'I’m not trying to get out of it. I just… could the telly come round, while I’m ill? It’s fine if not.'],
+    illNo: ['Oh. Okay.', '…Okay. Later, maybe.', 'Okay. I’ll just lie here, then.'],
+    illNo_grounded: ['…No, I know. That’s fair. I did ask for it.', '…Okay. I knew you’d say that. It was worth asking.', '*small sigh* Okay. I know.'],
+    illGot_tv: ['Thank you! Oh, that’s so much better.', 'You’re the best. Thank you.', 'Oh, thank you. I can see it from here now.'],
+    illGot_book: ['Thank you. Just what I needed.', 'Oh, thank you. Something to do at last.', 'Thank you. You’re lovely to me.'],
+    illSurprise_tv: ['You moved the telly? For me? Oh, that’s lovely.', 'Oh! You brought it round to the bed. You didn’t have to do that.', '*lights up* For me? You went to all that trouble?'],
+    illSurprise_book: ['Oh, a book! You thought of me. Thank you.', 'You brought me a book? That’s so thoughtful.', '*smiles* You knew I’d want one. Thank you.'],
+    illGuilty: ['You moved it? For me? …But I’m grounded. Aren’t I?', 'Oh, that’s so kind. But… I’m still grounded. Aren’t I?', 'Thank you. I mean it. …Am I still grounded, though?'],
+    illGroundAsk: ['Really? Thank you. …And my grounding?', 'Oh, thank you. Thank you. …What about my grounding, though?', 'You’re sure? …What about my grounding?'],
+    illGot_lift: ['Really? Thank you. I won’t forget that.', '*eyes wide* Not any more? …Thank you. Really.', 'You’re being so kind to me. Thank you.'],
+    illGot_pause: ['That’s fair. Thank you. Really, thank you.', 'Okay. When I’m better, then. Thank you for this.', 'Deal. Thank you for letting it wait.'],
+    illJoin_tv: ['Will you watch it with me? Just for a bit?', 'Stay and watch with me?', 'Watch something with me? Please?'],
+    illJoin_book: ['Will you sit with me while I read? Just for a bit?', 'Stay with me a while?', 'Sit with me? I like it when you’re here.'],
     // (talking it through, when they've been upset a while: nothing at first, guarded; what it is; thanks; a promise broken, later)
     through_nothing: ['…It’s nothing. I’m fine.', 'Nothing. Forget it.', '*shrugs* I’m fine. Really.', 'It doesn’t matter.'],
     through_unfair: ['{Thing}. I hadn’t done anything, and you didn’t ask. You just decided.', 'It’s {thing}. It wasn’t fair. I hadn’t done what you thought I had.',
@@ -734,6 +755,15 @@ const YOU = {
   follow_cornerBare: ['Up. Into the corner, and lower them when you get there. Hands on your head.', 'On your feet. Corner. Once you’re there, bare, and hands on your head. Ten minutes.'],
   follow_privileges: ['And no telly, no games, no treats. Not till this time tomorrow.', 'You’re grounded, too. Till tomorrow. The remote stays with me.'],
   follow_bed: ['Straight to bed, {name}. We’ll talk in the morning.', 'Bed. Now. We’ll talk when you’ve slept.'],
+  // (poorly: the telly brought round, asked or not; a book fetched, asked or not; not now; grounded, reminded; the grounding let go, or held over)
+  illTv_move: ['Hang on. I’ll bring it round.', 'Give me a minute. I’ll bring it round to the end of the bed.', 'All right. Let’s get it where you can see it.'],
+  illTv_moved: ['There. Now you can see it from bed.', 'There. The telly, where you can see it.'],
+  illBook_bring: ['Of course. Let me get you one.', 'Hang on. I’ll fetch one.'],
+  illBook_brought: ['Here. Something to read, for when you want it.', 'I brought you a book. For when you feel like it.'],
+  illNo: ['Not just now.', 'Not right now. Later, maybe.'],
+  illNo_grounded: ['You’re grounded, remember. A book, if you like.', 'You’re still grounded. I’m sorry. Not the telly.'],
+  illLift: ['Not any more. Get better.', 'Not any more. You’re poorly; that matters more.'],
+  illPause: ['Not today. It can wait till you’re better.', 'Not while you’re ill. We’ll pick it up when you’re better.'],
   // (talking it through: asking what's wrong; pressing, gently, when it's 'nothing'; sorry for what it is, and a promise for it; or, when
   // they can't say, thanks for telling you that much)
   through_ask: ['I can tell you’re upset. Can you tell me why?', 'Come and sit with me. You’ve not been yourself. What’s upset you?',

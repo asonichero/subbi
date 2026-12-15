@@ -264,14 +264,31 @@ const TV = { x: 84, y: 132, w: 3, h: 19 };        // (the screen's edge, lit whe
 const TABLE_AT = 122, DESK_AT = 166, TV_AT = 169;
 // (the sofa's near arm, in front of whoever's sat on it: by its front edge, where the sofa stands, moved or not)
 const ARM_AT = moved => (moved ? 136 : 140) + 52;
-function buildTV() {
+function buildTV(unitOnly) {
   const P = buffer();
   P.rect(84, 168, 20, 2, M.floorShade);
   P.rect(84, 140, 20, 13, M.unitTop); P.rect(84, 153, 20, 15, M.unit); P.rect(86, 159, 16, 1, M.trim); P.rect(85, 168, 2, 1, M.trim); P.rect(101, 168, 2, 1, M.trim);
+  if (unitOnly) return render(P);
   // (the tube's back, tapering away from the screen)
   P.poly([[93, 136], [102, 139], [102, 149], [93, 151]], M.tvBack); P.poly([[93, 134], [102, 137], [102, 139], [93, 136]], M.tvBackTop);
   P.rect(86, 130, 8, 4, M.tvTop); P.rect(86, 134, 8, 17, M.tv); P.rect(87, 147, 5, 1, M.trim); P.px(92, 149, M.led);
   P.line(89, 129, 86, 121, M.aerial); P.line(90, 129, 94, 122, M.aerial); P.rect(88, 129, 3, 1, M.trim);
+  return render(P);
+}
+// (poorly, the telly brought round to the foot of the bed, on a stool, its screen to them: from here, its back, the tube's bulge toward you,
+// the aerial; lit, its light thrown up the bed. Its front edge on the floor, for depth: in front of them in bed.)
+const TV_BED_AT = 121, TV_BED = [16, 84, 34, 121];
+function buildBedTV() {
+  const P = buffer();
+  P.rect(16, 119, 18, 2, M.floorShade);
+  // (the stool: its seat, its rail, four legs, two seen)
+  P.rect(17, 108, 16, 3, M.unitTop); P.rect(17, 111, 16, 2, M.unit); P.rect(18, 113, 2, 7, M.unit); P.rect(30, 113, 2, 7, M.unit); P.rect(20, 116, 10, 1, M.unit);
+  // (the cabinet, its screen away from you: the top, and the rim of its back)
+  P.rect(17, 91, 16, 4, M.tvTop); P.rect(17, 95, 16, 9, M.tv);
+  // (the tube's back, nearer, narrower, down to the stool; vents)
+  P.rect(20, 97, 10, 3, M.tvBackTop); P.rect(20, 100, 10, 8, M.tvBack);
+  for (let x = 22; x < 29; x += 2) P.rect(x, 102, 1, 4, M.trim);
+  P.line(21, 91, 18, 83, M.aerial); P.line(28, 91, 32, 84, M.aerial); P.rect(21, 90, 8, 1, M.trim);
   return render(P);
 }
 // (a wooden desk against the right wall: a cream monitor, its screen to the chair, the keyboard and mouse, the tower beneath)
@@ -385,8 +402,10 @@ function create(cv) {
   // (the computer left on overnight, a game paused: its screen dim blue, the pause blinking)
   const arms = [false, true].map(m => Pix.toCanvas(buildArm(m), W, H));
   const props = [[TABLE_AT, Pix.toCanvas(buildTable(), W, H)], [DESK_AT, Pix.toCanvas(buildDesk(), W, H), () => { if (!pcOn()) { darkScreen(MONITOR, st.lateGame ? '#34507e' : '#3a4038');
-      if (st.lateGame && Math.floor(st.t * 1.4) % 2) { g.fillStyle = '#a0c0f0'; g.fillRect(MONITOR.x, MONITOR.y + 6, 1, 3); } } }],
-    [TV_AT, Pix.toCanvas(buildTV(), W, H), () => { if (!tvOn()) { darkScreen(TV, '#2a3436', '#4a5a5c'); if (st.lateTelly) { g.fillStyle = '#e84a3a'; g.fillRect(92, 149, 1, 1); } } }]];
+      if (st.lateGame && Math.floor(st.t * 1.4) % 2) { g.fillStyle = '#a0c0f0'; g.fillRect(MONITOR.x, MONITOR.y + 6, 1, 3); } } }]];
+  // (the telly on its unit; or, poorly, the unit bare and the telly at the foot of the bed)
+  const tvAt = [[TV_AT, Pix.toCanvas(buildTV(), W, H), () => { if (!tvOn()) { darkScreen(TV, '#2a3436', '#4a5a5c'); if (st.lateTelly) { g.fillStyle = '#e84a3a'; g.fillRect(92, 149, 1, 1); } } }]];
+  const tvBed = [[TV_AT, Pix.toCanvas(buildTV(true), W, H)], [TV_BED_AT, Pix.toCanvas(buildBedTV(), W, H)]];
   let built = null;
   const figs = new Map();
   const st = { look: null, body: 'f', x: 88, y: 152, dir: 'down', hx: 1, pose: 'stand', path: [], spot: 'rug', t: 0, walkT: 0, wait: 2, act: null, emote: null, blink: 0, sparkle: 0, view: {},
@@ -700,7 +719,7 @@ function create(cv) {
     // the sub, and the furniture, in depth order: behind whatever's in front of their feet (in a chair, that's the table, or the desk)
     let drawn = false;
     const arm = [ARM_AT(!!V.moved), arms[V.moved ? 1 : 0], () => { if (blanket) g.drawImage(bitCanvas('blanket'), 22, 171); }];
-    for (const [y, c, screen] of props.concat([arm])) { if (!drawn && st.y < y) { sub(); drawn = true; } g.drawImage(c, 0, -TOP); if (screen) screen(); }
+    for (const [y, c, screen] of props.concat(V.tvBed ? tvBed : tvAt, [arm]).sort((a, b) => a[0] - b[0])) { if (!drawn && st.y < y) { sub(); drawn = true; } g.drawImage(c, 0, -TOP); if (screen) screen(); }
     if (!drawn) sub();
     if (calling) handset();
     if (V.activity === 'lines') g.drawImage(bitCanvas('lines'), 80, 85);
@@ -730,9 +749,10 @@ function create(cv) {
     // the emote over their head (and where it is, to be tapped)
     st.emoteBox = null; st.headBox = null;
     const awakeInBed = V.activity === 'poorly' || !!V.tuckWait || !!V.readingInBed;
-    if (!V.gone && !V.scene && !st.outside && (st.spot !== 'bed' || awakeInBed)) {
+    if (!V.gone && !V.scene && !st.outside && ((st.spot !== 'bed' && V.activity !== 'asleep') || awakeInBed)) {
       // (out of sight in the bathroom: their thought comes out of the doorway; in bed, over the pillow)
-      const away = st.x > BATH.x, bedded = st.spot === 'bed';
+      // (in bed, as they're drawn: by what they're doing, even before the room's caught up with where they are, as in the sandbox paused)
+      const away = st.x > BATH.x, bedded = st.spot === 'bed' || V.activity === 'poorly' || (V.activity === 'asleep' && !st.outside);
       const ex = bedded ? 18 : away ? BATH.x - 12 : st.x - 5, ey = bedded ? 18 : away ? BATH.y0 - 24 : st.y - lift() - (st.pose === 'sit' ? 58 : st.pose === 'floor' ? 48 : 66);
       // (where a thought would be: tapped there just after one's gone, it can still be read)
       st.headBox = [Math.round(ex) - 1, Math.round(ey) - 2, 12, 12];
@@ -821,6 +841,7 @@ function create(cv) {
   const free = V => V.activity === 'idle' || V.activity === 'upLate';
   function tvOn() {
     const V = st.view;
+    if (V.tvBed) return V.activity === 'poorly' && V.doing === 'tv';
     return placed('sofa') && ((V.doing === 'tv' && free(V)) || (V.activity === 'upLate' && !V.doing)) || (V.activity === 'poorly' && V.doing === 'tv') || !!(st.act && st.act.tv && placed(st.act.spot));
   }
   function pcOn() { const V = st.view; return V.doing === 'games' && placed('desk') && free(V) || !!(st.act && st.act.pc && placed(st.act.spot)); }
@@ -866,7 +887,15 @@ function create(cv) {
       g.fillStyle = grd; g.beginPath(); g.moveTo(S.x, S.y); g.lineTo(x0, y1); g.lineTo(x0, y2); g.lineTo(S.x, S.y + S.h); g.closePath(); g.fill();
       g.globalCompositeOperation = 'source-over';
     };
-    if (tvOn()) glow(TV, TV_GLOW[Math.floor(st.t * 1.7 + Math.sin(st.t * 5) * 0.6 + 8) % TV_GLOW.length], 116, 194, 28, 0.28);
+    const tvCol = TV_GLOW[Math.floor(st.t * 1.7 + Math.sin(st.t * 5) * 0.6 + 8) % TV_GLOW.length];
+    if (tvOn() && V.tvBed) {
+      // (at the foot of the bed: the screen's rim, past the cabinet's top, and its light thrown up the bed to them)
+      g.fillStyle = tvCol; g.fillRect(18, 90, 14, 1);
+      g.globalCompositeOperation = 'lighter';
+      const grd = g.createLinearGradient(0, 90, 0, 38); grd.addColorStop(0, hexA(tvCol, 0.3 * k)); grd.addColorStop(1, hexA(tvCol, 0));
+      g.fillStyle = grd; g.beginPath(); g.moveTo(17, 90); g.lineTo(33, 90); g.lineTo(42, 38); g.lineTo(8, 38); g.closePath(); g.fill();
+      g.globalCompositeOperation = 'source-over';
+    } else if (tvOn()) glow(TV, tvCol, 116, 194, 28, 0.28);
     if (pcOn()) glow(MONITOR, GAME_GLOW[Math.floor(st.t * 4) % GAME_GLOW.length], 94, 138, 142, 0.3);
   }
   // (what's under a tap, at the canvas's pixels: the evidence, or the sub)
@@ -882,7 +911,9 @@ function create(cv) {
       const at = EVIDENCE_AT[e.kind]; if (!at || THING_OF[e.kind]) continue;
       if (Math.abs(px - at[0] - 3) < 10 && Math.abs(py - at[1] - 3) < 10) return { kind: 'evidence', id: e.id };
     }
-    if (st.spot === 'bed' && px > 8 && px < 44 && py > 36 && py < 96) return { kind: 'sub' };
+    if ((st.spot === 'bed' || st.view.activity === 'poorly' || st.view.activity === 'asleep') && px > 8 && px < 44 && py > 36 && py < 96) return { kind: 'sub' };
+    // (the telly, brought round to the foot of the bed)
+    if (st.view.tvBed) { const [x0, y0, x1, y1] = TV_BED; if (px >= x0 && px < x1 && py >= y0 && py < y1) return { kind: 'thing', id: 'tv' }; }
     // (their seat or legs, while they stand with their back to you: a playful swat. Their head, their body or a thought is an ordinary tap;
     // and whether it's a swat at all is the engine's to say (World.swat): in the corner, say, it's an ordinary tap)
     if (!st.outside && st.dir === 'up' && (st.pose === 'stand' || st.pose === 'walk') && Math.abs(px - st.x) < 7 && py >= st.y - SEAT_UP - (st.body === 'm' ? 4 : 0) && py < st.y + 2) return { kind: 'swat' };

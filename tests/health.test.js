@@ -142,10 +142,12 @@ test('tucked in, poorly: it counts as looking after them; and they stay in bed, 
   assert.ok(w && w.ill && !w.washed); assert.equal(S.activity.kind, 'poorly');
 });
 
+// (poorly: the telly brought round to the bed, and a book by it)
+const withBoth = S => { S.room.tv = 'bed'; S.room.book = { slot: 1, read: 0, of: 400, at: 'bedside' }; };
 test('poorly, in bed: a book or the telly from bed, to pass the time; grounded, only a book; it keeps them from being bored stiff', () => {
   for (const seed of [1, 2, 3]) {
     const S = make(seed), t = T0 + 2 * HOUR; World.advance(S, t);
-    World.force(S, 'ill', {}, t); World.force(S, 'needs', { fun: 0.6, fed: 0.9 }, t);
+    World.force(S, 'ill', {}, t); World.force(S, 'needs', { fun: 0.6, fed: 0.9 }, t); withBoth(S);
     const seen = new Set(); let at = 0, n = 0;
     for (let k = 1; k <= 72; k++) {
       World.advance(S, t + k * 10 * MIN); n++;
@@ -157,7 +159,7 @@ test('poorly, in bed: a book or the telly from bed, to pass the time; grounded, 
     assert.ok(S.needs.fun > 0.3, `fun ${S.needs.fun.toFixed(2)} after twelve hours`);
   }
   // (grounded: only a book)
-  const G = make(4), t = T0 + 2 * HOUR; World.advance(G, t); World.force(G, 'ill', {}, t); G.flags.groundedUntil = t + 2 * DAY;
+  const G = make(4), t = T0 + 2 * HOUR; World.advance(G, t); World.force(G, 'ill', {}, t); withBoth(G); G.flags.groundedUntil = t + 2 * DAY;
   const what = new Set(); for (let k = 1; k <= 72; k++) { World.advance(G, t + k * 10 * MIN); if (G.pastime) what.add(G.pastime.what); }
   assert.deepEqual([...what], ['reading']);
   // (to sleep: the book's put down, the telly off)
@@ -166,7 +168,7 @@ test('poorly, in bed: a book or the telly from bed, to pass the time; grounded, 
 
 test('poorly: sat with them in bed at the telly or a book, it’s looking after them; better while you’re there, they get up and carry on on the sofa', () => {
   const Lines = require('../js/lines.js');
-  const S = make(), t = T0 + 2 * HOUR; World.advance(S, t); World.force(S, 'ill', {}, t);
+  const S = make(), t = T0 + 2 * HOUR; World.advance(S, t); World.force(S, 'ill', {}, t); withBoth(S);
   // (only what can be done from bed; low as they are with it, the telly's welcome)
   for (const k of ['games', 'cards', 'drawing', 'puzzle']) assert.equal(World.suggest(S, k, t).reason, 'poorly');
   World.force(S, 'needs', { fun: 0.1, clean: 0.1, fed: 0.6 }, t);
@@ -228,4 +230,50 @@ test('the sandbox’s clean slate: the bad memories forgotten, and what they lef
   assert.equal(JSON.stringify(S.sub.limits), terms);
   // (and it holds: nothing to raise a talk over, and scenes aren't off for a word or a red)
   World.advance(S, t + 2 * HOUR, { present: true }); assert.equal(S.bond.status, 'together');
+});
+
+test('poorly, with nothing by the bed: a book asked for soon, the telly later; nothing to do till then; seen to, it’s looking after them', () => {
+  const S = make(6), t = T0 + 2 * HOUR; World.advance(S, t); World.force(S, 'ill', {}, t); S.room.book = null; S.room.tv = null;
+  World.force(S, 'needs', { fun: 0.6, fed: 0.9 }, t);
+  // (nothing to pass the time: no pastime, and they ask for a book first)
+  let p = null, k = 0;
+  for (; k < 12 && !p; k++) { const ev = World.advance(S, t + (k + 1) * 10 * MIN); assert.equal(S.pastime, null, 'nothing to do from bed'); p = S.pending.find(x => x.kind === 'request'); if (p) assert.ok(ev.some(e => e.type === 'request' && e.what === 'illBook')); }
+  assert.ok(p && p.what === 'illBook' && p.text, 'asked for a book within two hours');
+  assert.equal(World.suggest(S, 'reading', t + 2 * HOUR).reason, 'noBook'); assert.equal(World.suggest(S, 'tv', t + 2 * HOUR).reason, 'noTv');
+  // (brought: by the bed, they take it up, and would like you there; it's looking after them)
+  const until = S.ill.until, r = World.illHelp(S, 'book', t + 2 * HOUR, { book: 2 });
+  assert.ok(r.ok && r.asked && r.nursed && r.join); assert.equal(r.started, 'reading');
+  assert.equal(S.room.book.slot, 2); assert.equal(S.pastime.what, 'reading'); assert.equal(S.pastime.at, 'inBed'); assert.ok(S.pastime.ill);
+  assert.equal(S.ill.until, until - 3 * HOUR); assert.ok(!S.pending.some(x => x.kind === 'request'));
+  // (the telly next, a while on)
+  let q = null; for (let j = 1; j <= 48 && !q; j++) { World.advance(S, t + 2 * HOUR + j * 10 * MIN); q = S.pending.find(x => x.kind === 'request'); }
+  assert.ok(q && q.what === 'illTv' && !q.grounded, 'asked for the telly');
+  // (not now: not again for a few hours)
+  const now = q.t + MIN, no = World.illHelp(S, 'tv', now, { no: true }); assert.ok(no.ok && no.no && no.text);
+  World.advance(S, now + 2 * HOUR); assert.ok(!S.pending.some(x => x.what === 'illTv'), 'not again so soon');
+});
+
+test('the telly, unasked: a surprise that waits for them; grounded, it’s yours to give: over, or held till they’re better, and back after', () => {
+  const S = make(7), t = T0 + 2 * HOUR; World.advance(S, t); World.force(S, 'ill', {}, t); S.room.tv = null; S.pending = [];
+  const c = S.rel.desire, r = World.illHelp(S, 'tv', t + MIN);
+  assert.ok(r.ok && !r.asked && !r.started, 'only moved'); assert.equal(S.room.tv, 'bed'); assert.ok(S.rel.desire > c, 'touched you went to the trouble');
+  assert.equal(World.illHelp(S, 'tv', t + 2 * MIN).reason, 'already');
+  // (grounded: reminded, they take it, with no grudge, and don't ask for the telly again while they are)
+  const G = make(8); World.advance(G, t); World.force(G, 'ill', {}, t); G.room.tv = null; G.flags.groundedUntil = t + 20 * HOUR;
+  World.force(G, 'request', { what: 'illTv' }, t + MIN);
+  const p = G.pending.find(x => x.what === 'illTv'); assert.ok(p && p.text);
+  const res = G.rel.resentment, no = World.illHelp(G, 'tv', t + 2 * MIN, { no: true });
+  assert.ok(no.ok && no.grounded && no.text); assert.equal(G.rel.resentment, res, 'no grudge');
+  World.advance(G, t + 10 * HOUR); assert.ok(!G.pending.some(x => x.what === 'illTv'), 'not while grounded');
+  // (held over: the grounding waits till they're better, and the telly goes back)
+  const H = make(9); World.advance(H, t); World.force(H, 'ill', {}, t); H.room.tv = null; H.flags.groundedUntil = t + 20 * HOUR;
+  const h = World.illHelp(H, 'tv', t + HOUR, { grounding: 'pause' });
+  assert.ok(h.ok && h.grounding === 'pause'); assert.ok(!(H.flags.groundedUntil > t + HOUR)); assert.equal(H.flags.groundPaused, 19 * HOUR);
+  H.ill.until = t + 5 * HOUR; const ev = World.advance(H, t + 5 * HOUR + 10 * MIN), b = ev.find(e => e.type === 'better');
+  assert.ok(b && b.tvBack && b.regrounded); assert.equal(H.room.tv, null); assert.equal(H.flags.groundedUntil, b.regrounded);
+  assert.ok(Math.abs(H.flags.groundedUntil - (H.flags.wellAt + 19 * HOUR)) < MIN, 'what was left of it, from when they’re better');
+  // (over: no grounding after)
+  const L = make(10); World.advance(L, t); World.force(L, 'ill', {}, t); L.room.tv = null; L.flags.groundedUntil = t + 20 * HOUR;
+  World.illHelp(L, 'tv', t + HOUR, { grounding: 'lift' }); L.ill.until = t + 5 * HOUR; World.advance(L, t + 5 * HOUR + 10 * MIN);
+  assert.ok(!(L.flags.groundedUntil > L.clock.t)); assert.ok(!L.flags.groundPaused);
 });

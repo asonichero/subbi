@@ -347,13 +347,15 @@ function pastimes(S, t0, t1, present, ev) {
     if (first) satDownUnmade(S, first, what, t1, present, rng, ev);
   });
 }
-// (poorly, in bed: a book, or the telly from bed, soon after the last, with nothing else to do; grounded, only a book. Not while you're with
-// them, or in the gap after one. On the cold's own Rng, so what they'd have taken up once they're better is as it would have been)
+// (poorly, in bed: a book, or the telly from bed, soon after the last, with nothing else to do; grounded, only a book. Only what's there: the
+// telly once it's been brought round to the foot of the bed, a book once there's one by it (illAsk). Not while you're with them, or in the
+// gap after one. On the cold's own Rng, so what they'd have taken up once they're better is as it would have been)
 function poorlyPastime(S, t0, t1, ev) {
   if (S.focus || S.scene || S.cuddle || t1 - (S.flags.pastimeEnd || 0) < PASTIME_GAP) return;
   healthRng(S, rng => {
     if (!rng.chance(1 - Math.exp(-ILL_PASTIME_RATE * (t1 - t0) / HOUR))) return;
-    const what = rng.weighted(pastimeOptions(S, !(S.flags.groundedUntil > t1)).filter(([k]) => IN_BED.includes(k))), D = PASTIMES[what];
+    const opts = pastimeOptions(S, !(S.flags.groundedUntil > t1)).filter(([k]) => IN_BED.includes(k) && illHas(S, k)); if (!opts.length) return;
+    const what = rng.weighted(opts), D = PASTIMES[what];
     startPastime(S, what, 'inBed', t1, rng.int(D.mins[0], D.mins[1]), rng, ev); S.pastime.ill = true;
   });
 }
@@ -582,6 +584,9 @@ function suggest(S, what, now, opts) {
   const ill = !!S.ill && S.activity.kind === 'poorly';
   if (S.activity.kind !== 'idle' && !ill) return { ok: false, reason: S.activity.kind };
   if (S.ill && !(ill && IN_BED.includes(what))) return { ok: false, reason: 'poorly' };
+  // (the telly's to be brought round first, and a book brought; js/world.js's illHelp)
+  if (ill && what === 'tv' && !bedTv(S)) return { ok: false, reason: 'noTv' };
+  if (ill && what === 'reading' && !S.room.book) return { ok: false, reason: 'noBook' };
   // (grounded: for them alone, it isn't on offer; with you, it's yours to give, and the app reminds you first)
   if (D.privilege && S.flags.groundedUntil > now && !o.together) return { ok: false, reason: 'grounded', until: S.flags.groundedUntil };
   return withRng(S, rng => {
@@ -610,7 +615,7 @@ function suggest(S, what, now, opts) {
         out.doing = P.what; out.text = line(S, 'suggest_busy', rng); return no('busy');
       }
       // (not fond of it: what they'd rather)
-      const opts2 = pastimeOptions(S, !(S.flags.groundedUntil > now)).filter(([k]) => !ill || IN_BED.includes(k)), w = (opts2.find(([k]) => k === what) || [, 0])[1];
+      const opts2 = pastimeOptions(S, !(S.flags.groundedUntil > now)).filter(([k]) => !ill || (IN_BED.includes(k) && illHas(S, k))), w = (opts2.find(([k]) => k === what) || [, 0])[1];
       const best = opts2.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
       if (best !== what && rng.chance(0.6 * c01((0.7 - w) / 0.7))) {
         out.rather = best; out.text = line(S, 'suggest_rather', rng, { fills: { thing: PAST_THING[best === 'tv' ? 'film' : best] } }); return no('rather');
@@ -1807,6 +1812,8 @@ function step(S, t0, t1, present, rng, ev) {
   if (present && !asleep(S) && !isOut(S) && !S.cuddle) confessions(S, hours, t1, rng, ev);
   // 6b. sore and not seen to, with you there: they may ask you to put something on it
   if (!S.cuddle) askSalve(S, hours, t1, present, ev);
+  // 6b'. poorly, with nothing to pass the time: a book brought, the telly brought round
+  illAsk(S, hours, t1, ev);
   // 6c. a scene, as play: maintenance once it's a habit, or a spanking in fun; they ask
   if (!S.cuddle) askScene(S, hours, t1, present, ev);
   // 7. evidence nobody found in time: they got away with it
@@ -2097,6 +2104,10 @@ function nurse(S, now) {
 }
 function recover(S, t, ev) {
   const I = S.ill, up = S.activity.kind === 'poorly'; S.ill = null; S.flags.wellAt = t;
+  // (the telly back on its unit; a grounding held over till they were better picks up where it left off)
+  const tvBack = S.room.tv === 'bed'; S.room.tv = null;
+  const regrounded = S.flags.groundPaused || 0; if (regrounded) { S.flags.groundedUntil = Math.max(S.flags.groundedUntil || 0, t + regrounded); S.flags.groundPaused = null; }
+  S.pending = S.pending.filter(p => !(p.kind === 'request' && ILL_REQ.includes(p.what)));
   if (up) { S.activity = { kind: 'idle', since: t }; S.flags.bedBy = t + BED_MINS * MIN; S.flags.bedPlan = null; }
   // (at a book or the telly in bed: up, and they carry on with it on the sofa, with you too if you're there)
   if (S.pastime && S.pastime.ill) { delete S.pastime.ill; S.pastime.at = 'sofa'; if (S.focus) S.focus.ill = false; }
@@ -2105,7 +2116,76 @@ function recover(S, t, ev) {
   let key = 'ill_better';
   if (I.cared >= 2) { applyRel(S, { comfort: 0.03, desire: 0.02 }); Memory.add(S.memory, t, 'nursed', { cared: I.cared }, 0.6); }
   else if (!I.cared) { applyRel(S, { resentment: 0.04, comfort: -0.02, desire: -0.05 }); Memory.add(S.memory, t, 'leftIll', {}, 0.6); key = 'ill_betterAlone'; }
-  ev.push({ t, type: 'better', cared: I.cared, up, text: line(S, key, null) });
+  ev.push({ t, type: 'better', cared: I.cared, up, tvBack, regrounded: regrounded ? S.flags.groundedUntil : null, text: line(S, key, null) });
+}
+// (poorly in bed, what's there to pass the time: the telly, once it's been brought round to the foot of the bed, facing them; a book, once
+// there's one on the bedside table. Without, they ask you: a book soon after they wake; the telly after a while, and grounded, a good while
+// later, and warily. One thing at a time. Not now, and not again for a few hours; reminded they're grounded, they take it, and don't ask
+// for the telly again while they are. Asleep, or better, and the asking's dropped; awake again, they ask again.)
+const ILL_ASK = { book: [15, 1.5], tv: [45, 0.6], tvGrounded: [180, 0.2] }, ILL_ASK_AGAIN = 3, ILL_REQ = ['illTv', 'illBook'];
+const bedTv = S => S.room.tv === 'bed';
+const illHas = (S, k) => (k === 'tv' ? bedTv(S) : k === 'reading' ? !!S.room.book : false);
+function illAsk(S, hours, t, ev) {
+  const mine = p => p.kind === 'request' && ILL_REQ.includes(p.what), I = S.ill;
+  if (!I || S.activity.kind !== 'poorly') { if (S.pending.some(mine)) S.pending = S.pending.filter(p => !mine(p)); return; }
+  S.pending = S.pending.filter(p => !(mine(p) && (p.what === 'illTv' ? bedTv(S) : !!S.room.book)));
+  if (S.focus || S.scene || S.cuddle || S.bond.status !== 'together' || S.pending.some(p => p.kind === 'request' || p.kind === 'aftercare')) return;
+  const grounded = S.flags.groundedUntil > t, no = I.no || {}, again = k => !(t - (no[k] || -1e15) < ILL_ASK_AGAIN * HOUR);
+  const what = !S.room.book && again('book') ? 'book' : !bedTv(S) && again('tv') && !(grounded && no.tvGrounded) ? 'tv' : null; if (!what) return;
+  const [after, rate] = ILL_ASK[what === 'tv' && grounded ? 'tvGrounded' : what];
+  if (t - S.activity.since < after * MIN) return;
+  // (a draw of its own for each step, as for the cream, so that whether they ask leaves the rest of their day as it would have been)
+  const r = Rng.create(((S.seed >>> 0) ^ Math.imul(Math.floor(t / STEP), 2246822519)) >>> 0);
+  if (!r.chance(1 - Math.exp(-rate * hours))) return;
+  const p = { id: uid(S, 'p'), kind: 'request', what: what === 'tv' ? 'illTv' : 'illBook', t, grounded: what === 'tv' && grounded || undefined,
+    text: line(S, what === 'book' ? 'askIll_book' : grounded ? 'askIll_tvGrounded' : 'askIll_tv', r) };
+  S.pending.push(p); ev.push({ t, type: 'request', what: p.what, id: p.id, text: p.text });
+}
+// (seen to: the telly brought round, or a book from the shelf (o.book) put by the bed. It's looking after them. Asked for, they take it up
+// there and then, and would like you with them (join); not asked, it's a lovely surprise, and it waits till they want it. Grounded, the
+// telly's yours to give: o.grounding 'lift' ends the grounding, 'pause' holds what's left of it over till they're better. o.no: not now;
+// or, grounded, reminded that they are: they take it, disappointed, and with no grudge)
+function illHelp(S, what, now, o) {
+  advance(S, now, { present: true }); o = o || {};
+  if (S.bond.status !== 'together') return { ok: false, reason: 'gone' };
+  if (!S.ill) return { ok: false, reason: 'notIll' };
+  if (S.activity.kind !== 'poorly') return { ok: false, reason: S.activity.kind };
+  if (what === 'tv' ? bedTv(S) && !o.no : false) return { ok: false, reason: 'already' };
+  const p = S.pending.find(x => x.kind === 'request' && x.what === (what === 'tv' ? 'illTv' : 'illBook')), asked = !!p, grounded = what === 'tv' && S.flags.groundedUntil > now;
+  if (p) S.pending = S.pending.filter(x => x !== p);
+  return withRng(S, rng => {
+    const I = S.ill;
+    if (o.no) {
+      I.no = I.no || {};
+      if (grounded) { I.no.tvGrounded = true; applyNeeds(S, { fun: -0.02, structure: 0.02 }); spoil(S, -SPOIL.hold.treatNo, now); return { ok: true, no: true, grounded, text: line(S, 'illNo_grounded', rng) }; }
+      I.no[what] = now; applyNeeds(S, { fun: -0.02, attention: -0.01 }); return { ok: true, no: true, text: line(S, 'illNo', rng) };
+    }
+    if (what === 'tv') S.room.tv = 'bed';
+    else {
+      const b = o.book != null ? o.book : S.room.book ? S.room.book.slot : rng.int(0, BOOKS.length - 1);
+      if (!S.room.book || S.room.book.slot !== b) S.room.book = { slot: b, read: 0, of: rng.int(BOOK_MINS[0], BOOK_MINS[1]) };
+      S.room.book.at = 'bedside';
+    }
+    let grounding = null;
+    if (grounded) {
+      grounding = o.grounding === 'lift' ? 'lift' : 'pause';
+      if (grounding === 'pause') S.flags.groundPaused = (S.flags.groundPaused || 0) + (S.flags.groundedUntil - now);
+      else spoil(S, SPOIL.give.letGo, now);
+      S.flags.groundedUntil = now;
+    }
+    const nursed = nurse(S, now);
+    applyNeeds(S, { attention: 0.05, fun: 0.04 }); applyRel(S, asked ? { comfort: 0.01 } : { comfort: 0.01, desire: 0.01 });
+    Memory.add(S.memory, now, 'illHelp', { what, asked, grounding }, 0.4);
+    const key = grounding ? 'illGot_' + grounding : (asked ? 'illGot_' : 'illSurprise_') + what;
+    const out = { ok: true, what, asked, grounded, grounding, nursed, text: line(S, key, rng) };
+    // (asked for: they take it up now, and would like you with them)
+    if (asked) {
+      const k = what === 'tv' ? 'tv' : 'reading', D = PASTIMES[k];
+      stopPastime(S, now, null); startPastime(S, k, 'inBed', now, rng.int(D.mins[0], D.mins[1]), rng, null); Object.assign(S.pastime, { ill: true, suggested: true });
+      out.started = k; out.join = line(S, what === 'tv' ? 'illJoin_tv' : 'illJoin_book', rng);
+    }
+    return out;
+  });
 }
 function wake(S, now) {
   advance(S, now, { present: true });
@@ -3712,10 +3792,13 @@ function force(S, what, opts, now) {
       }
       case 'request': {
         S.pending = S.pending.filter(p => p.kind !== 'request');
-        const w = ['salve', 'maintenance', 'scene'].includes(o.what) ? o.what : 'treat';
+        const w = ['salve', 'maintenance', 'scene', 'illTv', 'illBook'].includes(o.what) ? o.what : 'treat';
         if (w === 'salve' && !marked(S)) throw new Error('No marks to put cream on.');
+        if (ILL_REQ.includes(w) && !(S.ill && S.activity.kind === 'poorly')) throw new Error('{Theyre} not poorly in bed.');
+        if (w === 'illTv' && bedTv(S)) throw new Error('The telly’s at the bed already.');
         if ((w === 'maintenance' || w === 'scene') && !Sub.allows(S.sub, 'spanking')) throw new Error('A spanking isn’t in {their} terms.');
-        const p = { id: uid(S, 'p'), kind: 'request', what: w, t, text: line(S, { salve: 'askSalve', maintenance: 'askMaintenance', scene: 'askScene', treat: 'askTreat' }[w], rng) };
+        const p = { id: uid(S, 'p'), kind: 'request', what: w, t, text: line(S, { salve: 'askSalve', maintenance: 'askMaintenance', scene: 'askScene', treat: 'askTreat', illBook: 'askIll_book',
+          illTv: S.flags.groundedUntil > t ? 'askIll_tvGrounded' : 'askIll_tv' }[w], rng) };
         if (w === 'maintenance' && S.flags.lastMaintenance == null) S.flags.lastMaintenance = t - MAINT_DAYS * DAY;
         S.pending.push(p); ev.push({ t, type: 'request', what: w, id: p.id, text: p.text }); break;
       }
@@ -3821,6 +3904,7 @@ function force(S, what, opts, now) {
         if (ill && !IN_BED.includes(o.what)) throw new Error('{Theyre} poorly: only a book or the telly, in bed.');
         if (S.activity.kind !== 'idle' && !ill) throw new Error('{Theyre} not free.');
         const first = !ill && bedFirst(S);
+        if (ill && o.what === 'tv') S.room.tv = 'bed';
         pastRng(S, r => { startPastime(S, o.what, ill ? 'inBed' : D.at.includes(o.at) ? o.at : r.pick(D.at), t, o.mins || r.int(D.mins[0], D.mins[1]), r, ev); if (ill) S.pastime.ill = true; if (first) satDownUnmade(S, first, o.what, t, true, r, ev); });
         break;
       }
@@ -3874,7 +3958,7 @@ function status(S) {
     wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, trust: trustReady(S), dayTalk: canDayTalk(S, S.clock.t), earlyNight: canEarlyNight(S, S.clock.t), bedSoon: S.flags.bedSoon || null, feeling: feeling(S) };
 }
 
-const api = { canTalkThrough, talkThrough, RESENT, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, cuddleStart, cuddleDo, cuddleAnswer, cuddleEnd, KISS, CUDDLE, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+const api = { canTalkThrough, talkThrough, RESENT, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, cuddleStart, cuddleDo, cuddleAnswer, cuddleEnd, KISS, CUDDLE, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_FADE, TENDER_MIN, tenderFor, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;
