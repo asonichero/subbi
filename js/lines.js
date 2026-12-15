@@ -113,10 +113,13 @@ const SUB = {
     care_tooMuch: ['I couldn’t manage {food}, not now. Something lighter?', '{Food}? I’d never finish it. I’m not that hungry.'],
     care_snack: ['Ta.', 'Thanks.'],
     care_treat: ['A treat? For me?', 'Oh, thank you!'],
+    care_treatSpoilt: ['Ta.', 'Only the one?', '*takes it without looking up*'],
     care_bath: ['Oh, that’s lovely. Thank you.', 'A proper bath. Thank you.'],
     care_talk: ['I like it when you just talk to me.', 'Mm. Tell me about your day.', 'I’m glad you asked.'],
     care_talkReading: ['Mm? Sorry— I was miles away. Hi.', 'Let me mark my page. Okay— hi.', 'I’ll finish the chapter after. What is it?'],
     care_praise: ['…Thank you.', 'Really? You mean it?', 'Oh. That’s nice to hear.'],
+    care_praiseSpoilt: ['Mm. Thanks.', 'I know.', '*barely looks up* Thanks.'],
+    care_mealSpoilt: ['{Food}. Thanks.', 'Oh. {Food} again. Fine.', '*already eating* Mm.'],
     // (the first evening: testing you, with something small, in front of you)
     firstTest: ['Let’s see if you meant it.', 'Just seeing what you’ll do.', '…What? It’s only a little thing.'],
     firstTest_treats: ['Just the one biscuit. You didn’t see that.', 'Mm? It’s only a biscuit.', 'What? I was hungry.'],
@@ -214,6 +217,7 @@ const SUB = {
     home_back: ['Home. What a day.', 'I’m back. Did you miss me?', 'Back. My feet are killing me.', 'Home at last.'],
     tell_does_sleep: ['Okay. Going.', 'Fine. Night, then.', '…Yes, {you}. Going now.'],
     tell_later_sleep: ['Five more minutes. Just to the end of this.', 'I’m going. I’m nearly done.', 'In a minute. Really, a minute.'],
+    tell_firm_sleep: ['*huffs* Fine. Going.', 'All right, all right. I’m going.', '…Yes, {you}. Going.'],
     tell_refuse_sleep: ['No. I’m not tired.', 'It’s not even that late.', 'I’m staying up.', 'You can’t make me.'],
     // (worn out in the evening, and offered an early night, kindly: glad of it; at something, the end of it first; sulking, they go, but
     // not with good grace)
@@ -242,6 +246,7 @@ const SUB = {
     mischief_hide: ['Lost something?', 'No idea where that went.', 'Hm? Haven’t seen it.'],
     mischief_rearrange: ['I prefer it this way.', 'It needed a change.'],
     sulk: ['Fine.', 'Whatever.', 'I’m fine.', 'Don’t.'],
+    sulk_spoilt: ['Fine. I didn’t want anything anyway.', '*sighs, loudly, in your direction*', 'Nobody ever lets me have anything.', '*flops onto the sofa with great feeling*'],
     // (bratting in fun: cheek aimed at being caught, from a sub who trusts you; js/world.js's playful)
     play_sass: ['Make me.', 'Or what, {You}?', 'Is that your stern voice? Do it again.', 'Mm, no. Don’t think I will.', 'Bet you won’t do anything about it.', 'You’re very bossy today.'],
     // (Snap: yes to a game; how they take winning, losing or a draw; a run of either; you held back; a cheat in fun, caught or owned up; in

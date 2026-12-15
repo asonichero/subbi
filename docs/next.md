@@ -1,21 +1,13 @@
 # Next: notes for the next session
 
-Your ideas, written down at the end of the session that built timed meals and chores, the early night and cooking. These are planning notes and none of it is built yet. Under each idea are the questions to settle and what's already in place to build on.
+Your ideas, written down at the end of the session that built timed meals and chores, the early night and cooking. All of them are now built except role play, which waits on our conversation; each built one points to its section in design.md.
 
 ## Meals with more to them (built)
 - See design.md, "What's for breakfast": three kinds by the time of day, a favourite of each, and each dish with its own fill, cooking and eating time, and what it does for them.
 
-## Spoiling them
-- Praise given too often, with nothing to earn it, wears thin: it counts for less, and they come to expect it.
-- Other ways to spoil them, as suggestions:
-  - their favourite meal every time;
-  - warnings with nothing behind them;
-  - giving in to "five more minutes" or staying up;
-  - attention that rewards a sulk;
-  - a cuddle whenever they whine for one;
-  - chores let off when asked;
-  - privileges back early.
-- What it does: a slow drift toward taking things for granted. They brat more and value things less. Holding a line again for a while undoes it.
+## Spoiling them (built)
+- See design.md, "Spoiling". It covers what spoils them (praise without cause, treats, favourites every time, empty warnings, repeated let-offs, sulks rewarded, deals, five more minutes), what undoes it, and what it does.
+- Not built: privileges back early, since grounding can't be lifted early yet. Their need for attention isn't a request you can answer yet either, so a cuddle given whenever they whine for one isn't built.
 
 ## Cuddling as a scene of its own (built)
 - See design.md, "Come and sit with me": on your lap, kisses within their terms (the lips with trust), dozing off and carried to bed, asking to get up.

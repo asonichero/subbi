@@ -140,7 +140,7 @@ function lineRng(S) { const r = Rng.create(1); r.state = S.lineRng || (S.seed ^ 
 function line(S, key, _rng, extra) { const r = lineRng(S); try { return Lines.say(key, ctx(S, Object.assign({}, extra, { rng: r }))); } finally { S.lineRng = r.state; } }
 const ruleById = (S, id) => S.rules.find(r => r.id === id) || Rules.BUILT_IN[id] || null;
 const ruleOfType = (S, type) => S.rules.find(r => r.type === type);
-const pressure = S => Brat.pressure(S.needs, S.rel, S.sub);
+const pressure = S => Math.min(1.2, Brat.pressure(S.needs, S.rel, S.sub) + 0.2 * (S.flags.spoil || 0));
 const asleep = S => S.activity.kind === 'asleep';
 const busy = S => ['corner', 'lines', 'eating', 'chore'].includes(S.activity.kind);
 // (at a meal, or a chore under way: it plays out as long as it takes, and nothing else is taken up, or given, till it's done)
@@ -1427,6 +1427,36 @@ function endCuddle(S, t, how, rng, ev) {
   return out;
 }
 
+// ── Spoiling ──
+// Given what they haven't earned, again and again, they come to take it for granted (S.flags.spoil, 0 to 1). What spoils them: praise
+// with nothing to praise (a little now and then; much more within three hours of the last, and more again within the hour); treats, more than one a day, or whenever they ask; their favourite meal every time; a second warning for the
+// same thing within two days, with nothing behind the first; let off again within two days; a sulk with nothing behind it, answered with attention; their bargains
+// taken; giving in to "five more minutes" at bedtime. What undoes it is holding a line: a consequence carried out, a treat or a deal
+// said no to, a chore done when they were told, bed when you said; and it fades of itself over a few days (SPOIL.fade, hours).
+// Spoilt, they brat a little more (brat pressure), value praise, treats, games and their favourites less, ask for treats and bargain
+// more, and sulk over nothing; praise and treats get a flat thanks. Past SPOIL.noted it shows (a note in the app, and in Lately), and
+// it stops showing once it's back under SPOIL.over. S.flags.spoilNews: 'now' or 'over', for the app to say, once.
+const SPOIL = { fade: 72, noted: 0.4, over: 0.2,
+  give: { praise: 0.015, praiseOften: 0.04, treat: 0.02, treatAsked: 0.02, favMeals: 0.02, warning: 0.05, letGo: 0.03, sulk: 0.04, deal: 0.02, bedLater: 0.03 },
+  hold: { consequence: 0.05, treatNo: 0.03, told: 0.02, sulk: 0.03, deal: 0.02, bed: 0.03 } };
+const spoilt = S => S.flags.spoil || 0;
+function spoil(S, d, t) {
+  const F = S.flags; F.spoil = c01(spoilt(S) + d);
+  if (!F.spoilNoted && F.spoil >= SPOIL.noted) { F.spoilNoted = true; F.spoilNews = 'now'; Memory.add(S.memory, t, 'spoilt', {}, 0.4); }
+  else if (F.spoilNoted && F.spoil < SPOIL.over) { F.spoilNoted = false; F.spoilNews = 'over'; Memory.add(S.memory, t, 'unspoilt', {}, 0.3); }
+  return F.spoil;
+}
+// (how much what you give means to them, spoilt: down to 60%)
+const valued = S => 1 - 0.4 * spoilt(S);
+// (sent to bed, they asked for five more minutes: given, or not; not, and they go now)
+function bedLater(S, yes, now) {
+  if (yes) { spoil(S, SPOIL.give.bedLater, now); return { ok: true }; }
+  spoil(S, -SPOIL.hold.bed, now);
+  const A = S.activity; if (A.until && A.until > now) { A.until = now; if (S.pastime) S.pastime.until = now; }
+  return { ok: true, text: withRng(S, rng => line(S, 'tell_firm_sleep', rng)) };
+}
+function spoilFade(S, hours, t) { if (S.flags.spoil > 0) spoil(S, spoilt(S) * (Math.exp(-hours / SPOIL.fade) - 1), t); }
+
 // ── A step of the day ──
 function ruleCtx(S) { return { sub: S.sub, rel: S.rel, needs: S.needs, brat: pressure(S) }; }
 // (up by their usual time, or in time for a morning check-in, if that's earlier: the minute of the day)
@@ -1578,6 +1608,7 @@ function step(S, t0, t1, present, rng, ev) {
     Needs.drain(S.needs, S.sub, hours, { asleep: asleep(S), present: present && !asleep(S), out: isOut(S), grounded: S.flags.groundedUntil > t1 && !(P && P.sneak),
       amused: at ? (AS_PLAYED[P.what] && AS_PLAYED[P.what] === S.sub.prefs.pastime ? 'fav' : true) : false }); }
   const poorly = S.activity.kind === 'poorly';
+  spoilFade(S, hours, t1);
   if (poorly) applyNeeds(S, { rest: 0.04 * hours, fun: -0.01 * hours });
   else if (!S.ill) S.flags.rundown = (S.flags.rundown || 0) + hours * rundown(S);
   if (!asleep(S) && !poorly && !isOut(S)) S.room.mess = c01(S.room.mess + 0.03 * hours * (1.2 - S.sub.traits.tidy));
@@ -1755,7 +1786,7 @@ function hazardRules(S, hours, t, present, rng, ev) {
     applyNeeds(S, { fed: 0.1, fun: 0.1 });
     const b = outOfSight(S, rng, rule, t, present);
     ev.push({ t, type: 'breach', rule: rule.id, how: b.how });
-  } else if (present && !S.pending.some(p => p.kind === 'request') && rng.chance(1 - Math.exp(-0.3 * hours))) {
+  } else if (present && !S.pending.some(p => p.kind === 'request') && rng.chance(1 - Math.exp(-0.3 * (1 + 2 * spoilt(S)) * hours))) {
     // (keeping it, with you there: they ask)
     const p = { id: uid(S, 'p'), kind: 'request', what: 'treat', t, text: line(S, 'askTreat', rng) };
     S.pending.push(p); kept(S, rule, t, ev); ev.push({ t, type: 'request', id: p.id, text: p.text });
@@ -1766,6 +1797,8 @@ function brat(S, hours, t, present, rng, ev) {
   const P = pressure(S), rate = Brat.rate(P);
   if (!(rate > 0) || !rng.chance(1 - Math.exp(-rate * hours))) return;
   let kind = Brat.choose(rng, S.needs, S.rel, S.sub, present); if (!kind) return;
+  // (spoilt: a sulk, over nothing, to get their way)
+  if (kind !== 'sulk' && spoilt(S) > 0.25 && !sulking(S) && rng.chance(spoilt(S) - 0.25)) kind = 'sulk';
   if (kind === 'sulk' && sulking(S)) return;
   if (S.pending.some(p => p.kind === 'brat' && p.act === kind)) return;      // (one of each at a time)
   bratAct(S, kind, t, present, rng, ev);
@@ -1831,7 +1864,9 @@ function bratAct(S, kind, t, present, rng, ev, playful) {
     if (M.rule) { const r = ruleOfType(S, M.rule); if (r) act.breach = (playful ? breach(S, rng, r, 'caught', t, how) : outOfSight(S, rng, r, t, present)).id; }
     act.text = say('mischief_' + k);
   } else if (kind === 'sulk') {
-    stopPastime(S, t, ev); S.flags.sulkUntil = t + rng.int(2, 6) * HOUR; act.text = line(S, 'sulk', rng);
+    // (over nothing: their needs met, and nothing to resent; spoilt, they sulk to get their way)
+    act.idle = S.needs.attention >= 0.45 && S.rel.resentment < 0.15;
+    stopPastime(S, t, ev); S.flags.sulkUntil = t + rng.int(2, 6) * HOUR; act.text = line(S, act.idle && spoilt(S) >= 0.25 ? 'sulk_spoilt' : 'sulk', rng);
   }
   if (present) act.seen = t;
   S.pending.push(act); Memory.add(S.memory, t, 'brat', playful ? { act: act.act, playful: true } : { act: act.act }, 0.35);
@@ -2395,7 +2430,7 @@ function answerOf(S, rng, noBargain) {
     ['attitude', clamp(0.35 * R.defiance + 0.15 * S.sub.meters.wilfulness, 0, 0.4) * (st === 'overt' ? 1.6 : 0.8)],
     ['later', clamp(0.08 + 0.3 * (1 - S.needs.rest) + 0.25 * (1 - S.needs.fun) - 0.25 * c, 0.02, 0.5) * (st === 'repetition' ? 1.8 : 1)],
     ['half', (0.04 + 0.3 * S.sub.resist.covert) * (st === 'control' ? 1.6 : 0.5) * (1 - 0.5 * c)],
-    ['bargain', st === 'charm' && !noBargain ? 0.3 : 0],
+    ['bargain', noBargain ? 0 : (st === 'charm' ? 0.3 : 0) + 0.4 * spoilt(S)],
     ['refuses', clamp(0.4 * R.defiance + 0.6 * Math.max(0, P - 0.45) - 0.25 * R.submission - 0.4 * c, 0, 0.5) * (st === 'overt' ? 1.4 : st === 'repetition' ? 0.5 : 0.9)],
   ];
   return rng.weighted(w.filter(([, v]) => v > 0));
@@ -2416,6 +2451,8 @@ function tell(S, what, now, o) {
       if (what === 'sleep' || !doTold(S, what, now, false)) { if (what === 'sleep') doChore(S, what, false, rng); out.did = true; Memory.add(S.memory, now, 'didAsked', { what }, 0.25); }
       else { out.started = true; out.until = S.activity.until; }
       applyNeeds(S, { structure: 0.02 });
+      // (a deal taken spoils them a little; no deals, or just done as they were told, holds the line)
+      spoil(S, a === 'deal' ? SPOIL.give.deal : -(o.deal === false ? SPOIL.hold.deal : SPOIL.hold.told), now);
       out.text = line(S, a === 'deal' ? 'tell_deal' : a === 'attitude' ? 'tell_attitude' : 'tell_does_' + what, rng, { fills });
       if (a === 'deal') S.flags.owed = { what: fills.want, until: now + OWED_HOURS * HOUR };
       if (a === 'attitude') { const m = ruleOfType(S, 'manners'); if (m) { const b = breach(S, rng, m, 'caught', now, { deliberate: true }); b.knownAt = now; out.breach = b.id; } }
@@ -2647,7 +2684,13 @@ function care(S, action, now, opts) {
     if (action === 'praise' && since < 0.5) key = 'care_praiseHollow';
     if (work) { key = 'care_praiseDrawing'; out.work = true; }
     if (joined) { key = 'care_playJoined'; out.joined = joined; }
-    if (action === 'praise' && Memory.recent(S.memory, now, 2 * HOUR, ['served', 'kept', 'didAsked']).length) k *= 1.5;
+    const cause = action === 'praise' && Memory.recent(S.memory, now, 2 * HOUR, ['served', 'kept', 'didAsked']).length > 0, earned = work || cause;
+    if (cause) k *= 1.5;
+    // (spoiling: praise with nothing to praise, more so straight after the last; more than one treat a day)
+    if (action === 'praise' && !earned) spoil(S, since < 3 ? SPOIL.give.praiseOften * (since < 1 ? 1.5 : 1) : SPOIL.give.praise, now);
+    if (action === 'treat' && since < 20) spoil(S, SPOIL.give.treat, now);
+    // (spoilt: what you give means less)
+    if (['praise', 'treat', 'play'].includes(action)) k *= valued(S);
     const diet = S.flags.diet || 0;
     applyNeeds(S, D ? Object.assign({}, C.gives, { fed: D.fill }) : C.gives, k); S.last[action] = now; ate(S, D, k);
     // (a bath you give them is their wash for the day: it keeps a shower rule as well as one they take themselves)
@@ -2661,7 +2704,7 @@ function care(S, action, now, opts) {
       const chosen = action === 'meal' ? (D ? D.name : o.food) : o.pastime || rng.pick(Sub.PASTIMES);
       out[favKey] = chosen;
       if (action === 'meal' ? D && chosen === tastes(S)[D.kind] : chosen === S.sub.prefs.pastime) {
-        applyNeeds(S, { fun: 0.1, attention: 0.05 });
+        applyNeeds(S, { fun: 0.1 * valued(S), attention: 0.05 * valued(S) });
         const isNew = Memory.learn(S.memory, action === 'meal' ? FAV_KEY[D.kind] : favKey, chosen, now);
         if (action === 'meal') S.memory.known.food = chosen;
         key = isNew ? (action === 'meal' ? 'care_mealFav' : 'care_playFav') : key;
@@ -2671,6 +2714,10 @@ function care(S, action, now, opts) {
     // (after a run of comfort food, another: they'd not say no, but they could do with something green)
     if (D && !out.fav && D.good < 0 && diet <= -0.4 && key === 'care_meal') key = 'care_mealGreens';
     if (D) { out.kind = D.kind; out.good = D.good; }
+    // (their favourite every time: three of the last four meals you made them)
+    if (D) { const fm = S.flags.favMeals = (S.flags.favMeals || []).concat([out.fav ? 1 : 0]).slice(-4); if (out.fav && fm.reduce((a, b) => a + b, 0) >= 3) spoil(S, SPOIL.give.favMeals, now); }
+    // (spoilt: a flat thanks for praise, a treat, the favourite they've come to expect)
+    if (spoilt(S) >= SPOIL.noted && (key === 'care_praise' || key === 'care_treat' || (key === 'care_meal' && out.fav))) key = key === 'care_meal' ? 'care_mealSpoilt' : key + 'Spoilt';
     // (just after aftercare: a meal is eating with you, a cuddle sitting with you; once each)
     const tg = S.flags.together;
     if (tg && now <= tg.until && tg.left.includes(action)) {
@@ -2711,6 +2758,11 @@ function resolveBrat(S, p, response, now) {
   applyNeeds(S, H.needs); applyRel(S, H.rel);
   if (p.playful) S.flags.playUrge = r3(c01((S.flags.playUrge || 0) + H.urge));
   if (p.act === 'sulk' && H.ends) S.flags.sulkUntil = 0;
+  // (a sulk over nothing: attention rewards it; not giving in holds the line, and isn't held against you as much)
+  if (p.act === 'sulk' && p.idle) {
+    if (response === 'attention') spoil(S, SPOIL.give.sulk, now);
+    else if (response === 'ignore' || response === 'firm') { spoil(S, -SPOIL.hold.sulk, now); applyRel(S, { resentment: -0.03 }); }
+  }
   S.pending = S.pending.filter(x => x !== p);
   Memory.add(S.memory, now, 'bratHandled', { act: p.act, response, right: H.right, playful: !!p.playful }, 0.3);
   return H;
@@ -2752,8 +2804,8 @@ function answer(S, id, yes, now) {
     applyNeeds(S, { attention: -0.01 }); if (p.what === 'maintenance') applyRel(S, { comfort: -0.005 }); S.flags.askedScene = now;
     return { ok: true, what: p.what, text: withRng(S, rng => line(S, 'askScene_no', rng)) };
   }
-  if (yes) { applyNeeds(S, { fed: 0.08, fun: 0.1, attention: 0.04 }); applyNeeds(S, { structure: 0.02 }); }
-  else applyRel(S, { defiance: 0.01 });
+  if (yes) { applyNeeds(S, { fed: 0.08, fun: 0.1, attention: 0.04 }, valued(S)); applyNeeds(S, { structure: 0.02 }); spoil(S, SPOIL.give.treatAsked, now); }
+  else { applyRel(S, { defiance: 0.01 }); spoil(S, -SPOIL.hold.treatNo, now); }
   return { ok: true, what: 'treat' };
 }
 
@@ -2893,6 +2945,10 @@ function consequence(S, ids, kind, opts, now) {
 function settle(S, bs, now, verdict, kind, w) {
   for (const b of bs) { b.status = 'dealt'; b.dealt = { t: now, kind, weight: r3(w || 0), verdict }; const r = ruleById(S, b.rule); if (r && !r.builtIn) Rules.dealt(r); }
   Memory.add(S.memory, now, 'served', { n: bs.length }, 0.3);
+  // (a consequence carried out holds the line; a second warning for the same thing within two days, with nothing behind the first, spoils)
+  if (kind !== 'warning') spoil(S, -SPOIL.hold.consequence, now);
+  else if (bs.some(b => S.breaches.some(x => !bs.includes(x) && x.rule === b.rule && x.dealt && now - x.dealt.t < 48 * HOUR && x.dealt.kind === 'warning')
+    && !S.breaches.some(x => x.rule === b.rule && x.dealt && x.dealt.kind !== 'warning' && now - x.dealt.t < 48 * HOUR))) { spoil(S, SPOIL.give.warning, now); S.flags.hollowWarning = now; }
   // (cheek answered with a consequence that fits it, or a lighter one: what they were after, all along)
   if (bs.some(b => b.playful) && (verdict === 'fair' || verdict === 'lenient')) {
     applyNeeds(S, { attention: 0.06, fun: 0.06 }); applyRel(S, { desire: 0.01 }); S.flags.playUrge = 0;
@@ -3213,6 +3269,8 @@ function letGo(S, id, now) {
   const b = S.breaches.find(x => x.id === id && x.status === 'known'); if (!b) return null;
   const E = Discipline.excuse(b); applyNeeds(S, E.needs); applyRel(S, E.rel);
   b.status = 'excused'; const r = ruleById(S, b.rule); if (r && !r.builtIn) Rules.slid(r);
+  // (let off once is grace; let off again within two days, and they're learning they'll be let off)
+  if (Memory.recent(S.memory, now, 48 * HOUR, ['excused']).length) spoil(S, SPOIL.give.letGo, now);
   Memory.add(S.memory, now, 'excused', { rule: b.rule }, 0.3);
   return withRng(S, rng => ({ ok: true, text: line(S, 'excused', rng) }));
 }
@@ -3545,7 +3603,7 @@ function status(S) {
     wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, trust: trustReady(S), dayTalk: canDayTalk(S, S.clock.t), earlyNight: canEarlyNight(S, S.clock.t), bedSoon: S.flags.bedSoon || null, feeling: feeling(S) };
 }
 
-const api = { again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, cuddleStart, cuddleDo, cuddleAnswer, cuddleEnd, KISS, CUDDLE, tastes, mealKind, mealNow, FAV_KEY, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, SCENES, sceneNo, sceneStart, sceneSettle, sceneDone, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+const api = { again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, cuddleStart, cuddleDo, cuddleAnswer, cuddleEnd, KISS, CUDDLE, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, SCENES, sceneNo, sceneStart, sceneSettle, sceneDone, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_AFTER, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;

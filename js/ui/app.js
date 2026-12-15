@@ -445,6 +445,7 @@ const PASTIME = { tv: () => 'Watching TV', games: () => 'Playing video games', r
 const BATHROOM = { bath: 'In the bath', wash: 'Having a wash' };
 function refresh() {
   if (!roomEl || !roomEl.isConnected) return;
+  spoilNotes();
   const t = Clock.now(), m = World.localMin(t, S.clock.tz), hh = Math.floor(m / 60), mm = Math.floor(m % 60);
   const when = $('#top .when');
   $('b', when).textContent = name(); $('span', when).textContent = ` · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
@@ -1212,6 +1213,15 @@ const atWork = () => {
   if (A.kind === 'eating' || A.kind === 'chore') { toast(taskSaid(), 3000); return true; }
   return false;
 };
+// Spoiling (js/world.js): said once as it starts to show, and once as it stops; a second warning with nothing behind the first, said as
+// it's given. Both are left by the engine on S.flags for the app to say.
+function spoilNotes() {
+  const F = S.flags;
+  if (F.hollowWarning) { F.hollowWarning = null; toast('A second warning for the same thing, with nothing behind the first. Warnings like that stop meaning much.', 3600); }
+  if (F.spoilNews) { const n = F.spoilNews; F.spoilNews = null; toast(n === 'now' ? `${name()}’s starting to take things for granted.` : `${name()}’s stopped taking things for granted.`, 3400); }
+}
+const SPOILT_NOTE = s => (s >= 0.6 ? '{Theyre} spoilt: {theyre} taking what you give for granted, and pushing for more. Holding a line for a while undoes it.'
+  : '{Theyre} getting used to having {their} own way. Holding a line for a while undoes it.');
 // (what they're at, and how long it'll be)
 const CHORE_AT = { dishes: 'doing the washing-up', tidy: 'tidying up' };
 function taskSaid() {
@@ -1458,6 +1468,14 @@ async function answer(D, what, r) {
   } else if (r.answer === 'attitude') {
     await D.line({ who: 'sub', text: r.text, expr: 'defiant' }); act();
     toast((onIt ? 'On it, with attitude.' : 'Done, with attitude.') + (r.breach ? ' That’s the manners rule broken.' : ''), 3000);
+  } else if (r.answer === 'later' && what === 'sleep') {
+    // (five more minutes: given, or not, and they go now)
+    keep(what, false); await D.line({ who: 'sub', text: r.text, expr: 'neutral' }, 'choices');
+    const c = await D.choose([{ label: 'Five minutes, then', v: true }, { label: 'No. Now.', v: false }]);
+    await D.line({ who: 'you', text: c.v ? 'Five minutes. Then bed.' : 'No. Bed, now.', react: c.v ? 'soft' : 'pout' });
+    const b = World.bedLater(S, c.v, Clock.now());
+    if (b.text) await D.line({ who: 'sub', text: b.text, expr: 'pout' });
+    else toast(`${name()} says ${theyre()} going. Give ${pr().them} a few minutes.`, 3000);
   } else if (r.answer === 'later') {
     keep(what, false); await D.line({ who: 'sub', text: r.text, expr: 'neutral' });
     toast(what === 'sleep' ? `${name()} says ${theyre()} going. Give ${pr().them} a few minutes.` : `${name()} says ${pr().they}’ll do it. Give ${pr().them} half an hour.`, 3000);
@@ -2058,6 +2076,7 @@ function themSheet() {
     const feel = World.feeling(S), FEEL = { hurt: 'Feelings for you: hurt', guarded: 'Feelings for you: guarded' };
     const kv = el('div', 'kv'); for (const [k, l] of REL) { const m = el('div', 'meter' + (k === 'defiance' || k === 'resentment' || (k === 'desire' && feel !== 'warm') ? ' warn' : '')), i = el('i'); i.style.width = Math.round((S.rel[k] || 0) * 100) + '%'; m.appendChild(i); kv.append(el('span', null, k === 'desire' && FEEL[feel] || l), m); }
     body.appendChild(kv);
+    if (S.flags.spoilNoted) body.appendChild(el('p', 'small', SPOILT_NOTE(World.spoilt(S))));
     body.appendChild(el('div', 'group', 'What you know'));
     const K = S.memory.known, kn = el('div', 'kv'); World.tastes(S);
     for (const [k, l] of [['breakfast', 'Favourite breakfast'], ['light', 'Favourite light meal'], ['main', 'Favourite proper meal']]) kn.append(el('span', null, l), el('span', null, K[World.FAV_KEY[k]] ? cap(K[World.FAV_KEY[k]]) : 'Not yet'));
@@ -2131,7 +2150,7 @@ function diary(e) {
     withdrawn: `${cap(IMPL_NAME[e.d.implement] || 'It')} went back to later: {they} used {their} word with it.`, aftercare: 'Aftercare.', word: '{They} used {their} word.',
     together: e.d.action === 'meal' ? 'You ate together, after.' : 'You sat together, after.', book: `Finished ${e.d.title}.`,
     followUp: { lines: 'Lines, after a spanking.', corner: 'Corner time, after a spanking.', privileges: 'Privileges lost, after a spanking.', bed: 'Sent to bed, after a spanking.' }[e.d.kind],
-    excused: `You let it go: ${rule(e.d.rule)}.`, didAsked: `${cap(choreDid(e.d.what))}, as you asked.`, refused: '{They} refused a consequence.', brat: e.d.playful ? 'Cheeky, in fun.' : { sass: 'Answered back.', deliberate: 'Broke a rule on purpose.', mischief: 'Mischief.', sulk: 'Sulked.' }[e.d.act], playAnswered: 'Cheek, answered: just what {they} {was} after.', drawingPraised: 'You praised {their} drawing.', drawingGiven: '{They} gave you a drawing.', drawingFridge: `{Their} drawing went on the fridge.`,
+    excused: `You let it go: ${rule(e.d.rule)}.`, spoilt: '{They} started taking things for granted.', unspoilt: '{They} stopped taking things for granted.', didAsked: `${cap(choreDid(e.d.what))}, as you asked.`, refused: '{They} refused a consequence.', brat: e.d.playful ? 'Cheeky, in fun.' : { sass: 'Answered back.', deliberate: 'Broke a rule on purpose.', mischief: 'Mischief.', sulk: 'Sulked.' }[e.d.act], playAnswered: 'Cheek, answered: just what {they} {was} after.', drawingPraised: 'You praised {their} drawing.', drawingGiven: '{They} gave you a drawing.', drawingFridge: `{Their} drawing went on the fridge.`,
     talk: 'A serious talk. You listened.', cuddle: `On your lap${e.d.mins >= 1 ? `, ${e.d.mins} minute${e.d.mins === 1 ? '' : 's'}` : ''}${e.d.kisses ? `, ${e.d.kisses === 1 ? 'a kiss' : e.d.kisses + ' kisses'}` : ''}.`, firstKiss: 'A first kiss, on the lips.', cuddleNo: '{They} didn’t want a cuddle.', cuddleDozed: '{They} fell asleep on you.', talkRaised: '{They} asked for a serious talk.', awayStart: 'You went away.', awayEnd: null, ended: '{They} left.', lieWorked: null, unfair: null, harsh: null, kept: null, served: null, bratHandled: null, bratLater: null, snap: 'A game of Snap.', letWin: 'You let {them} win at Snap.', cheated: '{They} cheated at Snap, in fun.', puzzle: `A jigsaw: ${World.PUZZLE_PICS[e.d.picture] || 'a picture'}.`, hidPiece: '{They} hid a jigsaw piece, in fun.', race: `A race game${e.d.rules === 'house' ? ', house rules' : ''}.`, miscounted: '{They} miscounted at the race game, in fun.', forfeit: e.d.tooHard ? 'Forfeit swats: too hard for a forfeit.' : 'Forfeit swats, paid.', houseRules: null, laterLapsed: 'You said later, and later never came.', gotAway: null, slid: null, fended: e.d.food ? `Made {themself} ${e.d.food}.` : 'Fended for {themself}.',
   }[e.type];
   return t ? [t, ago] : null;

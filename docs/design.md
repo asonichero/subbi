@@ -379,6 +379,32 @@ Brat pressure is a score built from the need deficits (mostly structure, attenti
 
 Bratting that's handled well, whether by firmness, attention or play depending on its cause, brings the pressure down. Handling it with the wrong tool doesn't.
 
+### Spoiling
+Give them what they haven't earned, again and again, and they come to take it for granted. *Spoilt* is a slow measure from 0 to 1.
+
+**What spoils them:**
+- **Praise with nothing to praise.** Now and then, it barely counts. Within three hours of the last praise it counts much more, and within the hour more again. Praise with a reason (a drawing, a consequence served, a rule kept, something done as asked, in the last two hours) never spoils.
+- **Treats:** more than one a day, or one whenever they ask.
+- **Their favourite meal every time:** three of the last four meals you made them.
+- **Warnings with nothing behind them:** a second warning for the same rule within two days, with nothing stronger in between. The app says so as you give it.
+- **Let off again and again:** letting something go once is grace; again within two days, it spoils.
+- **A sulk over nothing, rewarded with attention.** A sulk over nothing is one that comes while their needs are met and there's nothing to resent.
+- **Their bargains:** taking the deal when they bargain over a chore.
+- **Five more minutes:** giving in when they ask for it at bedtime. Sent to bed, they ask, and it's yours to give or not: *Five minutes, then* or *No. Now.*
+
+**What undoes it** is holding a line: a consequence carried out (anything but a warning); a treat they asked for, said no to; *No deals*; a chore done as they were told; bed now, not in five minutes; a sulk over nothing left alone, which isn't held against you as much as usual. It also fades by itself over a few days.
+
+**What it does:**
+- They brat a little more: up to 0.2 more brat pressure.
+- Praise, treats, games and their favourites mean less to them, down to 60%.
+- They ask for treats more often, and bargain over chores whatever their style.
+- They sulk over nothing, to get their way.
+- Praise, a treat, or the favourite they've come to expect gets a flat thanks ("Mm. Thanks.").
+
+**What you see.** Past 0.4 it shows: the app says *{Name}'s starting to take things for granted*, the sub's sheet carries a note, and Lately has it. Once it's back under 0.2, the app says they've stopped.
+
+**Balance.** In simulated play over three weeks, an attentive player's sub stays at zero. One who lets everything go ends up spoilt.
+
 ### Bratting in fun
 A sub who trusts you, minds you and loves you hardly ever brats for real, which can leave things flat. So there's a hidden playfulness (`playUrge`, `js/world.js`'s `playful`):
 - **Fed by those three together** (trust from 0.4, giving way to you from 0.3, feelings from warm), and by how playful they are. All three high, it fills in about a day; middling, in two or three. Without them, it fades.
