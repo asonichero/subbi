@@ -36,10 +36,8 @@ Your ideas, written down at the end of the session that built timed meals and ch
 ## A playful swat (built)
 - Settled: a hidden feature. Only while they're facing away, and only a tap on their seat or legs. Their head, their body or the space round a thought doesn't count. See design.md, "A playful swat".
 
-## Lines not done as expected
-- They fail to finish, or refuse after agreeing.
-- More likely when you're not supervising; less likely the better they are (how far they do as they're told, and their nature).
-- Shows as evidence: fewer lines than set, sloppy ones, or the line written wrong.
+## Lines not done as expected (built)
+- See design.md, "Lines, checked": the page handed over and checked; short, scrawled or slipped; given up partway; again, properly.
 
 ## The paddle and the belt, counted
 - Each stroke counted like the race forfeit swats: one a tap, they count, and a missed count can be called out.

@@ -456,6 +456,19 @@ const SUB = {
     lines_done: ['Done. Every single one.', 'Finished.', 'That’s all of them.'],
     lines_done_contrite: ['Done. All of them. I’m sorry.', '…Finished. I meant every one.', 'All done. I won’t do it again.'],
     lines_done_sour: ['There. Happy?', 'Done. Not that it changes anything.', 'Fine. Done. Can I go now?'],
+    // (lines that aren't what they should be (js/world.js linesOutcome): short, and owning it or not; a scrawl; the line changed. Given up
+    // partway. Then, checked: taken, or to be done again)
+    lines_done_short: ['That’s enough of those.', 'I’ve done most of them. My hand hurts.', 'That’ll do. I got the point.'],
+    lines_done_short_sly: ['Done! All of them.', 'Finished. Every one.', 'All done.'],
+    lines_done_sloppy: ['Done.', 'There. Finished.', 'All of them. Done.'],
+    lines_done_wrong: ['All done. Every single one.', 'Finished! Read them, if you like.', 'Done. I think you’ll find they’re all there.'],
+    lines_quit: ['I’m not doing any more of these.', '*puts the pen down* No. I’m done.', 'This is pointless. I’m stopping.', '*pushes the pad away* That’s it. No more.'],
+    lines_taken_done: ['Thank you.', '…Thanks for checking them.', 'Okay.'],
+    lines_taken_let: ['…Okay. Thanks.', 'Right. Good.', '*relieved* Okay.'],
+    lines_taken_wrong_fun: ['*grins* You didn’t read them properly, did you?', 'Oh. Okay then. *trying not to smile*'],
+    lines_again: ['…Fine. Again.', '*sighs* All of them?', '…Okay. Properly, this time.', '…Yes, {you}.'],
+    lines_again_fun: ['*laughing* Worth it.', 'Oh, you noticed. Fine. Again.', '*grins* Had to try.'],
+    lines_again_refuse: ['No. I’ve done them.', 'I’m not doing them again.', 'I did them. Once is enough.'],
     lines_done_cheeky: ['Done. Neatest handwriting you’ve ever seen, by the way.', 'All done. I only drew one tiny doodle on the last page.'],
     // (when it's not right between you: js/world.js)
     talk_unfair: ['Can we talk? Properly? Some of what’s been happening hasn’t been fair.', 'I need to say something. You’ve been punishing me for things that aren’t things.'],
@@ -643,6 +656,18 @@ const BACK = {
 };
 const BACK_CHANCE = 0.5;
 // A line of theirs (their style's, or everyone's), or now and then one of what they remember.
+// (the line they write, by the rule it's for; and, changed (js/world.js linesOutcome 'wrong'), how they slip it)
+const SENTENCE = {
+  bedtime: ['I will be in bed on time.', 'I will be in bed on time. Ish.'], checkin: ['I will check in when I’m told to.', 'I will check in when I remember to.'],
+  treats: ['I will ask before I help myself.', 'I will ask before I get caught helping myself.'], tidy: ['I will keep my room tidy.', 'I will keep my room tidy-ish.'],
+  bed: ['I will make my bed every morning.', 'I will make my bed most mornings.'], manners: ['I will not answer back.', 'I will not answer back out loud.'],
+  telly: ['I will not watch telly at meals.', 'I will not get caught watching telly at meals.'], chores: ['I will do the washing-up on time.', 'I will do the washing-up eventually.'],
+  shower: ['I will shower every day.', 'I will shower most days.'], honesty: ['I will tell the truth.', 'I will tell the truth, mostly.'],
+  defied: ['I will take what I’m given.', 'I will take what I’m given, under protest.'], grounded: ['I will keep to my grounding.', 'I will keep to my grounding when you’re looking.'],
+  told: ['I will do as I’m asked.', 'I will do as I’m asked, eventually.'], playfair: ['I will play fair.', 'I will play fair when I’m winning.'],
+  any: ['I will behave.', 'I will behave. Probably.'],
+};
+const sentence = (type, wrong) => (SENTENCE[type] || SENTENCE.any)[wrong ? 1 : 0];
 function say(key, ctx) {
   const S = SUB[style(ctx)] || {}, own = S[key] != null ? S[key] : SUB.any[key], B = BACK[key] || (own != null && /^take_/.test(key) ? BACK.take : null);
   if (B) { const t = from(B, ctx); if (t && (own == null || (ctx.rng ? ctx.rng.next() : Math.random()) < BACK_CHANCE)) return t; }
@@ -811,7 +836,7 @@ function scene(id, part, ctx, variant, manner) {
   return from(L, ctx);
 }
 const sceneOut = (part, ctx) => from(SCENE_OUT[part], ctx);
-const api = { SUB, YOU, APPROACH, AFTER, ASK, DID, BACK, SCENE, say, you, voice, terms, after, fill, did, deal, scene, sceneOut };
+const api = { SUB, YOU, APPROACH, AFTER, ASK, DID, BACK, SCENE, SENTENCE, say, you, voice, terms, after, fill, did, deal, scene, sceneOut, sentence };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Lines = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -46,8 +46,9 @@ const POLICY = {
 const ARRIVE = 10 * World.MIN;
 // (at a meal, or a chore: you wait till they've done, as you would, there with them)
 function waitOut(S, now) {
-  if (!['eating', 'chore'].includes(S.activity.kind)) return now;
-  const t = S.activity.until + World.MIN; World.tick(S, t); return t;
+  // (a meal can run straight into the washing-up: each waited out)
+  for (let i = 0; i < 4 && ['eating', 'chore'].includes(S.activity.kind); i++) { now = Math.max(now, S.activity.until + World.MIN); World.tick(S, now); }
+  return now;
 }
 function visit(S, now, P, rng, log) {
   if (now - S.clock.t > ARRIVE) World.advance(S, now - ARRIVE, { present: false });
@@ -95,6 +96,13 @@ function visit(S, now, P, rng, log) {
   }
   now = waitOut(S, Math.max(now, S.clock.t));
   if (P.unfair && rng.chance(P.unfair) && !S.ill) { const r = World.consequence(S, [], 'corner', {}, now); log.push(`unfair corner (${r.verdict || 'refused'})`); if (r.until) World.tick(S, r.until + 1000); }
+  // (their lines, handed over: checked. A fair or harsh hand has them done again if they're not right, and waits them out)
+  for (let i = 0; i < 3; i++) {
+    const pl = S.pending.find(x => x.kind === 'lines'); if (!pl) break;
+    const again = pl.how !== 'done' && (P.deal === 'fair' || P.deal === 'harsh'), r = World.checkLines(S, pl.id, again ? 'again' : 'accept', S.clock.t);
+    if (pl.how !== 'done') log.push(`lines ${pl.how}${again ? (r.refused ? ': again refused' : ': again') : ': taken'}`);
+    if (r.until) { World.tick(S, r.until + 1000); now = waitOut(S, S.clock.t); }
+  }
   // (aftercare: one answer. An attentive player gives the one they've learned helps, or tries each in turn till they find it; then, with
   // care, a cuddle while it still counts as sitting with you)
   for (const p of S.pending.filter(x => x.kind === 'aftercare')) {

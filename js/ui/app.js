@@ -399,6 +399,10 @@ function events(evs) {
       // (their time up: how they come out of it. Sour, it's back-talk, and the manners rule if it's one)
       case 'served': bubble(e.text, SERVED[e.mood] ? SERVED[e.mood][0] : 'sad'); room.emote(...(SERVED[e.mood] || SERVED.quiet).slice(1));
         if (e.breach) toast('Back-talk, as {they} finished. That’s the manners rule broken.', 3200); break;
+      // (lines given up partway: refusing a consequence, on the list)
+      case 'linesQuit': Sound.play('caught'); room.emote('e_anger', 2.4, 'Gave up on {their} lines.');
+        if (e.present) bubble(e.text, 'defiant');
+        toast(`${e.present ? '' : 'While you weren’t looking, '}${name()} gave up on {their} lines at ${e.written} of ${e.count}. Refusing a consequence is on the list.`, 3600); break;
       case 'talk': Sound.play('caught'); bubble(e.text, 'concerned'); room.emote('e_exclaim', 2.4, '{They} need{s} a serious talk with you.'); break;
       // (the chores, done on their own, or as asked; the plant gone; a deal you didn't keep)
       case 'madeBed': room.act('makeBed'); break;
@@ -489,6 +493,7 @@ function awakeChips(chip, asSheet) {
   const tr = World.status(S).trust; if (tr) chip('e_heart', `Talk to ${name()} about ${IMPL_NAME[tr]}`, () => trustFlow(tr));
   if (S.ill && S.bond.status === 'together') chip('e_sick', `${name()}’s poorly`, asSheet(poorlySheet));
   for (const p of S.pending) {
+    if (p.kind === 'lines') chip('lines', 'Check {their} lines', () => linesFlow(p.id), 'hot');
     if (p.kind === 'aftercare') chip('cuddle', 'Aftercare', () => aftercareFlow(p.id), 'hot');
     if (p.kind === 'drawing') chip('e_heart', 'A drawing to show you', drawingFlow);
     if (p.kind === 'brat') chip(p.playful ? 'e_note' : p.act === 'sulk' ? 'e_cloud' : p.act === 'mischief' ? 'e_note' : 'e_anger', p.later ? `Later: ${(PLAY[p.act] || 'cheek').toLowerCase()}` : (p.playful ? PLAY : BRAT)[p.act] || 'Bratting', () => bratFlow(p.id));
@@ -1798,6 +1803,35 @@ async function sceneFlow(id, o) {
     else if (out.more) toast('{They} wanted more, and you noticed.', 2600);
     else if (id === 'maintenance') toast('Maintenance done: things feel steadier.', 2800);
   } finally { D.close(); save(); refresh(); if (correctNext) setTimeout(correctSheet, 300); }
+}
+// (their lines, handed over: the page as it is, rows of the line they were set (js/lines.js sentence), as many as they wrote, neat or not, the
+// line as given or not. Right: thank them. Not: take them, or have them done again, properly. Aftercare comes once they're taken.)
+function linesCard(p) {
+  const box = el('div', 'note panel pad' + (p.how === 'sloppy' ? ' sloppy' : '')), right = Lines.sentence(p.rule, false), wrong = Lines.sentence(p.rule, true);
+  const ROWS = 8, shown = p.how === 'short' ? Math.max(1, Math.round(ROWS * p.written / p.count)) : ROWS, page = el('div', 'page');
+  for (let i = 0; i < ROWS; i++) {
+    const r = el('div', 'row'), t = el('span', null, i < shown ? (p.how === 'wrong' && i >= 3 ? wrong : right) : '');
+    if (p.how === 'sloppy' && i < shown) t.style.transform = `rotate(${((i * 37) % 7 - 3) * 0.6}deg) translateX(${(i * 13) % 5 - 2}px)`;
+    r.appendChild(t); page.appendChild(r);
+  }
+  box.append(page, el('small', null, p.how === 'short' ? `${p.written} lines. You set ${p.count}.` : p.how === 'sloppy' ? `${p.count} lines, in a scrawl.` : `${p.count} lines.`));
+  return box;
+}
+const LINES_YOU = { done: 'Good. Thank you.', short: 'That’s {n}. I said {count}. Again, all of them.', sloppy: 'I can’t read half of these. Again, neatly.', wrong: 'Read the line back to me. Again, properly.' };
+async function linesFlow(id) {
+  const p = S.pending.find(x => x.id === id && x.kind === 'lines'); if (!p) return;
+  const D = talker();
+  try {
+    await D.line({ who: 'sub', text: pn('*hands you the pad*'), expr: p.how === 'done' ? 'shy' : p.playful ? 'smug' : 'neutral' }, 'choices');
+    const opts = p.how === 'done' ? [{ label: 'Good. Thank you.', v: 'accept' }] : [{ label: 'Again, properly', v: 'again' }, { label: 'Take them as they are', v: 'accept' }];
+    const o = await D.choose(opts, null, linesCard(p));
+    await D.line({ who: 'you', text: o.v === 'accept' ? (p.how === 'done' ? LINES_YOU.done : 'Fine.') : LINES_YOU[p.how].replace('{n}', p.written).replace('{count}', p.count) });
+    const r = World.checkLines(S, p.id, o.v, Clock.now());
+    if (!r.ok) { toast(REFUSED[r.reason] || 'Not now.'); return; }
+    await D.line({ who: 'sub', text: r.text, expr: r.refused ? 'defiant' : r.taken ? (p.how === 'done' ? 'soft' : p.playful ? 'smug' : 'neutral') : p.playful ? 'smug' : 'pout' });
+    if (r.refused) { Sound.play('caught'); toast('Refusing to do them again is on the list.', 3200); }
+    else if (r.until) toast(`Again: about ${Math.max(1, Math.round((r.until - Clock.now()) / World.MIN))} minutes. Aftercare when ${theyre()} done.`, 3000);
+  } finally { D.close(); save(); refresh(); }
 }
 // (they asked: maintenance, or a spanking in fun. Yes, and it's the scene; not now, and that's fine, if a little flat)
 async function sceneAsked(p) {

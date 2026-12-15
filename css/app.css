@@ -187,6 +187,13 @@ body.still *, body.still *::before, body.still *::after { animation: none !impor
 #talk .choices .btn { justify-content: flex-start; text-align: left; min-height: calc(var(--u) * 24); }
 #talk .choices .note { padding: calc(var(--u) * 4) calc(var(--u) * 6); cursor: default; }
 /* (their drawing, held up: a sheet of paper, the crayon on it pixel for pixel) */
+/* (their lines, handed over: a ruled page, a margin, the line in ink, as many times as they wrote it) */
+.pad { display: flex; flex-direction: column; gap: calc(var(--u) * 2); text-align: center; }
+.pad .page { background: #f4ecd8; box-shadow: calc(var(--u) * 2) calc(var(--u) * 2) 0 var(--paper3); padding: calc(var(--u) * 3) calc(var(--u) * 3) calc(var(--u) * 3) calc(var(--u) * 9);
+  background-image: linear-gradient(to right, transparent calc(var(--u) * 6), #d88a8a calc(var(--u) * 6), #d88a8a calc(var(--u) * 6.5), transparent calc(var(--u) * 6.5)); text-align: left; }
+.pad .row { color: #2a3a7a; font-size: calc(var(--f) * 0.8); line-height: 1.7; border-bottom: 1px solid #b8c8e0; white-space: nowrap; overflow: hidden; min-height: 1.7em; }
+.pad .row span { display: inline-block; }
+.pad.sloppy .row { color: #3a4a8a; letter-spacing: 0.04em; opacity: 0.85; }
 .pic { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 2); text-align: center; }
 .pic canvas, #talk .pic canvas { width: calc(var(--u) * 80); height: calc(var(--u) * 96); image-rendering: pixelated; background: #f4ecd8; box-shadow: calc(var(--u) * 2) calc(var(--u) * 2) 0 var(--paper3); align-self: center; }
 .fridge { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 90), 1fr)); gap: calc(var(--u) * 6); }

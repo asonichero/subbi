@@ -1371,6 +1371,11 @@ function step(S, t0, t1, present, rng, ev) {
     for (const a of S.flags.afterGrounded) { a.t = t1; a.back = true; S.pending.push(a); ev.push({ t: t1, type: 'aftercareDue', aftercare: a.id, back: true }); }
     S.flags.afterGrounded = null;
   }
+  // (lines handed over and never checked: taken as they are)
+  for (const p of S.pending.filter(x => x.kind === 'lines' && t1 - x.t > LINES_CHECK)) {
+    S.pending = S.pending.filter(x => x !== p); S.pending.push(Object.assign(p.after, { t: t1 }));
+    if (p.how !== 'done') { applyRel(S, { compliance: -0.03 }); Memory.add(S.memory, t1, 'letSlide', { what: 'lines', how: p.how, unchecked: true }, 0.3); }
+  }
   if (S.pending.length && S.pending.some(p => p.kind === 'drawing' && t1 - p.t > SHOW_HOURS * HOUR)) S.pending = S.pending.filter(p => !(p.kind === 'drawing' && t1 - p.t > SHOW_HOURS * HOUR));
   // 1. their day: sleep and waking
   const A = S.activity;
@@ -1379,6 +1384,7 @@ function step(S, t0, t1, present, rng, ev) {
   else if (A.kind === 'out') { if (t1 >= A.until) comeHome(S, t1, present, rng, ev); }
   else if (A.kind === 'eating') { if (t1 >= A.until) finishMeal(S, t1, present, rng, ev); }
   else if (A.kind === 'chore') choreStep(S, t1, present, rng, ev);
+  else if (A.kind === 'lines') linesStep(S, t0, t1, present, rng, ev);
   else if (busy(S)) { if (t1 >= A.until) finishConsequence(S, t1, rng, ev, present); }
   else {
     const bed = intendedBed(S, t1), dl = bedDeadline(S), meaning = S.flags.stayingUp != null && t1 - S.flags.stayingUp < 6 * HOUR;
@@ -2651,7 +2657,8 @@ function consequence(S, ids, kind, opts, now) {
       }
       case 'corner': case 'lines': {
         const mins = kind === 'corner' ? (o.minutes || 10) : Math.ceil((o.count || 20) * 0.5);
-        S.activity = { kind, since: now, until: now + mins * MIN, after }; out.until = S.activity.until; break;
+        S.activity = { kind, since: now, until: now + mins * MIN, after }; if (kind === 'lines') S.activity.count = o.count || 20;
+        out.until = S.activity.until; break;
       }
     }
     return out;
@@ -2671,10 +2678,14 @@ function finishConsequence(S, t, rng, ev, present) {
   const A = S.activity; S.activity = { kind: 'idle', since: t };
   // (lines or corner time after a spanking: what it does, once it's done)
   if (A.follow) { const E = Discipline.follow(A.follow, S.rel); applyNeeds(S, E.needs); applyRel(S, E.rel); }
-  S.pending.push(A.after);
+  // (lines: handed to you to check, and aftercare once you have (World.checkLines). Corner time: aftercare now.)
+  const L = A.kind === 'lines' ? linesOutcome(S, A, rng) : null;
+  if (L) { const p = Object.assign({ id: uid(S, 'p'), kind: 'lines', t, after: A.after }, L); S.pending.push(p); }
+  else S.pending.push(A.after);
   // (how they come out of it: js/world.js's servedMood. Sour, to your face, is back-talk: the manners rule broken, if it's a rule)
   const mood = servedMood(S, A, rng), e = { t, type: 'served', kind: A.kind, mood, aftercare: A.after.id };
-  e.text = line(S, (A.kind === 'corner' ? 'corner_done' : 'lines_done') + (mood === 'quiet' ? '' : '_' + mood), rng);
+  e.text = line(S, (A.kind === 'corner' ? 'corner_done' : 'lines_done') + (L && L.how !== 'done' ? '_' + L.how + (L.how === 'short' && !L.owned ? '_sly' : '') : mood === 'quiet' ? '' : '_' + mood), rng);
+  if (L) e.lines = { how: L.how, written: L.written, count: L.count };
   if (mood === 'sour') {
     applyRel(S, { defiance: 0.01 });
     const m = present !== false && ruleOfType(S, 'manners');
@@ -2682,6 +2693,72 @@ function finishConsequence(S, t, rng, ev, present) {
   }
   Memory.add(S.memory, t, 'served', { kind: A.kind, mood }, 0.3);
   ev.push(e);
+}
+// ── Lines, not always as they should be ──
+// They write them out on their own, and you check the page when they hand it over. How likely they are to fall short is how they are: sour,
+// defiant or wilful, likelier; compliant and giving way to you, less; after a spanking that reached them, much less. Watched, it's a quarter as
+// likely; unwatched, as likely as it gets. Their nature says how: outright (overt), they stop short, or give up partway and down tools, which is
+// refusing a consequence (Rules.DEFIED); on the quiet (covert), a scrawl, or the line changed. Checked, you take them, or have them done again,
+// properly: taken as they are, they got away with it; again, they learn you look (World.checkLines). Unchecked in LINES_CHECK, they're taken.
+const LINES_QUIT = 0.25, LINES_CHECK = HOUR;
+function linesRisk(S, A) {
+  const R = S.rel, spent = A.follow && !(A.after && A.after.mood === 'unbroken') ? 0.4 : 1, rs = S.sub.resist;
+  const r = c01(0.12 + 0.7 * sourness(S) + 0.5 * Math.max(0, R.defiance - 0.3) + 0.25 * ((S.sub.meters.wilfulness || 0.4) - 0.4) - 0.45 * (R.compliance || 0) - 0.2 * R.submission) * spent * (A.again ? 0.5 : 1);
+  return { all: r, overt: r * (0.4 + rs.overt), covert: r * (0.4 + rs.covert) };
+}
+// (a generator of its own, so the rest of the day plays out as it would have)
+const linesRng = (S, t) => Rng.create(((S.seed >>> 0) ^ Math.imul(Math.floor(t / STEP) + 7919, 2654435761)) >>> 0);
+function linesStep(S, t0, t1, present, rng, ev) {
+  const A = S.activity, dt = Math.max(0, Math.min(t1, A.until) - Math.max(t0, A.since)) / MIN;
+  if (present) A.watched = (A.watched || 0) + dt;
+  if (t1 < A.until) { const r = linesRng(S, t1); if (r.chance(LINES_QUIT * linesRisk(S, A).overt * (present ? 0.35 : 1) * dt / 10)) quitLines(S, t1, present, r, ev); return; }
+  finishConsequence(S, t1, rng, ev, present);
+}
+// (given up partway: the pen down, the pad pushed away. Refusing a consequence, on the list; after a spanking, its aftercare still stands)
+function quitLines(S, t, present, rng, ev) {
+  const A = S.activity, count = A.count || 20, written = Math.max(0, Math.floor(count * (t - A.since) / (A.until - A.since)));
+  S.activity = { kind: 'idle', since: t };
+  const d = breach(S, rng, Rules.DEFIED, 'caught', t); d.knownAt = t;
+  applyRel(S, { defiance: 0.01 }); Memory.add(S.memory, t, 'refused', { kind: 'lines' }, 0.6);
+  if (A.follow) S.pending.push(A.after);
+  ev.push({ t, type: 'linesQuit', written, count, present: present !== false, breach: d.id, text: line(S, 'lines_quit', rng) });
+}
+// (how the page comes out: done; short (and whether they own it); sloppy; or the line changed)
+function linesOutcome(S, A, _rng) {
+  const rng = linesRng(S, A.until + 1), count = A.count || 20, total = Math.max(1, (A.until - A.since) / MIN), w = c01((A.watched || 0) / total), R = linesRisk(S, A), rs = S.sub.resist;
+  const rule = A.after && A.after.rule ? ruleById(S, A.after.rule) : null, base = { count, written: count, rule: rule ? rule.type : null, again: !!A.again };
+  if (!rng.chance(c01((R.overt + R.covert) / 2 * (1 - 0.75 * w)))) return Object.assign(base, { how: 'done' });
+  const how = rng.weighted([['short', 0.4 + rs.overt], ['sloppy', 0.5 + rs.covert], ['wrong', 0.2 + rs.covert + (feeling(S) === 'warm' && (S.flags.playUrge || 0) > 0.4 ? 0.4 : 0)]]);
+  return Object.assign(base, { how, written: how === 'short' ? Math.max(1, Math.round(count * (0.45 + 0.4 * rng.next()))) : count, owned: how === 'short' && rng.chance(0.3 + 0.7 * rs.overt - 0.5 * rs.covert),
+    playful: how === 'wrong' && feeling(S) === 'warm' && (S.flags.playUrge || 0) > 0.4 });
+}
+// (you've looked at the page: 'accept', or 'again' (only if they're not right). Taken, aftercare's next; again, they do them again, or refuse)
+function checkLines(S, id, answer, now) {
+  advance(S, now, { present: true });
+  const p = S.pending.find(x => x.id === id && x.kind === 'lines'); if (!p) return { ok: false, reason: 'gone' };
+  if (answer === 'again' && p.how === 'done') return { ok: false, reason: 'done' };
+  if (answer === 'again' && (asleep(S) || isOut(S) || busy(S))) return { ok: false, reason: S.activity.kind };
+  return withRng(S, rng => {
+    S.pending = S.pending.filter(x => x !== p);
+    if (answer !== 'again') {
+      S.pending.push(Object.assign(p.after, { t: now }));
+      if (p.how === 'done') { applyNeeds(S, { structure: 0.02 }); Memory.add(S.memory, now, 'linesGood', {}, 0.2); }
+      else { applyRel(S, { compliance: -0.03 }); Memory.add(S.memory, now, 'letSlide', { what: 'lines', how: p.how }, 0.3); }
+      return { ok: true, taken: true, text: line(S, 'lines_taken_' + (p.how === 'done' ? 'done' : p.playful ? 'wrong_fun' : 'let'), rng) };
+    }
+    // (again, properly: refused, that's refusing a consequence; done, it's held the line)
+    if (rng.chance(Math.min(0.6, 1.2 * Discipline.defyChance(S.rel, 'lines')))) {
+      const d = breach(S, rng, Rules.DEFIED, 'caught', now); d.knownAt = now; Memory.add(S.memory, now, 'refused', { kind: 'lines' }, 0.6);
+      return { ok: true, refused: true, breach: d.id, text: line(S, 'lines_again_refuse', rng) };
+    }
+    applyNeeds(S, { structure: 0.04 }); applyRel(S, { compliance: 0.03 });
+    if (p.playful) { S.flags.playUrge = r3(c01((S.flags.playUrge || 0) - 0.3)); applyRel(S, { desire: 0.01 }); }
+    stopPastime(S, now);
+    const mins = Math.ceil(p.count * 0.5);
+    S.activity = { kind: 'lines', since: now, until: now + mins * MIN, after: p.after, count: p.count, again: true };
+    Memory.add(S.memory, now, 'linesAgain', { how: p.how }, 0.3);
+    return { ok: true, until: S.activity.until, text: line(S, p.playful ? 'lines_again_fun' : 'lines_again', rng) };
+  });
 }
 // (their time up, in the corner or at their lines, how they are as they come out of it. After a spanking that reached them, sorry; one that
 // didn't (unbroken), and sour's likelier. Real attitude comes of resentment, defiance well up, a mood gone flat, and a spanking just had takes
@@ -2820,7 +2897,8 @@ function followUp(S, id, kind, opts, now) {
       // (its aftercare waits till it's done; what it does comes then)
       S.pending = S.pending.filter(x => x !== p);
       const mins = kind === 'corner' ? (o.minutes || 10) : Math.ceil((o.count || 20) * 0.5);
-      S.activity = { kind, since: now, until: now + mins * MIN, after: p, follow: kind }; out.until = S.activity.until; break;
+      S.activity = { kind, since: now, until: now + mins * MIN, after: p, follow: kind }; if (kind === 'lines') S.activity.count = o.count || 20;
+      out.until = S.activity.until; break;
     }
     case 'privileges':
       // (its aftercare waits till they have them back)
@@ -3171,7 +3249,7 @@ function status(S) {
 }
 
 const api = { again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, SCENES, sceneNo, sceneStart, sceneSettle, sceneDone, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
-  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_AFTER, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
+  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_AFTER, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;
 })(typeof window !== 'undefined' ? window : globalThis);

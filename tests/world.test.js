@@ -132,7 +132,10 @@ test('consequences: only within the terms; given for nothing, it’s unfair; a f
   const r = World.consequence(T, ['bx'], 'lines', { count: 20 }, T.clock.t);
   if (!r.refused) {
     assert.equal(r.verdict, 'fair'); assert.equal(b.status, 'dealt'); assert.ok(rule.consistency > 0.5);
-    World.tick(T, r.until + 1000); const p = T.pending.find(x => x.kind === 'aftercare'); assert.ok(p, 'aftercare after the lines');
+    World.tick(T, r.until + 1000);
+    // (the page handed over, checked and taken: then aftercare)
+    const pl = T.pending.find(x => x.kind === 'lines'); assert.ok(pl, 'the lines to check'); World.checkLines(T, pl.id, 'accept', T.clock.t);
+    const p = T.pending.find(x => x.kind === 'aftercare'); assert.ok(p, 'aftercare after the lines');
     const before = T.rel.comfort; World.aftercare(T, { id: p.id, approaches: ['reassure'] }, T.clock.t); assert.ok(T.rel.comfort > before);
   }
 });
@@ -196,6 +199,7 @@ test('after a spanking, before aftercare: lines or corner time (aftercare when d
   // (lines: no downside)
   const L = spankAt(T0 + 4 * HOUR, 4); L.S.rel.comfort = 0.3; const r0 = L.S.rel.resentment;
   const l = World.followUp(L.S, L.out.aftercare, 'lines', {}, L.S.clock.t); World.tick(L.S, l.until + 1000);
+  const pl = L.S.pending.find(x => x.kind === 'lines'); assert.ok(pl, 'the lines to check'); World.checkLines(L.S, pl.id, 'accept', L.S.clock.t);
   assert.equal(L.S.rel.resentment, r0); assert.ok(L.S.pending.some(p => p.id === L.out.aftercare));
   // (privileges: grounded, and aftercare once they have them back, up and about)
   const P = spankAt(T0 + 4 * HOUR, 5), pf = World.followUp(P.S, P.out.aftercare, 'privileges', {}, P.S.clock.t);
