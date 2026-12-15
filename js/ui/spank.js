@@ -81,7 +81,7 @@ function open(o) {
     yel.append(yelT, yelS, yelB);
     if (o.lights) { bandRow.classList.add('lights'); bandRow.append(lightL, askB); }
     function drawYellow(why) {
-      const fix0 = counting && why === 'much' ? 'Give {them} a moment, and {they}’ll say green.' : counting && why === 'fast' ? 'Give {them} a moment between strokes, and {they}’ll say green.' : FIX[why];
+      const fix0 = counting && why === 'much' ? 'Give {them} a moment, and {they}’ll say green.' : FIX[why];
       yelT.textContent = pn(`Yellow: ${WHY[why] || 'yellow'}.`); yelS.textContent = pn(fix0 + ' Carry on as you were, and it’s red.'); yelB.innerHTML = '';
       const fix = (label, fn) => yelB.appendChild(btn(label, 'big', () => { fn(); sync(); }));
       if (!counting) {
@@ -203,7 +203,7 @@ function open(o) {
     // your own pace (the role's word as they get up for it, its implement in your hand, and how they take it), all of it held still till
     // you've read it; then it comes up again with them where it's given, their bar settled to leave room for the count (js/correction.js's
     // part), as many as it came to: slow, a stroke at a time. Nothing's greyed out between strokes: the wait between them is yours to give, and
-    // too quick, they'll say so ──
+    // too little of it shows only in how it builds ──
     const WARMED = 0.75; let partDone = false, PF = null;
     const partB = PART ? btn(`${PART.where}: ${NAME[PART.implement]}, ${PART.n}`, 'wide', () => goPart()) : null;
     if (partB) partB.title = pn('Once {they}’re warmed up and past fighting it: up {they} get{s}, and a stroke at a time, {them} counting');
