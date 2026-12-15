@@ -138,4 +138,4 @@ if (require.main === module) {
   const [policy = 'attentive', days = '14', style = 'overt', seed = '42'] = process.argv.slice(2);
   run(policy, +days, style, +seed);
 }
-module.exports = { run, spank, world, POLICY };
+module.exports = { run, spank, world, visit, POLICY };
