@@ -2,7 +2,8 @@
 // squares winding up from the bottom left, the shortcuts (green arrows up) and slips (red arrows down), and under house rules the forfeit
 // squares (gold, starred); the die under it. Yours: Roll. Theirs, after a beat: the die, and their counter moves a square at a time
 // (asking first, if a forfeit's told them to: Go on lets them). Miscounting shows: the die says one thing and the counter goes another; in
-// fun they count it out loud. Count!, till your next roll. A forfeit landed on: its card, held up a moment. Stop ends it where it is.
+// fun they count it out loud. Count!, till your next roll; home on their own move, it waits on you, Count! or Good game, as a miscount home
+// isn't home. A forfeit landed on: its card, held up a moment. Stop ends it where it is.
 //
 //   RaceView.open({ game, look, body, name, say(key) → line, progress(result) }) → Promise<result> (Race.result) · RaceView.stop() · RaceView.active
 (function (root) {
@@ -98,7 +99,8 @@ function open(o) {
 
     const base = document.createElement('canvas'); base.width = W; base.height = H; paintBoard(base.getContext('2d'), house);
     const V = { pos: { you: 0, them: 0 }, fly: null, face: 1 };
-    let closed = false, busy = false, waitGo = false, turnT = null, saidT = null, cardT = null, faceNow = null, held = 0;
+    // (homeWait: they're home, and their last move's still open to Count!: it's yours to call, or to call it a game)
+    let closed = false, busy = false, waitGo = false, homeWait = false, turnT = null, saidT = null, cardT = null, faceNow = null, held = 0;
     const wait = ms => new Promise(r => setTimeout(r, ms));
     const play = k => { const Sd = root.Sound; if (Sd) Sd.play(k); };
     function setFace(e) { if (e === faceNow) return; faceNow = e; const F = Figure.portrait(o.look, { body: o.body, expr: e }); Pix.toCanvas(F.data, F.w, F.h, face); }
@@ -120,9 +122,9 @@ function open(o) {
       if (O.you.length) bits.push(`you owe ${O.you.map(k => (k === 'cuddle' ? 'a cuddle' : 'a compliment')).join(' and ')}`);
       owed.textContent = bits.length ? bits.join('; ') + '.' : '';
       const mine = G.next === 'you' && !busy && !closed && !G.over;
-      rollB.disabled = !(mine || waitGo); rollB.textContent = waitGo ? 'Go on' : 'Roll';
+      rollB.disabled = !(mine || waitGo || (homeWait && !busy)); rollB.textContent = homeWait ? 'Good game' : waitGo ? 'Go on' : 'Roll';
       countB.disabled = !G.window || closed || busy;
-      status.textContent = closed ? '' : G.over ? '' : waitGo ? `${o.name} asks to roll.` : mine ? 'Your roll.' : `${o.name}’s roll.`;
+      status.textContent = closed ? '' : homeWait ? `${o.name}’s home. Count it?` : G.over ? '' : waitGo ? `${o.name} asks to roll.` : mine ? 'Your roll.' : `${o.name}’s roll.`;
     }
     const sync = () => { render(); if (o.progress) o.progress(Race.result(G)); };
     function showCard(f) {
@@ -170,6 +172,7 @@ function open(o) {
     }
     async function yours() {
       if (closed) return;
+      if (homeWait) { if (!busy) { homeWait = false; finish(); } return; }
       if (waitGo) { waitGo = false; render(); return turn(true); }
       if (busy || G.next !== 'you' || G.over) return;
       busy = true; render();
@@ -198,8 +201,9 @@ function open(o) {
     // (Count!: caught, back to where the die put them; called on a fair move, you were wrong)
     async function accuse() {
       if (closed || busy || !G.window) return;
-      const mean = G.mode === 'malicious', a = Race.accuse(G); held = Date.now() + 1800;
-      if (!a.caught) { line(say('race_inWrong'), 'pout'); return render(); }
+      const mean = G.mode === 'malicious', a = Race.accuse(G), home = homeWait; held = Date.now() + 1800; homeWait = false;
+      // (wrong: it counted; home, it's theirs, and the game's over)
+      if (!a.caught) { line(say('race_inWrong'), 'pout'); render(); if (home) { clearTimeout(turnT); turnT = setTimeout(() => finish(), 1800); } return; }
       // (back where the die put them: and if that's an arrow or a forfeit, that too)
       play('caught'); line(say(mean ? 'race_inCaughtMean' : 'race_inCaughtFun'), mean ? 'defiant' : 'shy');
       busy = true; clearTimeout(turnT); render();
@@ -212,6 +216,8 @@ function open(o) {
     function next() {
       if (closed) return;
       clearTimeout(turnT); render();
+      // (home on their own move: it waits on you, Count! or call it a game, as a miscount home isn't home)
+      if (G.over && G.winner === 'them' && G.window) { homeWait = true; return render(); }
       if (G.over) { turnT = setTimeout(() => finish(), G.winner === 'them' ? 1800 : 1300); return; }
       if (G.next === 'them') turnT = setTimeout(() => turn(false), 700 + 500 * Math.random());
     }

@@ -176,7 +176,7 @@ They can turn house rules down, and that isn't naughty: it's them telling you ho
 - **in fun** (brazenly): they count aloud, one square at a time, and the last number's a fib ("One, two, three… four!"), to land on a shortcut or dodge a slip or a star;
 - **in earnest** (subtly): only when they're behind or about to slip, the counter just goes one too far.
 
-*Count!* calls it, until your next roll: caught, the counter goes back where it should be, and lands there properly. Called on a fair move, you were wrong: in fun they laugh; otherwise it stings a little.
+*Count!* calls it, until your next roll: caught, the counter goes back where it should be, and lands there properly. Called on a fair move, you were wrong: in fun they laugh; otherwise it stings a little. Home on their own move, the game waits on you (*Count it?*): Count! or *Good game*. A miscount home isn't home, so caught, they go back and the game goes on.
 
 **After.** As Snap: a game with you, as play; stopped partway, half the attention. They remember wins and losses, and whether it was house rules. A miscount in fun is one breach of *Play fair*, raised after (caught, or owned up to with a grin) and answered like bratting in fun, now or later; in earnest and caught, a breach in full.
 
