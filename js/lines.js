@@ -599,6 +599,28 @@ const SUB = {
     illGot_pause: ['That’s fair. Thank you. Really, thank you.', 'Okay. When I’m better, then. Thank you for this.', 'Deal. Thank you for letting it wait.'],
     illJoin_tv: ['Will you watch it with me? Just for a bit?', 'Stay and watch with me?', 'Watch something with me? Please?'],
     illJoin_book: ['Will you sit with me while I read? Just for a bit?', 'Stay with me a while?', 'Sit with me? I like it when you’re here.'],
+    // (poorly, and you've come to them: how they are, left to it, so-so, or well looked after)
+    illOpen_sorry: ['I feel horrible. And nobody’s been near me for ages.', 'Everything aches. And I’m bored. And on my own.', '*sniffs* I’m dying. Slowly. All by myself.', 'Oh. You remembered I’m here.'],
+    illOpen_grotty: ['Still grotty. A bit better for seeing you.', 'Bunged up and fed up. Hi.', 'My head’s full of cotton wool. Hello.', 'Meh. Better than this morning. I think.'],
+    illOpen_pampered: ['I could get used to being looked after like this.', 'Still poorly. But very well looked after.', 'If I have to be ill, this is the way to do it.', 'Hello, you. I’m being pampered.'],
+    // (asked if they'd like the telly brought round, or a book: yes; grounded, reminding you; lying down for the cream)
+    illOffer_yes: ['Would you? Yes please.', 'Oh, yes please.', 'Mm. Yes. Please.'],
+    illOffer_grounded: ['I’d love that. …I’m grounded, though.', 'Yes please. …Am I allowed? I’m grounded.', 'Could I? I’m still grounded…'],
+    illCream_lie: ['*rolls over, slowly* Careful. It’s tender.', 'Mm. Gently, please.', '*face in the pillow* Okay. Ready.'],
+    // (asked if there's anything they'd like: the cream, sore; soup; a book; the telly; a cuddle; or just you)
+    illWant_cream: ['Could you put some cream on? It’s still sore, lying on it.', 'My bottom’s still tender. Some cream, maybe?', 'Cream? It’s sore, and I can’t get comfy.'],
+    illWant_soup: ['Is there any more soup? I’m actually a bit hungry.', 'Soup. I think I could manage some soup.', 'I’m hungry. That’s a good sign, isn’t it? Soup?'],
+    illWant_book: ['Something to read? I think I could manage a book.', 'A book would be nice. Anything.', 'Something to read. My head’s clear enough for a book.'],
+    illWant_tv: ['Could we have the telly round? Just something on.', 'The telly, round where I can see it? Please?', 'Something to watch. The telly, maybe?'],
+    illWant_cuddle: ['A cuddle. Just a cuddle.', 'You. Here. Under the duvet.', 'Can I have a cuddle? I won’t breathe on you.'],
+    illWant_you: ['No. Just you popping in. That’s nice.', 'I’ve got everything I need. Stay a minute?', 'Nothing. You’re here. That’s enough.'],
+    // (the cream, poorly, on the bed; said you'd bring it, and didn't)
+    salve_thanksIll: ['…That’s better. Thank you for looking after me.', 'Mm. Cool. Thank you.', 'That’s so much better. Thank you.'],
+    creamLapsed: ['You said you’d bring the cream.', 'I thought you were bringing the cream…', 'Never mind the cream. It’s fine.'],
+    // (something tidied for them, quietly, while they were poorly: noticed)
+    noticed_tissues: ['You cleared my tissues. You didn’t have to do that.', 'Oh. The tissues have gone. Thank you.', 'Somebody’s been tidying round me. Thank you.'],
+    noticed_mess: ['You tidied. While I was lying here. Thank you.', 'The room’s tidy. You did that for me?', 'You tidied up. You didn’t say a word. Thank you.'],
+    noticed_dishes: ['You did the washing-up. Thank you.', 'The sink’s empty. That was you, wasn’t it? Thank you.'],
     // (talking it through, when they've been upset a while: nothing at first, guarded; what it is; thanks; a promise broken, later)
     through_nothing: ['…It’s nothing. I’m fine.', 'Nothing. Forget it.', '*shrugs* I’m fine. Really.', 'It doesn’t matter.'],
     through_unfair: ['{Thing}. I hadn’t done anything, and you didn’t ask. You just decided.', 'It’s {thing}. It wasn’t fair. I hadn’t done what you thought I had.',
@@ -790,6 +812,18 @@ const YOU = {
   illNo_grounded: ['You’re grounded, remember. A book, if you like.', 'You’re still grounded. I’m sorry. Not the telly.'],
   illLift: ['Not any more. Get better.', 'Not any more. You’re poorly; that matters more.'],
   illPause: ['Not today. It can wait till you’re better.', 'Not while you’re ill. We’ll pick it up when you’re better.'],
+  // (poorly, you've come to them: the telly, a book, a cuddle, anything they'd like; the cream, now or soon)
+  illAsk_tv: ['Fancy something on the telly?', 'How about the telly for a bit?'],
+  illAsk_tvMove: ['Would you like the telly brought round?', 'Shall I bring the telly round, so you can see it?'],
+  illAsk_read: ['Fancy a read?', 'How about your book for a bit?'],
+  illAsk_book: ['Would you like a book?', 'Shall I get you something to read?'],
+  illAsk_cuddle: ['Up for a cuddle?', 'Room in there for me?'],
+  illAsk_want: ['Is there anything you want?', 'Anything I can get you?'],
+  illAsk_bye: ['Rest up. I’ll look in again soon.', 'Get some rest. I’m not far.'],
+  illCream_now: ['Of course. Roll over for me.', 'Course. Onto your front, then.'],
+  illCream_soon: ['I will. Soon, I promise.', 'In a little while. I won’t forget.'],
+  illSoup_now: ['Soup it is. Coming up.', 'I’ll heat some up.'],
+  illYou: ['I’m here.', 'I’m not going anywhere for a minute.'],
   // (talking it through: asking what's wrong; pressing, gently, when it's 'nothing'; sorry for what it is, and a promise for it; or, when
   // they can't say, thanks for telling you that much)
   through_ask: ['I can tell you’re upset. Can you tell me why?', 'Come and sit with me. You’ve not been yourself. What’s upset you?',

@@ -368,6 +368,8 @@ const THINGS = { bed: [8, 28, 42, 104], plant: [166, 166, 189, 205], sink: [136,
   // (and the fridge, with their drawings on it)
   fridge: [170, 9, 189, 76] };
 const BEDSIDE_BOOK = [43, 44, 57, 57];
+// (the used tissues, a few an hour while they're poorly: by the bedside table, then on the floor round the bed; and the box)
+const TISSUE_AT = [[53, 79], [38, 106], [48, 84], [57, 89], [44, 108], [51, 97], [60, 108], [58, 100]], TISSUE_BOX = [44, 72, 52, 78];
 // (where their drawings go on the fridge: the top of the door, by the freezer's edge, low on the door)
 const FRIDGE_AT = [[175, 25], [180, 45], [174, 59]];
 // (where each pastime happens; a book's read on the sofa, the bed, or at the table) and how it shows, now and then, over their head
@@ -699,8 +701,8 @@ function create(cv) {
     for (let r = 0; r <= 4.5; r += 0.5) g.fillRect(Math.round(30 + Math.cos(a2) * r - 0.5), Math.round(1 + Math.sin(a2) * r - 0.5), 1, 1);
     // what's lying about
     for (let i = 0; i < messN; i++) { if (st.picked.has(i)) continue; const [k, x, y] = MESS[i]; g.drawImage(bitCanvas(k), x, y); }
-    // (poorly: tissues by the bed)
-    if (V.ill) { g.drawImage(bitCanvas('tissues'), 45, 73); g.drawImage(bitCanvas('tissue'), 53, 79); g.drawImage(bitCanvas('tissue'), 38, 106); }
+    // (poorly: the box of tissues by the bed, and the used ones, piling up till someone clears them)
+    if (V.ill || V.tissues) { if (V.ill) g.drawImage(bitCanvas('tissues'), 45, 73); for (let i = 0; i < Math.min(V.tissues || 0, TISSUE_AT.length); i++) g.drawImage(bitCanvas('tissue'), TISSUE_AT[i][0], TISSUE_AT[i][1]); }
     const ev = (V.evidence || []).filter(e => !e.found);
     const has = k => ev.some(e => e.kind === k);
     st.lateTelly = has('lateTelly'); st.lateGame = has('lateGame');
@@ -923,6 +925,9 @@ function create(cv) {
     for (let i = 0; i < shown; i++) { if (st.picked.has(i)) continue; const [, x, y] = MESS[i]; if (Math.abs(px - x - 3) < 8 && Math.abs(py - y - 3) < 8) return { kind: 'thing', id: 'mess' }; }
     if ((st.view.evidence || []).some(e => !e.found && THING_OF[e.kind] === 'mess')) { const [x, y] = EVIDENCE_AT.mess; if (Math.abs(px - x - 3) < 10 && Math.abs(py - y - 3) < 10) return { kind: 'thing', id: 'mess' }; }
     if (st.view.book && st.view.book.at === 'bedside') { const [x0, y0, x1, y1] = BEDSIDE_BOOK; if (px >= x0 && px < x1 && py >= y0 && py < y1) return { kind: 'thing', id: 'book' }; }
+    // (the used tissues, or their box)
+    { const n = Math.min(st.view.tissues || 0, TISSUE_AT.length), [bx0, by0, bx1, by1] = TISSUE_BOX;
+      if (n || st.view.ill) { if (px >= bx0 && px < bx1 && py >= by0 && py < by1) return { kind: 'thing', id: 'tissues' }; for (let i = 0; i < n; i++) if (Math.abs(px - TISSUE_AT[i][0] - 2) < 6 && Math.abs(py - TISSUE_AT[i][1] - 1) < 6) return { kind: 'thing', id: 'tissues' }; } }
     for (const [id, [x0, y0, x1, y1]] of Object.entries(THINGS)) if (px >= x0 && px < x1 && py >= y0 && py < y1) return { kind: 'thing', id };
     return null;
   }

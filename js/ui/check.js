@@ -2,8 +2,10 @@
 // the way and look: how red, where, and till when, said under it. Then some cream, if you like, rubbed in (or straight away, if that's what
 // you came for), its sheen over the marks; then you dress them and they're up. Their face is beside it, as in the spanking. No sexual
 // content: a seat, marks, and a person's reactions.
+// Or on the bed (position 'bed'), poorly: on their front, the duvet turned back to their knees, and nothing on below but their underwear,
+// which is all that comes down.
 //
-//   MarksCheck.open({ look, body, marks, caption, said, expr, cream, voice: { sub(key) → text, you(key) → text }, scale }) → Promise<{ salved }>
+//   MarksCheck.open({ look, body, marks, caption, said, expr, cream, position, voice: { sub(key) → text, you(key) → text }, scale }) → Promise<{ salved }>
 (function (root) {
 'use strict';
 const { SceneView, Figure, Pix } = root;
@@ -15,7 +17,7 @@ const LAYER = 0.5, CREAM = 3.2;
 
 function open(o) {
   return new Promise(resolve => {
-    const clothes = { top: 'down', bottoms: 'up', under: 'up' }, V0 = o.voice || {};
+    const inBed = o.position === 'bed', B0 = inBed ? 'none' : 'up', clothes = { top: 'down', bottoms: B0, under: 'up' }, V0 = o.voice || {};
     const S = { stage: 'placed', t: 0, act: null, cream: 0, creamT: 0, salved: false, expr: o.expr || 'shy', saidT: 0, sat: 0 };
     // ── The view ──
     const wrap = el('div'); wrap.id = 'scene'; wrap.classList.add('marksview');
@@ -34,7 +36,7 @@ function open(o) {
     // (a layer at a time, a moment each)
     function dress(to, then) { const layers = ['bottoms', 'under'].filter(x => clothes[x] !== to[x]); S.act = { t: 0, dur: LAYER * Math.max(1, layers.length), to, then }; buttons([]); }
     function look() {
-      dress({ bottoms: 'down', under: 'down' }, () => {
+      dress({ bottoms: inBed ? 'none' : 'down', under: 'down' }, () => {
         S.stage = 'looking'; cap.textContent = o.caption || ''; cap.classList.toggle('hide', !o.caption);
         say('sub', o.said);
         if (o.cream) { buttons([]); setTimeout(creamOn, 1400); }
@@ -49,7 +51,7 @@ function open(o) {
     function done() {
       if (S.stage === 'dressing') return;
       S.stage = 'dressing'; cap.classList.add('hide'); say('you', V0.you && V0.you('check_done'), 1.4);
-      dress({ bottoms: 'up', under: 'up' }, () => setTimeout(close, 500));
+      dress({ bottoms: B0, under: 'up' }, () => setTimeout(close, 500));
     }
     // ── Each frame ──
     let raf = 0, last = performance.now(), T = 0, faceKey = '';
@@ -59,18 +61,19 @@ function open(o) {
         const A = S.act; A.t += dt;
         // (the bottoms first, going down; the underwear first, coming up)
         const half = A.t >= A.dur / 2;
-        if (A.to.bottoms === 'down') { if (A.t > 0.15) clothes.bottoms = 'down'; if (half) clothes.under = 'down'; }
-        else { if (A.t > 0.15) clothes.under = 'up'; if (half) clothes.bottoms = 'up'; }
+        // (in bed, there's only the underwear)
+        if (A.to.under === 'down') { if (A.t > 0.15) clothes.bottoms = A.to.bottoms; if (inBed ? A.t > 0.15 : half) clothes.under = 'down'; }
+        else { if (A.t > 0.15) clothes.under = 'up'; if (half) clothes.bottoms = A.to.bottoms; }
         if (A.t >= A.dur) { Object.assign(clothes, A.to); S.act = null; A.then(); }
       }
       if (S.stage === 'cream') {
         S.creamT += dt; S.cream = Math.min(1, S.cream + dt / 2);
         if (S.creamT >= CREAM) { S.stage = 'looking'; S.salved = true; S.expr = 'tender'; buttons([['That’s all', 'go', done]]); }
       }
-      phase.textContent = S.stage === 'cream' ? 'The cream' : S.stage === 'dressing' ? 'Dressing' : S.stage === 'placed' ? 'Across your lap' : 'Looking';
+      phase.textContent = S.stage === 'cream' ? 'The cream' : S.stage === 'dressing' ? (inBed ? 'Tucked back in' : 'Dressing') : S.stage === 'placed' ? (inBed ? 'On the bed' : 'Across your lap') : 'Looking';
       if (S.saidT > 0) { S.saidT -= dt; if (S.saidT <= 0) said.classList.add('gone'); }
       const key = S.expr; if (key !== faceKey) { faceKey = key; const P = Figure.portrait(o.look, { body: o.body, expr: S.expr }); Pix.toCanvas(P.data, P.w, P.h, face); }
-      V.draw({ t: T, swing: null, area: 'cheek', implement: 'hand', soothe: S.stage === 'cream', salve: S.cream, clothes, marks: o.marks || {}, squirm: S.stage === 'cream' ? 0.15 : 0, fight: 0.2, hits: 0 });
+      V.draw({ t: T, position: inBed ? 'bed' : 'otk', swing: null, area: 'cheek', implement: 'hand', soothe: S.stage === 'cream', salve: S.cream, clothes, marks: o.marks || {}, squirm: S.stage === 'cream' ? 0.15 : 0, fight: 0.2, hits: 0 });
       raf = requestAnimationFrame(frame);
     }
     function close() { cancelAnimationFrame(raf); unsteady(); wrap.remove(); resolve({ salved: S.salved }); }
