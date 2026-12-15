@@ -2074,10 +2074,10 @@ function rundown(S) {
 }
 function fallIll(S, t, ev) {
   if (S.ill) return false;
-  const run = S.flags.rundown || 0; S.flags.rundown = 0;
-  if (S.flags.wellAt && t - S.flags.wellAt < WELL_DAYS * DAY) return false;
+  const run = S.flags.rundown || 0, sure = !!S.flags.illNext; S.flags.rundown = 0; S.flags.illNext = null;
+  if (S.flags.wellAt && t - S.flags.wellAt < WELL_DAYS * DAY && !sure) return false;
   return healthRng(S, rng => {
-    if (!rng.chance(1 - Math.exp(-(ILL_BASE + ILL_RUN * run)))) return false;
+    if (!sure && !rng.chance(1 - Math.exp(-(ILL_BASE + ILL_RUN * run)))) return false;
     startIll(S, t, rng.int(ILL_HOURS[0], ILL_HOURS[1]));
     ev.push({ t, type: 'fellIll', text: line(S, 'ill_morning', rng) });
     return true;
@@ -3721,8 +3721,25 @@ function force(S, what, opts, now) {
         S.flags.trustForce = k; break;
       }
       // (a cold now, as if they'd woken with it; or over it)
+      // (the sandbox's clean slate, for when something's gone wrong between you that you didn't mean: the bad memories forgotten (SCRUB), and
+      // what they left: no grudge, their feelings back where they began if they'd fallen, any sulk over, and a serious talk called off, with
+      // no probation after it. Their terms stay as they are, a withdrawn implement included: the trust controls are for that.)
+      case 'scrub': {
+        const M = S.memory, gone = M.log.filter(e => SCRUB.includes(e.type));
+        M.log = M.log.filter(e => !SCRUB.includes(e.type));
+        for (const e of gone) if (!(M.counts[e.type] = Math.max(0, (M.counts[e.type] || 1) - 1))) { delete M.counts[e.type]; delete M.firsts[e.type]; }
+        S.rel.resentment = 0; S.rel.desire = Math.max(S.rel.desire, Sub.FEELINGS_START);
+        S.flags.sulkUntil = 0; S.flags.hurtSince = S.flags.collapseSince = null;
+        const talked = S.bond.status === 'talk';
+        if (S.bond.status !== 'ended') S.bond = { status: 'together', reason: null, since: talked ? t : S.bond.since, probation: 0, fresh: t };
+        if (talked) S.pending = S.pending.filter(p => p.kind !== 'talk');
+        ev.push({ t, type: 'scrubbed', n: gone.length, talk: talked });
+        break;
+      }
+      // (a cold: now; or (next) on waking for the day, as colds come, whatever the time; or over it, and none to come)
       case 'ill':
-        if (o.on === false) { if (S.ill) recover(S, t, ev); }
+        if (o.on === false) { S.flags.illNext = null; if (S.ill) recover(S, t, ev); }
+        else if (o.next) { if (!S.ill) S.flags.illNext = true; }
         else if (!S.ill) {
           startIll(S, t, rng.int(ILL_HOURS[0], ILL_HOURS[1]));
           if (S.activity.kind === 'idle') S.activity = { kind: 'poorly', since: t };
@@ -3748,6 +3765,9 @@ function force(S, what, opts, now) {
   return ev;
 }
 
+// (the bad memories the sandbox's clean slate forgets: a correction unfair or harsh, their word or a red, left on their own ill, a deal
+// or a later let lapse, and a serious talk raised)
+const SCRUB = ['unfair', 'harsh', 'word', 'red', 'leftIll', 'dealBroken', 'laterLapsed', 'talkRaised'];
 // ── For the room's display ──
 // A reminder to praise them: only once you've not praised them in a while (eight hours), and then for a rule kept, or something done as you
 // asked, in the last two hours (praise then counts for half as much again). Put away (World.hushPraise), it's not shown for as long again.

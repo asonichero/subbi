@@ -2517,9 +2517,19 @@ function sandboxSheet() {
     body.appendChild(el('div', 'group', 'Trust'));
     if (!S.sub.limits.consequences.includes('spanking')) body.appendChild(el('p', 'small', 'A spanking isn’t in {their} terms.'));
     else { const tk = ['paddle', 'belt'].filter(k => !S.sub.limits.implements.includes(k)); if (tk.length) body.appendChild(segOf(tk.map(k => [k, `Ready: ${IMPL_NAME[k]}`]), () => false, k => { sh.close(); force('trust', { implement: k }); })); else body.appendChild(el('p', 'small', 'The paddle and the belt are both in {their} terms.')); }
-    // (a cold, now; or over it)
+    // (a clean slate between you: the bad memories, and what they left)
+    body.appendChild(el('div', 'group', 'Memories'));
+    body.appendChild(segOf([['scrub', 'Scrub bad memories']], () => false, () => { sh.close(); const e = force('scrub').find(x => x.type === 'scrubbed'); if (!e) return;
+      toast(`${e.n ? `${e.n} bad memor${e.n === 1 ? 'y' : 'ies'} forgotten` : 'Nothing bad to forget'}. No grudge${e.talk ? ', and the serious talk’s off' : ''}.`, 3600); }));
+    body.appendChild(el('p', 'small', 'For when something went wrong that you didn’t mean. Forgets corrections {they} thought unfair or harsh, {their} word or a red, being left alone ill, a deal or a later let lapse, and any serious talk; clears {their} grudge and any sulk, and puts {their} feelings for you back where they began. {Their} terms stay as they are.'));
+    // (a cold: on waking for the day, as colds come, whatever the time now; or over it, and none to come)
     body.appendChild(el('div', 'group', 'Health'));
-    body.appendChild(segOf([['ill', 'Fall ill now'], ['well', 'Get better now']], k => (k === 'ill') === !!S.ill, k => { sh.close(); force('ill', { on: k === 'ill' }); }));
+    const sick = !!S.ill || !!S.flags.illNext;
+    body.appendChild(segOf([['ill', 'Wake with a cold'], ['well', 'Get better now']], k => (k === 'ill') === sick, k => {
+      sh.close(); force('ill', { on: k === 'ill', next: true });
+      if (k === 'ill' && !S.ill) toast(`${name()}’ll wake up with a cold, the next time ${pr().they} wake${pr().s} for the day.`, 3200);
+    }));
+    if (S.flags.illNext && !S.ill) body.appendChild(el('p', 'small', `${cap(pr().they)}’ll wake up with a cold, the next time ${pr().they} wake${pr().s} for the day.`));
     // (staying up at something in particular; and grounded, the telly or a game taken back: in the room with you, it's bratting)
     body.appendChild(el('div', 'group', 'Up late, or grounded'));
     const late = [['tv', 'Up late: telly'], ['games', 'Up late: a game'], ['reading', 'Up late: a book'], ['cards', 'Up late: cards'], ['drawing', 'Up late: drawing'],

@@ -191,3 +191,41 @@ test('poorly: sat with them in bed at the telly or a book, it’s looking after 
   assert.ok(S.focus && !S.focus.ill, 'still together');
   World.advance(S, t + 2 * HOUR + 50 * MIN, { present: true }); assert.equal(S.focus, null);
 });
+
+test('the sandbox’s cold comes as colds do: on waking for the day, whatever the time it’s asked for; and it can be called off', () => {
+  // (asked for in the night: they sleep on, and wake with it)
+  const S = make(), bed = T0 + 14 * HOUR; toBed(S, bed);
+  assert.deepEqual(World.force(S, 'ill', { next: true }, bed + 10 * MIN), [], 'nothing yet');
+  assert.equal(S.activity.kind, 'asleep'); assert.equal(S.ill, null);
+  const ev = World.advance(S, World.status(S).wakeAt + 10 * MIN), w = ev.find(e => e.type === 'wake');
+  assert.ok(w && w.ill && w.fellIll); assert.ok(ev.some(e => e.type === 'fellIll' && e.text)); assert.equal(S.activity.kind, 'poorly');
+  // (asked for mid-morning, a week's grace or not: up and about all day, and it's the next morning)
+  const D = make(2), t = T0 + 2 * HOUR; World.advance(D, t); D.flags.wellAt = t - DAY;
+  World.force(D, 'ill', { next: true }, t);
+  World.advance(D, t + 8 * HOUR); assert.equal(D.ill, null); assert.notEqual(D.activity.kind, 'poorly');
+  World.force(D, 'sleep', {}, t + 12 * HOUR); World.force(D, 'wake', {}, t + 13 * HOUR);
+  assert.ok(D.ill); assert.equal(D.activity.kind, 'poorly');
+  // (called off before it comes)
+  const C = make(3); World.advance(C, t); World.force(C, 'ill', { next: true }, t); World.force(C, 'ill', { on: false }, t + MIN);
+  C.flags.wellAt = t; World.force(C, 'sleep', {}, t + 12 * HOUR); World.force(C, 'wake', {}, t + 13 * HOUR);
+  assert.equal(C.ill, null);
+});
+
+test('the sandbox’s clean slate: the bad memories forgotten, and what they left; the good ones, and their terms, kept', () => {
+  const S = make(), t = T0 + 2 * HOUR; World.advance(S, t);
+  const M = S.memory, Memory = require('../js/memory.js');
+  for (const [type, s] of [['unfair', 0.9], ['harsh', 0.7], ['word', 0.9], ['red', 0.7], ['unfair', 0.8], ['unfair', 0.8], ['praise', 0.3]]) Memory.add(M, t, type, {}, s);
+  World.force(S, 'rel', { resentment: 0.6, desire: 0.3 }, t); S.flags.sulkUntil = t + HOUR;
+  World.advance(S, t + 10 * MIN, { present: true });
+  assert.equal(S.bond.status, 'talk', 'three unfair in a week: a talk'); assert.ok(S.pending.some(p => p.kind === 'talk'));
+  const terms = JSON.stringify(S.sub.limits);
+  const ev = World.force(S, 'scrub', {}, t + 15 * MIN), e = ev.find(x => x.type === 'scrubbed');
+  assert.ok(e && e.n === 7 && e.talk, JSON.stringify(e));
+  for (const k of ['unfair', 'harsh', 'word', 'red', 'talkRaised']) { assert.equal(Memory.count(M, k), 0, k); assert.ok(!M.counts[k] && M.firsts[k] == null, k); }
+  assert.ok(Memory.count(M, 'praise') >= 1, 'the good kept');
+  assert.equal(S.rel.resentment, 0); assert.ok(S.rel.desire >= 0.8); assert.ok(!(S.flags.sulkUntil > S.clock.t));
+  assert.equal(S.bond.status, 'together'); assert.equal(S.bond.probation, 0); assert.ok(!S.pending.some(p => p.kind === 'talk'));
+  assert.equal(JSON.stringify(S.sub.limits), terms);
+  // (and it holds: nothing to raise a talk over, and scenes aren't off for a word or a red)
+  World.advance(S, t + 2 * HOUR, { present: true }); assert.equal(S.bond.status, 'together');
+});
