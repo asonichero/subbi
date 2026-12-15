@@ -479,7 +479,9 @@ function refresh() {
   else if (S.activity.kind === 'asleep' && World.status(S).tuck && !(S.pastime && S.pastime.at === 'inBed')) doing = 'Waiting to be tucked in';
   const ra = room && room.st.act; if (ra && BATHROOM[ra.kind] && S.activity.kind === 'idle') doing = BATHROOM[ra.kind];
   if (!doing && S.flags.sulkUntil > S.clock.t) doing = 'Sulking';
-  if (!doing && S.flags.groundedUntil > S.clock.t) doing = 'Grounded';
+  // (grounded, and at nothing else: till when, so it's plainly a while yet, not stuck)
+  if (!doing && S.flags.groundedUntil > S.clock.t) { const g = S.flags.groundedUntil, d = World.dayOf(g, S.clock.tz) - World.dayOf(S.clock.t, S.clock.tz);
+    doing = `Grounded till ${hhmm(World.localMin(g, S.clock.tz))}${d === 1 ? ' tomorrow' : d > 1 ? ` in ${d} days` : ''}`; }
   $('small', when).textContent = (S.clock.away ? 'You’re away' : doing || moodWord());
   for (const n of document.querySelectorAll('#needs .need')) { const v = S.needs[n.dataset.k], mtr = $('.meter', n); $('i', mtr).style.width = Math.round(v * 100) + '%'; mtr.className = 'meter' + (v < 0.2 ? ' bad' : v < 0.4 ? ' warn' : ''); }
   const known = S.breaches.filter(b => b.status === 'known').length, cb = $('#actions [data-a="Correct"]');

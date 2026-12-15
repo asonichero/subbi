@@ -224,7 +224,8 @@ function open(o) {
       ctl.innerHTML = '';
       if (counting && !PLAY) ctl.append(...[dist, bandRow, guide, yel, countL, strokeRow, shhB, hard.box, areaS, c.st.implement === 'belt' || (c.st.act && c.st.act.move && c.st.act.move.implement === 'belt') ? null : sideS, clothes, MOVES || PART ? afterBox : null, endB].filter(Boolean));
       else if (counting) ctl.append(dist, bandRow, guide, yel, countL, smackB, callB, attBox, endB);
-      else ctl.append(...[dist, bandRow, guide, yel, two, two2, areaS, sideS, withRow, partDone ? null : partB, clothes, endB].filter(Boolean));
+      // (How hard was lent to the count: back beside the pace)
+      else { two2.append(pace.box, hard.box); ctl.append(...[dist, bandRow, guide, yel, two, two2, areaS, sideS, withRow, partDone ? null : partB, clothes, endB].filter(Boolean)); }
       if (!o.lights) { guide.remove(); yel.remove(); }
     }
     layout();
