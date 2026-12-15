@@ -368,6 +368,18 @@ A sub who trusts you, minds you and loves you hardly ever brats for real, which 
 - **Or later.** In fun, "Deal with it later" is an answer too: "You'll answer for that later." They know it's coming ("Promise?"), which is a little of what they wanted now, and it's owed for a day: a chip, *Later: being cheeky*, and what it broke stays on the list as long. Come back to it and deal with it now (straight into Correct, if it broke a rule), play along, or let it go; coming back at all shows you meant it. Let it lapse and it's a let-down, as if ignored and a little more ("You said later. You forgot."), and what it broke slides as anything left a day does. Only once, and only in fun: bratting in earnest is answered there and then.
 - About once in two evenings with a sub at their fondest, once in three or four when it's middling, never with a new one.
 
+### A playful swat (hidden)
+It's on no menu and not in the help, so it's there to be found. While they're **standing with their back to you** (at the hob, the sink, the fridge, or walking away), a tap on their **seat or legs** is a playful smack in passing (`World.swat`). A tap on their head or body, or the space round a thought, is an ordinary tap. Your hand lands a moment, there's a soft smack, and they hop. Where it can't be a swat, it's an ordinary tap and nothing is said: in the corner, at their lines, up late, out, asleep, poorly, in a scene, or if a spanking isn't in their terms.
+- **How they take it depends on how they are.**
+  - Warm: a yelp and a grin ("Oi! Cheeky."). With their hands full, they say so.
+  - Warm and in the mood to play: it may read as an invitation ("Careful. I might take that as an invitation."). The more playful they feel (`playUrge` from 0.25, all but certain by 0.75), the likelier. That's their request for a spanking in fun, answered as one: *Come here, then* or *Not now*. It only happens when they're free and would say yes to a scene.
+  - Still tender from a spanking and warm: they tell you off for it ("Ow! Still sore, you!"). Tender and not warm, it smarts in more ways than one (a little resentment).
+  - Hurt feelings: startled, no more.
+  - Guarded: "Please don't."
+  - Sour or sulking: "Don't." More resentment each time.
+- **A few is fine.** The second and third within ten minutes are laughed off. The fourth is enough ("Alright, alright! Mercy!" if warm), with resentment for each one after.
+- A warm swat gives a little fun and attention and feeds their playfulness. It's never a correction and never on the list.
+
 ### Rules
 Each rule in the library is a type the engine can simulate, with settings you choose:
 - Bedtime at a set time.

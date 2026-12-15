@@ -33,11 +33,8 @@ Your ideas, written down at the end of the session that built timed meals and ch
 - When you're not watching, they may relax or even sneak off. "Watching" would use the presence model that's already built.
 - When you are watching, there are things to call out, each adding time.
 
-## A playful swat
-- They're often facing away from you. A playful smack on the bum then.
-- How they take it depends on their feelings, attitude and soreness. If they're interested, it can read as a bid to play.
-- It's never there in corner time. There's no remark about it either: it just doesn't happen.
-- To settle: the gesture. A tap on them already opens the talk menu, so this needs something of its own, such as a tap on the lower half while they face away.
+## A playful swat (built)
+- Settled: a hidden feature. Only while they're facing away, and only a tap on their seat or legs. Their head, their body or the space round a thought doesn't count. See design.md, "A playful swat".
 
 ## Lines not done as expected
 - They fail to finish, or refuse after agreeing.

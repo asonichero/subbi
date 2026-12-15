@@ -87,6 +87,9 @@ def('radio', '#4a4048', { z: 7 }); def('radioTop', '#4a4048', { z: 8, tone: 'l' 
 
 // (the way to the bathroom, through the right wall: the wall's line, and the stretch of it they go through, unseen)
 const BATH = { x: W - 3, y0: 80, y1: 101 };
+// (their seat, from behind: SEAT_UP rows above their feet is the top of the seat, where a playful swat starts counting (to the feet: their
+// legs count too); SEAT_ROW, the row of the frame where your hand lands)
+const SEAT_UP = 23, SEAT_ROW = 35;
 // Where things are, and where the sub goes: feet at x, y; facing; pose. (bathroom: through the doorway, out of sight)
 const SPOTS = {
   bedSit: { x: 25, y: 112, view: 'down', pose: 'sit', node: 'bed' }, bedside: { x: 50, y: 80, view: 'up', pose: 'stand', node: 'left' },
@@ -560,7 +563,7 @@ function create(cv) {
   function fade() { st.fade = { t: 0, mid: false }; }
   function keep(thing, on) { if (on === false) { delete st.hold[thing]; if (thing === 'mess') st.picked.clear(); } else if (st.hold[thing] == null && st.drawn[thing] != null) st.hold[thing] = st.drawn[thing]; }
   function update(dt, view) {
-    st.view = view || {}; st.t += dt; st.sparkle += dt;
+    st.view = view || {}; st.t += dt; st.sparkle += dt; if (st.swatT > 0) st.swatT -= dt;
     if (st.fade) {
       const F = st.fade; F.t += dt;
       if (!F.mid && F.t >= 0.7) {
@@ -753,12 +756,19 @@ function create(cv) {
     const frame = st.pose === 'walk' ? Math.floor(st.walkT * 7) % 4 : 0, flip = st.hx < 0;
     const facing = st.dir === 'up' ? 'back' : st.pose === 'sit' && (st.dir === 'right' || st.dir === 'left') ? 'side' : 'front';
     const c = fig(facing, flip, st.pose, frame, eyes, V.blush);
-    const x = Math.round(st.x - Avatar.AX), y = Math.round(st.y - c.ay);
+    const hop = st.swatT > 0.22 && facing === 'back' ? 1 : 0, x = Math.round(st.x - Avatar.AX), y = Math.round(st.y - c.ay) - hop;
     // (through the bathroom doorway, the wall hides them: nothing of them past its line)
     const through = st.spot === 'bathroom' || st.x > 180; if (through) { g.save(); g.beginPath(); g.rect(0, -TOP, BATH.x, H); g.clip(); }
     sprite(c, x, y);
     // (tidying: what they've picked up, in their hands, on the way to where it goes)
     if (st.task && st.task.carry && st.pose !== 'floor') g.drawImage(bitCanvas(st.task.carry), Math.round(st.x + st.hx * 4 - 3), Math.round(st.y - 26 - lift()));
+    // (a playful swat: your hand, in from your side, on their seat a moment; a tick of movement either side as it lands)
+    if (st.swatT > 0 && facing === 'back') {
+      const sx = Math.round(st.x) + 1, sy = y + SEAT_ROW + (st.body === 'm' ? 2 : 0);
+      g.fillStyle = '#6a7a9a'; g.fillRect(sx + 1, sy + 4, 4, 5); g.fillStyle = '#5a6a8a'; g.fillRect(sx + 1, sy + 3, 4, 1);
+      g.fillStyle = '#d9a982'; g.fillRect(sx, sy - 1, 5, 4); g.fillRect(sx + 1, sy - 2, 3, 1); g.fillStyle = '#b8876a'; g.fillRect(sx, sy + 2, 5, 1);
+      if (st.swatT > 0.25) { g.fillStyle = 'rgba(255,255,255,0.9)'; g.fillRect(sx - 3, sy - 1, 2, 1); g.fillRect(sx - 3, sy + 1, 2, 1); g.fillRect(sx + 6, sy - 1, 2, 1); g.fillRect(sx + 6, sy + 1, 2, 1); }
+    }
     if (through) g.restore();
     if (st.pendingEmote && !st.path.length) { emote(st.pendingEmote[0], 2, st.pendingEmote[1]); st.pendingEmote = null; }
   }
@@ -857,6 +867,9 @@ function create(cv) {
       if (Math.abs(px - at[0] - 3) < 10 && Math.abs(py - at[1] - 3) < 10) return { kind: 'evidence', id: e.id };
     }
     if (st.spot === 'bed' && px > 8 && px < 44 && py > 36 && py < 96) return { kind: 'sub' };
+    // (their seat or legs, while they stand with their back to you: a playful swat. Their head, their body or a thought is an ordinary tap;
+    // and whether it's a swat at all is the engine's to say (World.swat): in the corner, say, it's an ordinary tap)
+    if (!st.outside && st.dir === 'up' && (st.pose === 'stand' || st.pose === 'walk') && Math.abs(px - st.x) < 7 && py >= st.y - SEAT_UP - (st.body === 'm' ? 4 : 0) && py < st.y + 2) return { kind: 'swat' };
     if (!st.outside && Math.abs(px - st.x) < 11 && py > st.y - 56 - lift() && py < st.y + 2) return { kind: 'sub' };
     // (the chores: the mess where it's lying, the bed, the plant, the sink)
     const shown = st.drawn.mess != null ? st.drawn.mess : messShown(st.view.mess);
@@ -866,7 +879,7 @@ function create(cv) {
     for (const [id, [x0, y0, x1, y1]] of Object.entries(THINGS)) if (px >= x0 && px < x1 && py >= y0 && py < y1) return { kind: 'thing', id };
     return null;
   }
-  return { set, update, draw, hit, act, emote: (n, s, w) => emote(n, s, w, true), told, hold, keep, fade, st, goTo, W, H, TOP };
+  return { set, update, draw, hit, act, emote: (n, s, w) => emote(n, s, w, true), told, hold, keep, fade, st, goTo, W, H, TOP, swat: () => { st.swatT = 0.4; } };
 }
 
 const api = { create, SPOTS, NODES, EDGES, route, W, H, TOP, EVIDENCE_AT, THING_OF, MESS, PICK };

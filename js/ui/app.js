@@ -223,6 +223,7 @@ function enter(back, o) {
     if (h.kind === 'evidence') flow(() => evidenceFlow(h.id, true));
     if (h.kind === 'thing') flow(() => thingFlow(h.id));
     if (h.kind === 'sub') poke();
+    if (h.kind === 'swat') swatTap();
   });
   // (with a mouse, pointing at a thought is enough)
   cv.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const h = at(e); if (h && h.kind === 'emote') showTip(h); else if (tipHover) hideTip(); });
@@ -555,6 +556,24 @@ function poke() {
   const st = World.status(S);
   if ((st.dayTalk || marksOpen()) && !(P && P.at === 'inBed')) return flow(talkMenu);
   talkTo();
+}
+// (a playful swat, in passing: a tap on their seat or legs while their back's to you. It's on no menu. Where it can't be one (World.swat
+// says), it's an ordinary tap, with nothing said. How they take it: their thought, their face and a word; in the mood to play, an invitation)
+const SWAT_SHOW = {
+  giggle: ['e_exclaim', 'smug', 'A yelp, then a grin.'], again: ['e_note', 'smug', 'Laughing it off.'], bid: ['e_heart', 'smug', 'Taking it as an invitation.'],
+  sore: ['e_ouch', 'pout', 'Still sore from {their} spanking.'], smarts: ['e_ouch', 'sad', 'That stung, and not only where you smacked.'],
+  startled: ['e_exclaim', 'neutral', 'Startled.'], guarded: ['e_cloud', 'sad', 'Not welcome, just now.'], sour: ['e_anger', 'defiant', 'Not in the mood.'],
+  enough: ['e_anger', 'pout', 'Had enough of that.'] };
+function swatTap() {
+  if (modal || S.bond.status !== 'together' || atWork()) return;
+  const r = World.swat(S, Clock.now()); if (!r.ok) return poke();
+  room.swat(); Sound.impact('hand', { strength: 0.45, cushion: 0.6 });
+  const [em, expr, why] = SWAT_SHOW[r.how] || SWAT_SHOW.giggle;
+  setTimeout(() => room.emote(em, 1.8, pn(why)), 250);
+  save(); refresh();
+  const p = r.request && S.pending.find(x => x.id === r.request);
+  if (p) return setTimeout(() => flow(() => sceneAsked(p)), 600);
+  bubble(r.text, expr);
 }
 // (up late, past their bedtime, at whatever it is: a rule broken, on the list. What they say to it; then bed, now (as tapping the bed),
 // or leave them to it)

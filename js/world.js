@@ -1204,6 +1204,47 @@ function askScene(S, hours, t, present, ev) {
   const p = { id: uid(S, 'p'), kind: 'request', what, t, text: line(S, maint ? 'askMaintenance' : 'askScene', r) };
   S.pending.push(p); ev.push({ t, type: 'request', what, id: p.id, text: p.text });
 }
+// ── A playful swat: a smack on the seat in passing, while they stand with their back to you (js/ui/room.js finds it: a tap on their
+// seat or legs, facing away; never the head, the body or a thought). It's on no menu. Nothing's said when it can't be one: in the corner
+// or at their lines, up late, out, asleep, poorly, in a scene, or if a spanking isn't in their terms, it's an ordinary tap (ok: false).
+// How they take it is how they are. Warm: a yelp and a grin, and if they're in the mood to play they may take it as an invitation (a
+// request for a spanking in fun, as they'd ask for one themselves). Still tender from a spanking: it stings; warm, they tell you off for
+// it, otherwise it smarts in more ways than one. Hurt feelings: startled, no more. Sour, sulking or guarded: it's not welcome. Over and
+// over (SWAT_ENOUGH in SWAT_WINDOW), it wears thin. ──
+const SWAT_WINDOW = 10 * MIN, SWAT_ENOUGH = 4;
+function swat(S, now) {
+  advance(S, now, { present: true });
+  const a = S.activity.kind;
+  if (S.bond.status !== 'together' || asleep(S) || isOut(S) || S.ill || S.scene || S.focus || ['corner', 'lines', 'upLate'].includes(a) || !Sub.allows(S.sub, 'spanking')) return { ok: false };
+  return withRng(S, rng => {
+    const F = feeling(S), U = S.flags.playUrge || 0, sour = sourness(S) >= SOUR || sulking(S), occupied = a !== 'idle';
+    const recent = (S.flags.swats || []).filter(x => now - x < SWAT_WINDOW).concat([now]), n = recent.length; S.flags.swats = recent;
+    const free = !occupied && !S.pending.some(p => p.kind === 'request' || p.kind === 'aftercare' || p.kind === 'brat') && !sceneNo(S, now);
+    let how;
+    if (n >= SWAT_ENOUGH) how = 'enough';
+    else if (sour) how = 'sour';
+    else if (F === 'guarded') how = 'guarded';
+    else if (tender(S)) how = F === 'warm' ? 'sore' : 'smarts';
+    else if (F === 'hurt') how = 'startled';
+    else if (n === 1 && free && fondness(S) > 0.25 && rng.chance(c01(2 * (U - 0.25)))) how = 'bid';
+    else how = n > 1 ? 'again' : 'giggle';
+    const E = {
+      giggle: [{ fun: 0.04, attention: 0.03 }, { desire: 0.005 }, 0.05], again: [{ fun: 0.02, attention: 0.02 }, {}, 0.03],
+      bid: [{ fun: 0.03, attention: 0.03 }, { desire: 0.005 }, 0], sore: [{ fun: 0.01, attention: 0.02 }, {}, 0],
+      smarts: [{}, { resentment: 0.02, desire: -0.005 }, 0], startled: [{ attention: 0.02 }, {}, 0],
+      guarded: [{}, { resentment: 0.02, desire: -0.01 }, 0], sour: [{}, { resentment: 0.02 + 0.01 * (n - 1) }, 0],
+      enough: [{ fun: -0.02 }, { resentment: 0.02 * (n - SWAT_ENOUGH + 1) }, 0] }[how];
+    applyNeeds(S, E[0]); applyRel(S, E[1]); if (E[2]) S.flags.playUrge = r3(c01(U + E[2]));
+    const key = how === 'giggle' && occupied ? 'swat_giggle_busy' : how === 'enough' && F === 'warm' && !sour ? 'swat_enough_warm' : 'swat_' + how;
+    const out = { ok: true, how, text: line(S, key, rng) };
+    if (how === 'bid') {
+      S.flags.askedScene = now;
+      const p = { id: uid(S, 'p'), kind: 'request', what: 'scene', t: now, text: out.text, swat: true };
+      S.pending.push(p); out.request = p.id;
+    }
+    return out;
+  });
+}
 function focusStep(S, t0, t1, present, rng, ev) {
   const F = S.focus;
   if (!present) endFocus(S, Math.max(F.since, t0), 'left', rng, ev);
@@ -3130,7 +3171,7 @@ function status(S) {
 }
 
 const api = { again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, SCENES, sceneNo, sceneStart, sceneSettle, sceneDone, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
-  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_AFTER, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
+  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_AFTER, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;
 })(typeof window !== 'undefined' ? window : globalThis);

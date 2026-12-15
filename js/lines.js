@@ -212,6 +212,18 @@ const SUB = {
     // not with good grace)
     early_yes: ['I won’t argue. I’m shattered.', '*yawns* Yes. Please. I can barely keep my eyes open.', 'Mm. Bed sounds really good right now.', 'Thank you. I’m done in.'],
     early_soon: ['Can I just finish this? Ten minutes, then I’ll go.', 'Let me get to the end of this bit. Then bed, promise.', 'Nearly done. Then I’m going, I swear.'],
+    // (a playful swat, in passing, facing away (js/world.js swat): how they take it)
+    swat_giggle: ['Hey! *a yelp, then a grin*', 'Oi! Cheeky.', '*jumps* You!', 'Hey! I saw that. Well, felt it.', '*squeaks* Rude!'],
+    swat_giggle_busy: ['Oi! Hands full here!', 'Hey! I’m busy!', '*jumps* Careful, you’ll make me drop it.'],
+    swat_again: ['Again? *laughing*', 'Hey! That’s two.', 'You’re enjoying this far too much.', 'Okay, okay! I’m moving!'],
+    swat_bid: ['Careful. I might take that as an invitation.', '*looks back over {their} shoulder* Was that a hint?', 'Is that all? I’d have thought you’d want to do it properly.', 'Keep that up and I’ll start thinking you mean it.'],
+    swat_sore: ['Ow! Still sore, you!', '*hisses* Ow! Not there, not today!', 'Ow ow ow. Mean.'],
+    swat_smarts: ['Ow. That’s not funny.', '*flinches* …Don’t. It still hurts.', '…Ow. Really?'],
+    swat_startled: ['Oh! …Hi.', '*startles* Oh. Okay.', '…Oh. Hello.'],
+    swat_guarded: ['Please don’t.', '*stiffens* …Don’t.', '…I’d rather you didn’t.'],
+    swat_sour: ['Don’t.', 'Not now.', '*glares back over {their} shoulder*', 'Hands to yourself.'],
+    swat_enough: ['Alright, that’s enough now.', 'Okay, I get it. Enough.', 'Seriously. Stop.'],
+    swat_enough_warm: ['Alright, alright! Mercy!', 'Enough! I’ll be black and blue at this rate.', 'Okay, you’ve had your fun.'],
     early_sulk: ['…Fine. Not like there’s anything to stay up for.', 'Whatever. I was going anyway.', '…Okay.'],
     tell_does_shower: ['Okay. Shower. Now.', 'Fine. Going.', 'On my way.'],
     // (an unmade bed, pointed out, before you ask them to make it)
