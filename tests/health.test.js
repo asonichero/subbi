@@ -277,3 +277,32 @@ test('the telly, unasked: a surprise that waits for them; grounded, it’s yours
   World.illHelp(L, 'tv', t + HOUR, { grounding: 'lift' }); L.ill.until = t + 5 * HOUR; World.advance(L, t + 5 * HOUR + 10 * MIN);
   assert.ok(!(L.flags.groundedUntil > L.clock.t)); assert.ok(!L.flags.groundPaused);
 });
+
+test('poorly: soup turned down, gratefully, when it’s more than they’re missing; a cuddle in bed lasts while you’re there', () => {
+  const S = make(), t = T0 + 2 * HOUR; World.advance(S, t, { present: true });
+  World.force(S, 'ill', {}, t);
+  // (not hungry enough for a bowl: thanks, but not yet; nothing's nursed)
+  World.force(S, 'needs', { fed: 0.8 }, t);
+  const no = World.care(S, 'meal', t, 'soup'); assert.equal(no.ok, false); assert.equal(no.reason, 'soupLater'); assert.ok(no.text);
+  assert.equal(S.ill.cared, 0);
+  World.force(S, 'needs', { fed: 0.5 }, t); assert.ok(World.care(S, 'meal', t + MIN, 'soup').ok);
+  // (a cuddle: for as long as you stay; it's looking after them, an hour of it again; attention comes while it lasts)
+  const C = make(2); World.advance(C, t, { present: true }); World.force(C, 'ill', {}, t);
+  World.force(C, 'needs', { attention: 0.2, fun: 0.3 }, t);
+  const r = World.illCuddleStart(C, t); assert.ok(r.ok && r.nursed && r.text); assert.ok(C.illCuddle);
+  assert.equal(World.illCuddleStart(C, t + MIN).reason, 'already');
+  World.advance(C, t + 70 * MIN, { present: true });
+  assert.ok(C.needs.attention > 0.4, 'attention while it lasts'); assert.equal(C.ill.cared, 2, 'an hour on, looked after again');
+  // ("I need to get on": a cuddle's care, given, and it's over)
+  const a = C.needs.attention, e = World.illCuddleEnd(C, t + 75 * MIN, 'getOn');
+  assert.equal(e.how, 'getOn'); assert.ok(e.text); assert.equal(e.mins, 75); assert.equal(C.illCuddle, null); assert.ok(C.needs.attention > a);
+  // (the app left: over at the time you went, nothing more)
+  const L = make(3); World.advance(L, t, { present: true }); World.force(L, 'ill', {}, t);
+  World.illCuddleStart(L, t); World.advance(L, t + 10 * MIN, { present: true });
+  const ev = World.advance(L, t + 2 * HOUR, { present: false }), x = ev.find(y => y.type === 'illCuddle');
+  assert.ok(x); assert.equal(x.how, 'left'); assert.equal(L.illCuddle, null);
+  // (no time together at the telly while you're cuddled up)
+  const F = make(4); World.advance(F, t, { present: true }); World.force(F, 'ill', {}, t); F.room.tv = 'bed';
+  World.force(F, 'pastime', { what: 'tv' }, t); World.illCuddleStart(F, t);
+  assert.equal(World.focusStart(F, 15, t + MIN).reason, 'cuddling');
+});

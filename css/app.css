@@ -124,6 +124,7 @@ body.focusing #roomcv { filter: brightness(0.55) saturate(0.8); transition: filt
 #tip { position: absolute; z-index: 3; max-width: calc(var(--u) * 110); padding: calc(var(--u) * 3) calc(var(--u) * 4); font-size: var(--f); line-height: var(--lh); pointer-events: none; transition: opacity 0.2s; }
 #tip.gone { opacity: 0; }
 #actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--u) * 5); padding: calc(var(--u) * 6) calc(var(--u) * 6) calc(var(--u) * 6); }
+#actions.ill { grid-template-columns: repeat(3, 1fr); } #actions.ill [data-a="Correct"] { display: none; }
 #actions .btn { flex-direction: column; gap: calc(var(--u) * 1); padding: calc(var(--u) * 3) calc(var(--u) * 1); min-height: calc(var(--u) * 28); }
 #actions .btn img { width: calc(var(--u) * 9); }
 #actions .btn .badge { position: absolute; top: calc(var(--u) * -4); right: calc(var(--u) * -2); background: var(--coral); color: #fff; min-width: calc(var(--u) * 9); line-height: calc(var(--u) * 10); padding: 0 calc(var(--u) * 2); }

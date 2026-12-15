@@ -35,7 +35,7 @@ test('talking it through: only once they’ve been upset with you a full day', (
   assert.ok(World.talkThrough(S, now).ok);
 });
 
-test('what it is is what weighs most; sorry for that, a promise for it, and trust, with the grudge left as it was', () => {
+test('what it is is what weighs most; sorry for that, a promise for it, and trust, with the grudge left as it was (it mends from there, tests/mend.test.js)', () => {
   const S = make(), t = upset(S);
   Memory.add(S.memory, t, 'dealBroken', { what: 'cards' }, 0.4);
   Memory.add(S.memory, t + 2 * HOUR, 'unfair', { kind: 'spanking' }, 0.9);

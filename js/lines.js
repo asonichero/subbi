@@ -198,6 +198,10 @@ const SUB = {
     care_mealIll: ['Soup. In bed. You’re too good to me.', '*sips* That’s helping. Thank you.', 'It’s warm. That’s all I wanted.', 'I can’t taste it, but it’s lovely. Thank you.'],
     care_talkIll: ['Sit with me a bit?', 'I’m so bored of being ill.', 'Talk to me. Take my mind off my head.', 'Thanks for checking on me.'],
     care_cuddleIll: ['You’ll catch it. …Stay anyway.', 'Mm. Better already. A bit.', '*leans in, sniffling* Thank you.'],
+    // (cuddled in bed, poorly: you have to get on, and they let you go, glad of it; or they doze off in your arms. Soup, when they're not hungry enough for it yet)
+    cuddleIll_getOn: ['Okay. Thank you for staying. I feel a bit more human.', '*sniffles* Go on, then. That helped.', 'Mm. Come back later?', 'Thank you. I needed that.'],
+    cuddleIll_dozed: ['*asleep, tucked against you*', '*drifts off, breathing slow*'],
+    care_soupLater: ['That’s lovely of you. I’m not hungry just yet, though. Later?', 'Thank you. I couldn’t manage a whole bowl yet. Maybe in a bit?', 'You’re sweet. Not just now, but thank you.'],
     // (over it: looked after, or left to it)
     ill_better: ['I feel human again.', 'I’m better. Thank you for looking after me.', 'Up and about. That was horrible.', 'I can breathe through my nose again!'],
     ill_betterAlone: ['I’m better. No thanks to anyone.', 'Over it. On my own, mostly.', 'I’m fine now. I could have done with some soup.'],
@@ -614,6 +618,28 @@ const SUB = {
     through_thanks: ['…Thank you. For asking, and for listening.', '…Okay. I believe you. Thank you.', '*small nod* Thank you for asking.'],
     through_thanksUnsure: ['…Thank you for asking, anyway. It helps that you noticed.', '…Okay. Thank you. I’ll tell you if I work it out.'],
     through_broken: ['You promised. You said you’d do better.', 'We talked about this. You said.', '…You said it wouldn’t happen again.'],
+    // (a correction you got wrong, owned: straight away, or at the next day's check-in)
+    owned_unfair: ['…Thank you. For saying it.', '*lets out a breath* Okay. Thank you. That means a lot.', '…I didn’t think you’d say that. Thank you.'],
+    owned_harsh: ['…Thank you. It was a lot.', '*nods* Okay. Thank you for saying so.', '…It helps, you saying that.'],
+    ownedLate_unfair: ['…Thank you. I’ve been carrying that since.', '…Okay. I wish you’d said it then. But thank you.'],
+    ownedLate_harsh: ['…Thank you. It helps to hear it, even now.', '…Okay. Thank you for saying so.'],
+    // (checking in, the day after play: how it sits with them now; still tender; and when you stand by it)
+    checkin_fun: ['Good! Really good. I liked it.', '*grins* I’d do it again. Is that the wrong answer?', 'Fine. Better than fine, actually.'],
+    checkin_fair: ['…It was fair. I needed it, I think.', 'I’m okay. I knew I had it coming.', 'Better. It’s done, and we’re okay. That’s what matters.'],
+    checkin_owned: ['Better. You said sorry, and that helped.', 'I’m okay. It helped, you owning it.'],
+    checkin_lot: ['It was a lot. More than I thought it’d be. But I’m okay.', '…It was a lot. I’m glad you asked.'],
+    checkin_word: ['I’m okay. I was scared, a bit, having to stop it. But I’m glad I did.', '…Better now. I didn’t like having to stop it. Thank you for asking.'],
+    checkin_unfair: ['Honestly? It still feels unfair. I hadn’t done it.', '…I don’t think I deserved it. I still don’t.'],
+    checkin_harsh: ['Honestly? It was too much, for what I did.', '…It was more than it should have been. I’ve been thinking about it.'],
+    checkin_sore: ['Still a bit tender, sitting down.', '*shifts* Still sore, a little.', 'I can still feel it when I sit.'],
+    checkin_stood: ['…Okay. I hear you.', '*quiet* …Okay.', '…If you say so.'],
+    // (what they'd like to do, given the choice)
+    choose_film: ['Could we watch a film? Together?', 'A film! You and me, on the sofa.'],
+    choose_games: ['Video games! You’re on.', 'Could we play something on the computer? Together?'],
+    choose_drawing: ['Would you sit with me while I draw?', 'Drawing? You could sit with me.'],
+    choose_cards: ['Snap! I’ll beat you this time.', 'Cards? Snap. I’m feeling lucky.'],
+    choose_puzzle: ['A puzzle. The two of us.', 'Could we do a jigsaw together?'],
+    choose_board: ['A board game! The race one.', 'Could we play a board game?'],
     leave: ['I can’t do this any more. I’m taking it back. All of it.', 'I’m ending it. I’m sorry. I need to look after myself now.'],
   },
   repetition: {
@@ -789,6 +815,21 @@ const YOU = {
   through_promise_laterLapsed: ['If I say later, I’ll mean it. I promise.', 'No more leaving things hanging. If I say we’ll deal with it, we will. I promise.'],
   through_promise_sulk: ['Next time you’re upset, I’ll ask what’s wrong first. I promise.', 'I’ll come and find you, and ask. I promise.'],
   through_promise_alone: ['I’ll make more time for you. For us. I promise.', 'I’ll be here more. Properly here. I promise.'],
+  // (a correction you got wrong, owned)
+  own_unfair: ['I got that wrong. You hadn’t done it, and I should have asked first. I’m sorry.', 'That wasn’t fair of me. I got it wrong, and I’m sorry.'],
+  own_harsh: ['I got that wrong. It was more than it should have been. I’m sorry.', 'That was too much, for what you did. I got the measure of it wrong. I’m sorry.'],
+  // (checking in, the day after play: asking; your answer to how it sits with them; or standing by it)
+  checkin_ask: ['How are you feeling about yesterday?', 'Can we talk about yesterday? How are you feeling about it?'],
+  checkin_askBefore: ['How are you feeling about the other day?', 'Can we talk about the other day? How are you feeling about it?'],
+  checkin_fun: ['Good. I liked it too. Tell me if that ever changes.', 'Good. If anything ever feels wrong, you tell me.'],
+  checkin_fair: ['Good. It’s done, and it stays done.', 'I’m glad. It’s behind us now.'],
+  checkin_owned: ['I meant it. I’ll do better.', 'Good. I meant it.'],
+  checkin_lot: ['Thank you for telling me. I’ll keep a closer eye next time.', 'I’ll watch you more closely next time. Tell me sooner if it gets too much.'],
+  checkin_word: ['Thank you for stopping it. I’d always rather you did.', 'Stopping it was right. I’m proud of you for it.'],
+  checkin_standBy: ['I hear you. I still think it was fair. But I’m glad you told me.', 'I thought about it, and I stand by it. I’m glad you said, though.'],
+  // (their choice)
+  choose_ask: ['You choose. What would you like to do?', 'Your pick. What would you like to do, the two of us?'],
+  choose_yes: ['Then that’s what we’ll do.', 'Done. Come on, then.', 'Good choice. Come on, then.'],
 };
 // (aftercare: your three ways of answering them, Thorn's: you choose one)
 const APPROACH = [
