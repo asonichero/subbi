@@ -242,6 +242,8 @@ const SUB = {
     // (an unmade bed, pointed out, before you ask them to make it)
     bed_unmade: ['I was going to.', 'It’s only a bed.', 'I overslept. Sort of.', '…Oh. Yes. That.'],
     bed_half: ['It is made.', 'That counts.', 'What? It’s flat.', 'It’s nearly made.'],
+    // (caught at a pastime before the bed's made: on the sofa with the telly on, the duvet in a heap)
+    caught_unmade: ['…I only sat down for a minute.', 'I was going to do it after this. Honestly.', 'Oh. Yes. The bed. I know.', 'It’s nearly the end of this one, then I’ll do it.'],
     // (bratting: js/brat.js)
     mischief_mess: ['Oops.', 'What? It’s lived in.', 'I’ll tidy it. Later.'],
     mischief_raid: ['I was hungry.', 'Just one. Or two.', 'What? They were there.'],
@@ -584,6 +586,7 @@ const SUB = {
     sass: ['Yeah, yeah.', 'I heard you the first time.', 'Mm-hm. Sure.'],
     tell_later: ['In a minute. Really.', 'I’ll do it after this bit. I won’t forget.', 'Yep. Soon. Definitely.'],
     bed_unmade: ['I got distracted. I meant to.', 'I forgot. I always forget the bed.'],
+    caught_unmade: ['Oh— the bed. I completely forgot the bed.', 'I sat down for one minute and then it was this.'],
     deliberate: ['Oops. Did I do that?', 'What? I forgot. Again.', 'You did say something about that, didn’t you.'],
     confess: ['I think I forgot something. {Did}.', 'Don’t be cross. {Did}. I wasn’t thinking.'],
   },
@@ -605,6 +608,7 @@ const SUB = {
     tell_refuse: ['No. Make me.', 'I’m not your maid.', 'Absolutely not.', 'Do it yourself.'],
     tell_attitude: ['Fine. FINE. Whatever.', 'Oh my god, okay. Watch me do it. Watch.', '*bangs about doing it*'],
     deliberate: ['Watch this.', 'What are you going to do about it?', 'I don’t see why that’s even a rule.'],
+    caught_unmade: ['The bed isn’t going anywhere.', 'It’s my morning too, you know.', 'What? I’ll do it in a bit.'],
     deny: ['No! I didn’t! Why do you always think it’s me?', 'That is so unfair. It wasn’t me.'],
   },
   charm: {
@@ -625,6 +629,7 @@ const SUB = {
     deliberate: ['Oops. Are you going to do something about that?', 'I’m sure it’s fine just this once.', 'Bet you won’t.'],
     deny: ['Me? Would I?', 'I have no idea what you’re talking about.'],
     excused: ['You’re the best. Honestly.', 'Knew you’d see it my way.'],
+    caught_unmade: ['Come and watch with me first? Then I’ll do it. Promise.', 'Five more minutes, then the bed. Deal?'],
   },
   control: {
     start: ['Right. Okay. I asked for this. I know I did.', 'Okay. I’m not in charge of anything for the next while.', 'Right. {Did}. I know.'],
@@ -643,6 +648,7 @@ const SUB = {
     sass: ['I know what I’m doing, thank you.', 'I don’t need managing.', 'Fine. Noted.'],
     tell_half: ['Done. It’s fine.', 'All sorted.', 'There. Done.'],
     bed_half: ['It’s made. Mostly.', 'It’s fine. Nobody’s going to inspect it.'],
+    caught_unmade: ['I was just about to do it.', 'I had it planned for after this. It’s fine.'],
     deliberate: ['I’ll do it my way, thanks.', 'It’s fine. I’ve got it under control.'],
     sulk: ['I’m fine. Honestly.', 'It doesn’t matter.', 'Don’t worry about me.'],
     confess: ['I have to tell you. {Did}. I’ve been carrying it all day.', 'I should have said straight away. {Did}.'],

@@ -325,18 +325,34 @@ function pastimes(S, t0, t1, present, ev) {
     const late = P.late && S.activity.kind === 'upLate', grounded = S.flags.groundedUntil > t1;
     // (back while they're at what they were grounded from, unbeknown to you: caught at it, and it goes off)
     if (P.sneak && present && grounded) { const b = S.breaches.find(x => x.id === P.sneak); if (b && b.status === 'unknown') { caughtSneaking(S, b, t1, ev); stopPastime(S, t1, ev); return; } }
+    // (back while they're at it, sat down to it before making the bed, and it's still not made: caught at it)
+    if (P.unmade && present) { delete P.unmade; const rule = bedFirst(S); if (rule) pastRng(S, r => caughtUnmade(S, rule, P.what, t1, r, ev)); }
     const over = P.at === 'inBed' ? S.activity.kind !== 'asleep' : late || (S.focus && S.activity.kind === 'idle') ? false : !atLooseEnd(S, t1) || (PASTIMES[P.what].privilege && grounded && !P.sneak);
     if (over || t1 >= P.until) { const sat = !over && P.what === 'drawing' && !P.late; stopPastime(S, t1, ev); if (sat) bringDrawing(S, t1, ev); }
     return;
   }
   if (!atLooseEnd(S, t1) || t1 - (S.flags.pastimeEnd || 0) < PASTIME_GAP) return;
+  const first = bedFirst(S);
+  if (first && bedPlan(S).keep) return;
   pastRng(S, rng => {
     if (!rng.chance(1 - Math.exp(-PASTIME_RATE * (t1 - t0) / HOUR))) return;
     const grounded = S.flags.groundedUntil > t1, sneak = grounded && !present && sneaks(S, rng);
     const what = rng.weighted(ownPick(S, pastimeOptions(S, !grounded || sneak, sneak))), D = PASTIMES[what];
     startPastime(S, what, rng.pick(D.at), t1, rng.int(D.mins[0], D.mins[1]), rng, ev);
     if (sneak) brokeGrounding(S, what, t1, false, rng, ev);
+    if (first) satDownUnmade(S, first, what, t1, present, rng, ev);
   });
+}
+// (the bed rule's morning: the bed made first thing, before anything of their own. Meaning to keep it, they don't sit down to a pastime
+// till it's made; not, they do, and that's the rule broken: in front of you, caught at it, the bed unmade and them at the telly; out of
+// your sight, caught if you're back while they're still at it and it's still not made, and if not, it's the half hour's to find. Once a
+// morning: caught, the half hour's up and it isn't counted again (makeBed).)
+const bedFirst = S => { const rule = ruleOfType(S, 'bed'); return rule && S.flags.bedBy && S.room.bed !== 'made' && !S.flags.bedBroke && !S.ill ? rule : null; };
+const bedPlan = S => S.flags.bedPlan || (S.flags.bedPlan = choreRng(S, r => planBed(S, r)));
+function satDownUnmade(S, rule, what, t, present, rng, ev) { if (present) caughtUnmade(S, rule, what, t, rng, ev); else S.pastime.unmade = true; }
+function caughtUnmade(S, rule, what, t, rng, ev) {
+  const b = breach(S, rng, rule, 'caught', t, { unmade: what }); b.knownAt = t; S.flags.bedBroke = b.id;
+  ev.push({ t, type: 'breach', rule: rule.id, how: 'caught', breach: b.id, unmade: what, text: line(S, 'caught_unmade', rng, { rule }), mood: 'shy' });
 }
 // (their grounding broken: in front of you, on purpose, and caught; out of your sight, it leaves its trace, or they cover it up. quiet: it's
 // bratting, which tells you itself)
@@ -1590,7 +1606,7 @@ function doze(S, t, rng) {
 const usualWake = S => nextAt(S.activity.since, S.clock.tz, wakeMin(S));
 function wakeUp(S, t, rng, ev, woken) {
   S.activity = { kind: 'idle', since: t }; if (S.pastime) delete S.pastime.late;
-  S.room.bed = 'unmade'; S.flags.bedBy = t + BED_MINS * MIN; S.flags.bedPlan = null; S.flags.tuck = null;
+  S.room.bed = 'unmade'; S.flags.bedBy = t + BED_MINS * MIN; S.flags.bedPlan = null; S.flags.bedBroke = null; S.flags.tuck = null;
   const day = dayOf(t, S.clock.tz), shower = ruleOfType(S, 'shower');
   // (run down, they wake with a cold, or still have one: poorly, they stay in bed, unwashed, the bed theirs)
   const fell = fallIll(S, t, ev, woken);
@@ -2451,7 +2467,7 @@ function planBed(S, rng) {
   const rule = ruleOfType(S, 'bed'), up = S.flags.bedBy - BED_MINS * MIN, at = k => up + 5 * k * MIN;
   let P;
   if (rule) P = !rng.chance(Rules.chance(rule, ruleCtx(S)))
-    ? { make: 'made', at: at(clamp(1 + Math.round(4 * (1 - conscientious(S))) + rng.int(-1, 1), 1, 5)) }
+    ? { make: 'made', keep: true, at: at(clamp(1 + Math.round(4 * (1 - conscientious(S))) + rng.int(-1, 1), 1, 5)) }
     : { make: rng.chance(0.3 + 0.4 * (1 - tidyOf(S))) ? 'half' : null, at: S.flags.bedBy };
   else {
     const make = rng.chance(0.2 + 0.6 * tidyOf(S)) ? 'made' : rng.chance(0.4) ? 'half' : null;
@@ -2466,10 +2482,11 @@ function planBed(S, rng) {
 }
 function makeBed(S, t, rng, ev, make) {
   const R = S.room, rule = ruleOfType(S, 'bed');
-  if (R.bed === 'made') { if (rule) kept(S, rule, t, ev); return; }
-  if (make === 'made') { R.bed = 'made'; if (rule) kept(S, rule, t, ev); noteChore(S, 'bed'); ev.push({ t, type: 'madeBed' }); return; }
+  const ok = rule && !S.flags.bedBroke;
+  if (R.bed === 'made') { if (ok) kept(S, rule, t, ev); return; }
+  if (make === 'made') { R.bed = 'made'; if (ok) kept(S, rule, t, ev); noteChore(S, 'bed'); ev.push({ t, type: 'madeBed' }); return; }
   if (make === 'half') { R.bed = 'half'; ev.push({ t, type: 'madeBed', half: true }); }
-  if (rule) { const b = leaveEvidence(S, rng, rule, t, { what: R.bed }); ev.push({ t, type: 'breach', rule: rule.id, how: 'evidence', breach: b.id }); }
+  if (ok) { const b = leaveEvidence(S, rng, rule, t, { what: R.bed }); ev.push({ t, type: 'breach', rule: rule.id, how: 'evidence', breach: b.id }); }
 }
 // (not rounded: a step's change is smaller than the rounding)
 function plantStep(S, t, hours, awake, rng, ev) {
@@ -3682,7 +3699,8 @@ function force(S, what, opts, now) {
         const D = PASTIMES[o.what]; if (!D) throw new Error('No such pastime: ' + o.what);
         if (D.privilege && S.flags.groundedUntil > t) throw new Error('Not without {their} privileges.');
         if (S.activity.kind !== 'idle') throw new Error('{Theyre} not free.');
-        pastRng(S, r => startPastime(S, o.what, D.at.includes(o.at) ? o.at : r.pick(D.at), t, o.mins || r.int(D.mins[0], D.mins[1]), r, ev));
+        const first = bedFirst(S);
+        pastRng(S, r => { startPastime(S, o.what, D.at.includes(o.at) ? o.at : r.pick(D.at), t, o.mins || r.int(D.mins[0], D.mins[1]), r, ev); if (first) satDownUnmade(S, first, o.what, t, true, r, ev); });
         break;
       }
       default: throw new Error('Nothing to force: ' + what);

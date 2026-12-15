@@ -46,8 +46,9 @@ const TYPES = {
     temptation: c => 0.5 + 0.8 * (1 - c.needs.rest) + 0.4 * (1 - c.needs.fun),
     evidence: { kind: 'mess', text: 'The room’s a mess.', proof: 1, hours: 36, hide: 0 }, obvious: true,
     why: 'A tidy room is ten minutes a day. Leave it, and it becomes something you avoid. Little things, done every day. That’s the whole of it.' },
-  // (the bed: unmade when they get up, made within half an hour, or not. Made badly, the duvet thrown over, it isn't made.)
-  bed: { label: 'Bed made within half an hour of getting up', params: {}, when: 'wake', base: 0.22, forget: 0.45, severity: 1,
+  // (the bed: unmade when they get up, made within half an hour, or not. Made badly, the duvet thrown over, it isn't made. And first thing:
+  // sat down to the telly or anything of their own before it's made, that's it broken too (js/world.js's bedFirst).)
+  bed: { label: 'Bed made first thing, within half an hour', params: {}, when: 'wake', base: 0.22, forget: 0.45, severity: 1,
     temptation: c => 0.5 + 0.8 * (1 - c.needs.rest) + 0.4 * (1 - c.needs.fun),
     evidence: {
       unmade: { kind: 'unmadeBed', text: 'The bed’s not made, and {theyve} been up a while.', proof: 1, hours: 14, hide: 0 },

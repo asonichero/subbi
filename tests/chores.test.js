@@ -417,3 +417,57 @@ test('an early night, offered kindly when they’re worn out in the evening: not
   const a0 = sk.S.needs.attention, s = World.earlyNight(sk.S, sk.t);
   assert.equal(s.answer, 'sulk'); assert.equal(sk.S.activity.kind, 'asleep'); assert.equal(sk.S.needs.attention, a0);
 });
+
+test('the bed rule’s morning: meaning to keep it, they don’t sit down to anything till the bed’s made; not, the telly before the bed is the rule broken, caught if you see it, once', () => {
+  const up = S => { World.force(S, 'sleep', {}, T0); World.force(S, 'wake', {}, T0 + MIN); World.force(S, 'needs', { fed: 1, rest: 1, clean: 1 }); };
+  const stepUntil = (S, ok, present, end) => { const ev = []; for (let t = S.clock.t + MIN; t <= (end || T0 + 40 * MIN); t += MIN) { ev.push(...World.advance(S, t, { present })); if (ok(ev)) break; } return ev; };
+  // (keeping it: nothing of their own till it's made)
+  let keepers = 0;
+  for (let seed = 1; seed <= 8; seed++) {
+    const S = make({}, seed); World.addRule(S, 'bed', {}, T0); up(S);
+    S.flags.bedPlan = { make: 'made', keep: true, at: T0 + 25 * MIN };
+    const ev = stepUntil(S, e => e.some(x => x.type === 'madeBed'), true);
+    const made = ev.findIndex(e => e.type === 'madeBed'), sat = ev.findIndex(e => e.type === 'pastime');
+    assert.ok(made >= 0, 'the bed’s made'); assert.ok(sat < 0 || sat > made, 'nothing of their own first');
+    assert.ok(!S.breaches.some(b => b.type === 'bed')); keepers++;
+  }
+  assert.equal(keepers, 8);
+  // (not keeping it, and you're there: caught at it, once; the half hour's up and it isn't counted again)
+  let caught = 0;
+  for (let seed = 1; seed <= 12 && caught < 2; seed++) {
+    const S = make({}, seed), rule = World.addRule(S, 'bed', {}, T0); up(S);
+    S.flags.bedPlan = { make: null, at: S.flags.bedBy };
+    const ev = stepUntil(S, e => e.some(x => x.type === 'pastime'), true, T0 + 30 * MIN);
+    const p = ev.find(e => e.type === 'pastime'); if (!p) continue;
+    const b = ev.find(e => e.type === 'breach' && e.rule === rule.id);
+    assert.ok(b && b.how === 'caught' && b.unmade === p.what, 'caught at it, the bed not made');
+    assert.ok(typeof b.text === 'string' && b.text.length > 0);
+    assert.equal(S.breaches.find(x => x.id === b.breach).status, 'known');
+    World.advance(S, T0 + 2 * HOUR, { present: true });
+    assert.equal(S.breaches.filter(x => x.type === 'bed').length, 1, 'once a morning');
+    assert.ok(!S.evidence.some(e => e.rule === rule.id), 'nothing more to find');
+    caught++;
+  }
+  assert.ok(caught >= 1, 'a pastime before the bed, seen');
+  // (out of your sight: nothing yet; back while they're still at it, and the bed's still not made, caught)
+  let walked = 0;
+  for (let seed = 1; seed <= 12 && !walked; seed++) {
+    const S = make({}, seed), rule = World.addRule(S, 'bed', {}, T0); up(S);
+    S.flags.bedPlan = { make: null, at: S.flags.bedBy };
+    stepUntil(S, e => e.some(x => x.type === 'pastime'), false, T0 + 25 * MIN);
+    if (!S.pastime || S.room.bed === 'made') continue;
+    assert.ok(S.pastime.unmade); assert.ok(!S.breaches.some(b => b.type === 'bed'));
+    const ev = World.tick(S, S.clock.t + MIN);
+    assert.ok(ev.some(e => e.type === 'breach' && e.rule === rule.id && e.how === 'caught' && e.unmade));
+    walked++;
+  }
+  assert.equal(walked, 1);
+  // (without the rule, it's theirs to do as they like; and the sandbox: a pastime forced on them with the bed still to make is caught)
+  const N = make({}, 3); up(N); World.force(N, 'pastime', { what: 'tv' }, T0 + 2 * MIN);
+  assert.equal(N.breaches.length, 0);
+  const F = make({}, 3), rule = World.addRule(F, 'bed', {}, T0); up(F);
+  const ev = World.force(F, 'pastime', { what: 'tv' }, T0 + 2 * MIN);
+  assert.ok(ev.some(e => e.type === 'breach' && e.rule === rule.id && e.unmade === 'tv'));
+  World.force(F, 'pastime', { what: 'games' }, T0 + 3 * MIN);
+  assert.equal(F.breaches.filter(b => b.type === 'bed').length, 1, 'once');
+});

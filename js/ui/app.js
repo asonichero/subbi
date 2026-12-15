@@ -385,7 +385,9 @@ function events(evs) {
       case 'breach': if (e.left || e.late) { const b = S.breaches.find(x => x.id === e.breach), r = ruleOf(e.rule); if (!b || b.status === 'unknown') break;
           Sound.play('caught'); room.emote('e_exclaim', 2, e.late ? 'Done, but after the rule’s time.' : 'Stopped, and left the rest.');
           toast(e.late ? `${name()} finished, but late: ${r ? Rules.label(r) : 'a rule'}. It’s on the list.` : `${name()} stopped at the rule’s time and left the rest: ${r ? Rules.label(r) : 'a rule'}. It’s on the list.`, 3400); break; }
-        if (e.how === 'caught') { Sound.play('caught'); room.emote('e_exclaim', 2, 'Caught in the act.'); const r = ruleOf(e.rule); toast(`Caught: ${r ? Rules.label(r) : 'a rule broken'}.`); if (e.first && r && r.type === 'treats') room.act('treat'); bubble(e.text || say('caught', { rule: r }), e.text ? 'smug' : 'shy'); } break;
+        if (e.how === 'caught') { Sound.play('caught'); room.emote('e_exclaim', 2, 'Caught in the act.'); const r = ruleOf(e.rule);
+          toast(e.unmade ? `Caught: ${name()} has ${UNMADE[e.unmade] || 'something on'}, and the bed’s not made.` : `Caught: ${r ? Rules.label(r) : 'a rule broken'}.`, e.unmade ? 3400 : undefined);
+          if (e.first && r && r.type === 'treats') room.act('treat'); bubble(e.text || say('caught', { rule: r }), e.mood || (e.text ? 'smug' : 'shy')); } break;
       case 'upLate': if (e.text) bubble(e.text, 'defiant'); break;
       // (sat down to it: the room plays it out as long as it takes; up late, or poorly, eaten where they are)
       case 'fended': if (S.activity.kind !== 'eating') room.act('fend'); if (e.text) bubble(e.text, e.fav ? 'happy' : 'neutral'); if (e.learned) toast(`${cap(e.food)}: a favourite.`); break;
@@ -1195,6 +1197,8 @@ const unfound = () => S.evidence.some(x => !x.gone && !x.found && RoomView.EVIDE
 // What a chore's left behind is found as you look at it (proof settles it). Then a word with them, if they're up and about: the bed made
 // properly; the room tidied, with you or by them; the washing-up done, with you, or by them now, or the rule remembered. The plant: looked
 // at, then asked about, a reminder, or watered yourself.
+// (sat down to something of their own before the bed was made: what they had on)
+const UNMADE = { tv: 'the telly on', games: 'a game on', reading: 'a book out', cards: 'the cards out', drawing: 'the pencils out', puzzle: 'the jigsaw out' };
 const CHORE_NAME = { tidy: 'the tidying', dishes: 'the washing-up', bed: 'the bed', plant: 'the plant', shower: 'a shower', sleep: 'bed' };
 const DONE_ACT = { tidy: 'tidy', dishes: 'washUp', bed: 'makeBed', plant: 'water', shower: 'wash', sleep: null };     // (sent to bed: they just go)
 // (the ones that take as long as they take: played out in the room by the clock, not as a quick act)
@@ -2006,7 +2010,7 @@ function correctSheet() {
         const r = ruleOf(b.rule);
         const row = el('div', 'li'), c = el('span', 'check' + (sel.has(b.id) ? ' on' : ''));
         c.addEventListener('click', () => { sel.has(b.id) ? sel.delete(b.id) : sel.add(b.id); sh.redraw(); });
-        const t = el('div', 'grow'); t.append(el('div', null, r ? Rules.label(r) : 'A rule'), el('small', null, [b.forfeit ? 'attitude, paying a forfeit' : null, World.again(S, b.id) ? 'again, within a day of being dealt with for it' : null, b.playful ? 'in fun, to see what you’d do' : null, b.late ? 'done, but late' : null, b.deliberate ? 'on purpose' : null, b.ownedAsked ? 'owned up when you asked' : HOW[b.how] || b.how, Memory.ago(Clock.now() - (b.knownAt || b.t))].filter(Boolean).join(' · ')));
+        const t = el('div', 'grow'); t.append(el('div', null, r ? Rules.label(r) : 'A rule'), el('small', null, [b.forfeit ? 'attitude, paying a forfeit' : null, World.again(S, b.id) ? 'again, within a day of being dealt with for it' : null, b.playful ? 'in fun, to see what you’d do' : null, b.late ? 'done, but late' : null, b.unmade ? `${UNMADE[b.unmade] || 'something on'} before the bed was made` : null, b.deliberate ? 'on purpose' : null, b.ownedAsked ? 'owned up when you asked' : HOW[b.how] || b.how, Memory.ago(Clock.now() - (b.knownAt || b.t))].filter(Boolean).join(' · ')));
         row.append(c, t, btn('Let it go', 'quiet', () => flow(async () => { const x = World.letGo(S, b.id, Clock.now()); sh.close(); if (x) bubble(x.text, 'shy'); })));
         l.appendChild(row);
       }
