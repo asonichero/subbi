@@ -753,7 +753,9 @@ test('together, for a while (the focus timer): the share of a game with you that
   const ready = seed => { const S = make({}, seed); World.advance(S, t, { present: true }); S.activity = { kind: 'idle', since: t }; S.pastime = null; S.pending = []; S.flags.sulkUntil = 0; for (const k in S.needs) S.needs[k] = 0.6; return S; };
   const session = (stay, seed) => {
     const S = ready(seed || 1); assert.ok(World.suggest(S, 'reading', t, { book: 1, agreed: true }).ok);
+    S.pastime.at = 'table';
     const a0 = S.needs.attention, f0 = S.needs.fun; assert.ok(World.focusStart(S, 30, t).ok); assert.equal(S.pastime.until, S.focus.until);
+    assert.equal(S.pastime.at, 'sofa', 'reading together: on the sofa');
     let e = null; for (let x = t; x < t + stay * MIN && !e; x += MIN) e = World.tick(S, Math.min(t + stay * MIN, x + MIN)).find(v => v.type === 'focus') || null;
     if (!e) e = World.focusLeave(S, t + stay * MIN, null, true);
     return { e, S, att: S.needs.attention - a0, fun: S.needs.fun - f0 };

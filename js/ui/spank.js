@@ -97,7 +97,7 @@ function open(o) {
       if (D >= 1.5) return 'Near {their} limit: ease off, soothe, or bring it to an end.';
       if (D >= 1) return 'Past the edge: this is where it feels real. Check in now and then.';
       if (counting) return '';
-      if (PART && !partDone && L.warm >= WARMED) return PART.implement === 'hand' ? 'Warmed up: count them out when you’re ready.' : `Warmed up: ${NAME[PART.implement]}, when you’re ready.`;
+      if (PART && !partDone && L.warm >= WARMED) return c.receptive ? `Past fighting it: ${NAME[PART.implement]}, when you’re ready.` : `Warmed up. Keep on till {they} stop{s} fighting it; then ${NAME[PART.implement]}.`;
       if (L.warm < 0.5) return 'Warming up: keep it steady and firm for now.';
       if (L.warm < 1) return 'Warming up: you can build a little now.';
       return 'Warmed up: build as you like. The edge is the bar’s middle mark.';
@@ -198,20 +198,33 @@ function open(o) {
       FF = { n: M.n, attitude: c.receptive ? 0 : MOVES.attitude | 0, say: MOVES.say, label: IMPL[M.k] };
       F = newF(FF); counting = true; layout(); sync();
     }
-    // ── A role play's own part: once they're warmed up, up and over (or the hand, counted), as many as it came to ──
-    const WARMED = 0.75; let partDone = false;
-    const partB = PART ? btn(PART.implement === 'hand' ? `Count them out: ${PART.n}` : `${PART.where}: ${NAME[PART.implement]}, ${PART.n}`, 'wide', () => goPart()) : null;
-    if (partB) partB.title = pn(PART.implement === 'hand' ? 'Once {they}’re warmed up: one at a time, and {they} count{s}' : 'Once {they}’re warmed up: up {they} get{s}, and a stroke at a time, {them} counting');
+    // ── A role play's own part: once they're warmed up and past fighting it, the view fades to black, and comes up again with them where it's
+    // given, its implement in your hand, their bar settled to leave room for the count (js/correction.js's part), as many as it came to: slow,
+    // a stroke at a time, with a wait between ──
+    const WARMED = 0.75, PART_WAIT = 1.4; let partDone = false, PF = null;
+    const partB = PART ? btn(`${PART.where}: ${NAME[PART.implement]}, ${PART.n}`, 'wide', () => goPart()) : null;
+    if (partB) partB.title = pn('Once {they}’re warmed up and past fighting it: up {they} get{s}, and a stroke at a time, {them} counting');
+    const partReady = () => !partDone && !PF && c.lights && c.lights.warm >= WARMED && c.receptive && c.lights.color === 'green' && !c.covering && !c.st.act;
     function goPart() {
-      if (partDone || !c.lights || c.lights.warm < WARMED) return;
+      if (!partReady()) return;
       if (c.st.cream || c.st.creamNext) c.cream(false);
       c.run(false); c.set({ soothe: false });
-      const k = PART.implement;
-      if (k !== c.st.implement || PART.position !== c.st.position) { if (!c.move(PART.position, k, { counted: k !== 'hand' })) return; }
-      else { const t = PART.say(k === 'hand' ? 'partHand' : 'part'); if (t) { said.textContent = pn(t); said.className = 'said panel you'; saidT = 2.4 + t.length / 40; } }
-      partDone = true; if (F) rounds.push(F);
-      FF = { n: PART.n, attitude: PART.attitude | 0, say: PART.say, label: PART.label || (k === 'hand' ? 'Counted' : IMPL[k]) };
+      // (getting up for it: the role's word as the lights go down)
+      const t = PART.position !== c.st.position && PART.say('move'); if (t) { said.textContent = pn(t); said.className = 'said panel you'; saidT = 2.4 + t.length / 40; }
+      PF = { stage: 'out', t: 0, op: 1 }; sync();
+    }
+    // (in the dark: there, with it; or, if that can't be now, back up as they were)
+    function partIn() {
+      if (!c.part(PART.position, PART.implement, PART.n)) { PF.stage = 'in'; PF.t = 0; sync(); return; }
+      shownAt = c.st.position; partDone = true; if (F) rounds.push(F);
+      FF = { n: PART.n, attitude: PART.attitude | 0, say: PART.say, label: PART.label || IMPL[PART.implement] };
       F = newF(FF); counting = true; layout(); sync();
+    }
+    function partFade(dt) {
+      PF.t += dt;
+      if (PF.stage === 'out') { PF.op = Math.max(0, 1 - PF.t / 0.7); if (PF.t >= 0.7) { PF.stage = 'dark'; PF.t = 0; PF.op = 0; partIn(); } }
+      else if (PF.stage === 'dark') { if (PF.t >= 0.7) { PF.stage = 'in'; PF.t = 0; } }
+      else { PF.op = Math.min(1, PF.t / 0.9); if (PF.t >= 0.9) { PF = null; sync(); } }
     }
     const afterBox = el('div', 'after hide'), backB = btn('Back across my knee', 'big wide', () => goBack());
     afterBox.append(el('small', null, 'That’s the count.'), backB);
@@ -356,7 +369,8 @@ function open(o) {
       if (busy || (c.st.act && c.st.act.move)) for (const b of ctl.querySelectorAll('button')) b.disabled = true;
       if (withRow) { handB.classList.toggle('on', c.st.implement === 'hand'); const on = c.st.implement !== 'hand'; implB.textContent = on ? IMPL[c.st.implement] : 'Implement…'; implB.classList.toggle('on', on);
         implB.disabled = busy || c.covering || !!c.st.act; handB.disabled = implB.disabled; }
-      if (partB) partB.disabled = busy || c.covering || !!c.st.act || !c.lights || c.lights.warm < WARMED || c.lights.color !== 'green';
+      if (partB) partB.disabled = busy || !partReady();
+      if (PF) for (const b of ctl.querySelectorAll('button')) b.disabled = true;
       if (mvOpen && (busy || c.covering)) mvOpen = false;
       if (pickOpen && (busy || c.covering)) pickOpen = false;
       mvBox.classList.toggle('hide', !mvOpen); pickBox.classList.toggle('hide', !pickOpen);
@@ -365,7 +379,7 @@ function open(o) {
     function syncF() {
       const busy = c.st.phase !== 'turn' || !!c.st.ending || c.st.word || c.st.red, off = busy || F.done || F.called;
       // (Smack: one at a time, when the last has landed and been counted; calling out the count: only for one they didn't count)
-      smackB.disabled = off || !!c.swing || !!c.st.act || F.q.length > 0 || (!!F.pending && F.since < 0.6);
+      smackB.disabled = off || !!c.swing || !!c.st.act || !!PF || F.q.length > 0 || (!!F.pending && F.since < 0.6) || (PART && partDone && F.since < PART_WAIT);
       callB.disabled = off || !F.pending || F.since < 0.6;
       if (shhB) shhB.disabled = off || !F.loud;
       attBox.classList.toggle('hide', F.attitude < 2); attB.disabled = off;
@@ -385,7 +399,8 @@ function open(o) {
       // (moved: the view goes dark as they get up, and comes up again with them where they're going)
       const A = c.st.act, away = A && A.move && A.move.from !== A.move.position;
       if (c.st.position !== shownAt) { shownAt = c.st.position; fadeIn = 0.5; }
-      const op = away ? Math.max(0, 1 - A.t / 0.5) : fadeIn > 0 ? 1 - (fadeIn = Math.max(0, fadeIn - dt)) / 0.5 : 1;
+      if (PF) partFade(dt);
+      const op = PF ? PF.op : away ? Math.max(0, 1 - A.t / 0.5) : fadeIn > 0 ? 1 - (fadeIn = Math.max(0, fadeIn - dt)) / 0.5 : 1;
       cv.style.opacity = op < 1 ? String(op) : '';
       if (key !== faceKey) { faceKey = key; const P = Figure.portrait(o.look, { body: o.body, expr: f, blush: !!bl }); Pix.toCanvas(P.data, P.w, P.h, face); }
       if (saidT > 0) { saidT -= dt; if (saidT <= 0) said.classList.add('gone'); }

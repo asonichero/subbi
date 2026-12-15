@@ -20,6 +20,7 @@
 //     voice: { react(key) → line | null, you(key) → line | null }, coverWaits, covers (false: no hand back over their seat), lights (play: their colours) })
 //   c.run(on?) · c.strike() (one smack) · c.stop() (up they get, as it is) · c.checkIn() (play: "Colour?") · c.set({ pace, strength, side, area, soothe }) · c.cream(on) (lowering what's in the way first) · c.implement(k) · c.implements() · c.dress({ top, bottoms, under })
 //   · c.move(position, implement, { counted }) (up, and over the arm for the paddle or the belt, counted; or back across your knee) · c.counts() (what can be counted, within their terms)
+//   · c.part(position, implement, n) (a role play's own part, behind a fade: in place at once, counted, slow, the bar settled to leave room for n)
 //   · c.handDown() · c.takeHand() · c.end() · c.callWord() · c.update(dt) · c.on(fn)
 //   events: 'say' { who: 'you' | 'sub', key, text } · 'hit' {…} · 'cover' · 'pin' · 'break' · 'word' · 'light' { color, why } · 'red' · 'end' (the result)
 //   read: c.distress() · c.band() · c.phase() → { key, label } · c.face() · c.fight() · c.agitation() · c.squirm() · c.defiance() · c.receptive
@@ -66,6 +67,8 @@ const CUSHION = { bottoms: 0.4, under: 0.12 };
 const DRESS_TIME = 0.9;
 // (up off your knee and over the arm of the sofa, or back: this long, in seconds)
 const MOVE_TIME = 2.4;
+// (a role play's part: its pace, the wait between its strokes as tried out, and where its count is meant to end, about the edge)
+const PART_PACE = 0.75, PART_GAP = 3, PART_END = 1.15;
 
 function create(opts) {
   const Pain = use('Pain', './pain.js'), Sub = use('Sub', './sub.js'), Rng = use('Rng', './rng.js');
@@ -127,6 +130,36 @@ function create(opts) {
     st.act = { t: 0, dur: moving ? MOVE_TIME : 0.8, to: Object.assign({}, clothes), move: { position, implement: k, counted, from: st.position } };
     sayYou(moving ? 'move:' + position : k);
     emit('state'); return true;
+  }
+  // (a role play's own part, behind a fade to black (js/ui/spank.js): in place at once, its implement in hand, counted, at a slow pace. In
+  // the dark, time's gone by: the sting's gone, and of the ache no more is left than leaves room for the count, a stroke at a time with a
+  // wait between, to come to about the edge and not past it (roomFor). Theirs to say once they're there, and yours.)
+  function part(position, k, n) {
+    if (st.phase !== 'turn' || st.ending || st.word || st.red || st.act || P.rx.cover) return false;
+    if (!POSITIONS.includes(position) || !(WHERE[k] || []).includes(position) || (k !== 'hand' && !Sub.allows(profile, 'spanking', k))) return false;
+    st.running = false; st.swing = null; st.soothe = false; st.cream = false; st.creamNext = false; P.rx.pinOn = false;
+    const from = st.position; st.pace = PART_PACE;
+    st.position = position; st.implement = k; st.counted = k in COUNTED;
+    moves.push({ t: r2(st.t), at: P.hits, position, implement: k, counted: st.counted, part: true });
+    const lv = Math.min(P.pain.level(), roomFor(k, n || 10)); P.pain.sting = 0; P.pain.ache = lv; P.pain.dwell = 0;
+    if (k !== 'hand') { later(0.3, () => sayYou(k)); later(1.9, () => { if (st.phase === 'turn' && !st.word) saySub(k); }); }
+    emit('moved', { position, implement: k, counted: st.counted, from, part: true }); emit('state');
+    return true;
+  }
+  // (how much ache leaves room for n strokes of k, as it's set now, a wait between, to come to about the edge: tried out on a copy of their pain)
+  function roomFor(k, n) {
+    // (as each lands: a moment on the skin, then the wait; and the skin tenderer as the marks build, a side at a time unless it's across both)
+    const T = Pain.createPain(P.pain.stats), w = st.counted ? COUNTED[k] || 1 : 1, cu = cushion(), t0 = Math.max(0, ...Object.values(marks));
+    const grow = (MARKS[k] || MARKS.hand)[0] * st.strength * w * (1 - 0.6 * cu) * (BOTH.includes(k) || st.side !== 'alt' ? 1 : 0.5);
+    const end = lv => {
+      T.reset(); T.ache = lv;
+      for (let i = 0; i < n; i++) { T.hit({ implement: k, strength: st.strength * w, speed: st.pace, raised: TIMES.hold, tender: Math.min(1, t0 + i * grow), cushion: cu }); T.update(TIMES.contact / st.pace, true); T.update(PART_GAP); }
+      return T.distress();
+    };
+    let lo = 0, hi = P.pain.level();
+    if (end(hi) <= PART_END) return hi;
+    for (let i = 0; i < 20; i++) { const mid = (lo + hi) / 2; if (end(mid) > PART_END) hi = mid; else lo = mid; }
+    return lo;
   }
   function moved(M) {
     st.position = M.position; st.implement = M.implement; st.counted = M.counted;
@@ -428,7 +461,7 @@ function create(opts) {
   }
 
   return {
-    st, on: f => listeners.push(f), update, end, callWord, checkIn, implement: k => implement(k), dress, handDown, takeHand, move, counts,
+    st, on: f => listeners.push(f), update, end, callWord, checkIn, implement: k => implement(k), dress, handDown, takeHand, move, part, counts,
     get lights() { return LT ? { color: LT.color, why: LT.why, warm: LT.warm, off: LT.off } : null; },
     implements: () => Object.keys(WHERE).filter(allowed),
     run(on) { if (on == null) on = !st.running; if (on && (!canRun() || st.soothe || st.cream || st.creamNext)) return false; st.running = !!on; emit('state'); return true; },

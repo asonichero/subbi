@@ -159,3 +159,27 @@ test('(Subbi) the wooden spoon: more than the hand, less than the hairbrush; acr
   const no = scene({ profile: profile({ limits: { consequences: Sub.CONSEQUENCES, implements: ['hairbrush'] } }) }).c;
   assert.equal(no.implement('spoon'), false); assert.ok(!no.implements().includes('spoon'));
 });
+
+test('a role play’s own part: in place at once, counted, slow; the bar settled to leave room for the count, which comes to about the edge and no further', () => {
+  for (const [k, pos, n] of [['spoon', 'otk', 18], ['belt', 'arm', 20], ['paddle', 'otk', 24], ['hairbrush', 'arm', 12]]) {
+    const p = profile({ limits: { implements: ['hand', 'hairbrush', 'spoon', 'paddle', 'belt'] } });
+    const { c, said } = scene({ profile: p, clothes: { bottoms: 'down', under: 'down' }, keep: k });
+    // (warmed up, hard, well past the edge: then the part, and the bar comes down for it)
+    c.set({ strength: 1.5, pace: 1.5 }); c.run(true); run(c, 60, x => x.covering && x.takeHand()); c.run(false); run(c, 1);
+    const before = c.distress(); assert.ok(before > 1.4, `${k}: warmed to ${before.toFixed(2)}`);
+    assert.ok(c.part(pos, k, n), k);
+    assert.ok(c.distress() < before - 0.2, `${k}: settled from ${before.toFixed(2)} to ${c.distress().toFixed(2)}`);
+    assert.deepEqual([c.st.position, c.st.implement, c.st.counted, c.st.pace], [pos, k, true, 0.75], k);
+    // (the count, slowly, a wait between)
+    const s0 = said.length;
+    for (let i = 0; i < n && !c.result; i++) { assert.ok(c.strike(), `${k} stroke ${i + 1}`); run(c, 3, x => x.covering && x.takeHand()); }
+    assert.ok(said.slice(s0).some(x => x.who === 'you'), 'the role’s word for it');
+    assert.ok(c.distress() >= 0.95 && c.distress() < 1.6, `${k}: ${n} counted ends at ${c.distress().toFixed(2)}`);
+    assert.ok(!c.st.red && !c.st.word, k);
+  }
+  // (low already: it isn't raised; and not in their terms, no part)
+  const { c } = scene({ profile: profile({ limits: { implements: ['hand', 'spoon'] } }) });
+  c.run(true); run(c, 8); c.run(false); const d = c.distress();
+  assert.equal(c.part('arm', 'belt', 12), false);
+  assert.ok(c.part('otk', 'spoon', 10)); assert.ok(c.distress() <= d + 1e-9);
+});

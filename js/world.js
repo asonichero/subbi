@@ -631,6 +631,8 @@ function focusStart(S, mins, now, o) {
   const m = Math.max(1, Math.min(120, Math.round(mins || 25)));
   S.focus = { what: P.what, since: now, until: now + m * MIN, mins: m, joined: !!o.joined, extra: !!o.extra };
   P.until = S.focus.until; P.together = true;
+  // (reading together: on the sofa, wherever they'd been reading)
+  if (P.what === 'reading') P.at = 'sofa';
   return { ok: true, what: P.what, until: S.focus.until, mins: m };
 }
 // (what it gave them: the share of a game with you that you stayed for)
@@ -1237,7 +1239,8 @@ function sceneBeat(S, how, now) {
     return { ok: true, you, text, then, d: sc.n - was, n: sc.n, cheat: sc.cut === 'cheat', next: sc.beat < BEATS ? beatOut(S, sc) : null };
   });
 }
-// (the role's own part: its implement, and where; the hand across your knee, if that isn't in their terms)
+// (the role's own part: its implement, and where. If that isn't in their terms, there's no part: an ordinary spanking across your knee
+// (fallback), in the role's voice)
 function rolePart(S, sc) {
   const p = SCENES[sc.id].part, ok = p.implement === 'hand' || Sub.allows(S.sub, 'spanking', p.implement);
   return Object.assign({ n: sc.n }, p, ok ? {} : { implement: 'hand', position: 'otk', where: 'Across my knee', fallback: true });

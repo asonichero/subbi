@@ -91,7 +91,7 @@ let bubbleT = 0;
 function bubble(text, expr) {
   const b = $('#bubble'); if (!b || !text) return; text = pn(text);
   const P = Figure.portrait(S.sub.look, { body: S.sub.body, expr: expr || 'neutral' }); Pix.toCanvas(P.data, P.w, P.h, $('canvas', b));
-  $('.who', b).textContent = name(); $('.txt', b).textContent = text; b.classList.remove('gone', 'inroom');
+  $('.who', b).textContent = name(); $('.txt', b).textContent = pn(text); b.classList.remove('gone', 'inroom');
   // (below the room if there's space for it; if not, over the foot of the room, never over the buttons)
   const a = $('#actions'); if (a && b.getBoundingClientRect().bottom > a.getBoundingClientRect().top - 2) b.classList.add('inroom');
   clearTimeout(bubbleT); bubbleT = setTimeout(() => b.classList.add('gone'), 4200 + text.length * 45);
@@ -482,7 +482,7 @@ function refresh() {
   // (grounded, and at nothing else: till when, so it's plainly a while yet, not stuck)
   if (!doing && S.flags.groundedUntil > S.clock.t) { const g = S.flags.groundedUntil, d = World.dayOf(g, S.clock.tz) - World.dayOf(S.clock.t, S.clock.tz);
     doing = `Grounded till ${hhmm(World.localMin(g, S.clock.tz))}${d === 1 ? ' tomorrow' : d > 1 ? ` in ${d} days` : ''}`; }
-  $('small', when).textContent = (S.clock.away ? 'You’re away' : doing || moodWord());
+  $('small', when).textContent = pn(S.clock.away ? 'You’re away' : doing || moodWord());
   for (const n of document.querySelectorAll('#needs .need')) { const v = S.needs[n.dataset.k], mtr = $('.meter', n); $('i', mtr).style.width = Math.round(v * 100) + '%'; mtr.className = 'meter' + (v < 0.2 ? ' bad' : v < 0.4 ? ' warn' : ''); }
   const known = S.breaches.filter(b => b.status === 'known').length, cb = $('#actions [data-a="Correct"]');
   let badge = $('.badge', cb); if (known) { if (!badge) { badge = el('span', 'badge'); cb.appendChild(badge); } badge.textContent = known; } else if (badge) badge.remove();
@@ -1439,7 +1439,7 @@ function focusBar() {
   }
   if (!bar) return;
   const now = Clock.now(), f = Math.max(0, Math.min(1, (now - F.since) / (F.until - F.since))), rem = Math.max(0, Math.ceil((F.until - now) / 1000));
-  $('.lab', bar).textContent = F.extra ? 'Five more minutes' : WITH[F.what] || 'Together';
+  $('.lab', bar).textContent = F.extra ? 'Five more minutes' : pn(WITH[F.what] || 'Together');
   $('.left', bar).textContent = `${Math.floor(rem / 60)}:${String(rem % 60).padStart(2, '0')}`;
   $('.meter i', bar).style.width = (f * 100).toFixed(1) + '%';
 }
@@ -1831,7 +1831,7 @@ const SCENE_ABOUT = {
 const COUNT_WORD = { 6: 'Six', 10: 'Ten', 12: 'Twelve', 20: 'Twenty', 30: 'Thirty' };
 const sceneTitle = id => World.SCENES[id].label;
 // (what the role's part is with, if it's in their terms: the hand, if not)
-const partNote = id => { const P = World.SCENES[id].part; return P && P.implement !== 'hand' && !Sub.allows(S.sub, 'spanking', P.implement) ? ` ${cap(IMPL_NAME[P.implement])} isn’t in {their} terms, so it’s your hand, counted.` : ''; };
+const partNote = id => { const P = World.SCENES[id].part; return P && P.implement !== 'hand' && !Sub.allows(S.sub, 'spanking', P.implement) ? ` ${cap(IMPL_NAME[P.implement])} isn’t in {their} terms, so it’s an ordinary spanking across your knee.` : ''; };
 function scenesSheet() {
   if (modal || atWork()) return;
   const fav = S.memory.known.role;
@@ -1868,7 +1868,7 @@ function partSay(sc, address) {
   const fills = { you: address, You: address };
   return (k, f) => {
     const ctx = World.ctx(S, { rng: uiRng, fills: Object.assign({}, f, fills) });
-    return Lines.scene(sc.id, 'count.' + String(k).replace(/^count_/, ''), ctx, null, sc.manner) || (k === 'part' || k === 'partHand' ? Lines.scene(sc.id, k, ctx, null, sc.manner) : null) || Lines.say(k, ctx);
+    return Lines.scene(sc.id, 'count.' + String(k).replace(/^count_/, ''), ctx, null, sc.manner) || (k === 'part' || k === 'move' ? Lines.scene(sc.id, k, ctx, null, sc.manner) : null) || Lines.say(k, ctx);
   };
 }
 const SCENE_NO = { red: 'Not so soon after red.', sore: '{Theyre} still sore.', again: 'You’ve only just had one.', word: 'Not so soon after {their} word.', guarded: '{Theyre} guarded with you just now.', sour: '{Theyre} not in the mood for play.', low: '{Theyre} feeling low.' };
@@ -1941,7 +1941,7 @@ async function sceneFlow(id, o) {
       D.close();
       const P = Object.assign({}, g.part, { attitude: g.attitude, say: partSay(sc, g.address), label: g.part.implement === 'hand' ? 'Counted' : IMPL_LABEL[g.part.implement] });
       res = await Spank.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: g.profile, rel: g.rel, marks: g.marks, implement: 'hand',
-        rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: sceneVoice(sc, false, null, g.address), name: name(), word: S.sub.word, scale: roomK, lights: true, part: P });
+        rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: sceneVoice(sc, false, null, g.address), name: name(), word: S.sub.word, scale: roomK, lights: true, part: g.part.fallback ? null : P });
     }
     const out = World.sceneDone(S, res, Clock.now()); save(); refresh();
     D = talker();

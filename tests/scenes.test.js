@@ -29,7 +29,7 @@ test('seven scenes, each with its lines: in character, out of it, every manner, 
       const a = World.roleAddress(S, id), ctx = World.ctx(S, { rng, fills: Object.assign({ you: a, You: a }, facts) }), D = Lines.SCENE[id];
       assert.equal(a, { late: 'Boss', speeding: 'Officer', chef: 'Chef' }[id] || World.ADDRESS[addr]);
       assert.ok(!D.off && !D.settle, 'nobody’s let off');
-      const parts = ['open', 'charge', 'reckon', 'reckonHand', 'reckonReply', 'place', 'start', 'mid', 'edge', 'end', 'part', 'partHand', 'there', 'after'].concat(World.SCENES[id].part.position === 'arm' ? ['move'] : []);
+      const parts = ['open', 'charge', 'reckon', 'reckonHand', 'reckonReply', 'place', 'start', 'mid', 'edge', 'end', 'part', 'there', 'after'].concat(World.SCENES[id].part.position === 'arm' ? ['move'] : []);
       D.beats.forEach((B, i) => { parts.push(`beats.${i}.her`); for (const k of Object.keys(B).filter(k => k !== 'her')) for (const x of Object.keys(B[k]).filter(x => x !== 'label')) parts.push(`beats.${i}.${k}.${x}`); });
       for (const m of ['contrite', 'stubborn', 'cheeky']) for (const p of parts) for (let k = 0; k < 4; k++) {
         const l = Lines.scene(id, p, ctx, null, m); assert.ok(l && !/[{}]/.test(l), `${addr} ${id} ${p} ${m}: ${l}`);
@@ -90,7 +90,7 @@ test('a role play: the charge, two exchanges that build the count, nobody let of
   const x = World.sceneBeat(S, 'press', t); assert.equal(x.n, Math.min(30, r.n + 5)); assert.ok(x.you && x.text && x.next);
   const y = World.sceneBeat(S, 'bluff', t); assert.equal(y.n, x.n); assert.ok(y.you && y.text && !y.next);
   assert.equal(World.sceneBeat(S, 'press', t), null, 'two exchanges, no more');
-  // (the hairbrush isn't in their terms: the hand, counted, across your knee)
+  // (the hairbrush isn't in their terms: an ordinary spanking across your knee, and no part of its own)
   const g = World.sceneSettle(S, 'spank', t + MIN); assert.ok(g.you && g.text && g.profile && g.lights && S.scene);
   assert.deepEqual([g.part.implement, g.part.position, g.part.fallback, g.part.n], ['hand', 'otk', true, y.n]);
   const out = World.sceneDone(S, { outcome: 'done', hits: 40, peak: 0.8, marks: { cheek: 0.5 }, forfeit: { counted: y.n, total: y.n, extra: 0 } }, t + 9 * MIN);
