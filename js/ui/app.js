@@ -585,7 +585,7 @@ function poke() {
   // (at a game or the telly: they ask you to join; with you already, there's nothing to join, so it's as any other time)
   if (P && JOIN[P.what] && World.joinable(S, Clock.now())) return flow(joinFlow);
   const st = World.status(S);
-  if ((st.dayTalk || marksOpen() || World.canCuddle(S)) && !(P && P.at === 'inBed')) return flow(talkMenu);
+  if ((st.dayTalk || marksOpen()) && !(P && P.at === 'inBed')) return flow(talkMenu);
   talkTo();
 }
 // (a playful swat, in passing: a tap on their seat or legs while their back's to you. It's on no menu. Where it can't be one (World.swat
@@ -624,12 +624,11 @@ async function talkMenu() {
   const st = World.status(S), opts = [];
   if (st.dayTalk) opts.push({ label: 'How’s your day been?', v: 'day' });
   if (marksOpen()) opts.push(MARKS_OPT);
-  if (World.canCuddle(S)) opts.push({ label: 'Come and sit with me', v: 'cuddle' });
   opts.push({ label: 'Just a chat', v: 'chat' });
   const D = talker(); let v = null;
   try { v = (await D.choose(opts)).v; if (v === 'day') await dayFlow(D); }
   finally { D.close(); }
-  if (v === 'chat') talkTo(); else if (v === 'marks') await checkFlow({}); else if (v === 'cuddle') await cuddleScene();
+  if (v === 'chat') talkTo(); else if (v === 'marks') await checkFlow({});
 }
 // Their marks: told to show you, offered the cream (Care), or asked for it (their request). A word first; then across your lap
 // (js/ui/check.js): how they look, and the cream if you put it on (straight away, offered or asked for); then up.
@@ -649,8 +648,8 @@ function marksCaption(R) {
   if (R.level === 'trace') return `${MARK_LEVEL.trace}${where}: nothing much to see, but ${R.salved ? 'with the cream still working, ' : ''}tender to sit on till ${gone}.`;
   return `${MARK_LEVEL[R.level]}${where}. ${seen === gone ? `${they} should have faded, and stopped being tender, by ${seen}.` : `${they} should have faded by ${seen}, and stopped being tender by ${gone}.`}`;
 }
-// Come and sit with me (js/ui/cuddle.js): on your lap on the sofa, for as long as you're there or till you end it. Asked from the Care sheet,
-// by tapping them or the sofa. They may not want to (sour, or wary of you). The world goes on ticking under it, the sandbox's clock too.
+// Come and sit with me (js/ui/cuddle.js): on your lap on the sofa, for as long as you're there or till you end it. Cuddle, on the Care sheet,
+// asks; poorly, in bed, it's a cuddle where they are (careCuddle). They may not want to (sour, or wary of you). The world goes on ticking under it, the sandbox's clock too.
 const CUDDLE_REFUSED = { busy: 'Not now: {theyre} busy with you already.', aftercare: 'Aftercare first.', already: '{Theyre} already on your lap.' };
 async function cuddleScene() {
   if (atWork()) return;
@@ -682,6 +681,7 @@ async function cuddleScene() {
   else if (mins >= 1) toast(`${mins} minute${mins === 1 ? '' : 's'} on your lap${kissed ? `, and ${kissed === 1 ? 'a kiss' : kissed + ' kisses'}` : ''}.`, 2800);
 }
 const cuddleFlow = () => flow(cuddleScene);
+const careCuddle = () => (S.ill ? doCare('cuddle') : cuddleFlow());
 async function checkFlow(o) {
   const x = o || {}, D = talker(); let r = null;
   try {
@@ -1232,8 +1232,6 @@ function taskSaid() {
 }
 async function thingFlow(id) {
   if (S.bond.status === 'ended') return;
-  // (the sofa: come and sit with me)
-  if (id === 'sofa') { if (World.canCuddle(S)) return cuddleScene(); if (!free()) toast(S.activity.kind === 'asleep' ? '{Theyre} asleep.' : REFUSED[S.activity.kind] || 'Not now.'); return; }
   if (SUGGEST_AT[id]) return suggestSheet(id);
   if (id === 'fridge') return fridgeSheet();
   // (its evidence, found)
@@ -1357,7 +1355,7 @@ async function suggestTalk(what, o) {
     if (r.reason === 'mood' && r.sit) {
       await D.line({ who: 'sub', text: r.text, expr: 'sad' }, 'choices');
       const c = await D.choose([{ label: 'Sit with {them}', v: true }, { label: 'Leave {them} be', v: false }]);
-      if (c.v) { D.close(); doCare('cuddle'); return; }
+      if (c.v) { D.close(); if (S.ill) doCare('cuddle'); else await cuddleScene(); return; }
       await D.line({ who: 'you', text: 'All right. I’m here if you want me.', react: 'soft' }); return;
     }
     if (r.reason === 'rather') {
@@ -1724,9 +1722,8 @@ function careSheet() {
   // (cream while they're marked; worn out in the evening, an early night)
   const st = World.status(S), items = CARE.concat(st.marks ? [['salve', 'Cream']] : [], st.earlyNight ? [['night', 'Early night', 'rest']] : []);
   const sh = sheet('Look after {them}', body => {
-    grid(body, items, k => { sh.close(); if (k === 'salve') flow(() => checkFlow({ offer: true })); else if (k === 'night') flow(earlyNightFlow); else doCare(k); });
-    // (a cuddle of your own, for as long as you like, on your lap on the sofa)
-    if (World.canCuddle(S)) body.appendChild(btn('Come and sit with me', 'wide', () => { sh.close(); cuddleFlow(); }));
+    // (a cuddle: on your lap on the sofa, for as long as you like (careCuddle))
+    grid(body, items, k => { sh.close(); if (k === 'salve') flow(() => checkFlow({ offer: true })); else if (k === 'night') flow(earlyNightFlow); else if (k === 'cuddle') careCuddle(); else doCare(k); });
     if (S.ill) body.appendChild(el('p', 'small', '{Theyre} poorly: a cuddle, or a talk, helps {them} get better. A bath can wait.'));
     if (st.earlyNight) body.appendChild(el('p', 'small', '{Theyre} worn out. An early night is a kindness, not a consequence: nothing’s owed, and {they}’ll be glad of it.'));
     lowNote(body);

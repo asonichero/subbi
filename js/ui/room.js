@@ -31,8 +31,7 @@
 //   · R.hold(on) · R.SPOTS · R.NODES, R.EDGES, R.route (where they can walk) · RoomView.W, .H (the canvas),
 //   .TOP (how far above the room's 0 it reaches)
 //   R.hit also gives { kind: 'thing', id: 'bed'|'plant'|'sink'|'mess' }: a chore, tapped (with its evidence, if it's left any); or
-//   { kind: 'thing', id: 'tv'|'computer'|'shelf'|'book'|'table' }: something to suggest they do (the book: one left on the bedside table);
-//   'sofa': come and sit with me.
+//   { kind: 'thing', id: 'tv'|'computer'|'shelf'|'book'|'table' }: something to suggest they do (the book: one left on the bedside table).
 //   A chore played (R.act 'makeBed', 'washUp', 'water', 'tidy') shows as it was till they've got there and done it: the mess, picked up a
 //   thing at a time. R.keep(thing, on?) holds one as it is before the world changes it ('bed' | 'dishes' | 'mess' | 'plant'; false lets it
 //   go, unplayed); R.fade() goes to black and back on a tidy room (tidying together).
@@ -349,8 +348,8 @@ const THING_OF = { unmadeBed: 'bed', halfBed: 'bed', toldBed: 'bed', toldPlant: 
 const THINGS = { bed: [8, 28, 42, 104], plant: [166, 166, 189, 205], sink: [136, 22, 156, 48],
   // (and what there is to do: the telly, the computer, the shelf of books, the table)
   tv: [82, 119, 106, 170], computer: [164, 104, 190, 165], shelf: [92, 0, 110, 15], table: [76, 80, 122, 104],
-  // (and the fridge, with their drawings on it; and the sofa, to sit on with them)
-  fridge: [170, 9, 189, 76], sofa: [4, 122, 34, 194] };
+  // (and the fridge, with their drawings on it)
+  fridge: [170, 9, 189, 76] };
 const BEDSIDE_BOOK = [43, 44, 57, 57];
 // (where their drawings go on the fridge: the top of the door, by the freezer's edge, low on the door)
 const FRIDGE_AT = [[175, 25], [180, 45], [174, 59]];

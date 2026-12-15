@@ -122,7 +122,7 @@ Tapping them while they're at something:
 - **Nothing of their own**: they come over and talk, as any time. Three hours or more since you last asked, you can ask how their day's been instead (below).
 
 ### Come and sit with me
-A cuddle of its own: on your lap on the sofa, for as long as you're there or till you end it. Ask from the Care sheet (*Come and sit with me*), by tapping them when they're free (it's on the menu with a chat), or by tapping the sofa. The quick *Cuddle* on the Care sheet is still there, as a hug in passing.
+A cuddle of its own: on your lap on the sofa, for as long as you're there or till you end it. *Cuddle*, on the Care sheet, asks them; it's the only way in. (Poorly, in bed, *Cuddle* is a cuddle where they are, as before.) "Sit with them", when they're too low for what you suggested, asks them too.
 - **Asked.** They come, unless they're sour or their feelings for you have worn thin: then they may not want to ("Not right now."), and that isn't naughty. Sulking, it reaches them, as a cuddle does, and ends the sulk. Just after aftercare, it's sitting with you.
 - **The picture.** Close up: them from the shoulders up, their head on your shoulder, your arm round them, your hand on their far arm (js/ui/cuddle.js). Their face is their portrait: it blinks, goes pink at a kiss, and closes its eyes when they doze off. You're the shoulder and the jumper the spanking scene gives you, your head out of the picture.
 - **What it gives.** Attention, most at first and less as it goes on; a little fun and rest; and trust, up to 0.03 a time (`CUDDLE` in js/world.js).
