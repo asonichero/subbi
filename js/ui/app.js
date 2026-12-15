@@ -693,6 +693,18 @@ async function tuckFlow() {
       + (owned ? ` ${owned === 1 ? 'Owned up' : `Owned up to ${owned} things`} before sleeping: on the list for the morning, and it counts in ${pr().their} favour.` : ''), owned ? 4200 : 2400);
   } finally { D.close(); }
 }
+// An early night, kindly: worn out in the evening, you suggest they turn in. Glad of it; at something, the end of it first; sulking, they go,
+// but not with good grace. Then it's bed as any night, and yours to tuck them in.
+async function earlyNightFlow() {
+  const D = talker(); let r = null;
+  try {
+    await D.line({ who: 'you', text: Math.random() < 0.5 ? 'You’re worn out. How about an early night?' : 'You look shattered. Why don’t you get an early night?', react: 'soft' });
+    r = World.earlyNight(S, Clock.now());
+    if (!r.ok) { r = null; return toast(S.activity.kind === 'idle' ? `${name()} isn’t that tired.` : REFUSED[S.activity.kind] || 'Not now.'); }
+    await D.line({ who: 'sub', text: r.text, expr: r.answer === 'sulk' ? 'sulk' : r.answer === 'soon' ? 'shy' : 'sleepy' });
+    if (r.answer === 'soon') toast(`${name()}’ll finish what ${theyre()} at, then go to bed: about ${Math.max(1, Math.round((r.until - Clock.now()) / World.MIN))} minutes.`, 3200);
+  } finally { D.close(); if (r && r.events.length) events(r.events); save(); refresh(); }
+}
 // Waking them, from their usual time: groggy, or poorly, and they tell you.
 async function wakeFlow() {
   const D = talker(); let r;
@@ -1126,6 +1138,8 @@ async function thingFlow(id) {
   for (const e of S.evidence.filter(x => !x.gone && !x.found && RoomView.THING_OF[x.kind] === id)) { const f = World.find(S, e.id, Clock.now()); if (f && f.known) known++; }
   if (known) toast(known === 1 ? 'That’s a rule broken. It’s on the list to answer for.' : `That’s ${known} rules broken. They’re on the list to answer for.`, 3200);
   if (id === 'bed' && S.activity.kind === 'upLate' && free()) return bedNow();
+  // (worn out in the evening, and the bed's made: an early night, if you'd like)
+  if (id === 'bed' && !known && World.status(S).earlyNight && World.choreState(S).bed === 'made') return earlyNightFlow();
   // (at a meal or a chore: it'll keep till they've done)
   if ((S.activity.kind === 'eating' || S.activity.kind === 'chore') && id !== 'plant') { if (!known) toast(taskSaid(), 3000); return; }
   const C = World.choreState(S);
@@ -1577,7 +1591,14 @@ function feedSheet() {
 }
 function careSheet() {
   if (modal || atWork()) return;
-  const sh = sheet('Look after {them}', body => { grid(body, World.status(S).marks ? CARE.concat([['salve', 'Cream']]) : CARE, k => { sh.close(); if (k === 'salve') flow(() => checkFlow({ offer: true })); else doCare(k); }); if (S.ill) body.appendChild(el('p', 'small', '{Theyre} poorly: a cuddle, or a talk, helps {them} get better. A bath can wait.')); lowNote(body); });
+  // (cream while they're marked; worn out in the evening, an early night)
+  const st = World.status(S), items = CARE.concat(st.marks ? [['salve', 'Cream']] : [], st.earlyNight ? [['night', 'Early night', 'rest']] : []);
+  const sh = sheet('Look after {them}', body => {
+    grid(body, items, k => { sh.close(); if (k === 'salve') flow(() => checkFlow({ offer: true })); else if (k === 'night') flow(earlyNightFlow); else doCare(k); });
+    if (S.ill) body.appendChild(el('p', 'small', '{Theyre} poorly: a cuddle, or a talk, helps {them} get better. A bath can wait.'));
+    if (st.earlyNight) body.appendChild(el('p', 'small', '{Theyre} worn out. An early night is a kindness, not a consequence: nothing’s owed, and {they}’ll be glad of it.'));
+    lowNote(body);
+  });
 }
 const FOCUS_OF = { 'a film': 'tv', 'video games': 'games', drawing: 'drawing' };
 // (along the top, time together: the telly, a video game, drawing, as long as you choose (the focus timer); below, the games, played there and

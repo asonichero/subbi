@@ -208,6 +208,11 @@ const SUB = {
     tell_does_sleep: ['Okay. Going.', 'Fine. Night, then.', '…Yes, {you}. Going now.'],
     tell_later_sleep: ['Five more minutes. Just to the end of this.', 'I’m going. I’m nearly done.', 'In a minute. Really, a minute.'],
     tell_refuse_sleep: ['No. I’m not tired.', 'It’s not even that late.', 'I’m staying up.', 'You can’t make me.'],
+    // (worn out in the evening, and offered an early night, kindly: glad of it; at something, the end of it first; sulking, they go, but
+    // not with good grace)
+    early_yes: ['I won’t argue. I’m shattered.', '*yawns* Yes. Please. I can barely keep my eyes open.', 'Mm. Bed sounds really good right now.', 'Thank you. I’m done in.'],
+    early_soon: ['Can I just finish this? Ten minutes, then I’ll go.', 'Let me get to the end of this bit. Then bed, promise.', 'Nearly done. Then I’m going, I swear.'],
+    early_sulk: ['…Fine. Not like there’s anything to stay up for.', 'Whatever. I was going anyway.', '…Okay.'],
     tell_does_shower: ['Okay. Shower. Now.', 'Fine. Going.', 'On my way.'],
     // (an unmade bed, pointed out, before you ask them to make it)
     bed_unmade: ['I was going to.', 'It’s only a bed.', 'I overslept. Sort of.', '…Oh. Yes. That.'],

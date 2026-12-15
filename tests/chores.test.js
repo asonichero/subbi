@@ -381,3 +381,39 @@ test('told to do the washing-up late on: past their bedtime, it isn’t held aga
   assert.equal(S.flags.tuck.lateChore, 'dishes');
   const tk = World.tuckIn(S, t + 40 * MIN); assert.ok(tk.ok); assert.equal(tk.lateChore, 'dishes');
 });
+
+test('an early night, offered kindly when they’re worn out in the evening: not a consequence, and going early keeps the bedtime rule', () => {
+  const setup = (seed, rest, hm) => {
+    const S = make({ rules: [{ type: 'bedtime', params: { time: '23:00' } }] }, seed), t = World.nextAt(T0, 0, hm);
+    World.force(S, 'needs', { rest: 0.9, fed: 0.9, clean: 0.9 }); World.advance(S, t);
+    S.activity = { kind: 'idle', since: t }; S.pastime = null; S.flags.stayingUp = null; S.needs.rest = rest; S.flags.sulkUntil = 0;
+    return { S, t };
+  };
+  // (not tired, or not the evening: it isn't offered)
+  { const { S } = setup(1, 0.6, 20 * 60); assert.equal(World.status(S).earlyNight, false); assert.equal(World.earlyNight(S, S.clock.t).ok, false); }
+  { const { S } = setup(1, 0.15, 14 * 60); assert.equal(World.status(S).earlyNight, false); }
+  // (worn out at eight in the evening: glad of it, in bed now, the rule kept, nothing owed, and yours to tuck them in)
+  const { S, t } = setup(1, 0.15, 20 * 60), rule = S.rules[0], k0 = rule.kept;
+  assert.equal(World.status(S).earlyNight, true);
+  const r = World.earlyNight(S, t);
+  assert.ok(r.ok); assert.equal(r.answer, 'yes'); assert.ok(r.text);
+  assert.equal(S.activity.kind, 'asleep'); assert.equal(rule.kept, k0 + 1);
+  assert.ok(r.events.some(e => e.type === 'bed' && e.early));
+  assert.equal(S.breaches.length, 0); assert.ok(!S.pending.some(p => p.kind === 'aftercare'));
+  assert.ok(World.status(S).tuck); assert.ok(World.tuckIn(S, t + 5 * MIN).ok);
+  // (at something of their own: sometimes the end of it first, then bed, by themselves)
+  let soon = null;
+  for (let seed = 1; seed < 40 && !soon; seed++) {
+    const x = setup(seed, 0.25, 20 * 60); World.force(x.S, 'pastime', { what: 'tv' });
+    if (!x.S.pastime) continue;
+    const a = World.earlyNight(x.S, x.t); if (a.answer === 'soon') soon = { x, a };
+  }
+  assert.ok(soon, 'finishing what they’re at first, sometimes');
+  assert.equal(soon.x.S.activity.kind, 'idle'); assert.ok(soon.a.until > soon.x.t && soon.a.until <= soon.x.t + 15 * MIN);
+  const ev = World.advance(soon.x.S, soon.a.until + 5 * MIN);
+  assert.equal(soon.x.S.activity.kind, 'asleep'); assert.ok(ev.some(e => e.type === 'bed' && e.early)); assert.equal(soon.x.S.pastime, null);
+  // (sulking: they go, but without good grace, and it does nothing for how they feel about you)
+  const sk = setup(2, 0.15, 20 * 60); sk.S.flags.sulkUntil = sk.t + HOUR;
+  const a0 = sk.S.needs.attention, s = World.earlyNight(sk.S, sk.t);
+  assert.equal(s.answer, 'sulk'); assert.equal(sk.S.activity.kind, 'asleep'); assert.equal(sk.S.needs.attention, a0);
+});
