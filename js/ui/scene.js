@@ -18,6 +18,8 @@
 'use strict';
 const Pix = root.Pix || require('./pix.js');
 const W = 192, H = 120, A = 80;
+// (over the arm of the sofa: along the middle of the arm, between the sofa's back and its front edge, so they're in the middle of the picture)
+const A_ARM = 60;
 // (the middle of their seat, over the middle of your lap: everything along them is placed from it)
 const X0 = 114;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t);
@@ -109,7 +111,7 @@ function frame(look, body, s) {
   const sq = clamp(s.squirm || 0, 0, 1), fight = clamp(s.fight == null ? 1 : s.fight, 0, 1), C = s.clothes || { top: 'down', bottoms: 'up', under: 'up' };
   // (the wriggle: side to side, which from up here is up and down the screen; a jolt as a smack lands)
   const wig = Math.round(Math.sin(t * 9.7) * 1.6 * sq * (0.4 + 0.6 * fight)), jolt = s.swing && !s.swing.still && s.swing.phase === 'contact' && s.swing.t < 0.08 ? 1 : 0;
-  const a = A + wig, G = GEO[s.position] || GEO.otk, over = G === GEO.arm;
+  const G = GEO[s.position] || GEO.otk, over = G === GEO.arm, a = (over ? A_ARM : A) + wig;
   if (over) sofaArm(P); else { room(P); lap(P); }
   // ── them: from the head on the left to their feet on the right ──
   // (each cheek about as long as it is wide, and rounder than the hips and the thighs, so the seat ends in a curve where the thighs begin;
