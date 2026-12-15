@@ -39,6 +39,8 @@ const STYLES = {
 // What can be done when a rule's broken, lightest first, and what a spanking can be given with. The terms set which of them the sub agrees to.
 const CONSEQUENCES = ['warning', 'lines', 'corner', 'earlyBed', 'privileges', 'spanking'];
 const IMPLEMENTS = ['hand', 'hairbrush', 'paddle', 'belt'], LATER = ['paddle', 'belt'];
+// (kisses, in a cuddle: which they're happy to have; all three unless they say otherwise. On the lips also waits for trust: js/world.js)
+const KISSES = ['forehead', 'cheek', 'lips'];
 const DEFAULT_LIMITS = { consequences: CONSEQUENCES.slice(), implements: ['hand', 'hairbrush'] };
 // (their feelings for you: they come with them, since this is something you agreed on together, so they start high (FEELINGS_START) and
 // what you do decides whether they keep. FEELINGS is how readily they forgive you: how fast what's hurt mends, and a grudge fades)
@@ -98,7 +100,7 @@ function create(input, rng) {
     feelings: { rate: feelings },
     traits: { needy: T.needy != null ? c01(T.needy) : 0.5, playful: T.playful != null ? c01(T.playful) : 0.5,
       appetite: T.appetite != null ? c01(T.appetite) : 0.5, tidy: T.tidy != null ? c01(T.tidy) : 0.5 },
-    limits: { consequences, implements: implements_, later, bare: consequences.includes('corner') && L.bare !== false },
+    limits: { consequences, implements: implements_, later, bare: consequences.includes('corner') && L.bare !== false, kisses: KISSES.filter(k => (Array.isArray(L.kisses) ? L.kisses : KISSES).includes(k)) },
     prefs,
   };
 }
@@ -106,7 +108,9 @@ function create(input, rng) {
 const pronouns = p => PRONOUNS[p && p.pronouns] || PRONOUNS.they;
 // (whether the terms allow it: a consequence, and for a spanking, what it's given with)
 // (and for corner time, 'bare': in their terms unless they've taken it out)
+// (and 'kiss': which, in a cuddle (KISSES))
 function allows(p, consequence, implement) {
+  if (consequence === 'kiss') return !Array.isArray(p.limits.kisses) || p.limits.kisses.includes(implement);
   if (!p.limits.consequences.includes(consequence)) return false;
   if (consequence === 'corner' && implement === 'bare') return p.limits.bare !== false;
   return consequence !== 'spanking' || !implement || p.limits.implements.includes(implement);
@@ -157,7 +161,7 @@ function pn(text, sub) {
   });
 }
 
-const api = { REASONS, STYLES, CONSEQUENCES, IMPLEMENTS, LATER, DEFAULT_LIMITS, FEELINGS, FEELINGS_START, FOODS, PASTIMES, APPROACHES, PRONOUNS, LOOK, LOOK_STYLES, look,
+const api = { REASONS, STYLES, CONSEQUENCES, IMPLEMENTS, LATER, KISSES, DEFAULT_LIMITS, FEELINGS, FEELINGS_START, FOODS, PASTIMES, APPROACHES, PRONOUNS, LOOK, LOOK_STYLES, look,
   create, pronouns, speakOf, pn, allows, wriggle, grow, startRel };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Sub = api;

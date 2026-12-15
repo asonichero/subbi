@@ -300,12 +300,12 @@ function pastimeOptions(S, privileges, only) {
 const ownPick = (S, opts) => (S.pending.some(p => p.kind === 'drawing') ? opts.filter(([k]) => k !== 'drawing') : opts);
 // (at a loose end: up, free, not sulking (sulkingToo: or sulking), and not waiting on you for aftercare or a talk)
 // (with you, for a while (S.focus), they aren't: nothing of their own takes them off it, but bedtime's deadline still comes)
-const atLooseEnd = (S, t, sulkingToo) => S.activity.kind === 'idle' && (sulkingToo || !(S.flags.sulkUntil > t)) && !S.scene && S.bond.status === 'together' && !S.pending.some(p => p.kind === 'aftercare') && !S.focus && !S.snap && !S.puzzle && !S.race;
+const atLooseEnd = (S, t, sulkingToo) => S.activity.kind === 'idle' && (sulkingToo || !(S.flags.sulkUntil > t)) && !S.scene && S.bond.status === 'together' && !S.pending.some(p => p.kind === 'aftercare') && !S.focus && !S.snap && !S.puzzle && !S.race && !S.cuddle;
 // (the morning shower, as it comes round: once they're up and free; a day that's gone by without it, it's gone too)
 function morningWash(S, t, ev) {
   const at = S.flags.washAt; if (!at || t < at) return;
   if (dayOf(at, S.clock.tz) !== dayOf(t, S.clock.tz) || S.flags.washedDay === dayOf(t, S.clock.tz)) { S.flags.washAt = null; return; }
-  if (S.focus || (!atLooseEnd(S, t) && !(S.activity.kind === 'idle' && S.pastime))) return;
+  if (S.focus || S.cuddle || (!atLooseEnd(S, t) && !(S.activity.kind === 'idle' && S.pastime))) return;
   S.flags.washAt = null; stopPastime(S, t, ev);
   applyNeeds(S, { clean: 0.8 }); today(S).washed = 'morning'; showered(S, t, ev);
   ev.push({ t, type: 'washed', morning: true });
@@ -673,14 +673,14 @@ function tableGameRefused(S, now) {
   if (S.activity.kind === 'upLate') return { ok: false, reason: 'late' };
   if (S.activity.kind !== 'idle') return { ok: false, reason: S.activity.kind };
   if (S.ill) return { ok: false, reason: 'poorly' };
-  if (S.focus || S.snap || S.puzzle || S.race) return { ok: false, reason: 'busy' };
+  if (S.focus || S.snap || S.puzzle || S.race || S.cuddle) return { ok: false, reason: 'busy' };
   return null;
 }
 // (at a game, cards, a jigsaw or the telly: whether they'd have you join them, now. If they wouldn't, they don't ask)
 function joinable(S, now) {
   const P = S.pastime; if (!P || P.at === 'inBed' || !JOINABLE.includes(P.what) || sulking(S) || S.activity.kind !== 'idle') return false;
   if (P.what === 'cards' || P.what === 'puzzle') return !tableGameRefused(S, now);
-  return !S.focus && !S.snap && !S.puzzle && !S.race && !S.scene;
+  return !S.focus && !S.snap && !S.puzzle && !S.race && !S.scene && !S.cuddle;
 }
 const JOINABLE = ['cards', 'puzzle', 'tv', 'games'];
 function tableGameNo(S, now, o, what, thing, rng) {
@@ -1219,7 +1219,7 @@ const positionFor = (impl, want) => impl === 'belt' ? 'arm' : impl === 'paddle' 
 function swat(S, now) {
   advance(S, now, { present: true });
   const a = S.activity.kind;
-  if (S.bond.status !== 'together' || asleep(S) || isOut(S) || S.ill || S.scene || S.focus || ['corner', 'lines', 'upLate'].includes(a) || !Sub.allows(S.sub, 'spanking')) return { ok: false };
+  if (S.bond.status !== 'together' || asleep(S) || isOut(S) || S.ill || S.scene || S.focus || S.cuddle || ['corner', 'lines', 'upLate'].includes(a) || !Sub.allows(S.sub, 'spanking')) return { ok: false };
   return withRng(S, rng => {
     const F = feeling(S), U = S.flags.playUrge || 0, sour = sourness(S) >= SOUR || sulking(S), occupied = a !== 'idle';
     const recent = (S.flags.swats || []).filter(x => now - x < SWAT_WINDOW).concat([now]), n = recent.length; S.flags.swats = recent;
@@ -1272,6 +1272,159 @@ function focusMore(S, now) {
     if (r.ok) r.text = line(S, 'focus_moreYes', rng);
     return r;
   });
+}
+
+// ── Come and sit with me: a cuddle, on your lap on the sofa, for as long as you're there or till you end it ──
+// Asked, they come, unless they're sour or their feelings for you have worn thin: then they may not want to. Sulking, it reaches them, as a
+// cuddle does. While they're with you nothing of their own takes them off: no pastime, no chore, no nap, no bratting. It gives attention,
+// most at first; a little fun and rest; and some trust, up to so much a time. Kisses, if their terms allow (Sub.KISSES): the forehead, the
+// cheek, the lips. On the lips only with the trust for it (warm, trusting, fond, no resentment): until then they turn their cheek to it,
+// shy, and it's a kiss on the cheek. A flurry of them counts for less. Stroking their hair settles them; holding them close, more so.
+// Tired, or late, they may doze off on you: then you can let them sleep, wake them gently, or carry them to bed (a nap by day; for the
+// night, tucked in). From their side: hungry, restless after a good while, or their bedtime come, they ask to get up. Let them, or ask for a
+// little longer (once more, and they'll stay; hungry, not twice). Their bedtime's deadline, passed on your lap, isn't theirs to answer for.
+// Leaving the app ends it, at the time you went; and work, when it's time to go. Each minute's doing is worked out on its own generator.
+//   S.cuddle: { since, mins, dozing, wants: { why, t } | null, longer, quietUntil, kisses: { forehead, cheek, lips }, recent: [t], comfort, hairAt }
+const KISS = { forehead: { comfort: 0.004, attention: 0.02 }, cheek: { attention: 0.025, desire: 0.003 }, lips: { attention: 0.03, desire: 0.006, comfort: 0.003 } };
+const CUDDLE = { comfortMax: 0.03, quiet: 10 * MIN, restless: 30, dozeAfter: 5, wakeRest: 0.95, dozeMax: 90 };
+const cuddleRng = (S, C, n) => Rng.create(((S.seed >>> 0) ^ Math.imul(((Math.floor(C.since / 1000) >>> 0) + Math.imul(n, 104729)) >>> 0, 2246822519)) >>> 0);
+// (with the trust for a kiss on the lips)
+const lipsReady = S => S.rel.comfort >= 0.55 && feeling(S) === 'warm' && fondness(S) >= 0.35 && S.rel.resentment < 0.2;
+// (late: within the hour before they'd turn in, or after)
+function lateFor(S, t) { const m = localMin(t, S.clock.tz), bed = intendedBed(S, t); return eveMin(m) >= eveMin(bed) - 60; }
+// (whether to offer it: up, free, and not waiting on aftercare)
+const canCuddle = S => S.bond.status === 'together' && S.activity.kind === 'idle' && !S.ill && !S.cuddle && !S.scene && !S.focus && !S.snap && !S.puzzle && !S.race
+  && !S.pending.some(p => p.kind === 'aftercare') && !(S.pastime && S.pastime.at === 'inBed');
+function cuddleStart(S, now, o) {
+  advance(S, now, { present: true });
+  if (S.bond.status !== 'together') return { ok: false, reason: 'gone' };
+  if (S.cuddle) return { ok: false, reason: 'already' };
+  if (isOut(S)) return { ok: false, reason: 'out' };
+  if (asleep(S)) return { ok: false, reason: 'asleep' };
+  if (S.ill) return { ok: false, reason: 'poorly' };
+  if (S.activity.kind !== 'idle') return { ok: false, reason: S.activity.kind };
+  if (S.scene || S.focus || S.snap || S.puzzle || S.race) return { ok: false, reason: 'busy' };
+  if (S.pending.some(p => p.kind === 'aftercare')) return { ok: false, reason: 'aftercare' };
+  return withRng(S, rng => {
+    const sulk = sulking(S), f = feeling(S);
+    // (sour, or wary of you: they may not want to)
+    const no = sulk ? 0 : c01(1.5 * (sourness(S) - 0.25) + (f === 'guarded' ? 0.4 : f === 'hurt' ? 0.15 : 0));
+    if (rng.chance(no)) { Memory.add(S.memory, now, 'cuddleNo', {}, 0.2); return { ok: false, reason: 'no', text: line(S, 'cuddle_no', rng) }; }
+    stopPastime(S, now);
+    // (what a cuddle gives, as one does; a sulk reached; and just after aftercare, sitting with you)
+    const since = S.last.cuddle != null ? (now - S.last.cuddle) / HOUR : Infinity;
+    applyNeeds(S, Needs.CARE.cuddle.gives, Needs.effect('cuddle', since)); S.last.cuddle = now;
+    let key = 'cuddle_start' + (f === 'warm' ? '' : 'Cool');
+    if (sulk) { const s = S.pending.find(p => p.kind === 'brat' && p.act === 'sulk'); if (s) resolveBrat(S, s, 'attention', now); S.flags.sulkUntil = 0; key = 'cuddle_startSulk'; }
+    const tg = S.flags.together;
+    if (tg && now <= tg.until && tg.left.includes('cuddle')) { applyNeeds(S, Discipline.TOGETHER.cuddle); tg.left = tg.left.filter(x => x !== 'cuddle'); key = 'care_togetherCuddle'; Memory.add(S.memory, now, 'together', { action: 'cuddle' }, 0.3); }
+    S.cuddle = { since: now, mins: 0, dozing: null, wants: null, longer: 0, quietUntil: 0, kisses: { forehead: 0, cheek: 0, lips: 0 }, recent: [], comfort: 0, hairAt: null, from: (o && o.from) || 'care' };
+    return { ok: true, text: line(S, key, rng), sulk, together: key === 'care_togetherCuddle' };
+  });
+}
+// (a minute or so on your lap: what it gives; dozing off, or waking; wanting to get up)
+function cuddleStep(S, t0, t1, present, rng, ev) {
+  const C = S.cuddle;
+  if (!present) return endCuddle(S, Math.max(C.since, t0), 'left', rng, ev);
+  if (S.activity.kind !== 'idle' || S.bond.status !== 'together') return endCuddle(S, t0, 'ended', rng, ev);
+  const dt = Math.max(0, (t1 - Math.max(t0, C.since)) / MIN); if (!dt) return;
+  C.mins += dt;
+  const k = 1 / (1 + C.mins / 30);
+  applyNeeds(S, { attention: 0.03 * dt * k, fun: 0.004 * dt * k, rest: (C.dozing ? 0.0028 : 0.0015) * dt });
+  // (trust, a little at a time: gathered till it's a thousandth, which is as fine as it's kept)
+  C.acc = Math.min((C.acc || 0) + 0.0015 * dt * k, Math.max(0, CUDDLE.comfortMax - C.comfort));
+  if (C.acc >= 0.001) { const d = Math.floor(C.acc * 1000) / 1000; applyRel(S, { comfort: d }); C.comfort += d; C.acc -= d; }
+  const r = cuddleRng(S, C, Math.floor(t1 / STEP) + Math.round(C.mins));
+  if (C.dozing) {
+    if (S.needs.rest >= CUDDLE.wakeRest || t1 - C.dozing > CUDDLE.dozeMax * MIN) { C.dozing = null; ev.push({ t: t1, type: 'cuddleWoke', text: line(S, 'cuddle_woke', r) }); }
+    return;
+  }
+  if (C.wants) return;
+  // (dozing off: tired, or late, the more so after their hair's been stroked a while)
+  if (C.mins >= CUDDLE.dozeAfter) {
+    const p = 0.25 * Math.max(0, 0.45 - S.needs.rest) + (lateFor(S, t1) ? 0.03 : 0) + (C.hairAt && t1 - C.hairAt < 5 * MIN ? 0.02 : 0);
+    if (p > 0 && r.chance(1 - Math.exp(-p * dt))) { C.dozing = t1; Memory.add(S.memory, t1, 'cuddleDozed', {}, 0.3); ev.push({ t: t1, type: 'cuddleDozed', text: line(S, 'cuddle_dozed', r) }); return; }
+  }
+  if (t1 < C.quietUntil) return;
+  // (wanting to get up: hungry; restless after a good while, the more playful and the less needy; their bedtime come)
+  const T = S.sub.traits, why = S.needs.fed < FEND - 0.05 ? 'hungry'
+    : crossed(localMin(t0, S.clock.tz), localMin(t1, S.clock.tz), intendedBed(S, t1)) ? 'bed'
+    : C.mins > CUDDLE.restless && r.chance(1 - Math.exp(-(0.01 + 0.02 * (1 - S.needs.fun) + 0.02 * T.playful - 0.01 * T.needy) * dt)) ? 'restless' : null;
+  if (why) { C.wants = { why, t: t1 }; ev.push({ t: t1, type: 'cuddleWants', why, text: line(S, 'cuddle_wants_' + why, r) }); }
+}
+// (a kiss, or their hair stroked, or held close)
+function cuddleDo(S, what, now) {
+  advance(S, now, { present: true });
+  const C = S.cuddle; if (!C) return { ok: false, reason: 'gone' };
+  const kiss = !!KISS[what];
+  if (!kiss && what !== 'hair' && what !== 'hold') throw new Error('No such thing to do: ' + what);
+  if (kiss && !Sub.allows(S.sub, 'kiss', what)) return { ok: false, reason: 'terms' };
+  if (C.dozing && what !== 'forehead' && what !== 'hair') return { ok: false, reason: 'dozing' };
+  return withRng(S, rng => {
+    const out = { ok: true, what }, f = feeling(S), cool = f !== 'warm';
+    C.recent = C.recent.filter(t => now - t < MIN);
+    const k = 1 / (1 + C.recent.length);
+    if (C.dozing) {
+      if (what === 'hair') { applyNeeds(S, { rest: 0.01 }); C.hairAt = now; } else { applyRel(S, { comfort: 0.002 }); C.kisses.forehead++; }
+      out.text = line(S, 'cuddle_asleep_' + what, rng); out.expr = 'sleepy'; return out;
+    }
+    if (kiss) {
+      let w = what;
+      // (on the lips, without the trust for it yet: they turn their cheek to it)
+      if (w === 'lips' && !lipsReady(S)) { w = 'cheek'; out.turned = true; }
+      const many = C.recent.length >= 3;
+      const D = KISS[w]; applyNeeds(S, { attention: D.attention * k }); applyRel(S, { comfort: (D.comfort || 0) * k, desire: (D.desire || 0) * k });
+      C.kisses[w]++; C.recent.push(now); out.kissed = w;
+      if (w === 'lips' && !S.flags.firstKiss) { S.flags.firstKiss = now; Memory.add(S.memory, now, 'firstKiss', {}, 0.6); out.first = true; }
+      out.text = line(S, many ? 'cuddle_kissMany' : out.turned ? 'cuddle_turnCheek' : 'cuddle_' + w + (out.first ? 'First' : cool ? 'Cool' : ''), rng);
+      out.expr = many ? 'happy' : out.turned ? 'shy' : w === 'lips' ? 'tender' : w === 'cheek' ? 'shy' : 'soft';
+      if (cool && !out.turned && !many) out.expr = 'soft';
+      out.blush = w === 'lips' ? 2 : w === 'cheek' || out.turned ? 1 : 0;
+    } else if (what === 'hair') {
+      applyNeeds(S, { rest: 0.008 * k }); applyRel(S, { comfort: 0.002 * k }); C.hairAt = now; C.recent.push(now);
+      out.text = line(S, 'cuddle_hair' + (cool ? 'Cool' : ''), rng); out.expr = S.needs.rest < 0.4 ? 'sleepy' : 'soft';
+    } else {
+      applyNeeds(S, { attention: 0.02 * k }); applyRel(S, { comfort: 0.003 * k }); C.recent.push(now);
+      out.text = line(S, 'cuddle_hold' + (cool ? 'Cool' : ''), rng); out.expr = cool ? 'soft' : 'happy';
+    }
+    return out;
+  });
+}
+// (they asked to get up: let them (yes), or a little longer)
+function cuddleAnswer(S, yes, now) {
+  advance(S, now, { present: true });
+  const C = S.cuddle; if (!C || !C.wants) return { ok: false, reason: 'nothing' };
+  return withRng(S, rng => {
+    const why = C.wants.why;
+    if (yes) return Object.assign(endCuddle(S, now, 'up', rng, null), { why });
+    // (a little longer: once more, and they stay; hungry, not twice, and a third time not at all)
+    if ((why === 'hungry' && C.longer >= 1) || C.longer >= 2) { const e = endCuddle(S, now, 'theyUp', rng, null); e.text = line(S, 'cuddle_upAnyway', rng); return Object.assign(e, { why }); }
+    C.longer++; C.wants = null; C.quietUntil = now + CUDDLE.quiet;
+    if (feeling(S) !== 'warm') applyRel(S, { resentment: 0.005 });
+    return { ok: true, longer: true, why, text: line(S, 'cuddle_longer_' + why, rng) };
+  });
+}
+// (you end it: up you get ('you'); dozing, woken gently ('wake') or carried to bed ('carry'))
+function cuddleEnd(S, now, how) {
+  advance(S, now, { present: true });
+  if (!S.cuddle) return { ok: false, reason: 'gone' };
+  return withRng(S, rng => endCuddle(S, now, how || 'you', rng, null));
+}
+function endCuddle(S, t, how, rng, ev) {
+  const C = S.cuddle; if (!C) return null; S.cuddle = null;
+  const mins = Math.round(C.mins), dozing = !!C.dozing, out = { ok: true, how, mins, kisses: Object.assign({}, C.kisses), dozed: dozing };
+  S.last.cuddle = t;
+  Memory.add(S.memory, t, 'cuddle', { mins, kisses: C.kisses.forehead + C.kisses.cheek + C.kisses.lips, how }, 0.3);
+  if (how === 'carry' && dozing) {
+    // (carried to bed: for the night, tucked in, if it's late; by day, a nap)
+    if (lateFor(S, t)) { goToSleep(S, t, rng); S.flags.tuck.done = true; S.flags.tuckStreak = (S.flags.tuckStreak || 0) + 1; applyNeeds(S, { attention: 0.1, structure: 0.02 }); applyRel(S, { comfort: 0.005 }); S.activity.wakeAt = Math.min(S.activity.wakeAt, usualWake(S)); out.night = true; }
+    else S.activity = { kind: 'asleep', since: t, wakeAt: t + rng.int(30, 60) * MIN, nap: true, doze: true };
+    out.text = line(S, 'cuddle_carried', rng);
+  } else if (how === 'up' || how === 'theyUp') out.text = line(S, 'cuddle_up_' + ((C.wants && C.wants.why) || 'restless'), rng);
+  else if (how === 'wake' || (how === 'you' && dozing)) out.text = line(S, 'cuddle_woken', rng);
+  else if (how === 'you') out.text = line(S, 'cuddle_end' + (feeling(S) === 'warm' ? '' : 'Cool'), rng);
+  if (ev) ev.push(Object.assign({ t, type: 'cuddleEnded' }, out));
+  return out;
 }
 
 // ── A step of the day ──
@@ -1369,6 +1522,7 @@ function step(S, t0, t1, present, rng, ev) {
   const hours = (t1 - t0) / HOUR, tz = S.clock.tz, m0 = localMin(t0, tz), m1 = localMin(t1, tz), day = dayOf(t1, tz);
   S.clock.t = t1;
   if (S.focus) focusStep(S, t0, t1, present, rng, ev);
+  if (S.cuddle) cuddleStep(S, t0, t1, present, rng, ev);
   if (!present) dropGames(S, t0, rng, ev);
   // (privileges lost: their aftercare once they're back, and they're up and about)
   if ((S.flags.afterGrounded || []).length && !(S.flags.groundedUntil > t1) && S.activity.kind === 'idle' && S.bond.status === 'together') {
@@ -1394,9 +1548,11 @@ function step(S, t0, t1, present, rng, ev) {
   else {
     const bed = intendedBed(S, t1), dl = bedDeadline(S), meaning = S.flags.stayingUp != null && t1 - S.flags.stayingUp < 6 * HOUR;
     // (to work on a working day; not the day you met: they took that one off)
-    if (atWork(S, t1) && !S.ill && !S.scene && S.bond.status !== 'ended' && dayOf(t1, S.clock.tz) !== dayOf(S.created, S.clock.tz)) goOut(S, t1, present, rng, ev);
+    if (atWork(S, t1) && !S.ill && !S.scene && S.bond.status !== 'ended' && dayOf(t1, S.clock.tz) !== dayOf(S.created, S.clock.tz)) { if (S.cuddle) endCuddle(S, t1, 'work', rng, ev); goOut(S, t1, present, rng, ev); }
     // (turning in, at their time or worn out; still up at the rule's time, meaning to be or not, it's decided then)
     // (an early night you offered, and they finished what they were at first: now)
+    // (on your lap: bedtime comes as asking to get up (js/world.js's cuddleStep), and its deadline isn't theirs to answer for)
+    else if (S.cuddle) {}
     else if (S.flags.bedSoon != null && t1 >= S.flags.bedSoon && !S.focus) earlyTurnIn(S, t1, rng, ev);
     else if (!meaning && !S.focus && (crossed(m0, m1, bed) || tiredBed(S, m1, bed, hours, rng))) turnIn(S, t1, present, rng, ev);
     else if (dl != null && crossed(m0, m1, dl)) bedtime(S, t1, present, rng, ev, meaning);
@@ -1426,7 +1582,7 @@ function step(S, t0, t1, present, rng, ev) {
   else if (!S.ill) S.flags.rundown = (S.flags.rundown || 0) + hours * rundown(S);
   if (!asleep(S) && !poorly && !isOut(S)) S.room.mess = c01(S.room.mess + 0.03 * hours * (1.2 - S.sub.traits.tidy));
   // 3. fending for themselves, getting hungry: something scrappy, and the dishes left (poorly, only once they're really hungry)
-  if (!asleep(S) && !busy(S) && !isOut(S) && !S.scene && S.needs.fed < (poorly ? FEND / 2 : FEND)) {
+  if (!asleep(S) && !busy(S) && !isOut(S) && !S.scene && !S.cuddle && S.needs.fed < (poorly ? FEND / 2 : FEND)) {
     applyNeeds(S, { fed: FENDED, attention: -0.03 });
     // (up and free, they sit down to it, and the plate goes in the sink after; up late, or poorly in bed, it's eaten where they are)
     // (cooked, and sat down to; work due before it would be eaten, something quick, eaten on the go)
@@ -1447,16 +1603,16 @@ function step(S, t0, t1, present, rng, ev) {
   // 4. the rules, as they come up
   // (poorly, the rules wait till they're better, and so does bratting)
   if (!['upLate'].includes(S.activity.kind) && !S.ill) dailyRules(S, m0, m1, t1, day, present, rng, ev);
-  if (!S.ill && !isOut(S)) hazardRules(S, hours, t1, present, rng, ev);
+  if (!S.ill && !isOut(S) && !S.cuddle) hazardRules(S, hours, t1, present, rng, ev);
   // 5. bratting (not at work: nobody to brat at)
-  if (!asleep(S) && S.activity.kind !== 'upLate' && !S.ill && !isOut(S) && !occupied(S)) brat(S, hours, t1, present, rng, ev);
-  playful(S, hours, t1, present, rng, ev);
+  if (!asleep(S) && S.activity.kind !== 'upLate' && !S.ill && !isOut(S) && !occupied(S) && !S.cuddle) brat(S, hours, t1, present, rng, ev);
+  if (!S.cuddle) playful(S, hours, t1, present, rng, ev);
   // 6. owning up, while you're there
-  if (present && !asleep(S) && !isOut(S)) confessions(S, hours, t1, rng, ev);
+  if (present && !asleep(S) && !isOut(S) && !S.cuddle) confessions(S, hours, t1, rng, ev);
   // 6b. sore and not seen to, with you there: they may ask you to put something on it
-  askSalve(S, hours, t1, present, ev);
+  if (!S.cuddle) askSalve(S, hours, t1, present, ev);
   // 6c. a scene, as play: maintenance once it's a habit, or a spanking in fun; they ask
-  askScene(S, hours, t1, present, ev);
+  if (!S.cuddle) askScene(S, hours, t1, present, ev);
   // 7. evidence nobody found in time: they got away with it
   for (const e of S.evidence) if (!e.found && t1 >= e.expires) {
     e.gone = true; const b = S.breaches.find(x => x.id === e.breach);
@@ -1532,6 +1688,8 @@ function judge(S, rule, t, day, present, rng, ev) {
     const c = ruleCtx(S);
     switch (rule.type) {
       case 'checkin':
+        // (on your lap as it comes: they're checking in with you there and then)
+        if (S.cuddle) { kept(S, rule, t, ev); break; }
         if (asleep(S) || rng.chance(Rules.chance(rule, c))) { outOfSight(S, rng, rule, t, false); ev.push({ t, type: 'breach', rule: rule.id }); }
         else { kept(S, rule, t, ev); S.inbox.push({ t, kind: 'checkin', text: line(S, 'greetMorning', rng) }); ev.push({ t, type: 'checkin' }); }
         break;
@@ -1548,7 +1706,8 @@ function judge(S, rule, t, day, present, rng, ev) {
           if (goesOver(S, present, rng)) { A.late = rule.id; ev.push({ t, type: 'goingOver', what }); break; }
           leaveChore(S, t); const b = outOfSight(S, rng, rule, t, present); ev.push({ t, type: 'breach', rule: rule.id, breach: b.id, left: what }); break;
         }
-        const broke = meant(S, rule, t, rng);
+        // (on your lap as its time comes: kept from starting, as below)
+        const broke = !S.cuddle && meant(S, rule, t, rng);
         if (broke) { outOfSight(S, rng, rule, t, present); ev.push({ t, type: 'breach', rule: rule.id }); break; }
         // (meaning to, and kept from starting (with you, at something, out): it isn't held against them; they see to it once they're free)
         S.flags.choreDue = Object.assign({}, S.flags.choreDue, { [what]: { t, rule: rule.id } });
@@ -1771,7 +1930,7 @@ function tuckIn(S, now) {
 // good grace. Then it's bed as any night: the lamp off, and yours to tuck them in. ──
 const EARLY_REST = 0.3, EARLY_FROM = 18 * 60;
 function canEarlyNight(S, t) {
-  if (S.bond.status !== 'together' || S.clock.away || S.ill || S.scene || S.focus || S.snap || S.puzzle || S.race) return false;
+  if (S.bond.status !== 'together' || S.clock.away || S.ill || S.scene || S.focus || S.snap || S.puzzle || S.race || S.cuddle) return false;
   if (S.activity.kind !== 'idle' || S.needs.rest >= EARLY_REST || S.flags.bedSoon != null) return false;
   const e = eveMin(localMin(t, S.clock.tz));
   return e >= eveMin(EARLY_FROM) && e < eveMin(intendedBed(S, t));
@@ -1998,7 +2157,7 @@ function doneWith(S, t, present, rng, ev, A) {
 // put down what they're at for it, sulking or not; not free, it waits till they are.)
 function leadOf(S, rng) { return rng.int(0, 30) + Math.round(20 * (conscientious(S) - 0.5)); }
 function chorePlan(S, t, rng, ev) {
-  if (S.activity.kind !== 'idle' || S.scene || S.focus || S.snap || S.puzzle || S.race || S.ill || S.bond.status !== 'together' || S.pending.some(p => p.kind === 'aftercare')) return;
+  if (S.activity.kind !== 'idle' || S.scene || S.focus || S.snap || S.puzzle || S.race || S.cuddle || S.ill || S.bond.status !== 'together' || S.pending.some(p => p.kind === 'aftercare')) return;
   for (const type of ['chores', 'tidy']) {
     const rule = ruleOfType(S, type), what = type === 'tidy' ? 'tidy' : 'dishes'; if (!rule) continue;
     if (what === 'dishes' ? !S.room.dishes : S.room.mess < 0.35) continue;
@@ -2028,7 +2187,7 @@ function chores(S, t, hours, present, ev) {
     plantStep(S, t, hours, awake, rng, ev);
     chorePlan(S, t, rng, ev);
     const CD = S.flags.choreDue;
-    if (CD && S.activity.kind === 'idle' && !S.scene && !S.focus && !S.snap && !S.puzzle && !S.race && !S.ill && S.bond.status === 'together') {
+    if (CD && S.activity.kind === 'idle' && !S.scene && !S.focus && !S.snap && !S.puzzle && !S.race && !S.cuddle && !S.ill && S.bond.status === 'together') {
       for (const w of Object.keys(CD)) {
         const x = CD[w]; delete CD[w];
         if (t - x.t > 12 * HOUR || choreDone(S, w)) continue;
@@ -3330,7 +3489,7 @@ function status(S) {
     wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, trust: trustReady(S), dayTalk: canDayTalk(S, S.clock.t), earlyNight: canEarlyNight(S, S.clock.t), bedSoon: S.flags.bedSoon || null, feeling: feeling(S) };
 }
 
-const api = { again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, SCENES, sceneNo, sceneStart, sceneSettle, sceneDone, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+const api = { again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, cuddleStart, cuddleDo, cuddleAnswer, cuddleEnd, KISS, CUDDLE, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, SCENES, sceneNo, sceneStart, sceneSettle, sceneDone, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_AFTER, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;

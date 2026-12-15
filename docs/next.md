@@ -21,11 +21,8 @@ Your ideas, written down at the end of the session that built timed meals and ch
   - privileges back early.
 - What it does: a slow drift toward taking things for granted. They brat more and value things less. Holding a line again for a while undoes it.
 
-## Cuddling as a scene of its own
-- On your lap, on the sofa. It lasts as long as you're there, or until you end it.
-- Optional kisses on the forehead, the cheek or the lips. Lips only with the trust for it, and their terms can rule any of these out.
-- Ways in: tap them or the sofa and choose "Come and sit with me".
-- To settle: can they doze off on you? And what ends it from their side, such as hunger or needing the loo?
+## Cuddling as a scene of its own (built)
+- See design.md, "Come and sit with me": on your lap, kisses within their terms (the lips with trust), dozing off and carried to bed, asking to get up.
 
 ## Corner time, done properly (built)
 - See design.md, under Discipline: "Corner time": hands on head, bare within their terms, what they do watched and unwatched, calling it out, slipping off.

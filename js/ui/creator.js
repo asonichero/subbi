@@ -47,7 +47,7 @@ function fromWorld(S) {
   const feel = Object.keys(Sub.FEELINGS).reduce((a, k) => (Math.abs(Sub.FEELINGS[k] - P.feelings.rate) < Math.abs(Sub.FEELINGS[a] - P.feelings.rate) ? k : a), 'usual');
   return { name: P.name, age: String(P.age), pronouns: P.pronouns, body: P.body, style: P.style, feelings: feel, tolerance: near(TOL, P.pain.tolerance),
     reasons: P.reasons.slice(), title: S.player.title, word: P.word, look: Object.assign({}, P.look), traits: Object.assign({}, P.traits), rules: [],
-    schedule: Object.assign({}, S.schedule, { work: S.schedule.work ? Object.assign({}, S.schedule.work) : null }), limits: { consequences: P.limits.consequences.slice(), implements: P.limits.implements.slice(), later: (P.limits.later || []).slice(), bare: P.limits.bare !== false } };
+    schedule: Object.assign({}, S.schedule, { work: S.schedule.work ? Object.assign({}, S.schedule.work) : null }), limits: { consequences: P.limits.consequences.slice(), implements: P.limits.implements.slice(), later: (P.limits.later || []).slice(), bare: P.limits.bare !== false, kisses: (P.limits.kisses || Sub.KISSES).slice() } };
 }
 function open(root_, o) {
   const E = o.edit || null;
@@ -57,7 +57,7 @@ function open(root_, o) {
     traits: { needy: 0.5, playful: 0.5, appetite: 0.5, tidy: 0.5 },
     rules: Object.keys(Rules.TYPES).map(k => ({ type: k, on: k in DEFAULT_RULES, time: (Rules.TYPES[k].params || {}).time ? DEFAULT_RULES[k] || Rules.TYPES[k].params.time : null, strictness: 'firm' })),
     schedule: { wake: '07:30', bed: '23:30', work: null },
-    limits: { consequences: Sub.CONSEQUENCES.slice(), implements: ['hand', 'hairbrush'], later: [], bare: true },
+    limits: { consequences: Sub.CONSEQUENCES.slice(), implements: ['hand', 'hairbrush'], later: [], bare: true, kisses: Sub.KISSES.slice() },
   };
   chosen = C;
   let step = 0;
@@ -233,6 +233,15 @@ function open(root_, o) {
       }
       p.appendChild(el('small', null, 'Agreed for later, the paddle and the belt come into it only once there’s trust between you, and only if {they} say{s} yes when you ask. If {they} use{s} {their} word with one, it goes back to later.'));
     }
+    // (kisses, in a cuddle: which they're happy to have)
+    p.appendChild(el('h2', null, 'Kisses, in a cuddle')).style.marginTop = 'calc(var(--u) * 8)';
+    L.kisses = L.kisses || Sub.KISSES.slice();
+    for (const k of Sub.KISSES) {
+      const row = el('div', 'li'), c = check(L.kisses.includes(k), false); row.style.padding = 'calc(var(--u) * 3) 0';
+      c.onclick = () => { L.kisses = L.kisses.includes(k) ? L.kisses.filter(x => x !== k) : Sub.KISSES.filter(x => x === k || L.kisses.includes(x)); draw(); };
+      row.append(c, el('span', 'grow', { forehead: 'On the forehead', cheek: 'On the cheek', lips: 'On the lips' }[k])); p.appendChild(row);
+    }
+    p.appendChild(el('small', null, 'On the lips waits for trust too: till there’s enough between you, {they}’ll turn {their} cheek to it.'));
     p.appendChild(el('h2', null, '{Their} word')).style.marginTop = 'calc(var(--u) * 8)';
     const w = el('input'); w.type = 'text'; w.maxLength = 24; w.value = C.word; w.placeholder = 'e.g. Lantern'; w.oninput = () => { C.word = w.value; };
     p.appendChild(field('{Their} safeword', w));

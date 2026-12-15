@@ -2,7 +2,7 @@
 // and the correction name. Built from shapes and finished by js/ui/pix.js. Also the swatches the creator offers. (In the room they're drawn
 // by js/ui/avatar.js.)
 //
-//   Figure.portrait(look, { body, expr, blush }) → { w, h, data } · Figure.EXPR · Figure.HAIR · Figure.SKIN, HAIRS, EYES, CLOTH (swatches)
+//   Figure.portrait(look, { body, expr, blush, eyes }) → { w, h, data } · Figure.paint(P, look, opts) (into a buffer) · Figure.EXPR · Figure.HAIR · Figure.SKIN, HAIRS, EYES, CLOTH (swatches)
 (function (root) {
 'use strict';
 const Pix = root.Pix || require('./pix.js');
@@ -68,9 +68,15 @@ const EXPR = {
   sulk: { eyes: 'side', brows: 'cross', mouth: 'pout' }, hurt: { eyes: 'teary', brows: 'worried', mouth: 'flat' },
 };
 function portrait(look, o) {
-  const L = lookOf(look), opt = o || {}, m = opt.body === 'm', E = Object.assign({}, EXPR[opt.expr] || EXPR.neutral);
+  const L = lookOf(look), P = Pix.buffer(48, 48);
+  paint(P, L, o);
+  return { w: 48, h: 48, data: Pix.render(P, mats(L)) };
+}
+// (the portrait, drawn into a buffer: its own, or a bigger picture's, moved into place (js/ui/cuddle.js). eyes: just the eyes, as a blink)
+function paint(P, L, o) {
+  const opt = o || {}, m = opt.body === 'm', E = Object.assign({}, EXPR[opt.expr] || EXPR.neutral);
   if (opt.blush != null) E.blush = Math.max(E.blush || 0, opt.blush);
-  const P = Pix.buffer(48, 48);
+  if (opt.eyes) E.eyes = opt.eyes;
   portraitHairBack(P, L, m);
   // shoulders and neck
   const sh = m ? [[3, 48], [5, 41.5], [13, 38.2], [19.5, 37.6], [28.5, 37.6], [35, 38.2], [43, 41.5], [45, 48]] : [[7, 48], [9, 41.5], [15.5, 38.6], [20, 38], [28, 38], [32.5, 38.6], [39, 41.5], [41, 48]];
@@ -84,7 +90,6 @@ function portrait(look, o) {
   P.poly(m ? [[13.4, 22], [14.4, 29.5], [18, 33.8], [24, 35.2], [30, 33.8], [33.6, 29.5], [34.6, 22]] : [[13.9, 22], [15.3, 29], [19.6, 33.6], [24, 34.8], [28.4, 33.6], [32.7, 29], [34.1, 22]], ID.skin);
   face(P, E, m);
   portraitHair(P, L, m);
-  return { w: 48, h: 48, data: Pix.render(P, mats(L)) };
 }
 function face(P, E, m) {
   const lx = 19.5, rx = 28.5, ey = 23.5;
@@ -156,7 +161,7 @@ function portraitHair(P, L, m) {
   }
 }
 
-const api = { portrait, EXPR, HAIR, TOPS, BOTTOMS, SKIN, HAIRS, EYES, CLOTH, LOOK, ID, mats, lookOf };
+const api = { portrait, paint, EXPR, HAIR, TOPS, BOTTOMS, SKIN, HAIRS, EYES, CLOTH, LOOK, ID, mats, lookOf };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Figure = api;
 })(typeof window !== 'undefined' ? window : globalThis);

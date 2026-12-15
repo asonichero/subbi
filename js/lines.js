@@ -467,6 +467,47 @@ const SUB = {
     corner_called_sat: ['I was only resting my legs.', 'Oh. How long were you there?', 'Sorry! Up. I’m up.'],
     corner_called_sour: ['Fine.', 'Whatever.', 'I wasn’t doing anything.', 'Tch.'],
     corner_left: ['It was long enough.', 'I was done standing there.', 'My legs hurt. So I stopped.'],
+    // (come and sit with me: on your lap on the sofa. Not wanting to; coming; coming out of a sulk. Warm, or less so (Cool))
+    cuddle_no: ['Not right now.', 'I’d rather not.', '…I’m fine where I am.'],
+    cuddle_start: ['*climbs into your lap* Hi.', 'Mm. My favourite seat.', '*curls up against you* This is nice.', 'Room for me? …There’s always room for me.'],
+    cuddle_startCool: ['…Okay.', '*sits, a little stiffly* Okay.', 'For a bit.'],
+    cuddle_startSulk: ['…Fine. *climbs into your lap anyway*', '*comes, slowly* …I’m still cross. *leans in*', '…Only because you asked.'],
+    // (kisses: the forehead, the cheek, the lips; the first on the lips; turned to the cheek, not yet; a flurry)
+    cuddle_forehead: ['*eyes close* Mm.', '*a small, happy sigh*', '…I like it when you do that.'],
+    cuddle_foreheadCool: ['…Mm.', '*lets you*', '…Thanks.'],
+    cuddle_cheek: ['*turns pink* …Hi.', '*giggles* What was that for?', '*hides a smile against your shoulder*'],
+    cuddle_cheekCool: ['…Okay.', '*doesn’t pull away*', '…Mm.'],
+    cuddle_lips: ['*kisses you back, soft* …Mm.', '*goes pink to the ears* …Again?', '…I could get used to that.'],
+    cuddle_lipsCool: ['…Mm.', '*a small smile, despite {themself}*'],
+    cuddle_lipsFirst: ['*very still, then a smile* …Oh.', '…I’ve wanted you to do that.', '*pink to the ears* …Hi.'],
+    cuddle_turnCheek: ['*turns {their} cheek to it, shy* …Not yet.', '*ducks, so it lands on {their} cheek* …Soon, maybe.', '*a shy smile, cheek offered instead*'],
+    cuddle_kissMany: ['*giggles* Okay, okay!', 'Hey! *laughing* I can’t breathe.', '*squirms, grinning* You’re ridiculous.'],
+    // (their hair stroked; held close)
+    cuddle_hair: ['*melts* Mmm.', 'Don’t stop.', '*eyes drift shut* …That’s nice.'],
+    cuddle_hairCool: ['…That’s nice.', '*lets {their} head rest on you*'],
+    cuddle_hold: ['*squeezes back* Mine.', '*snuggles closer* Mm.', '…Safe.'],
+    cuddle_holdCool: ['…Okay.', '*relaxes, a little*'],
+    // (asleep on you: their hair stroked, a kiss on the forehead; dropping off; waking on their own)
+    cuddle_asleep_hair: ['*sighs in {their} sleep*', '*snuffles, and settles*'],
+    cuddle_asleep_forehead: ['*a little smile, still asleep*', '*mumbles something, and sleeps on*'],
+    cuddle_dozed: ['*breathing slows*', '*head heavy on your shoulder* …mm…', '*dozes off*'],
+    cuddle_woke: ['*stirs* …Did I fall asleep?', 'Mm… how long was I out?', '*blinks up at you* …Hi.'],
+    // (wanting to get up: hungry, restless, their bedtime; told a little longer; up anyway)
+    cuddle_wants_hungry: ['My tummy’s rumbling. Can I get something to eat?', '…I’m hungry. Can I get up?', 'Food? Please?'],
+    cuddle_wants_restless: ['Can I get up now?', 'My leg’s gone to sleep. Can I move?', 'I’m getting fidgety. Can I get up?'],
+    cuddle_wants_bed: ['It’s my bedtime…', 'I should go to bed.', '*yawns* …Is it bedtime?'],
+    cuddle_longer_hungry: ['…Okay. A little longer.', 'My tummy disagrees, but okay.'],
+    cuddle_longer_restless: ['Okay. *settles back*', 'Five more minutes. Then I’m moving.', '*wriggles, then settles* Okay.'],
+    cuddle_longer_bed: ['Okay. A little longer. *yawns*', 'Mm. Five more minutes.'],
+    cuddle_upAnyway: ['I really do need to get up. Sorry.', '*wriggles free* Sorry. I have to.'],
+    // (up: to eat, restless, to bed; woken gently; carried to bed; told that's enough, warm or less so)
+    cuddle_up_hungry: ['Thank you. *kisses your cheek* Food!', 'Back in a bit.'],
+    cuddle_up_restless: ['Thanks. That was nice.', '*stretches* That was nice.'],
+    cuddle_up_bed: ['Night. Thank you for that.', '*yawns* Night night.'],
+    cuddle_woken: ['Mm… sorry, I nodded off.', '*yawns* …I was comfy.', 'Already?'],
+    cuddle_carried: ['*mumbles* …thank you…', '*holds on, half asleep*', '*snuggles into the pillow*'],
+    cuddle_end: ['Thank you. I needed that.', '*stretches* That was nice.', 'Again later?'],
+    cuddle_endCool: ['…Okay.', 'Thanks.', '…That was okay.'],
     corner_done_contrite: ['…Can I come out? I’m sorry.', 'I’ve had a think. I’m sorry.', '…I’m ready to say sorry properly.'],
     corner_done_sour: ['Can I come out now, or what?', 'That was pointless.', '…Satisfied?'],
     corner_done_cheeky: ['I know every crack in that wall now. Intimately.', 'Done. I counted the dots on the wallpaper. Twice.'],
@@ -585,6 +626,13 @@ const SUB = {
 };
 // ── Your lines (you're unseen; these are shown as what you say) ──
 const YOU = {
+  // (come and sit with me; a little longer; that's enough for now; carried to bed; woken gently)
+  cuddle_ask: ['Come and sit with me.', 'Come here, {name}. Sit with me.', 'Come here. On my lap.'],
+  cuddle_longer: ['A little longer.', 'Stay a bit.', 'Not yet. Stay.'],
+  cuddle_up: ['Off you go.', 'Go on, then.', 'All right. Up you get.'],
+  cuddle_end: ['That’s enough for now.', 'Up you get.', 'All right, sweetheart. Up you get.'],
+  cuddle_wake: ['Hey, sleepyhead.', 'Wake up, {name}.', 'Time to wake up.'],
+  cuddle_carry: ['Come on. Bed.', 'Up we go.', 'I’ve got you.'],
   light_ask: ['Colour?', 'What colour are you?', 'Check in: colour?'],
   'place:otk': ['Across my knee, {name}.', 'Here. Over my lap.', 'Come here. Across my knee.'],
   'place:arm': ['Over the arm of the sofa, {name}.', 'Here. Bend over the arm of the sofa. Hands on the cushions.', 'Over the arm. Feet on the floor, and stay there.'],

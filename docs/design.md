@@ -121,6 +121,19 @@ Tapping them while they're at something:
 - **Up late, at anything**: it's past their bedtime, and the rule's broken (on the list). They say so ("Five more minutes. It's nearly the end."); then **Bed. Now.**, as tapping the bed, and they answer as they would any chore you tell them to do now, or leave them to it.
 - **Nothing of their own**: they come over and talk, as any time. Three hours or more since you last asked, you can ask how their day's been instead (below).
 
+### Come and sit with me
+A cuddle of its own: on your lap on the sofa, for as long as you're there or till you end it. Ask from the Care sheet (*Come and sit with me*), by tapping them when they're free (it's on the menu with a chat), or by tapping the sofa. The quick *Cuddle* on the Care sheet is still there, as a hug in passing.
+- **Asked.** They come, unless they're sour or their feelings for you have worn thin: then they may not want to ("Not right now."), and that isn't naughty. Sulking, it reaches them, as a cuddle does, and ends the sulk. Just after aftercare, it's sitting with you.
+- **The picture.** Close up: them from the shoulders up, their head on your shoulder, your arm round them, your hand on their far arm (js/ui/cuddle.js). Their face is their portrait: it blinks, goes pink at a kiss, and closes its eyes when they doze off. You're the shoulder and the jumper the spanking scene gives you, your head out of the picture.
+- **What it gives.** Attention, most at first and less as it goes on; a little fun and rest; and trust, up to 0.03 a time (`CUDDLE` in js/world.js).
+- **Kisses**, if their terms allow (*Kisses, in a cuddle*: on the forehead, the cheek, the lips; all three to start). On the forehead it's trust; on the cheek and the lips, their feelings for you. On the lips only with the trust for it (warm, trusting you at 0.55 or more, fond of you, no resentment to speak of): till then they turn their cheek to it, shy ("…Not yet."), and it's a kiss on the cheek. The first on the lips is remembered. A flurry of them counts for less ("Okay, okay!"). Nothing more than a kiss.
+- **Stroke their hair** settles them (rest, and it helps them doze); **hold them close** is trust and attention.
+- **Dozing off.** Tired, or within the hour before they'd turn in, they may fall asleep on you. Then: let them sleep (a kiss on the forehead or their hair stroked doesn't wake them), wake them gently, or **carry them to bed**: late, it's for the night, and they're tucked in; by day, a nap. They wake on their own once rested.
+- **From their side.** Hungry, restless after half an hour or so (the more playful and the less needy, the sooner), or their bedtime come, they ask to get up. Let them, or ask for a little longer: once more and they stay; hungry, not twice; a third time, they get up anyway. Keeping them when they're not warm toward you costs a little.
+- **While they're with you**, nothing of their own takes them off: no pastime, no nap, no fending for themselves, no bratting, no chore started (one that comes due waits till they're up, and isn't held against them), and a check-in's kept by being there. Their bedtime's deadline, passed on your lap, isn't theirs to answer for: once they're up, they go to bed. Work, when it's time to go, ends it.
+- **Leaving.** Closing the app, or another app for more than ten seconds, ends it at the time you went. In the sandbox, its clock runs on under it.
+- Lately notes each one (how long, how many kisses), a first kiss, falling asleep on you, and not wanting one.
+
 ### Snap, with you
 Tap the table and choose *Play Snap with them*, pick cards from the Play sheet, or join them at their patience. They can say no from a low mood or a sulk, and that isn't naughty; when they've asked you to join, it's yes.
 
