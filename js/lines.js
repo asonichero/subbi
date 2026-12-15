@@ -578,6 +578,7 @@ const SUB = {
 const YOU = {
   light_ask: ['Colour?', 'What colour are you?', 'Check in: colour?'],
   'place:otk': ['Across my knee, {name}.', 'Here. Over my lap.', 'Come here. Across my knee.'],
+  'place:arm': ['Over the arm of the sofa, {name}.', 'Here. Bend over the arm of the sofa. Hands on the cushions.', 'Over the arm. Feet on the floor, and stay there.'],
   'place:table': ['Over the table, {name}.', 'Bend over the table. Hold the sides.', 'Here. Chest down on the table.'],
   'place:worktop': ['Hands on the worktop, {name}. Step back. Bend.', 'Palms flat on the counter. Feet apart.', 'Over here. Both hands on the worktop, and keep them there.'],
   hands: ['Hand down, {name}.', 'Move the hand.', 'That hand goes back where it was.'],

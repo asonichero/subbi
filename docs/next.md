@@ -42,9 +42,8 @@ Your ideas, written down at the end of the session that built timed meals and ch
 ## The paddle and the belt, counted (built)
 - See design.md, "Counted, with the paddle and the belt": how many strokes, one a tap, their count, a lost count called out.
 
-## Over the arm of the sofa
-- A new position: optional for the paddle, needed for the belt. Today every spanking is across your knee, seen from above, so this needs a view of its own.
-- **The belt** lands across both sides at once, so marks are laid on both.
+## Over the arm of the sofa (built)
+- See design.md, under Discipline: "over the arm of the sofa", its view from above, and the belt across both cheeks at once.
 
 ## Role play
 - The six scenes need work. Talk it through with you before building anything.

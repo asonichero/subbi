@@ -3,7 +3,8 @@
 // or the hairbrush, their clothes, and ending it. A hand back over their seat waits for you: tell them to move it, or hold the wrist. Their
 // word stops everything at once, and nothing here can override it. Across your knee only.
 //
-//   Spank.open({ look, body, profile, rel, marks, implement, clothes?, rng, voice, name, word, forfeit? }) → Promise<result> (js/correction.js's result)
+//   Spank.open({ look, body, profile, rel, marks, implement, position? ('otk', or 'arm': over the arm of the sofa), clothes?, rng, voice, name, word, forfeit?, counted? })
+//   → Promise<result> (js/correction.js's result)
 //   (forfeit { n, more, attitude, say(key, fills) → line, label? }: a forfeit from the race game, or a counted scene (label: its name), as play, with none of the controls above: one smack a tap,
 //   with the hand, and they count each one aloud. More than the die said, and they may "forget" one (more: how many times); it only sticks if you
 //   call it out, and then that one doesn't count, and it's one more. Sour, and they count with attitude, or mutter instead of counting (attitude:
@@ -24,7 +25,7 @@ const pn = t => (root.Sub && root.Sub.pn ? root.Sub.pn(t) : t);
 const btn = (label, cls, fn) => { const b = el('button', 'btn' + (cls ? ' ' + cls : ''), label); b.type = 'button'; if (fn) b.addEventListener('click', fn); return b; };
 const AREAS = [['cheek', 'Cheeks'], ['sitspot', 'Sit spots'], ['thighs', 'Thighs']];
 const SIDES = [['alt', 'Both'], ['L', 'Left'], ['R', 'Right']];
-const IMPL = { hand: 'Hand', hairbrush: 'Hairbrush', paddle: 'Paddle', belt: 'Belt' };
+const IMPL = { hand: 'Hand', hairbrush: 'Hairbrush', paddle: 'Paddle', belt: 'Belt' }, COUNTED = ['paddle', 'belt'];
 
 function open(o) {
   return new Promise(resolve => {
@@ -33,7 +34,7 @@ function open(o) {
       attLeft: FF.attitude | 0, moreLeft: REAL ? 0 : FF.more | 0, face: null, faceT: 0 } : null;
     // (their lines: a forfeit's, or a correction's)
     const K = k => (REAL ? 'count_' : 'race_') + k;
-    const c = Correction.create({ profile: o.profile, rel: o.rel, position: 'otk', implement: FF && !REAL ? 'hand' : o.implement || 'hand', clothes: Object.assign({ top: 'down', bottoms: 'up', under: 'up' }, o.clothes),
+    const c = Correction.create({ profile: o.profile, rel: o.rel, position: o.position || 'otk', implement: FF && !REAL ? 'hand' : o.implement || 'hand', clothes: Object.assign({ top: 'down', bottoms: 'up', under: 'up' }, o.clothes),
       marks: o.marks, rng: o.rng, voice: o.voice, coverWaits: true, covers: !FF || REAL, lights: !!o.lights, counted: REAL });
     const skirt = (o.look && o.look.bottomsStyle) === 'skirt';
     // ── The view ──
@@ -112,7 +113,8 @@ function open(o) {
     };
     const areaS = seg('Where', () => AREAS, () => c.st.area, v => c.set({ area: v }));
     const sideS = seg('Which side', () => SIDES, () => c.st.side, v => c.set({ side: v }), true);
-    const implS = seg('With', () => c.implements().map(k => [k, IMPL[k]]), () => c.st.implement, v => c.implement(v), true);
+    // (the paddle and the belt aren't picked up partway: they're counted, chosen before it starts)
+    const implS = seg('With', () => c.implements().filter(k => !COUNTED.includes(k)).map(k => [k, IMPL[k]]), () => c.st.implement, v => c.implement(v), true);
     // (clothes: the bottoms and the underwear, as they are; the underwear can't come down with the bottoms still up. The top stays down: it
     // comes to just above their seat)
     const clothes = el('div'), cl = el('div', 'seg'); cl.setAttribute('role', 'group'); cl.setAttribute('aria-label', pn('{Their} clothes')); clothes.append(cl);
@@ -131,7 +133,8 @@ function open(o) {
     const attBox = el('div', 'att hide'); attBox.append(attB, el('small', null, 'Stop the forfeit there. It’s a real correction now.'));
     // (counted, for real: a stroke and the call side by side, and how hard, where, which side and their clothes as ever)
     const strokeRow = el('div', 'two'); if (REAL) strokeRow.append(smackB, callB);
-    if (REAL) ctl.append(dist, bandRow, guide, yel, countL, strokeRow, hard.box, areaS, sideS, clothes, endB);
+    // (the belt lands across both at once: no side to choose)
+    if (REAL) ctl.append(...[dist, bandRow, guide, yel, countL, strokeRow, hard.box, areaS, c.st.implement === 'belt' ? null : sideS, clothes, endB].filter(Boolean));
     else if (F) ctl.append(dist, bandRow, guide, yel, countL, smackB, callB, attBox, endB);
     else ctl.append(dist, bandRow, guide, yel, two, two2, areaS, sideS, implS, clothes, endB);
     if (!o.lights) { guide.remove(); yel.remove(); }
@@ -230,7 +233,7 @@ function open(o) {
       if (REAL) {
         syncF(); hard.draw(); segs.forEach(f => f()); drawClothes();
         const off = c.st.phase !== 'turn' || !!c.st.ending || c.st.word || c.st.red || F.done;
-        for (const b of [hard.box, areaS, sideS, clothes].flatMap(x => [...x.querySelectorAll('button')])) b.disabled = b.disabled || off;
+        for (const b of [hard.box, areaS, sideS, clothes].filter(x => x.isConnected).flatMap(x => [...x.querySelectorAll('button')])) b.disabled = b.disabled || off;
         return;
       }
       if (F) return syncF();
@@ -265,7 +268,7 @@ function open(o) {
       const f = F && F.face && !c.st.word && !c.st.red ? F.face : c.face(), bl = c.blush > 0.3 ? 1 : 0, key = f + bl;
       if (key !== faceKey) { faceKey = key; const P = Figure.portrait(o.look, { body: o.body, expr: f, blush: !!bl }); Pix.toCanvas(P.data, P.w, P.h, face); }
       if (saidT > 0) { saidT -= dt; if (saidT <= 0) said.classList.add('gone'); }
-      V.draw({ t: T, swing: c.swing, area: c.st.area, implement: c.st.implement, soothe: (c.st.soothe || c.st.cream) && !c.swing, salve: c.creamed, clothes: c.clothes, marks: c.marks,
+      V.draw({ t: T, position: c.st.position, swing: c.swing, area: c.st.area, implement: c.st.implement, soothe: (c.st.soothe || c.st.cream) && !c.swing, salve: c.creamed, clothes: c.clothes, marks: c.marks,
         squirm: c.squirm(), fight: c.fight(), covering: c.covering, pinned: c.pinned, hits: c.hits });
       raf = requestAnimationFrame(frame);
     }

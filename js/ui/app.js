@@ -1852,7 +1852,7 @@ function correctSheet() {
   if (modal || atWork()) return;
   const known = () => S.breaches.filter(b => b.status === 'known');
   const sel = new Set(known().map(b => b.id));
-  const C = { kind: null, count: 20, minutes: 10, hours: 24, bedHours: 1, implement: 'hand', strokes: Discipline.DETAILS.spanking.strokes[2] };
+  const C = { kind: null, count: 20, minutes: 10, hours: 24, bedHours: 1, implement: 'hand', strokes: Discipline.DETAILS.spanking.strokes[2], position: 'otk' };
   const sh = sheet('Correct {them}', body => {
     const ks = known();
     for (const id of [...sel]) if (!ks.some(b => b.id === id)) sel.delete(id);
@@ -1873,7 +1873,7 @@ function correctSheet() {
     }
     // how serious, and what you'd give against it
     const sev = World.severity(S, [...sel]), w = C.kind ? Discipline.weight(C.kind, optsOf()) : null;
-    const sc = el('div', 'scale'), mk = (v, cls, label) => { const i = el('i', cls); i.style.left = Math.min(97, v / 3.6 * 100) + '%'; i.dataset.l = label; sc.appendChild(i); };
+    const sc = el('div', 'scale'), mk = (v, cls, label) => { const i = el('i', cls); i.style.left = Math.min(97, v / 3.6 * 100) + '%'; i.dataset.l = pn(label); sc.appendChild(i); };
     body.appendChild(el('div', 'group', 'How serious, all together'));
     if (sel.size) mk(sev, '', 'what {they} did'); if (w != null) mk(w, 'w', 'what you’d give');
     body.appendChild(sc);
@@ -1891,6 +1891,9 @@ function correctSheet() {
       if (k === 'spanking') for (const i of S.sub.limits.implements) opts.appendChild(btn(i === 'hand' ? 'Hand' : cap(i), C.implement === i && C.kind === k ? 'on' : '', e => { e.stopPropagation(); C.implement = i; C.kind = k; sh.redraw(); }));
       // (the paddle and the belt: counted, a stroke at a time, so how many)
       if (k === 'spanking' && World.COUNTED_WITH.includes(C.implement)) step('Strokes', 'strokes', Discipline.DETAILS.spanking.strokes, 2, v => String(v));
+      // (where: the paddle across your knee or over the arm of the sofa; the belt over the arm, always)
+      if (k === 'spanking' && C.implement === 'paddle') for (const [v, l] of [['otk', 'Across my knee'], ['arm', 'Over the sofa arm']]) opts.appendChild(btn(l, C.position === v && C.kind === k ? 'on' : '', e => { e.stopPropagation(); C.position = v; C.kind = k; sh.redraw(); }));
+      if (k === 'spanking' && C.implement === 'belt') opts.appendChild(el('span', 'small', 'Over the arm of the sofa.'));
       if (k === 'warning') opts.appendChild(el('span', 'small', 'Say it, and leave it there.'));
       card.appendChild(opts);
       card.addEventListener('click', () => { C.kind = k; sh.redraw(); });
@@ -1899,7 +1902,7 @@ function correctSheet() {
     const go = btn(C.kind ? `Give ${Discipline.LABELS[C.kind].toLowerCase().replace(/^an? /, m => m)}` : 'Choose a consequence', 'go big wide', () => { const k = C.kind, o = optsOf(), ids = [...sel]; sh.close(); flow(() => give(k, ids, o)); });
     go.disabled = !C.kind; body.appendChild(go);
   }, { centred: true });
-  function optsOf() { const k = C.kind; return k === 'lines' ? { count: C.count } : k === 'corner' ? { minutes: C.minutes } : k === 'privileges' ? { hours: C.hours } : k === 'earlyBed' ? { hours: C.bedHours } : k === 'spanking' ? { implement: C.implement, position: 'otk', strokes: World.COUNTED_WITH.includes(C.implement) ? C.strokes : undefined } : {}; }
+  function optsOf() { const k = C.kind; return k === 'lines' ? { count: C.count } : k === 'corner' ? { minutes: C.minutes } : k === 'privileges' ? { hours: C.hours } : k === 'earlyBed' ? { hours: C.bedHours } : k === 'spanking' ? { implement: C.implement, position: World.positionFor(C.implement, C.position), strokes: World.COUNTED_WITH.includes(C.implement) ? C.strokes : undefined } : {}; }
 }
 async function give(kind, ids, opts) {
   if (S.ill) return toast('{Theyre} poorly. It’ll keep till {theyre} better.');
@@ -1916,7 +1919,7 @@ async function give(kind, ids, opts) {
       D.close();
       // (the paddle and the belt: a stroke a tap, and {they} count{s} them)
       const K = r.scene.counted;
-      const res = await Spank.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: r.scene.profile, rel: r.scene.rel, marks: r.scene.marks, implement: r.scene.implement,
+      const res = await Spank.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: r.scene.profile, rel: r.scene.rel, marks: r.scene.marks, implement: r.scene.implement, position: r.scene.position,
         rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: Lines.voice(World.ctx(S, { rng: uiRng, rule: r.scene.rule })), name: name(), word: S.sub.word, scale: roomK,
         counted: K ? { n: K.n, attitude: K.attitude, label: cap(r.scene.implement), say: (k, f) => say(k, { fills: f }) } : null });
       const out = World.spanked(S, res, Clock.now()); save(); refresh();
@@ -2352,7 +2355,7 @@ function sandboxSheet() {
 
 // ═══ The correction test (?sandbox&test, or from the sandbox): straight into a spanking of the sandbox's sub, set up however you like.
 // Nothing is kept: the result is shown, and the sandbox's sub is as it was. ═══
-const TST = { style: null, implement: 'hand', strokes: 12, clothes: 'dressed', defiance: 0.5, submission: 0.4, comfort: 0.5, resentment: 0, tolerance: null, marks: 'none', last: null };
+const TST = { style: null, implement: 'hand', strokes: 12, position: 'otk', clothes: 'dressed', defiance: 0.5, submission: 0.4, comfort: 0.5, resentment: 0, tolerance: null, marks: 'none', last: null };
 const CLOTHES = { dressed: { bottoms: 'up', under: 'up' }, under: { bottoms: 'down', under: 'up' }, bare: { bottoms: 'down', under: 'down' } };
 function testSetup() {
   if (S.scene) World.cancelScene(S);
@@ -2369,6 +2372,7 @@ function testSetup() {
     p.append(el('p', 'small', 'With'), segOf(S.sub.limits.implements.map(k => [k, k === 'hand' ? 'Hand' : cap(k)]), k => TST.implement === k, k => { TST.implement = k; }));
     // (the paddle and the belt: counted, a stroke at a time)
     if (World.COUNTED_WITH.includes(TST.implement)) p.append(el('p', 'small', 'Strokes, counted'), segOf([6, 12, 18, 24].map(n => [n, String(n)]), n => TST.strokes === n, n => { TST.strokes = n; }));
+    if (TST.implement === 'paddle') p.append(el('p', 'small', 'Where'), segOf([['otk', 'Across my knee'], ['arm', 'Over the sofa arm']], k => TST.position === k, k => { TST.position = k; }));
     p.append(el('p', 'small', 'They start'), segOf([['dressed', 'Dressed'], ['under', 'In their underwear'], ['bare', 'Bare']], k => TST.clothes === k, k => { TST.clothes = k; }));
     p.append(el('p', 'small', 'Already marked'), segOf([['none', 'No'], ['some', 'A little'], ['lots', 'Very']], k => TST.marks === k, k => { TST.marks = k; }));
     const kv = el('div', 'kv'); kv.style.marginTop = 'calc(var(--u) * 5)';
@@ -2388,7 +2392,7 @@ async function runTest() {
   const profile = Sub.create(Object.assign({}, S.sub, { style: TST.style, pain: { tolerance: TST.tolerance, resilience: S.sub.pain.resilience } }));
   const rel = Object.assign({}, S.rel, { defiance: TST.defiance, submission: TST.submission, comfort: TST.comfort, resentment: TST.resentment });
   const mk = TST.marks === 'none' ? {} : TST.marks === 'some' ? { cheekL: 0.3, cheekR: 0.3, sitspotL: 0.35, sitspotR: 0.35, thighsL: 0.1, thighsR: 0.1 } : { cheekL: 0.75, cheekR: 0.75, sitspotL: 0.85, sitspotR: 0.85, thighsL: 0.4, thighsR: 0.4 };
-  const res = await Spank.open({ look: S.sub.look, body: S.sub.body, profile, rel, marks: mk, implement: TST.implement, clothes: Object.assign({ top: 'down' }, CLOTHES[TST.clothes]),
+  const res = await Spank.open({ look: S.sub.look, body: S.sub.body, profile, rel, marks: mk, implement: TST.implement, position: World.positionFor(TST.implement, TST.position), clothes: Object.assign({ top: 'down' }, CLOTHES[TST.clothes]),
     rng: Rng.create((Date.now() ^ 0x5bd1e995) >>> 0), voice: Lines.voice(World.ctx(S, { rng: uiRng, profile })), name: name(), word: S.sub.word, scale: roomK,
     counted: World.COUNTED_WITH.includes(TST.implement) ? { n: TST.strokes, attitude: Math.round(3 * Math.min(1, 1.6 * TST.resentment + 0.4 * Math.max(0, TST.defiance - 0.5))), label: cap(TST.implement), say: (k, f) => say(k, { fills: f }) } : null });
   TST.last = Object.assign({}, res, { from: { implement: TST.implement, clothes: TST.clothes } });

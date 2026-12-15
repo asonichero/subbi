@@ -42,3 +42,32 @@ test('counted, each stroke is a full one: a dozen or so at Firm, bare, to the ed
   const yes = edge(true), no = edge(false);
   assert.ok(yes >= 6 && yes <= 18, `counted: ${yes} strokes`); assert.ok(no > yes * 1.5, `uncounted: ${no}`);
 });
+
+test('over the arm of the sofa: the belt always, the paddle if you’d rather; the hand across your knee', () => {
+  assert.equal(give(make(), { implement: 'belt' }).scene.position, 'arm');
+  assert.equal(give(make(), { implement: 'paddle', position: 'arm' }).scene.position, 'arm');
+  assert.equal(give(make(), { implement: 'paddle' }).scene.position, 'otk');
+  assert.equal(give(make(), { implement: 'hand', position: 'arm' }).scene.position, 'otk');
+  assert.ok(!Correction.WHERE.belt.includes('otk') && Correction.WHERE.paddle.includes('arm') && !Correction.WHERE.hand.includes('arm'));
+  const g = give(make(), { implement: 'belt' }), c = Correction.create(Object.assign({}, g.scene, { rng: Rng.create(1), voice: Lines.voice({}) }));
+  assert.equal(c.st.position, 'arm'); assert.equal(c.st.implement, 'belt');
+});
+
+test('the belt lands across both at once: as much on each, whichever side', () => {
+  const S = make(4); World.tick(S, T0 + 2 * World.HOUR);
+  const c = Correction.create({ profile: S.sub, rel: S.rel, position: 'arm', implement: 'belt', clothes: { top: 'down', bottoms: 'down', under: 'down' }, marks: {},
+    rng: Rng.create(4), voice: Lines.voice({}), covers: false, counted: true, side: 'R' });
+  c.set({ side: 'R' });
+  for (let t = 0, n = 0; t < 60 && n < 3; t += 1 / 30) { if (!c.swing && c.st.phase === 'turn' && !c.st.ending && c.strike()) n++; c.update(1 / 30); }
+  for (let i = 0; i < 30; i++) c.update(1 / 30);
+  assert.ok(c.marks.cheekR > 0.1, `marked: ${c.marks.cheekR}`); assert.ok(Math.abs(c.marks.cheekR - c.marks.cheekL) < 1e-9, `${c.marks.cheekR} = ${c.marks.cheekL}`);
+});
+
+test('the view over the arm draws, with each kind of bottoms, up and down', () => {
+  const Scene = require('../js/ui/scene.js');
+  for (const bottomsStyle of ['trousers', 'skirt', 'shorts']) for (const C of [{ bottoms: 'up', under: 'up' }, { bottoms: 'down', under: 'down' }]) {
+    const F = Scene.frame({ bottomsStyle }, 'f', { t: 1, position: 'arm', clothes: Object.assign({ top: 'down' }, C), marks: { thighsL: 0.5 }, implement: 'belt', area: 'thighs', swing: { phase: 'contact', t: 0, side: 'L' } });
+    assert.equal(F.data.length, F.w * F.h * 4);
+    assert.ok(F.contact && F.contact[1] === 80 && F.contact[0] < 135, 'across both, on the backs of the thighs');
+  }
+});

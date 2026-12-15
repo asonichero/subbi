@@ -16,7 +16,7 @@
 // back over the seat waits for you by default (opts.coverWaits); implements are limited by their terms (profile.limits); and they blush
 // rather than respond (no sexual content).
 //
-//   const c = Correction.create({ profile, rel, position: 'otk' | 'table' | 'worktop', implement, clothes: { top, bottoms, under }, marks, rng,
+//   const c = Correction.create({ profile, rel, position: 'otk' | 'arm' | 'table' | 'worktop', implement, clothes: { top, bottoms, under }, marks, rng,
 //     voice: { react(key) → line | null, you(key) → line | null }, coverWaits, covers (false: no hand back over their seat), lights (play: their colours) })
 //   c.run(on?) · c.strike() (one smack) · c.stop() (up they get, as it is) · c.checkIn() (play: "Colour?") · c.set({ pace, strength, side, area, soothe }) · c.cream(on) (lowering what's in the way first) · c.implement(k) · c.implements() · c.dress({ top, bottoms, under })
 //   · c.handDown() · c.takeHand() · c.end() · c.callWord() · c.update(dt) · c.on(fn)
@@ -42,15 +42,20 @@ const BANDS = ['composed', 'flinching', 'struggling', 'close to the edge of resi
 const FACE = ['wince', 'gritted', 'gritted', 'crying'];
 const AREAS = ['cheek', 'sitspot', 'thighs'];
 const SPOTS = ['cheekL', 'cheekR', 'sitspotL', 'sitspotR', 'thighsL', 'thighsR'];
-const POSITIONS = ['otk', 'table', 'worktop'];
-// (which implements each position allows. Thorn has the paddle and the belt standing only, over the table or at the worktop; Subbi's one
-// view is across your knee, so here every implement goes anywhere, the belt doubled over in your hand)
-const WHERE = { hand: POSITIONS, hairbrush: POSITIONS, paddle: POSITIONS, belt: POSITIONS };
+// (Subbi's: across your knee, or over the arm of the sofa, each with a view of its own (js/ui/scene.js); Thorn's over the table and at the
+// worktop are kept, unseen)
+const POSITIONS = ['otk', 'arm', 'table', 'worktop'];
+// (which implements each position allows. Thorn has the paddle and the belt standing only, over the table or at the worktop. Here: the hand
+// and the hairbrush across your knee; the paddle across your knee or over the arm of the sofa; the belt over the arm only, doubled over in
+// your hand)
+const WHERE = { hand: ['otk', 'table', 'worktop'], hairbrush: ['otk', 'table', 'worktop'], paddle: POSITIONS, belt: ['arm', 'table', 'worktop'] };
 // (after a hand back over the seat is dealt with, it can't come back until this many more smacks)
 const COVER_GAP = 12;
 // (Thorn: what each implement leaves where it lands, per smack at full strength: on the spot struck, on the same area's other side, on the
 // other areas of the side struck, and of the other side)
-const MARKS = { hand: [0.032, 0, 0.005, 0], hairbrush: [0.05, 0, 0.006, 0], paddle: [0.04, 0.03, 0.012, 0.01], belt: [0.038, 0.036, 0.006, 0.006] };
+// The belt lands across both cheeks at once, so it lays as much on each (and which side doesn't come into it).
+const MARKS = { hand: [0.032, 0, 0.005, 0], hairbrush: [0.05, 0, 0.006, 0], paddle: [0.04, 0.03, 0.012, 0.01], belt: [0.036, 0.036, 0.006, 0.006] };
+const BOTH = ['belt'];
 // (counted: one stroke a tap, each one counted aloud (js/ui/spank.js), so each a full, deliberate one: this much a quick smack's weight, in
 // what it hurts and what it leaves. Set so a dozen at Firm, bare, brings a sub of middling tolerance to the edge)
 const COUNTED = { paddle: 2.4, belt: 3.8 };
@@ -121,7 +126,8 @@ function create(opts) {
     emit('cover', { n: R.n.covers, held: coverWaits });
   }
   function defy(dt, D) {
-    const R = P.rx, dfy = P.def, otk = st.position === 'otk', sub = P.rel.submission;
+    // (a hand back over their seat: across your knee, or bent over the arm of the sofa, where it can reach)
+    const R = P.rx, dfy = P.def, otk = st.position === 'otk' || st.position === 'arm', sub = P.rel.submission;
     R.pride = dfy * (1 - sm(0.7, 1.05, D));
     R.cool -= dt; R.broke -= dt;
     const free = !st.ending && !st.act && st.phase === 'turn' && !st.word && R.ff > 0.4 && R.cool <= 0 && !R.cover;
@@ -169,7 +175,9 @@ function create(opts) {
   const cushion = () => { let left = 1; if (clothes.bottoms === 'up') left *= 1 - CUSHION.bottoms; if (clothes.under === 'up' && st.area !== 'thighs') left *= 1 - CUSHION.under; return 1 - left; };
   const mark = (k, amt) => { marks[k] = clamp(marks[k] + amt, 0, 1); };
   function impact(sw) {
-    const key = st.area + sw.side, tender = marks[key], imp = st.implement, cu = cushion();
+    const key = st.area + sw.side, imp = st.implement, cu = cushion();
+    // (across both at once: as tender as the sorer of the two)
+    const tender = BOTH.includes(imp) ? Math.max(marks[st.area + 'L'], marks[st.area + 'R']) : marks[key];
     const w = o.counted ? COUNTED[imp] || 1 : 1;
     const hit = P.pain.hit({ implement: imp, strength: st.strength * w, speed: st.pace, raised: sw.waited * (1 - 0.6 * P.rel.comfort), tender, cushion: cu });
     used.add(imp);
@@ -414,7 +422,7 @@ function create(opts) {
   };
 }
 
-const api = { create, TIMES, BANDS, AREAS, SPOTS, POSITIONS, WHERE, MARKS, CUSHION, COVER_GAP };
+const api = { create, TIMES, BANDS, AREAS, SPOTS, POSITIONS, WHERE, MARKS, BOTH, CUSHION, COVER_GAP };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Correction = api;
 })(typeof window !== 'undefined' ? window : globalThis);

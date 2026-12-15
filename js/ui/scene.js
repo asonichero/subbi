@@ -5,10 +5,15 @@
 // knees; a skirt lifted and rolled at the waist), the marks where they've landed, the kicking as they fight it and the stillness when the fight's
 // gone, a hand back over their seat and the wrist held at the small of their back. Their face, which we can't see from here (their head stays
 // down, turned away), is the portrait beside it (js/ui/spank.js). No sexual content: a seat, marks, and a person's reactions.
+// Or over the arm of the sofa (position 'arm': the paddle, if you like, and the belt): the sofa runs across the picture, its back along the
+// top, and they're bent over its rolled arm, which runs front to back under their seat. Their head and their chest are down on the seat
+// cushions to the left, as across your knee, and their legs go down the far side of the arm to the floor, shorter from up here as they
+// drop away and in the arm's shade, their heels on the boards. You're standing at the front, your left hand on the small of their back. The
+// belt lands across both cheeks at once.
 //
 //   SceneView.frame(look, body, s) → { w, h, data, contact } (pure) · SceneView.create(canvas, { look, body }) → { draw(s) }
 //   SceneView.steady(box) → stop(): a centred screen's growing box, held at its tallest
-//   s: { t, swing: { phase, t, side } | null, area, implement, soothe, salve (the cream, 0–1: its sheen), clothes, marks, squirm, fight, covering, pinned, hits }
+//   s: { t, position ('otk' | 'arm'), swing: { phase, t, side } | null, area, implement, soothe, salve (the cream, 0–1: its sheen), clothes, marks, squirm, fight, covering, pinned, hits }
 (function (root) {
 'use strict';
 const Pix = root.Pix || require('./pix.js');
@@ -22,7 +27,7 @@ const TIMES = { lift: 0.42, hold: 0.14, strike: 0.1, contact: 0.24, back: 0.4 };
 const ID = { shadeLine: 42, floor: 1, plank: 2, sofa: 3, seam: 4, sofaFront: 5, yourLeg: 8, yourLegD: 9, yourShoe: 10,
   hairSpread: 14, armFar: 15, sleeveFar: 16, skinFeet: 17, skin: 18, lowerLeg: 19, legCover: 20, hi: 21, cleft: 22, under: 23, underHi: 24, bottoms: 25, bottomsHi: 26,
   fold: 27, bunch: 28, bunchU: 29, top: 30, topFold: 31, skirtUp: 32, arm: 33, sleeve: 34, head: 35, hair: 36, hairHi: 37, yourHandL: 40, yourSleeveL: 41,
-  legR: 43, legL: 44, shinL: 45, bottomsR: 46, bottomsL: 47, legCoverL: 48, skirtHi: 49 };
+  legR: 43, legL: 44, shinL: 45, bottomsR: 46, bottomsL: 47, legCoverL: 48, skirtHi: 49, sofaBack: 50, sofaArm: 51, armHi: 52, armShade: 53 };
 const mcache = new Map();
 function mats(L) {
   const key = [L.skin, L.hair, L.top, L.bottoms, L.under, L.eyes].join();
@@ -32,6 +37,11 @@ function mats(L) {
   const lightOf = R => ({ o: R.o, d: R.b, b: R.l, l: R.l });
   M[ID.floor] = Pix.mat('#b07a50', { z: 0.1, outline: false, shade: 0 }); M[ID.plank] = Pix.mat('#8a5a3a', { flat: true });
   M[ID.sofa] = Pix.mat('#6a8a5e', { z: 0.4, outline: false, shade: 0 }); M[ID.seam] = Pix.mat('#4e6a46', { flat: true }); M[ID.sofaFront] = Pix.mat('#58764e', { z: 0.45 });
+  // (the sofa seen whole, for over its arm: the back, a shade darker; the rolled arm, higher than the cushions, lit along its left and in
+  // shade down its right)
+  M[ID.sofaBack] = Pix.mat('#58764e', { z: 0.5, shade: 1 }); M[ID.sofaArm] = Pix.mat('#6e8e62', { z: 0.7, shade: 1 });
+  M[ID.armHi] = Pix.mat({ o: Pix.rgb('#4e6a46'), d: Pix.rgb('#86a678'), b: Pix.rgb('#86a678'), l: Pix.rgb('#86a678') }, { z: 0.72, outline: false, shade: 0 });
+  M[ID.armShade] = Pix.mat({ o: Pix.rgb('#3e5638'), d: Pix.rgb('#526e4a'), b: Pix.rgb('#526e4a'), l: Pix.rgb('#526e4a') }, { z: 0.72, outline: false, shade: 0 });
   M[ID.yourLeg] = Pix.mat('#5a5664', { z: 1, shade: 2 }); M[ID.yourLegD] = Pix.mat('#4a4654', { z: 0.9, shade: 2 }); M[ID.yourShoe] = Pix.mat('#2e2830', { z: 0.8 });
   M[ID.hairSpread] = Pix.mat(Pix.ramp(Pix.hex(hr.d)), { z: 2 });
   M[ID.armFar] = Pix.mat(skD, { z: 2.5 }); M[ID.sleeveFar] = Pix.mat(Pix.ramp(Pix.hex(top.d)), { z: 2.6 });
@@ -99,9 +109,8 @@ function frame(look, body, s) {
   const sq = clamp(s.squirm || 0, 0, 1), fight = clamp(s.fight == null ? 1 : s.fight, 0, 1), C = s.clothes || { top: 'down', bottoms: 'up', under: 'up' };
   // (the wriggle: side to side, which from up here is up and down the screen; a jolt as a smack lands)
   const wig = Math.round(Math.sin(t * 9.7) * 1.6 * sq * (0.4 + 0.6 * fight)), jolt = s.swing && !s.swing.still && s.swing.phase === 'contact' && s.swing.t < 0.08 ? 1 : 0;
-  const a = A + wig;
-  room(P);
-  lap(P);
+  const a = A + wig, G = GEO[s.position] || GEO.otk, over = G === GEO.arm;
+  if (over) sofaArm(P); else { room(P); lap(P); }
   // ── them: from the head on the left to their feet on the right ──
   // (each cheek about as long as it is wide, and rounder than the hips and the thighs, so the seat ends in a curve where the thighs begin;
   // a man's flatter and a little shorter, standing out less past his hips and thighs; hi: the light on each)
@@ -114,26 +123,29 @@ function frame(look, body, s) {
   // body: neck, torso (long), hips; the thighs, each its own, tapering to the knees (the far leg first, the near one over it)
   P.capsule(X0 - 72, a, X0 - 34, a, B.sh, B.waist, ID.skin);
   P.capsule(X0 - 34, a, X0 - 18, a, B.waist, B.hip, ID.skin);
-  for (const side of [-1, 1]) P.capsule(X0 + 12, a + side * 9, KNEE, a + side * 7.8, B.thigh, 8, side < 0 ? ID.legR : ID.legL);
-  for (const side of [-1, 1]) P.ellipse(X0 + 32, a + side * 8.4 - 4, 13, 1.6, ID.hi, { over: [side < 0 ? ID.legR : ID.legL] });
+  for (const side of [-1, 1]) P.capsule(X0 + 12, a + side * 9, G.knee, a + side * 7.8, B.thigh, over ? 7.4 : 8, side < 0 ? ID.legR : ID.legL);
+  for (const side of [-1, 1]) P.ellipse(X0 + (over ? 26 : 32), a + side * 8.4 - 4, over ? 9 : 13, 1.6, ID.hi, { over: [side < 0 ? ID.legR : ID.legL] });
   // the lower legs: lying along the cushion past the edge of the picture; kicking, they bend up at the knee toward you, shorter as they
   // come up, a little wider as they come nearer, the soles turning up to face you
   const trousers = L.bottomsStyle === 'trousers';
   for (const [side, k] of [[-1, kR], [1, kL]]) {
     // (the calves touching below the knees, a little gap down to the ankles, closer together than the knees)
-    const th = k * 1.25, up = Math.sin(th), kx = KNEE - 1, ky = a + side * 7.8, len = 31;
+    // (over the arm: standing, the lower legs go straight down to the floor, so from up here there's little of them but the heels; kicking,
+    // a foot comes up behind as across your knee)
+    const th = k * 1.25, up = Math.sin(th), kx = G.knee - 1, ky = a + side * 7.8, len = over ? lerp(12, 24, up) : 31;
     const ank = [kx + len * Math.cos(th), a + side * (5.8 + 3 * k)], calf = [lerp(kx, ank[0], 0.28), lerp(ky, ank[1], 0.28)];
     const id = trousers ? (side < 0 ? ID.legCover : ID.legCoverL) : (side < 0 ? ID.lowerLeg : ID.shinL);
     P.capsule(kx, ky, calf[0], calf[1], 7.6 * (1 + 0.12 * up), 7.9 * (1 + 0.15 * up), id);
     P.capsule(calf[0], calf[1], ank[0], ank[1], 7.9 * (1 + 0.15 * up), 4.4 * (1 + 0.35 * up), id);
     if (up > 0.25) P.ellipse(ank[0] + 1.5, ank[1], 3.6 + 3.4 * up, 3.6 + 2.2 * up, ID.skinFeet);
+    else if (over) P.ellipse(ank[0] + 1, ank[1], 3.4, 3.2, ID.skinFeet);
   }
   // the seat, over the tops of the thighs: over the middle of your lap
   for (const side of [-1, 1]) P.ellipse(SX - jolt, a + side * 10, B.crx - jolt, B.cry + jolt * 0.5, ID.skin);
   P.capsule(X0 - 84, a, X0 - 70, a, 7, 8.2, ID.skin);
   seat(P, a, B);
   // marks, on what's bare (each cheek, the sit spots, the thighs; their right is the upper side, toward the top)
-  marks(P, a, s.marks || {});
+  marks(P, a, s.marks || {}, G);
   // ── what they're wearing ──
   const bare = [ID.skin, ID.hi, ID.cleft, ID.shadeLine, ID.legR, ID.legL];
   if (C.under === 'up') {
@@ -153,22 +165,23 @@ function frame(look, body, s) {
       P.poly([[BELT, a - 18], [X0 - 2, a - 25], [X0 + 27, a - 26], [X0 + 32, a], [X0 + 27, a + 26], [X0 - 2, a + 25], [BELT, a + 18]], ID.bottoms);
       for (const yy of [-16, -6, 6, 16]) P.line(X0 + 14, a + yy * 0.85, X0 + 30, a + yy * 1.15, ID.fold, { over: [ID.bottoms] });
     } else {
-      const end = bs === 'shorts' ? X0 + 42 : W;
+      const end = bs === 'shorts' ? G.shorts + 1 : W;
       // (each trouser leg follows its leg, so they stay two: the light along a thigh is that thigh's)
       const leg = (x, y, id) => id === ID.legR || (id === ID.hi && x > SX + 15 && y < a) ? ID.bottomsR : id === ID.legL || (id === ID.hi && x > SX + 15) ? ID.bottomsL : 0;
       for (let y = a - 28; y <= a + 28; y++) for (let x = BELT; x < end; x++) { const id = P.get(x, y); if (bare.includes(id) || id === ID.under || id === ID.underHi) P.px(x, y, leg(x, y, id) || ID.bottoms); }
-      if (bs === 'shorts') for (const side of [-1, 1]) P.line(X0 + 41, a + side * 3, X0 + 41, a + side * 17, ID.fold, { over: [ID.bottoms, ID.bottomsR, ID.bottomsL] });
+      if (bs === 'shorts') for (const side of [-1, 1]) P.line(G.shorts, a + side * 3, G.shorts, a + side * 17, ID.fold, { over: [ID.bottoms, ID.bottomsR, ID.bottomsL] });
       P.line(SX - 2, a, SX + 16, a, ID.fold, { over: [ID.bottoms] });
     }
     for (const side of [-1, 1]) P.ellipse(SX - 5, a + side * 10 - 4, B.hi[0] - 1, B.hi[1] - 1, ID.bottomsHi, { over: [ID.bottoms] });
   } else if (bs !== 'skirt') {
     // (lowered: bunched round the knees, both legs together; a skirt isn't lowered, it's rolled up at the waist, below)
-    P.poly([[X0 + 43, a - 19], [X0 + 53, a - 18], [X0 + 60, a - 17], [X0 + 61, a + 17], [X0 + 53, a + 18], [X0 + 43, a + 19], [X0 + 41, a]], ID.bunch);
-    for (const x of [X0 + 46, X0 + 51, X0 + 56]) P.line(x, a - 15, x + 1, a + 15, ID.fold, { over: [ID.bunch] });
+    const bx = G.bunch, bw = over ? 0.7 : 1;
+    P.poly([[bx, a - 19], [bx + 10 * bw, a - 18], [bx + 17 * bw, a - 17], [bx + 18 * bw, a + 17], [bx + 10 * bw, a + 18], [bx, a + 19], [bx - 2, a]], ID.bunch);
+    for (const d of [3, 8, 13]) P.line(bx + d * bw, a - 15, bx + d * bw + 1, a + 15, ID.fold, { over: [ID.bunch] });
   }
   if (C.under === 'down') {
     // (lowered underwear: a band stretched across the thighs, well below the curve of the seat)
-    const x0 = X0 + (bs === 'skirt' ? 38 : 34);
+    const x0 = G.under + (bs === 'skirt' ? 4 : 0);
     P.poly([[x0, a - 20], [x0 + 6, a - 19], [x0 + 7, a], [x0 + 6, a + 19], [x0, a + 20], [x0 + 1, a]], ID.bunchU);
     P.line(x0 + 3, a - 16, x0 + 3, a + 16, ID.fold, { over: [ID.bunchU] });
   }
@@ -190,9 +203,10 @@ function frame(look, body, s) {
   // head: on the cushion, face down and turned away
   head(P, L, a);
   const img = Pix.render(P, mats(L));
+  if (over) dropAway(P, img, a);
   if (s.salve > 0.02) creamOn(P, img, a, s.salve);
   // ── your right hand, its shadow first ──
-  const hand = handAt(a, s);
+  const hand = handAt(a, s, G);
   shadow(img, hand);
   const HP = Pix.buffer(W, H);
   // your left hand: on the small of their back, or round their wrist there (fingers toward the top right, from the bottom left)
@@ -207,6 +221,37 @@ function room(P) {
   P.rect(0, 0, W, 48, ID.floor); for (const y of [9, 19, 29, 39]) P.rect(0, y, W, 1, ID.plank);
   for (const [x, y] of [[30, 0], [92, 0], [150, 0], [60, 10], [124, 10], [12, 20], [84, 20], [170, 20], [44, 30], [110, 30], [160, 30], [20, 40], [98, 40]]) P.rect(x, y, 1, 9, ID.plank);
   P.rect(0, 44, W, 6, ID.sofaFront); P.rect(0, 48, W, 72, ID.sofa); for (const x of [64, 128]) P.rect(x, 50, 1, 70, ID.seam);
+}
+// Over the arm: the boards all round; the sofa across the picture, its back along the top, the seat cushions, their front edge; and the
+// rolled arm, front to back under their seat, higher than the cushions, with the boards beyond it where their legs go down.
+const ARM_W = 13;
+function sofaArm(P) {
+  P.rect(0, 0, W, H, ID.floor); for (let y = 7; y < H; y += 10) P.rect(0, y, W, 1, ID.plank);
+  for (let r = 0; r * 10 < H; r++) for (const x of [24, 88, 152]) P.rect((x + r * 37) % W, r * 10 - 2, 1, 9, ID.plank);
+  const x1 = SX + ARM_W;
+  P.rect(0, 2, x1, 106, ID.sofa); P.rect(0, 2, x1, 19, ID.sofaBack); P.rect(0, 100, SX - ARM_W, 8, ID.sofaFront);
+  for (const x of [38, 76]) P.rect(x, 21, 1, 79, ID.seam);
+  P.capsule(SX, 4, SX, 106, ARM_W, ARM_W, ID.sofaArm);
+  P.rect(SX - ARM_W + 3, 8, 3, 94, ID.armHi, { over: [ID.sofaArm] }); P.rect(SX + ARM_W - 4, 8, 3, 94, ID.armShade, { over: [ID.sofaArm] });
+  P.line(SX - ARM_W + 1, 100, SX + ARM_W - 1, 100, ID.seam, { over: [ID.sofaArm, ID.armHi, ID.armShade] });
+}
+// (their legs, as they drop away past the arm toward the floor: darker the further down, in the arm's shade; and on the boards, the shadow
+// they and the arm cast, down and to the right of them, as the light falls)
+const DROP = [ID.legR, ID.legL, ID.lowerLeg, ID.shinL, ID.skinFeet, ID.legCover, ID.legCoverL, ID.bottomsR, ID.bottomsL, ID.bunch, ID.bunchU, ID.fold, ID.under, ID.bottoms];
+function dropAway(P, img, a) {
+  const x0 = SX + ARM_W + 2, dark = (i, k) => { img[i] *= k; img[i + 1] *= k; img[i + 2] *= k * 1.04; };
+  const floor = (x, y) => x >= 0 && y >= 0 && x < W && y < H && (P.get(x, y) === ID.floor || P.get(x, y) === ID.plank);
+  for (let y = 0; y < H; y++) for (let x = SX + ARM_W - 1; x < SX + ARM_W + 4; x++) if (floor(x, y)) dark((y * W + x) * 4, 0.8);
+  const shade = new Set();
+  for (let y = Math.max(0, a - 30); y < Math.min(H, a + 30); y++) for (let x = x0 - 6; x < W; x++) {
+    if (!DROP.includes(P.get(x, y)) && !(x < x0 && MARKABLE.includes(P.get(x, y)))) continue;
+    for (let d = 2; d <= 5; d++) if (floor(x + d - 1, y + d)) shade.add((y + d) * W + x + d - 1);
+  }
+  for (const j of shade) dark(j * 4, 0.7);
+  for (let y = Math.max(0, a - 30); y < Math.min(H, a + 30); y++) for (let x = x0; x < W; x++) {
+    if (!DROP.includes(P.get(x, y))) continue;
+    dark((y * W + x) * 4, 1 - 0.42 * clamp((x - x0) / 24, 0, 1));
+  }
 }
 // Your lap: thighs from your hips (below the bottom edge: the view ends with the cushions) to your knees (toward the top), past the edge of
 // the seat; the shins going down to the floor beyond, your shoes on it.
@@ -238,7 +283,11 @@ function head(P, L, a) {
 // The rounding of the seat: a light high on each cheek; the upper cheek in shade where it turns down into the line between, the lower one
 // catching the light there; the line itself; and under each cheek the curve where it meets the thigh, with the thigh in its shadow.
 const SX = X0 - 3;                              // (the middle of the cheeks along the body; each ends in its curve at about SX + 17)
-const KNEE = X0 + 50;                           // (the backs of the knees, just past your lap)
+// (where things are along their legs, as they lie: across your knee, the backs of the knees just past your lap; over the arm, nearer, as
+// their legs drop away from the arm to the floor: where trousers lowered bunch, where underwear lowered sits, where shorts end, and where
+// the backs of the thighs are struck, from SX)
+const GEO = { otk: { knee: X0 + 50, bunch: X0 + 43, under: X0 + 34, shorts: X0 + 41, thighs: 31 },
+  arm: { knee: X0 + 36, bunch: X0 + 33, under: X0 + 26, shorts: X0 + 31, thighs: 23 } };
 const BELT = X0 - 26;                           // (where a waistband sits: just above the seat)
 function seat(P, a, B) {
   const skin = [ID.skin, ID.hi, ID.shadeLine, ID.legR, ID.legL];
@@ -264,6 +313,7 @@ function seat(P, a, B) {
 // well-marked seat is never one flat block.
 // (each: along from SX, out from the middle, its size along and across, and how flat-topped: 1 a soft bell, 2 flat, falling off at its edge)
 const ZONES = { cheek: [-3, 12, 17, 14, 2], sitspot: [13, 10, 9, 8.5, 1], thighs: [31, 10, 13, 8, 1] };
+const ZONES_ARM = Object.assign({}, ZONES, { thighs: [GEO.arm.thighs, 10, 9, 7.5, 1] });
 const MARKABLE = [ID.skin, ID.hi, ID.shadeLine, ID.legR, ID.legL];
 // (smooth value noise, 0–1: random values on a grid, eased between)
 const hash = (i, j) => { const h = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return h - Math.floor(h); };
@@ -271,11 +321,11 @@ function noise(x, y) {
   const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
   return lerp(lerp(hash(i, j), hash(i + 1, j), su), lerp(hash(i, j + 1), hash(i + 1, j + 1), su), sv);
 }
-function marks(P, a, mk) {
-  const patches = [];
-  for (const area in ZONES) for (const side of ['R', 'L']) {
+function marks(P, a, mk, G) {
+  const patches = [], Z = G === GEO.arm ? ZONES_ARM : ZONES;
+  for (const area in Z) for (const side of ['R', 'L']) {
     const v = mk[area + side] || 0; if (!(v > 0)) continue;
-    const [dx, dy, rx, ry, p] = ZONES[area]; patches.push([SX + dx, a + (side === 'R' ? -dy : dy), rx, ry, p, v]);
+    const [dx, dy, rx, ry, p] = Z[area]; patches.push([SX + dx, a + (side === 'R' ? -dy : dy), rx, ry, p, v]);
   }
   if (!patches.length) return;
   for (let y = a - 26; y <= a + 26; y++) for (let x = X0 - 26; x < X0 + 56; x++) {
@@ -308,9 +358,10 @@ function creamOn(P, img, a, amt) {
 }
 // Where your hand is, and how high: hovering over their seat; lifted (higher is bigger, and further from its shadow); waiting raised; coming
 // down; landing; going back. The shadow stays on the spot it's over.
-function handAt(a, s) {
+// The belt lands across both cheeks at once: its strap's middle on the line between.
+function handAt(a, s, G) {
   const area = s.area || 'cheek', side = (s.swing && s.swing.side) || 'R';
-  const tx = SX + (area === 'cheek' ? -4 : area === 'sitspot' ? 13 : 31), ty = a + (side === 'R' ? -10 : 10);
+  const tx = SX + (area === 'cheek' ? -4 : area === 'sitspot' ? 13 : (G || GEO.otk).thighs), ty = s.implement === 'belt' ? a : a + (side === 'R' ? -10 : 10);
   const target = [tx, ty], rest = [SX + 4, a - 4], sw = s.swing, T = TIMES;
   let at = rest, h = 0.35 + Math.sin((s.t || 0) * 2.2) * 0.04, contact = false;
   if (s.soothe && !sw) { at = [SX + Math.sin((s.t || 0) * 3) * 6, a + Math.cos((s.t || 0) * 3) * 7]; h = 0; }

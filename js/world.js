@@ -1214,6 +1214,8 @@ function askScene(S, hours, t, present, ev) {
 const SWAT_WINDOW = 10 * MIN, SWAT_ENOUGH = 4;
 // (implements given a stroke at a time, counted: js/ui/spank.js's counted correction)
 const COUNTED_WITH = ['paddle', 'belt'];
+// (where it's given: across your knee; the paddle over the arm of the sofa if you'd rather; the belt over the arm, always)
+const positionFor = (impl, want) => impl === 'belt' ? 'arm' : impl === 'paddle' && want === 'arm' ? 'arm' : 'otk';
 function swat(S, now) {
   advance(S, now, { present: true });
   const a = S.activity.kind;
@@ -2629,8 +2631,9 @@ function consequence(S, ids, kind, opts, now) {
     // (the paddle and the belt: counted, a stroke at a time, as many as you set; with attitude in the count, the more sour or defiant they are)
     const impl = o.implement || 'hand', R = Discipline.DETAILS.spanking.strokes;
     const counted = COUNTED_WITH.includes(impl) ? { n: Math.round(clamp(o.strokes || R[2], R[0], R[1])), attitude: Math.round(3 * c01(sourness(S) + 0.5 * Math.max(0, S.rel.defiance - 0.5))) } : null;
-    S.scene = { kind, ids: bs.map(b => b.id), sev, rule: mainRule ? mainRule.id : null, t: now, implement: impl, counted };
-    return { scene: { profile: S.sub, rel: Object.assign({}, S.rel), marks: Object.assign({}, S.marks), implement: impl, position: o.position || 'otk', rule: mainRule, counted } };
+    const position = positionFor(impl, o.position);
+    S.scene = { kind, ids: bs.map(b => b.id), sev, rule: mainRule ? mainRule.id : null, t: now, implement: impl, position, counted };
+    return { scene: { profile: S.sub, rel: Object.assign({}, S.rel), marks: Object.assign({}, S.marks), implement: impl, position, rule: mainRule, counted } };
   }
   return withRng(S, rng => {
     const w = Discipline.weight(kind, o), F = Discipline.fit(w, sev);
@@ -3255,7 +3258,7 @@ function status(S) {
 }
 
 const api = { again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, SCENES, sceneNo, sceneStart, sceneSettle, sceneDone, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
-  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_AFTER, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
+  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_AFTER, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;
 })(typeof window !== 'undefined' ? window : globalThis);
