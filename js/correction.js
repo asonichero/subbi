@@ -32,7 +32,8 @@
 // too fast, too hard, the implement (not yet, or just not today: one they've gone off, now and then), or, near their limit, too much. It
 // pauses there. Put it right (the pace, the strength, the hand, or a moment's rest) and they say green; carry on as you were, and a few
 // smacks on they call red: it stops at once, as their word does, and nothing overrides it. Ask them their colour any time ("Colour?"), and
-// they'll tell you: green, or yellow early, before it's built. Their word is still theirs, at the too-harsh bar, as ever.
+// they'll tell you: green, or yellow early, before it's built. At the too-harsh bar, in play, it's red, as they're reminded before it starts;
+// their word is still theirs, as ever, and stops it just the same.
 (function (root) {
 'use strict';
 const use = (name, file) => root[name] || require(file);
@@ -134,7 +135,7 @@ function create(opts) {
   // (a role play's own part, behind a fade to black (js/ui/spank.js): in place at once, its implement in hand, counted, at a slow pace. In
   // the dark, time's gone by: the sting's gone, and of the ache no more is left than leaves room for the count, a stroke at a time with a
   // wait between, to come to about the edge and not past it (roomFor). Theirs to say once they're there, and yours.)
-  function part(position, k, n) {
+  function part(position, k, n, o) {
     if (st.phase !== 'turn' || st.ending || st.word || st.red || st.act || P.rx.cover) return false;
     if (!POSITIONS.includes(position) || !(WHERE[k] || []).includes(position) || (k !== 'hand' && !Sub.allows(profile, 'spanking', k))) return false;
     st.running = false; st.swing = null; st.soothe = false; st.cream = false; st.creamNext = false; P.rx.pinOn = false;
@@ -142,7 +143,7 @@ function create(opts) {
     st.position = position; st.implement = k; st.counted = k in COUNTED;
     moves.push({ t: r2(st.t), at: P.hits, position, implement: k, counted: st.counted, part: true });
     const lv = Math.min(P.pain.level(), roomFor(k, n || 10)); P.pain.sting = 0; P.pain.ache = lv; P.pain.dwell = 0;
-    if (k !== 'hand') { later(0.3, () => sayYou(k)); later(1.9, () => { if (st.phase === 'turn' && !st.word) saySub(k); }); }
+    if (k !== 'hand' && !(o && o.quiet)) { later(0.3, () => sayYou(k)); later(1.9, () => { if (st.phase === 'turn' && !st.word) saySub(k); }); }
     emit('moved', { position, implement: k, counted: st.counted, from, part: true }); emit('state');
     return true;
   }
@@ -422,6 +423,8 @@ function create(opts) {
     P.blush *= Math.exp(-dt / 150);
     P.rx.flick -= dt;
     react(dt);
+    // (in play, at the too-harsh bar it's red, their colours, as they were reminded before it started: it stops at once, as their word would)
+    if (LT && !st.word && !st.red && P.pain.distress() >= Pain.PAIN.TOO_HARSH) red();
     if (P.pain.tooHarsh && !st.word && !st.red) callWord();
     if (LT && !st.word && !st.red && !st.ending) lightFrame();
     if (st.soothe && !st.swing && !P.said.soothe && sayCool <= 0 && !st.word) { P.said.soothe = 1; saySub('soothe'); }

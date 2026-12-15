@@ -334,7 +334,11 @@ const SUB = {
     scene_no_guarded: ['I’m not in the mood for that. Not with you, right now.', 'No. Not today.'],
     scene_no_sour: ['I’m not playing.', 'No. I’m not in the mood.'],
     scene_no_low: ['I’m not up for it. Sorry.', 'Not today. I’m a bit flat.'],
-    scene_yes: ['Okay.', 'Go on, then.', 'Mm. All right.'],
+    scene_yes: ['Okay. I’m ready.', 'Yes. Go on, then.', 'Mm. Yes, please.'],
+    scene_yesRole: ['Ooh. Yes, let’s.', 'Yes! I’m in.', 'Oh, go on, then. Yes.', 'Mm, yes please. I’ll be good. Ish.'],
+    // (your reminder before a scene: their colours. Their answer, green; or, sour underneath, a flat one)
+    scene_green: ['Green.', 'Green. All green.', 'Yellow to ease off, red to stop. Got it. Green.', 'Green. I’m ready.'],
+    scene_greenSour: ['…Green.', 'Green. Whatever.'],
     scene_yesFav: ['Ooh. This one’s my favourite.', 'Oh, I love this one.', 'Yes! My favourite.'],
     scene_waiting: ['Aren’t we dealing with the other thing first?', 'What about… you know. The other thing?', 'Is this instead of the other thing? Because I’m not complaining.'],
     askMaintenance: ['It’s been a week. Isn’t it time?', 'Are we… doing my maintenance this week?', 'You haven’t forgotten what day it is, have you?'],
@@ -665,6 +669,9 @@ const YOU = {
   cuddle_wake: ['Hey, sleepyhead.', 'Wake up, {name}.', 'Time to wake up.'],
   cuddle_carry: ['Come on. Bed.', 'Up we go.', 'I’ve got you.'],
   light_ask: ['Colour?', 'What colour are you?', 'Check in: colour?'],
+  // (before a scene: their colours, not their word, for in it; red stops it as surely)
+  scene_colours: ['Colours, remember. Yellow if anything’s off, red if it’s too much.', 'Before we start: yellow if something’s not right, and I’ll ease off. Red, and it stops.',
+    'Use your colours in there. Yellow, I ease off; red, it stops. Where are you now?'],
   'place:otk': ['Across my knee, {name}.', 'Here. Over my lap.', 'Come here. Across my knee.'],
   'place:arm': ['Over the arm of the sofa, {name}.', 'Here. Bend over the arm of the sofa. Hands on the cushions.', 'Over the arm. Feet on the floor, and stay there.'],
   'place:table': ['Over the table, {name}.', 'Bend over the table. Hold the sides.', 'Here. Chest down on the table.'],

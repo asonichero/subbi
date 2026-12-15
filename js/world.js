@@ -1187,10 +1187,13 @@ function sceneStart(S, id, now, o) {
     // (something real still to answer for: they may wonder aloud whether this is instead of it)
     const waiting = !o.asked && known(S).length > 0 && rng.chance(0.6) ? line(S, 'scene_waiting', rng) : null;
     const say = part => sceneSay(S, sc, part);
-    const out = { ok: true, id, manner, attitude, more, fav, counted: D.counted || null, role, address: role ? roleAddress(S, id) : null,
-      yes: o.asked ? null : line(S, fav ? 'scene_yesFav' : 'scene_yes', rng), waiting, open: say('open'), charge: role ? say('charge') : null, reply: role ? null : say('reply') };
-    // (a role play, sour underneath: it shows, out of character, before you start; yours to call)
-    if (role && attitude >= 2) out.aside = line(S, 'scene_aside', rng);
+    // (yes, out of character, and clearly: it's play, and they want it. A role play, sour underneath: that's their answer instead, out of
+    // character, before anything starts; yours to call. Then your reminder: their colours, and their answer, green)
+    const aside = role && attitude >= 2 ? line(S, 'scene_aside', rng) : null;
+    const out = { ok: true, id, manner, attitude, more, fav, counted: D.counted || null, role, address: role ? roleAddress(S, id) : null, aside,
+      yes: o.asked || aside ? null : line(S, fav ? 'scene_yesFav' : role ? 'scene_yesRole' : 'scene_yes', rng), waiting,
+      colours: Lines.you('scene_colours', ctx(S, { rng })), green: line(S, aside ? 'scene_greenSour' : 'scene_green', rng),
+      open: say('open'), charge: role ? say('charge') : null, reply: role ? null : say('reply') };
     if (role) { out.n = sc.n; out.beat = beatOut(S, sc); }
     return out;
   });

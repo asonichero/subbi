@@ -92,11 +92,11 @@ function open(o) {
     }
     function guideText() {
       const L = c.lights, D = c.distress(), k = c.phase().key;
-      if (!L || L.color !== 'green' || ['ending', 'over', 'word', 'red'].includes(k)) return '';
-      if (!c.hits) return counting ? (!PLAY ? 'A stroke at a time, and {they} count{s} each.' : 'One at a time.') + ' {They}’ll call yellow if something’s off, and red stops it.' : 'Warm up first: steady and firm, then build. {They}’ll call yellow if something’s off, and red stops it.';
+      // (counting: no tips; the count's enough to be going on with)
+      if (!L || L.color !== 'green' || counting || ['ending', 'over', 'word', 'red'].includes(k)) return '';
+      if (!c.hits) return 'Warm up first: steady and firm, then build. {They}’ll call yellow if something’s off, and red stops it.';
       if (D >= 1.5) return 'Near {their} limit: ease off, soothe, or bring it to an end.';
       if (D >= 1) return 'Past the edge: this is where it feels real. Check in now and then.';
-      if (counting) return '';
       if (PART && !partDone && L.warm >= WARMED) return c.receptive ? `Past fighting it: ${NAME[PART.implement]}, when you’re ready.` : `Warmed up. Keep on till {they} stop{s} fighting it; then ${NAME[PART.implement]}.`;
       if (L.warm < 0.5) return 'Warming up: keep it steady and firm for now.';
       if (L.warm < 1) return 'Warming up: you can build a little now.';
@@ -198,9 +198,10 @@ function open(o) {
       FF = { n: M.n, attitude: c.receptive ? 0 : MOVES.attitude | 0, say: MOVES.say, label: IMPL[M.k] };
       F = newF(FF); counting = true; layout(); sync();
     }
-    // ── A role play's own part: once they're warmed up and past fighting it, the view fades to black, and comes up again with them where it's
-    // given, its implement in your hand, their bar settled to leave room for the count (js/correction.js's part), as many as it came to: slow,
-    // a stroke at a time, with a wait between ──
+    // ── A role play's own part: once they're warmed up and past fighting it, the view fades to black; in the dark, a card over it, read at
+    // your own pace (the role's word as they get up for it, its implement in your hand, and how they take it), all of it held still till
+    // you've read it; then it comes up again with them where it's given, their bar settled to leave room for the count (js/correction.js's
+    // part), as many as it came to: slow, a stroke at a time, with a wait between ──
     const WARMED = 0.75, PART_WAIT = 1.4; let partDone = false, PF = null;
     const partB = PART ? btn(`${PART.where}: ${NAME[PART.implement]}, ${PART.n}`, 'wide', () => goPart()) : null;
     if (partB) partB.title = pn('Once {they}’re warmed up and past fighting it: up {they} get{s}, and a stroke at a time, {them} counting');
@@ -209,21 +210,32 @@ function open(o) {
       if (!partReady()) return;
       if (c.st.cream || c.st.creamNext) c.cream(false);
       c.run(false); c.set({ soothe: false });
-      // (getting up for it: the role's word as the lights go down)
-      const t = PART.position !== c.st.position && PART.say('move'); if (t) { said.textContent = pn(t); said.className = 'said panel you'; saidT = 2.4 + t.length / 40; }
-      PF = { stage: 'out', t: 0, op: 1 }; sync();
+      PF = { stage: 'out', t: 0, op: 1, from: c.st.position }; sync();
     }
-    // (in the dark: there, with it; or, if that can't be now, back up as they were)
+    // (in the dark: there, with it, and the card; or, if that can't be now, back up as they were)
     function partIn() {
-      if (!c.part(PART.position, PART.implement, PART.n)) { PF.stage = 'in'; PF.t = 0; sync(); return; }
+      if (!c.part(PART.position, PART.implement, PART.n, { quiet: true })) { PF.stage = 'in'; PF.t = 0; sync(); return; }
       shownAt = c.st.position; partDone = true; if (F) rounds.push(F);
       FF = { n: PART.n, attitude: PART.attitude | 0, say: PART.say, label: PART.label || IMPL[PART.implement] };
       F = newF(FF); counting = true; layout(); sync();
+      PF.stage = 'talk'; partTalk(PF.from);
+    }
+    async function partTalk(from) {
+      const k = PART.implement, f = c.face(), L = [];
+      const move = PART.position !== from && PART.say('move'); if (move) L.push({ who: 'you', text: move, react: f });
+      const you = o.voice && o.voice.you(k); if (you) L.push({ who: 'you', text: you, react: f });
+      const her = o.voice && o.voice.react(k); if (her) L.push({ who: 'sub', text: her, expr: f });
+      if (L.length && root.Dialogue && wrap.isConnected) {
+        const D = root.Dialogue.create({ name: o.name, look: o.look, body: o.body });
+        try { for (const l of L) await D.line(l); } finally { D.close(); }
+      }
+      if (PF) { PF.stage = 'dark'; PF.t = 0; }
     }
     function partFade(dt) {
       PF.t += dt;
-      if (PF.stage === 'out') { PF.op = Math.max(0, 1 - PF.t / 0.7); if (PF.t >= 0.7) { PF.stage = 'dark'; PF.t = 0; PF.op = 0; partIn(); } }
-      else if (PF.stage === 'dark') { if (PF.t >= 0.7) { PF.stage = 'in'; PF.t = 0; } }
+      if (PF.stage === 'out') { PF.op = Math.max(0, 1 - PF.t / 0.7); if (PF.t >= 0.7) { PF.stage = 'dark0'; PF.t = 0; PF.op = 0; partIn(); } }
+      else if (PF.stage === 'talk') PF.op = 0;
+      else if (PF.stage === 'dark') { if (PF.t >= 0.3) { PF.stage = 'in'; PF.t = 0; } }
       else { PF.op = Math.min(1, PF.t / 0.9); if (PF.t >= 0.9) { PF = null; sync(); } }
     }
     const afterBox = el('div', 'after hide'), backB = btn('Back across my knee', 'big wide', () => goBack());
@@ -390,7 +402,8 @@ function open(o) {
     }
     function frame(now) {
       const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
-      if (!result) { c.update(dt); if (counting) forfeitStep(dt); }
+      // (the card over the dark, before the role's part: held still till it's read)
+      if (!result && !(PF && PF.stage === 'talk')) { c.update(dt); if (counting) forfeitStep(dt); }
       if (counting && !result) syncF();
       if (o.lights && !result && (lightsT -= dt) <= 0) { lightsT = 0.25; syncLights(); }
       const D = c.distress(); fill.style.width = Math.min(100, D / MAX * 100) + '%'; bandLab.textContent = c.band()[0].toUpperCase() + c.band().slice(1);

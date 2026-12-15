@@ -1873,6 +1873,8 @@ function partSay(sc, address) {
 }
 const SCENE_NO = { red: 'Not so soon after red.', sore: '{Theyre} still sore.', again: 'You’ve only just had one.', word: 'Not so soon after {their} word.', guarded: '{Theyre} guarded with you just now.', sour: '{Theyre} not in the mood for play.', low: '{Theyre} feeling low.' };
 const ROLE_FACE = { cheeky: 'smug', sorry: 'shy', contrite: 'shy', sulky: 'pout', stubborn: 'pout' };
+// (in character: how they'll play it, said as you go in, so a contrite or stubborn face reads as the part)
+const PLAY_AS = { cheeky: 'cheeky', contrite: 'sorry for {themself}', stubborn: 'stubborn' };
 // A scene: asked, and they may say no (not naughty). Into character, clearly: your opening. Counted (maintenance, asked): their answer, how
 // many, then over your knee, one smack a tap, and they count, as a forfeit. A role play: the charge, then two exchanges, each theirs, then
 // your answer (press them, hear them out, or call their bluff), and the count builds; what it comes to, then the warm-up across your knee
@@ -1895,10 +1897,23 @@ async function sceneFlow(id, o) {
     toast(`That’s attitude, not play: “${R ? Rules.label(R) : 'a rule'}”, broken. It’s on the list: a real correction now.`, 4200); correctNext = true;
   };
   try {
-    if (r.yes) await D.line({ who: 'sub', text: r.yes, expr: r.fav ? 'happy' : 'shy' });
+    // (yes, clearly, out of character: it's play, and {they} want{s} it. Sour underneath, a role play: that's {their} answer instead, yours to
+    // call, or carry on)
+    if (r.aside) {
+      await D.line({ who: 'sub', text: r.aside, expr: 'defiant' }, 'choices');
+      const c = await D.choose([{ label: 'Carry on', v: 'on' }, { label: 'That’s real attitude', v: 'attitude' }], null,
+        'That’s not a yes to play: that’s {them}, sour. Call it, and it’s a rule broken, to answer for for real; or carry on.');
+      if (c.v === 'attitude') {
+        const x = World.sceneSettle(S, 'attitude', Clock.now()); save();
+        await D.line({ who: 'you', text: say('scene_called'), react: 'defiant' }); await called(x); return;
+      }
+    } else if (r.yes) await D.line({ who: 'sub', text: r.yes, expr: r.role || r.fav || id !== 'maintenance' ? 'happy' : 'soft' });
     if (r.fav && !o.asked) toast('{Their} favourite role. Now you know.', 2600);
     if (r.waiting) await D.line({ who: 'sub', text: r.waiting, expr: 'smug' });
-    toast(`Into the scene: ${title}.`, 2200);
+    // (their colours, before it starts: for in it, not their word; and their answer)
+    await D.line({ who: 'you', text: r.colours, react: r.aside ? 'pout' : 'happy' });
+    await D.line({ who: 'sub', text: r.green, expr: r.aside ? 'pout' : 'happy' });
+    toast(`Into the scene: ${title}.` + (r.role ? ` {They}’ll play it ${PLAY_AS[r.manner] || r.manner}.` : ''), 2600);
     await D.line({ who: 'you', text: r.open, react: face });
     if (r.counted) {
       await D.line({ who: 'sub', text: r.reply, expr: face }, 'choices');
@@ -1911,16 +1926,6 @@ async function sceneFlow(id, o) {
         rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: sceneVoice(sc, true, g.place), name: name(), word: S.sub.word, scale: roomK,
         lights: true, forfeit: { n: g.n, more: g.more, attitude: g.attitude, label: title, say: (k, f) => say(k === 'race_called' ? 'scene_called' : k, { fills: f }) } });
     } else {
-      // (sour underneath, and it shows, out of character, before it gets going: yours to call, or carry on)
-      if (r.aside) {
-        await D.line({ who: 'sub', text: r.aside, expr: 'defiant' }, 'choices');
-        const c = await D.choose([{ label: 'Carry on', v: 'on' }, { label: 'That’s real attitude', v: 'attitude' }], null,
-          'That wasn’t in character: that’s {them}, sour. Call it, and it’s a rule broken, to answer for for real; or carry on.');
-        if (c.v === 'attitude') {
-          const x = World.sceneSettle(S, 'attitude', Clock.now()); save();
-          await D.line({ who: 'you', text: say('scene_called'), react: 'defiant' }); await called(x); return;
-        }
-      }
       await D.line({ who: 'you', text: r.charge, react: face });
       // (the back-and-forth: theirs, then yours, and the count as it builds)
       let b = r.beat, n = r.n, first = true;

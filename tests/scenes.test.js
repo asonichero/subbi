@@ -174,6 +174,8 @@ test('a favourite role: each sub has one, found out in play; they ask for it in 
   const A = ready(21), fav = World.favRole(A), other = World.ROLES.find(x => x !== fav), B = ready(21);
   const ra = World.sceneStart(A, fav, t); assert.ok(ra.fav && Lines.SUB.any.scene_yesFav.includes(ra.yes)); assert.equal(A.memory.known.role, fav);
   const rb = World.sceneStart(B, other, t); assert.ok(!rb.fav && !B.memory.known.role);
+  // (a clean yes, out of character, before it starts; your reminder, their colours; and their answer, green)
+  assert.ok(Lines.SUB.any.scene_yesRole.includes(rb.yes), rb.yes); assert.ok(Lines.YOU.scene_colours.includes(rb.colours)); assert.ok(Lines.SUB.any.scene_green.includes(rb.green));
   for (const [S, sc] of [[A, ra], [B, rb]]) { for (let b = sc.beat; b; ) b = World.sceneBeat(S, b.opts[0].v === 'cut' ? 'cut' : 'bluff', t).next; World.sceneSettle(S, 'spank', t); }
   const fa = A.needs.fun, fb = B.needs.fun, res = { outcome: 'done', hits: 40, peak: 0.6, marks: {}, forfeit: { counted: 10, total: 10, extra: 0 } };
   const oa = World.sceneDone(A, res, t + 9 * MIN), ob = World.sceneDone(B, res, t + 9 * MIN);
@@ -206,7 +208,7 @@ test('real attitude isn’t play: counted, called as a forfeit’s is; in a role
   for (let seed = 1; seed < 60 && (!counted || !role); seed++) {
     const S = ready(seed, Object.assign({}, WARM, { resentment: 0.3, desire: 0.7 })); S.needs.structure = 0.3;
     const id = counted ? 'cards' : 'maintenance', r = World.sceneStart(S, id, t); if (!r.ok) continue;
-    if (r.attitude >= 2) { if (id === 'maintenance') counted = S; else { assert.ok(r.aside, 'it shows'); role = S; } } else World.sceneSettle(S, 'stop', t);
+    if (r.attitude >= 2) { if (id === 'maintenance') counted = S; else { assert.ok(r.aside && !r.yes, 'it shows, in place of a yes'); assert.ok(Lines.SUB.any.scene_greenSour.includes(r.green)); role = S; } } else World.sceneSettle(S, 'stop', t);
   }
   assert.ok(counted && role, 'attitude, sometimes');
   World.sceneSettle(counted, 'count', t + MIN, { n: 10 });
