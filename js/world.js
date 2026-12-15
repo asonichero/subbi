@@ -1212,6 +1212,8 @@ function askScene(S, hours, t, present, ev) {
 // it, otherwise it smarts in more ways than one. Hurt feelings: startled, no more. Sour, sulking or guarded: it's not welcome. Over and
 // over (SWAT_ENOUGH in SWAT_WINDOW), it wears thin. ──
 const SWAT_WINDOW = 10 * MIN, SWAT_ENOUGH = 4;
+// (implements given a stroke at a time, counted: js/ui/spank.js's counted correction)
+const COUNTED_WITH = ['paddle', 'belt'];
 function swat(S, now) {
   advance(S, now, { present: true });
   const a = S.activity.kind;
@@ -2624,8 +2626,11 @@ function consequence(S, ids, kind, opts, now) {
   const sev = combined(S, bs), mainRule = bs.length ? ruleById(S, bs[0].rule) : null;
   if (kind === 'spanking') {
     if (o.implement && !Sub.allows(S.sub, 'spanking', o.implement)) throw new Error('That isn’t in your terms with {them}.');
-    S.scene = { kind, ids: bs.map(b => b.id), sev, rule: mainRule ? mainRule.id : null, t: now, implement: o.implement || 'hand' };
-    return { scene: { profile: S.sub, rel: Object.assign({}, S.rel), marks: Object.assign({}, S.marks), implement: o.implement || 'hand', position: o.position || 'otk', rule: mainRule } };
+    // (the paddle and the belt: counted, a stroke at a time, as many as you set; with attitude in the count, the more sour or defiant they are)
+    const impl = o.implement || 'hand', R = Discipline.DETAILS.spanking.strokes;
+    const counted = COUNTED_WITH.includes(impl) ? { n: Math.round(clamp(o.strokes || R[2], R[0], R[1])), attitude: Math.round(3 * c01(sourness(S) + 0.5 * Math.max(0, S.rel.defiance - 0.5))) } : null;
+    S.scene = { kind, ids: bs.map(b => b.id), sev, rule: mainRule ? mainRule.id : null, t: now, implement: impl, counted };
+    return { scene: { profile: S.sub, rel: Object.assign({}, S.rel), marks: Object.assign({}, S.marks), implement: impl, position: o.position || 'otk', rule: mainRule, counted } };
   }
   return withRng(S, rng => {
     const w = Discipline.weight(kind, o), F = Discipline.fit(w, sev);
@@ -2868,7 +2873,8 @@ function spanked(S, result, now) {
   }
   if (F.verdict === 'unwarranted') Memory.add(S.memory, now, 'unfair', { kind: 'spanking' }, 0.9);
   if (F.verdict === 'harsh') Memory.add(S.memory, now, 'harsh', { kind: 'spanking' }, 0.7);
-  Memory.add(S.memory, now, 'spanking', { verdict: F.verdict, hits: result.hits, peak: result.peak, outcome: result.outcome, implement: sc.implement || 'hand' }, 0.7);
+  const C = sc.counted && result.forfeit ? { counted: result.forfeit.counted, total: result.forfeit.total, extra: result.forfeit.extra, attitude: result.forfeit.attitude } : undefined;
+  Memory.add(S.memory, now, 'spanking', { verdict: F.verdict, hits: result.hits, peak: result.peak, outcome: result.outcome, implement: sc.implement || 'hand', counted: C }, 0.7);
   const after = { id: uid(S, 'p'), kind: 'aftercare', t: now, consequence: 'spanking', weight: w, rule: sc.rule, outcome: result.outcome, compliance: result.compliance || 0,
     mood: word ? null : result.defiance.to > 0.35 ? 'unbroken' : null };
   S.pending.push(after);
@@ -3249,7 +3255,7 @@ function status(S) {
 }
 
 const api = { again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, SCENES, sceneNo, sceneStart, sceneSettle, sceneDone, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
-  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_AFTER, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
+  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_AFTER, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;
 })(typeof window !== 'undefined' ? window : globalThis);

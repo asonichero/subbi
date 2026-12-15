@@ -9,6 +9,9 @@
 //   call it out, and then that one doesn't count, and it's one more. Sour, and they count with attitude, or mutter instead of counting (attitude:
 //   how many times); after two, you can call that, and stop: it's a real correction now. The result has forfeit { counted, total, extra, forgot,
 //   missed, attitude, called })
+//   (counted { n, attitude, say, label }: a real correction with the paddle or the belt, counted the same way: a stroke a tap, and their count,
+//   but with how hard, where, which side and their clothes still yours, and a hand back still to deal with. No "forgetting" for more: a count
+//   goes missing when it's too much to keep track of, or with attitude, when they're sour. The result has forfeit, as above)
 //   (clothes: how they start; dressed unless it says otherwise: the correction test's)
 //   (lights: play (a scene, a forfeit): their colours (js/correction.js), shown beside where it's got to, with Colour? to check in; a line of
 //   guidance under it, for warming up and building; yellow, with why, and what would put it right; red, and it stops, as their word does)
@@ -25,11 +28,13 @@ const IMPL = { hand: 'Hand', hairbrush: 'Hairbrush', paddle: 'Paddle', belt: 'Be
 
 function open(o) {
   return new Promise(resolve => {
-    const FF = o.forfeit || null;
-    const F = FF ? { total: Math.max(1, FF.n | 0), counted: 0, extra: 0, forgot: 0, missed: 0, attitude: 0, called: false, done: false, pending: null, since: 9, q: [],
-      attLeft: FF.attitude | 0, moreLeft: FF.more | 0, face: null, faceT: 0 } : null;
-    const c = Correction.create({ profile: o.profile, rel: o.rel, position: 'otk', implement: FF ? 'hand' : o.implement || 'hand', clothes: Object.assign({ top: 'down', bottoms: 'up', under: 'up' }, o.clothes),
-      marks: o.marks, rng: o.rng, voice: o.voice, coverWaits: true, covers: !FF, lights: !!o.lights });
+    const REAL = !!o.counted, FF = o.forfeit || o.counted || null;
+    const F = FF ? { total: Math.max(1, FF.n | 0), counted: 0, extra: 0, forgot: 0, missed: 0, lost: 0, attitude: 0, called: false, done: false, pending: null, since: 9, q: [],
+      attLeft: FF.attitude | 0, moreLeft: REAL ? 0 : FF.more | 0, face: null, faceT: 0 } : null;
+    // (their lines: a forfeit's, or a correction's)
+    const K = k => (REAL ? 'count_' : 'race_') + k;
+    const c = Correction.create({ profile: o.profile, rel: o.rel, position: 'otk', implement: FF && !REAL ? 'hand' : o.implement || 'hand', clothes: Object.assign({ top: 'down', bottoms: 'up', under: 'up' }, o.clothes),
+      marks: o.marks, rng: o.rng, voice: o.voice, coverWaits: true, covers: !FF || REAL, lights: !!o.lights, counted: REAL });
     const skirt = (o.look && o.look.bottomsStyle) === 'skirt';
     // ── The view ──
     const wrap = el('div'); wrap.id = 'scene';
@@ -75,7 +80,7 @@ function open(o) {
     function guideText() {
       const L = c.lights, D = c.distress(), k = c.phase().key;
       if (!L || L.color !== 'green' || ['ending', 'over', 'word', 'red'].includes(k)) return '';
-      if (!c.hits) return FF ? 'One at a time. {They}’ll call yellow if something’s off, and red stops it.' : 'Warm up first: steady and firm, then build. {They}’ll call yellow if something’s off, and red stops it.';
+      if (!c.hits) return FF ? (REAL ? 'A stroke at a time, and {they} count{s} each.' : 'One at a time.') + ' {They}’ll call yellow if something’s off, and red stops it.' : 'Warm up first: steady and firm, then build. {They}’ll call yellow if something’s off, and red stops it.';
       if (D >= 1.5) return 'Near {their} limit: ease off, soothe, or bring it to an end.';
       if (D >= 1) return 'Past the edge: this is where it feels real. Check in now and then.';
       if (FF) return '';
@@ -120,11 +125,14 @@ function open(o) {
     };
     const endB = btn('That’s enough', 'good wide', () => { c.end(); sync(); });
     // (a forfeit: one smack a tap, and their count; calling out a missed one; their attitude, once it's more than a grumble; and enough)
-    const countL = el('div', 'count'), smackB = btn('Smack', 'go big wide', () => { if (c.strike()) sync(); });
+    const countL = el('div', 'count'), smackB = btn(REAL ? 'Stroke' : 'Smack', 'go big wide', () => { if (c.strike()) sync(); });
     const callB = btn('Call out the count', 'big wide', () => callOut()), attB = btn('That’s attitude', 'big wide', () => callAttitude());
-    callB.title = 'No count, no swat: it doesn’t count, and it’s one more'; attB.title = pn('Stop the forfeit there: {their} attitude is a real correction now');
+    callB.title = REAL ? 'No count: it doesn’t count, and it’s one more' : 'No count, no swat: it doesn’t count, and it’s one more'; attB.title = pn('Stop the forfeit there: {their} attitude is a real correction now');
     const attBox = el('div', 'att hide'); attBox.append(attB, el('small', null, 'Stop the forfeit there. It’s a real correction now.'));
-    if (F) ctl.append(dist, bandRow, guide, yel, countL, smackB, callB, attBox, endB);
+    // (counted, for real: a stroke and the call side by side, and how hard, where, which side and their clothes as ever)
+    const strokeRow = el('div', 'two'); if (REAL) strokeRow.append(smackB, callB);
+    if (REAL) ctl.append(dist, bandRow, guide, yel, countL, strokeRow, hard.box, areaS, sideS, clothes, endB);
+    else if (F) ctl.append(dist, bandRow, guide, yel, countL, smackB, callB, attBox, endB);
     else ctl.append(dist, bandRow, guide, yel, two, two2, areaS, sideS, implS, clothes, endB);
     if (!o.lights) { guide.remove(); yel.remove(); }
     // ── A hand back over their seat: the choice covers the controls (it's all you can do till it's dealt with), and leaves the view clear
@@ -164,28 +172,33 @@ function open(o) {
       if (x.face) { F.face = x.face; F.faceT = 1.8; }
     }
     function sour() { F.attitude++; }
+    // (counted, for real: how likely a count goes missing, as it gets to be too much: none short of the edge, then more, to about one in four)
+    const LOSE = d => Math.min(0.25, Math.max(0, (d - 0.9) * 0.4));
     // (each smack as it lands: their count; or the one before, caught up, if it went uncounted and you let it; or attitude; or, wanting more, nothing)
     function counted() {
       F.since = 0;
       const left = F.total - F.counted;
       if (F.pending) {
         const m = F.pending; F.pending = null; F.missed++; F.counted = Math.min(F.total, F.counted + 2);
-        speak('sub', m.sour ? 'race_countLateSour' : 'race_countLate', { missed: num(F.counted - 1), num: num(F.counted) }, null, m.sour ? 'defiant' : null);
+        speak('sub', K(m.sour ? 'countLateSour' : 'countLate'), { missed: num(F.counted - 1), num: num(F.counted) }, null, m.sour ? 'defiant' : null);
         if (m.sour) sour();
       } else if (F.attLeft > 0 && R() < F.attLeft / left) {
         F.attLeft--; sour();
-        if (left > 1 && R() < 0.5) { F.pending = { sour: true }; speak('sub', 'race_skipSour', {}, null, 'defiant'); }
-        else { F.counted++; speak('sub', 'race_countSour', { num: num(F.counted) }, null, 'defiant'); }
+        if (left > 1 && R() < 0.5) { F.pending = { sour: true }; speak('sub', K('skipSour'), {}, null, 'defiant'); }
+        else { F.counted++; speak('sub', K('countSour'), { num: num(F.counted) }, null, 'defiant'); }
       } else if (F.moreLeft > 0 && (F.counted > 0 || F.total === 1) && c.distress() < 0.6 && R() < F.moreLeft / left) {
         F.moreLeft--; F.forgot++; F.pending = { sour: false }; F.face = 'smug'; F.faceT = 2.5;
-      } else { F.counted++; speak('sub', F.counted >= F.total ? 'race_countLast' : 'race_count', { num: num(F.counted) }); }
+      } else if (REAL && left > 1 && R() < LOSE(c.distress())) {
+        // (too much to keep track of: no number, only the sound of it)
+        F.lost++; F.pending = { sour: false, lost: true }; speak('sub', 'count_lost', {}, null, 'hurt');
+      } else { F.counted++; speak('sub', F.counted >= F.total ? K('countLast') : K('count'), { num: num(F.counted) }); }
       sync();
     }
     // (you call out the missed count: that one doesn't count, so it's one more; in fun they grin at it, sour they mutter)
     function callOut() {
       if (!F.pending || F.since < 0.6 || F.done) return;
       const m = F.pending; F.pending = null; F.total++; F.extra++;
-      speak('you', 'race_remind', {}, 0); speak('sub', m.sour ? 'race_remindedSour' : 'race_reminded', {}, 1.1, m.sour ? 'defiant' : 'smug');
+      speak('you', K('remind'), {}, 0); speak('sub', K(m.sour ? 'remindedSour' : 'reminded'), {}, 1.1, m.sour ? 'defiant' : REAL ? 'hurt' : 'smug');
       if (m.sour) sour();
       sync();
     }
@@ -201,7 +214,7 @@ function open(o) {
       // (a missed count you let go by: they catch up on their own, after a moment)
       if (F.pending && F.since > 4 && !c.swing && !F.called && !c.st.red) {
         const m = F.pending; F.pending = null; F.missed++; F.counted++;
-        speak('sub', m.sour ? 'race_countSelfSour' : 'race_countSelf', { num: num(F.counted) }, 0, m.sour ? 'defiant' : null); sync();
+        speak('sub', K(m.sour ? 'countSelfSour' : 'countSelf'), { num: num(F.counted) }, 0, m.sour ? 'defiant' : null); sync();
       }
       if (!F.done && !F.called && !c.st.red && F.counted >= F.total && !F.pending && !F.q.length && !c.swing) { F.done = true; setTimeout(() => { c.end(); sync(); }, 600); }
     }
@@ -214,6 +227,12 @@ function open(o) {
     }
     function sync() {
       syncLights();
+      if (REAL) {
+        syncF(); hard.draw(); segs.forEach(f => f()); drawClothes();
+        const off = c.st.phase !== 'turn' || !!c.st.ending || c.st.word || c.st.red || F.done;
+        for (const b of [hard.box, areaS, sideS, clothes].flatMap(x => [...x.querySelectorAll('button')])) b.disabled = b.disabled || off;
+        return;
+      }
       if (F) return syncF();
       runB.textContent = c.st.running ? 'Stop' : 'Spank'; runB.classList.toggle('on', c.st.running);
       sootheB.classList.toggle('on', !!c.st.soothe); creamB.classList.toggle('on', !!(c.st.cream || c.st.creamNext));
@@ -234,6 +253,7 @@ function open(o) {
       endB.disabled = busy || F.called;
       const t = `Counted ${F.counted} of ${F.total}` + (F.extra ? ` · ${F.extra === 1 ? 'one' : num(F.extra)} added back` : '');
       if (countL.textContent !== t) countL.textContent = t;
+      cover.classList.toggle('hide', !c.covering);
     }
     function frame(now) {
       const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
@@ -251,7 +271,7 @@ function open(o) {
     }
     function close() {
       cancelAnimationFrame(raf); unsteady(); wrap.remove();
-      if (F && result) result.forfeit = { counted: F.counted, total: F.total, extra: F.extra, forgot: F.forgot, missed: F.missed, attitude: F.attitude, called: F.called };
+      if (F && result) result.forfeit = { counted: F.counted, total: F.total, extra: F.extra, forgot: F.forgot, missed: F.missed, lost: F.lost, attitude: F.attitude, called: F.called };
       resolve(result);
     }
     sync(); raf = requestAnimationFrame(frame);

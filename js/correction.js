@@ -51,6 +51,9 @@ const COVER_GAP = 12;
 // (Thorn: what each implement leaves where it lands, per smack at full strength: on the spot struck, on the same area's other side, on the
 // other areas of the side struck, and of the other side)
 const MARKS = { hand: [0.032, 0, 0.005, 0], hairbrush: [0.05, 0, 0.006, 0], paddle: [0.04, 0.03, 0.012, 0.01], belt: [0.038, 0.036, 0.006, 0.006] };
+// (counted: one stroke a tap, each one counted aloud (js/ui/spank.js), so each a full, deliberate one: this much a quick smack's weight, in
+// what it hurts and what it leaves. Set so a dozen at Firm, bare, brings a sub of middling tolerance to the edge)
+const COUNTED = { paddle: 2.4, belt: 3.8 };
 // (what clothes take off the sting, as Thorn's session has it: trousers or a skirt over it, and underwear, which doesn't reach the thighs)
 const CUSHION = { bottoms: 0.4, under: 0.12 };
 const DRESS_TIME = 0.9;
@@ -167,9 +170,10 @@ function create(opts) {
   const mark = (k, amt) => { marks[k] = clamp(marks[k] + amt, 0, 1); };
   function impact(sw) {
     const key = st.area + sw.side, tender = marks[key], imp = st.implement, cu = cushion();
-    const hit = P.pain.hit({ implement: imp, strength: st.strength, speed: st.pace, raised: sw.waited * (1 - 0.6 * P.rel.comfort), tender, cushion: cu });
+    const w = o.counted ? COUNTED[imp] || 1 : 1;
+    const hit = P.pain.hit({ implement: imp, strength: st.strength * w, speed: st.pace, raised: sw.waited * (1 - 0.6 * P.rel.comfort), tender, cushion: cu });
     used.add(imp);
-    const mk = MARKS[imp] || MARKS.hand, other = sw.side === 'L' ? 'R' : 'L', km = st.strength * (1 - 0.6 * cu);
+    const mk = MARKS[imp] || MARKS.hand, other = sw.side === 'L' ? 'R' : 'L', km = st.strength * w * (1 - 0.6 * cu);
     mark(key, mk[0] * km); if (mk[1]) mark(st.area + other, mk[1] * km);
     for (const a of AREAS) if (a !== st.area) { mark(a + sw.side, imp === 'hand' ? mk[2] * st.strength : mk[2] * km); if (mk[3]) mark(a + other, mk[3] * km); }
     P.hits++; P.peak = Math.max(P.peak, P.pain.distress()); P.rx.flick = 0.45; P.cream *= 0.4; P.creamT = 0;

@@ -39,8 +39,8 @@ Your ideas, written down at the end of the session that built timed meals and ch
 ## Lines not done as expected (built)
 - See design.md, "Lines, checked": the page handed over and checked; short, scrawled or slipped; given up partway; again, properly.
 
-## The paddle and the belt, counted
-- Each stroke counted like the race forfeit swats: one a tap, they count, and a missed count can be called out.
+## The paddle and the belt, counted (built)
+- See design.md, "Counted, with the paddle and the belt": how many strokes, one a tap, their count, a lost count called out.
 
 ## Over the arm of the sofa
 - A new position: optional for the paddle, needed for the belt. Today every spanking is across your knee, seen from above, so this needs a view of its own.

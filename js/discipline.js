@@ -20,6 +20,8 @@ const DETAILS = {
   corner: { minutes: [5, 20, 10] },
   privileges: { hours: [12, 48, 24] },
   earlyBed: { hours: [1, 2, 1] },
+  // (the paddle and the belt are counted, a stroke at a time: how many)
+  spanking: { strokes: [4, 30, 12] },
 };
 const WEIGHT = { warning: 0.5, lines: 1.0, corner: 1.3, earlyBed: 1.6, privileges: 2.0, spanking: 2.6 };
 const span = (v, [a, b]) => clamp((v - a) / (b - a), 0, 1);
@@ -30,7 +32,8 @@ function weight(kind, o) {
     case 'corner': return 1.0 + 0.6 * span(o.minutes == null ? 10 : o.minutes, DETAILS.corner.minutes);
     case 'privileges': return 1.6 + 0.8 * span(o.hours == null ? 24 : o.hours, DETAILS.privileges.hours);
     case 'earlyBed': return 1.4 + 0.4 * span(o.hours == null ? 1 : o.hours, DETAILS.earlyBed.hours);
-    case 'spanking': return o.result ? spanking(o.result) : WEIGHT.spanking;
+    // (before it's given: as it's likely to go. The paddle and the belt are counted: a dozen at Firm takes most to the edge)
+    case 'spanking': return o.result ? spanking(o.result) : o.strokes && IMPL[o.implement] >= 0.5 ? spanking({ implements: [o.implement], peak: o.strokes / 12, hits: o.strokes }) : WEIGHT.spanking;
     default: return WEIGHT[kind] || 0;
   }
 }
