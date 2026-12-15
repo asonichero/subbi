@@ -679,14 +679,15 @@ const YOU = {
   warn: ['That’s a warning, {name}. Don’t make me give you another.', 'I saw that. Consider yourself warned.', 'Once. That’s your warning.'],
   give_lines: ['Lines. “I will keep to the rules.” Twenty of them, neatly.', 'Paper and pen. You’ll write it out until you mean it.'],
   give_corner: ['Corner. Nose to the wall, hands on your head.', 'Go and stand in the corner, hands on your head. I’ll tell you when.'],
-  give_cornerBare: ['Lower them, and into the corner. Nose to the wall, hands on your head.', 'Into the corner, bare. Hands on your head, and leave them there.'],
+  give_cornerBare: ['Into the corner. Once you’re there, lower them. Nose to the wall, hands on your head.', 'Corner. When you get there, bare, and hands on your head. Leave them down.'],
   give_earlyBed: ['Early night for you. Bed, now.', 'You’re going to bed early tonight.'],
   give_privileges: ['The remote. Hand it over. You’ll get it back when I say.', 'No telly, no games, no treats. Until I say.'],
   give_spanking: ['Come here.', 'You know what happens now.', 'Right. Come here, {name}.'],
   // (after a spanking, before its aftercare)
   follow_lines: ['Up you get. Table. Twenty lines, neatly, and then we’ll talk.', 'On your feet. Twenty lines, your best handwriting. Then we’re done.'],
   follow_corner: ['Up. Corner, nose to the wall, hands on your head. Ten minutes.', 'On your feet. Into the corner, hands on your head, and stay there till I say.'],
-  follow_cornerBare: ['Up. Into the corner as you are, and leave them down. Hands on your head.', 'On your feet. Corner, bare, hands on your head. Ten minutes.'],
+  // (dressed again as it ended: so they're told to bare once they're there, which is when they do)
+  follow_cornerBare: ['Up. Into the corner, and lower them when you get there. Hands on your head.', 'On your feet. Corner. Once you’re there, bare, and hands on your head. Ten minutes.'],
   follow_privileges: ['And no telly, no games, no treats. Not till this time tomorrow.', 'You’re grounded, too. Till tomorrow. The remote stays with me.'],
   follow_bed: ['Straight to bed, {name}. We’ll talk in the morning.', 'Bed. Now. We’ll talk when you’ve slept.'],
 };
