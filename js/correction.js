@@ -96,7 +96,7 @@ function create(opts) {
   const marks = {}; for (const k of SPOTS) marks[k] = c01(o.marks && o.marks[k]);
   const used = new Set();
   // (their colours, in play: how warmed up they are, the strain building on each count, and an implement they've gone off today, maybe)
-  const LT = o.lights ? { color: 'green', why: null, warm: 0, strain: { fast: 0, hard: 0, implement: 0, much: 0 }, over: 0, yellows: 0, heeded: 0, checks: 0, whys: [], off: null } : null;
+  const LT = o.lights ? { color: 'green', why: null, warm: 0, lastAt: -99, strain: { fast: 0, hard: 0, implement: 0, much: 0 }, over: 0, yellows: 0, heeded: 0, checks: 0, whys: [], off: null } : null;
   if (LT) { const others = ['hairbrush', 'spoon', 'paddle', 'belt'].filter(k => Sub.allows(profile, 'spanking', k) && k !== o.keep); if (others.length && rng.chance(0.25)) LT.off = rng.pick(others); }
 
   // ── Delays, counted in update() ──
@@ -277,11 +277,15 @@ function create(opts) {
   const okPace = () => 1.25 + 0.75 * LT.warm + 0.25 * (tolr() - 0.5), okStrength = () => 1 + 0.5 * LT.warm + 0.2 * (tolr() - 0.5);
   const implOk = () => st.implement === 'hand' || (st.implement !== LT.off && LT.warm >= (st.implement === 'hairbrush' || st.implement === 'spoon' ? 0.5 : 0.75));
   const MUCH = 1.75, MUCH_OK = 1.5, WARM_HITS = 24, OVER_RED = 3;
-  const excess = k => (k === 'fast' ? Math.max(0, st.pace - okPace()) : k === 'hard' ? Math.max(0, st.strength - okStrength()) : k === 'implement' ? (implOk() ? 0 : st.implement === LT.off ? 0.35 : 0.3)
+  // (a stroke at a time with an implement (a role play's part): too fast is too little time between them, under GAP_OK from one landing to the
+  // next, each half-second short of it a step too fast)
+  const GAP_OK = 2.2, quick = () => st.counted && st.implement !== 'hand';
+  const excess = k => (k === 'fast' ? (quick() ? Math.max(0, 1.5 * (GAP_OK - (st.t - LT.lastAt))) : Math.max(0, st.pace - okPace())) : k === 'hard' ? Math.max(0, st.strength - okStrength()) : k === 'implement' ? (implOk() ? 0 : st.implement === LT.off ? 0.35 : 0.3)
     : P.pain.distress() >= MUCH_OK ? 1 : 0);
   // (each smack: warmer, if it wasn't too much at once; strain where it's over, eased where it isn't; yellow when it's built, or near their
   // limit; after yellow, put right and it's green, carried on and it's red)
-  function lightHit() {
+  function lightHit() { const r = lightHit1(); LT.lastAt = st.t; return r; }
+  function lightHit1() {
     LT.warm = Math.min(1, LT.warm + (P.pain.distress() < 1.2 ? 1 / WARM_HITS : 0.5 / WARM_HITS));
     if (LT.color === 'yellow') {
       if (excess(LT.why) > 0) { if (++LT.over >= OVER_RED) { red(); return true; } }

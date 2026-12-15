@@ -183,3 +183,22 @@ test('a role play’s own part: in place at once, counted, slow; the bar settled
   assert.equal(c.part('arm', 'belt', 12), false);
   assert.ok(c.part('otk', 'spoon', 10)); assert.ok(c.distress() <= d + 1e-9);
 });
+
+test('a role play’s own part, in play: the wait between strokes is yours to give; too quick, it’s yellow, and a moment’s rest is green', () => {
+  const go = gap => {
+    const p = profile({ limits: { implements: ['hand', 'hairbrush', 'spoon', 'paddle', 'belt'] } });
+    const { c } = scene({ profile: p, lights: true, covers: false, clothes: { bottoms: 'down', under: 'down' }, keep: 'spoon' }), L = [];
+    c.on((t, d) => { if (t === 'light') L.push(d.color + (d.why ? ':' + d.why : '')); });
+    // (warmed up first, steadily: then the part)
+    c.run(true); run(c, 60, x => x.covering && x.takeHand()); c.run(false); run(c, 1); assert.equal(c.lights.warm, 1); L.length = 0;
+    assert.ok(c.part('otk', 'spoon', 12));
+    // (each as soon as the last is done, or a wait after it)
+    for (let i = 0; i < 12 && !c.result && !L.includes('yellow:fast'); i++) {
+      assert.ok(c.strike(), `stroke ${i + 1}`); for (let t = 0; t < 5 && (c.swing || c.covering); t += DT) { if (c.covering) c.takeHand(); c.update(DT); } run(c, gap);
+    }
+    return { c, L };
+  };
+  const quick = go(0); assert.ok(quick.L.includes('yellow:fast'), quick.L.join(' '));
+  run(quick.c, 3); assert.equal(quick.c.lights.color, 'green', 'a moment, and green');
+  const slow = go(2); assert.ok(!slow.L.includes('yellow:fast'), slow.L.join(' '));
+});

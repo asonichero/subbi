@@ -81,7 +81,8 @@ function open(o) {
     yel.append(yelT, yelS, yelB);
     if (o.lights) { bandRow.classList.add('lights'); bandRow.append(lightL, askB); }
     function drawYellow(why) {
-      yelT.textContent = pn(`Yellow: ${WHY[why] || 'yellow'}.`); yelS.textContent = pn((counting && why === 'much' ? 'Give {them} a moment, and {they}’ll say green.' : FIX[why]) + ' Carry on as you were, and it’s red.'); yelB.innerHTML = '';
+      const fix0 = counting && why === 'much' ? 'Give {them} a moment, and {they}’ll say green.' : counting && why === 'fast' ? 'Give {them} a moment between strokes, and {they}’ll say green.' : FIX[why];
+      yelT.textContent = pn(`Yellow: ${WHY[why] || 'yellow'}.`); yelS.textContent = pn(fix0 + ' Carry on as you were, and it’s red.'); yelB.innerHTML = '';
       const fix = (label, fn) => yelB.appendChild(btn(label, 'big', () => { fn(); sync(); }));
       if (!counting) {
         if (why === 'fast') fix('Slower', () => c.set({ pace: Math.max(0.5, c.st.pace - 0.5) }));
@@ -165,7 +166,7 @@ function open(o) {
     };
     const endB = btn('That’s enough', 'good wide', () => { c.end(); sync(); });
     // (a forfeit: one smack a tap, and their count; calling out a missed one; their attitude, once it's more than a grumble; and enough)
-    const countL = el('div', 'count'), smackB = btn(PLAY ? 'Smack' : 'Stroke', 'go big wide', () => { if (c.strike()) sync(); });
+    const countL = el('div', 'count'), smackB = btn(PLAY ? 'Smack' : 'Stroke', 'go big wide', () => { if (c.strike()) sync(); else if (PART && partDone && F && c.swing) F.next = true; });
     const callB = btn(PART && PART.chef ? 'What do we say?' : 'Call out the count', 'big wide', () => callOut()), attB = btn('That’s attitude', 'big wide', () => callAttitude());
     if (PART && PART.chef) callB.title = '“Chef” with every count: a number without it doesn’t count, and it’s one more';
     // (the library: a count cried out, and Shh is one more)
@@ -201,8 +202,9 @@ function open(o) {
     // ── A role play's own part: once they're warmed up and past fighting it, the view fades to black; in the dark, a card over it, read at
     // your own pace (the role's word as they get up for it, its implement in your hand, and how they take it), all of it held still till
     // you've read it; then it comes up again with them where it's given, their bar settled to leave room for the count (js/correction.js's
-    // part), as many as it came to: slow, a stroke at a time, with a wait between ──
-    const WARMED = 0.75, PART_WAIT = 1.4; let partDone = false, PF = null;
+    // part), as many as it came to: slow, a stroke at a time. Nothing's greyed out between strokes: the wait between them is yours to give, and
+    // too quick, they'll say so ──
+    const WARMED = 0.75; let partDone = false, PF = null;
     const partB = PART ? btn(`${PART.where}: ${NAME[PART.implement]}, ${PART.n}`, 'wide', () => goPart()) : null;
     if (partB) partB.title = pn('Once {they}’re warmed up and past fighting it: up {they} get{s}, and a stroke at a time, {them} counting');
     const partReady = () => !partDone && !PF && c.lights && c.lights.warm >= WARMED && c.receptive && c.lights.color === 'green' && !c.covering && !c.st.act;
@@ -342,6 +344,7 @@ function open(o) {
     }
     function forfeitStep(dt) {
       F.since += dt; if (F.faceT > 0 && (F.faceT -= dt) <= 0) F.face = null;
+      if (F.next && !c.swing) { F.next = false; if (!F.done && c.strike()) sync(); }
       if (F.loud && F.since > 3) { F.loud = false; sync(); }
       if (F.q.length && (F.q[0].t -= dt) <= 0) { show(F.q.shift()); sync(); }
       // (a missed count you let go by: they catch up on their own, after a moment)
@@ -363,8 +366,10 @@ function open(o) {
       syncLights();
       if (counting && !PLAY) {
         syncF(); hard.draw(); segs.forEach(f => f()); drawClothes();
-        const off = c.st.phase !== 'turn' || !!c.st.ending || c.st.word || c.st.red || F.done || !!(c.st.act && c.st.act.move);
-        for (const b of [hard.box, areaS, sideS, clothes].filter(x => x.isConnected).flatMap(x => [...x.querySelectorAll('button')])) b.disabled = b.disabled || off;
+        const off = c.st.phase !== 'turn' || !!c.st.ending || c.st.word || c.st.red || F.done || !!(c.st.act && c.st.act.move) || !!PF;
+        // (how hard keeps its buttons, so it's set as it is now, not left as it was; the rest are drawn afresh, with their own reasons to be off)
+        for (const b of hard.box.querySelectorAll('button')) b.disabled = off;
+        for (const b of [areaS, sideS, clothes].filter(x => x.isConnected).flatMap(x => [...x.querySelectorAll('button')])) b.disabled = b.disabled || off;
         const after = !!(MOVES || PART) && F.done && !F.called && c.st.phase === 'turn' && !c.st.ending && !c.st.word && !c.st.red;
         afterBox.classList.toggle('hide', !after); backB.textContent = c.st.position !== 'otk' ? 'Back across my knee' : c.st.implement !== 'hand' ? 'Finish with my hand' : 'Carry on with my hand';
         mvBox.classList.add('hide'); pickBox.classList.add('hide');
@@ -391,7 +396,8 @@ function open(o) {
     function syncF() {
       const busy = c.st.phase !== 'turn' || !!c.st.ending || c.st.word || c.st.red, off = busy || F.done || F.called;
       // (Smack: one at a time, when the last has landed and been counted; calling out the count: only for one they didn't count)
-      smackB.disabled = off || !!c.swing || !!c.st.act || !!PF || F.q.length > 0 || (!!F.pending && F.since < 0.6) || (PART && partDone && F.since < PART_WAIT);
+      // (the role's part: never greyed between strokes; one pressed mid-swing goes as soon as the last is done. How soon is yours to judge)
+      smackB.disabled = off || !!c.st.act || !!PF || (!(PART && partDone) && (!!c.swing || F.q.length > 0 || (!!F.pending && F.since < 0.6)));
       callB.disabled = off || !F.pending || F.since < 0.6;
       if (shhB) shhB.disabled = off || !F.loud;
       attBox.classList.toggle('hide', F.attitude < 2); attB.disabled = off;
