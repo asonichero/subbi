@@ -135,9 +135,10 @@ body.focusing #roomcv { filter: brightness(0.55) saturate(0.8); transition: filt
 /* (centred in the window, as tall as it can be: the correction menu, so it seldom needs to scroll) */
 .sheet.centred { top: 50%; bottom: auto; transform: translate(-50%, -50%); max-height: calc(100% - var(--u) * 12 - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding-bottom: 0; animation: pop 0.18s ease-out; }
 @keyframes pop { from { transform: translate(-50%, -46%); opacity: 0; } }
-.sheet .head { display: flex; align-items: center; gap: calc(var(--u) * 5); padding: calc(var(--u) * 6) calc(var(--u) * 7) calc(var(--u) * 4); }
+.sheet .head { display: flex; align-items: center; gap: calc(var(--u) * 5); padding: calc(var(--u) * 6) calc(var(--u) * 7) calc(var(--u) * 2); }
 .sheet .head h2 { flex: 1; color: var(--coralD); }
-.sheet .body { padding: 0 calc(var(--u) * 7) calc(var(--u) * 8); overflow-y: auto; }
+/* (room at the top for a button's outline, drawn just outside it, which the scrolling would otherwise clip) */
+.sheet .body { padding: calc(var(--u) * 2) calc(var(--u) * 7) calc(var(--u) * 8); overflow-y: auto; }
 .sheet .group { margin: calc(var(--u) * 6) 0 calc(var(--u) * 3); color: var(--woodD); }
 .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 6); }
 .grid3 .btn { flex-direction: column; min-height: calc(var(--u) * 30); padding: calc(var(--u) * 4) calc(var(--u) * 2); }
