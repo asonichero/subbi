@@ -444,6 +444,7 @@ const SUB = {
     focus_ask_games: ['How long are we playing for?', 'Two-player, then. How long have we got?', 'How long have we got?'],
     focus_ask_drawing: ['Will you sit with me while I draw? How long for?', 'How long can I draw for?', 'Stay while I draw? How long have I got?'],
     focus_ask_tv: ['How long have we got?', 'How long can we watch for?', 'Ooh. How long for?'],
+    focus_alone: ['Okay. Thank you.', 'All right. I’ll be here.', 'Mm. I’ll get stuck in.'],
     focus_join: ['Course. Come here.', 'Yes! Sit with me.', 'Budge up, then. I mean, I’ll budge up.', 'I was hoping you would.'],
     focus_done_reading: ['That was nice. Thanks for staying.', 'I got loads read with you there.', 'Thanks for sitting with me.'],
     focus_done_games: ['Good game. Thanks for playing.', 'Did you see that bit? That was all me.', 'That was fun. Same again soon?', 'You’re getting better. Still lost, though.'],
@@ -639,6 +640,7 @@ const SUB = {
 // ── Your lines (you're unseen; these are shown as what you say) ──
 const YOU = {
   // (come and sit with me; a little longer; that's enough for now; carried to bed; woken gently)
+  focus_leave: ['I’ll leave you to it.', 'I’ll leave you to it. Enjoy it.', 'Off you go. I’ve things to do.'],
   cuddle_ask: ['Come and sit with me.', 'Come here, {name}. Sit with me.', 'Come here. On my lap.'],
   cuddle_longer: ['A little longer.', 'Stay a bit.', 'Not yet. Stay.'],
   cuddle_up: ['Off you go.', 'Go on, then.', 'All right. Up you get.'],

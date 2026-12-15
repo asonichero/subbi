@@ -1309,11 +1309,15 @@ function suggestSheet(id) {
     if (why) note(why);
     else {
       if (gNote) note(gNote);
-      if (id === 'tv') add(at('tv') ? 'Join {them}' : 'Watch the telly with {them}', 'tv', { join: at('tv') });
-      else if (id === 'computer') add(at('games') ? 'Join {them}' : 'Play a game with {them}', 'games', { join: at('games') });
+      // (with you, for as long as you choose; or on their own, a suggestion: not while they're grounded from it)
+      const alone = !gNote;
+      if (id === 'tv') { add(at('tv') ? 'Join {them}' : 'Watch the telly with {them}', 'tv', { join: at('tv') });
+        if (alone && !at('tv')) { add('Suggest a film, on {their} own', 'tv', { kind: 'film', alone: true }); add('Suggest something to watch, on {their} own', 'tv', { kind: 'show', alone: true }); } }
+      else if (id === 'computer') { add(at('games') ? 'Join {them}' : 'Play a game with {them}', 'games', { join: at('games') });
+        if (alone && !at('games')) add('Suggest a game, on {their} own', 'games', { alone: true }); }
       else if (id === 'table') {
         l.appendChild(btn(at('cards') ? 'Ask {them} to play Snap instead' : 'Play Snap with {them}', 'wide', () => { sh.close(); flow(() => snapFlow({})); }));
-        add(at('drawing') ? `Sit with ${pr().them} while ${pr().they} draw${pr().s}` : 'Suggest some drawing, and sit with {them}', 'drawing', { join: at('drawing') });
+        add(at('drawing') ? `Sit with ${pr().them} while ${pr().they} draw${pr().s}` : 'Suggest some drawing', 'drawing', { join: at('drawing') });
         l.appendChild(btn(at('puzzle') ? 'Join {them} at the jigsaw' : 'Do a jigsaw with {them}', 'wide', () => { sh.close(); flow(() => puzzleFlow({ joined: at('puzzle') })); }));
         add('Suggest patience', 'cards'); if (!at('puzzle')) add('Suggest a jigsaw on {their} own', 'puzzle');
       }
@@ -1325,16 +1329,19 @@ function suggestSheet(id) {
     }
     if (l.children.length) {
       body.appendChild(l);
-      body.appendChild(el('p', 'small', id === 'table' ? `Snap and the jigsaw are games there and then, with you. Drawing’s time with ${pr().them}, for as long as you choose, with the app open. The rest are suggestions, not orders. Any of it, {they} can say no to, and that isn’t naughty.`
-        : `You stay with ${pr().them} for as long as you choose, with the app open: the longer you stay, the more it means. ${cap(pr().they)} can say no, and that isn’t naughty.`));
+      body.appendChild(el('p', 'small', id === 'table' ? `Snap and the jigsaw are games there and then, with you. Drawing: once {they}’ve said yes, sit with {them} for as long as you choose, with the app open, or leave {them} to it. The rest are suggestions, not orders. Any of it, {they} can say no to, and that isn’t naughty.`
+        : id === 'tv' || id === 'computer' ? `With {them}, you stay for as long as you choose, with the app open: the longer you stay, the more it means. On {their} own, it’s a suggestion. Either way, {they} can say no, and that isn’t naughty.`
+        : `Once {they}’ve said yes, sit with {them} for as long as you choose, with the app open (the longer you stay, the more it means), or leave {them} to it. ${cap(pr().they)} can say no, and that isn’t naughty.`));
     }
   });
 }
-const ASK = { film: 'Why don’t you put a film on?', show: 'Why don’t you watch something on the telly?', tv: 'Watch something on the telly with me?', games: 'Fancy a game on the computer?',
+const ASK = { film: 'Why don’t you put a film on?', show: 'Why don’t you watch something on the telly?', tv: 'Watch something on the telly with me?', games: 'Fancy a game on the computer?', gamesAlone: 'Why don’t you have a game on the computer?',
   cards: 'Why don’t you lay out a game of patience?', drawing: 'Why don’t you do some drawing?', puzzle: 'Why don’t you do a bit of the jigsaw?' };
 const FOCUS_LABEL = { 15: '15 minutes', 25: '25 minutes', 45: '45 minutes', 60: 'An hour' };
+// (o.alone: on their own, from the telly or the computer; o.withYou: time together, from Play, so there's no leaving them to it. A book or
+// some drawing, suggested from the room: once they've said yes, stay with them, or leave them to it (howLong's last answer))
 async function suggestTalk(what, o) {
-  const D = talker(), focus = World.FOCUS.includes(what);
+  const D = talker(), focus = World.FOCUS.includes(what) && !o.alone, leave = !o.withYou && ['reading', 'drawing'].includes(what);
   try {
     const B = S.room.book, carry = what === 'reading' && B && B.slot === o.book;
     if (o.join) {
@@ -1343,13 +1350,13 @@ async function suggestTalk(what, o) {
       await D.line({ who: 'sub', text: say('focus_join'), expr: 'happy' });
       return await howLong(D, what, true);
     }
-    await D.line({ who: 'you', text: what === 'reading' ? (carry ? 'Why don’t you read some more of your book?' : `Why don’t you read ${World.BOOKS[o.book]} for a bit?`) : ASK[o.kind || what], react: 'soft' });
-    const r = World.suggest(S, what, Clock.now(), Object.assign({}, o, { together: focus }));
+    await D.line({ who: 'you', text: what === 'reading' ? (carry ? 'Why don’t you read some more of your book?' : `Why don’t you read ${World.BOOKS[o.book]} for a bit?`) : o.alone && what === 'games' ? ASK.gamesAlone : ASK[o.kind || what], react: 'soft' });
+    const r = World.suggest(S, what, Clock.now(), { book: o.book, kind: o.kind, together: focus });
     if (!r.ok && r.reason === 'already' && focus) { await D.line({ who: 'sub', text: say('focus_join'), expr: 'happy' }); return await howLong(D, what, true); }
     if (!r.ok && !r.text) { D.close(); toast(REFUSED[r.reason] || 'Not now.', 3200); return; }
     if (r.ok) {
       await D.line({ who: 'sub', text: r.text, expr: 'happy' }); if (r.fav) toast(`${cap(World.AS_PLAYED[what])}: a favourite.`);
-      if (focus) return await howLong(D, what, false);
+      if (focus) return await howLong(D, what, false, leave);
       Sound.play('care'); return;
     }
     if (r.reason === 'mood' && r.sit) {
@@ -1366,7 +1373,7 @@ async function suggestTalk(what, o) {
       const r2 = World.suggest(S, r.rather, Clock.now(), { agreed: true, together: World.FOCUS.includes(r.rather) });
       if (!r2.ok) { if (r2.text) await D.line({ who: 'sub', text: r2.text, expr: 'neutral' }); return; }
       await D.line({ who: 'sub', text: r2.text, expr: 'happy' });
-      if (World.FOCUS.includes(r.rather)) return await howLong(D, r.rather, false);
+      if (World.FOCUS.includes(r.rather)) return await howLong(D, r.rather, false, !o.withYou && ['reading', 'drawing'].includes(r.rather));
       Sound.play('care'); return;
     }
     await D.line({ who: 'sub', text: r.text, expr: r.reason === 'mood' ? (r.low === 'rest' ? 'sleepy' : 'sad') : r.reason === 'pushed' ? 'pout' : r.reason === 'sulking' ? 'sulk' : 'neutral' });
@@ -1374,10 +1381,12 @@ async function suggestTalk(what, o) {
     if (r.reason === 'pushed') toast('{Theyd} said no. Asking again so soon costs a little trust.', 3200);
   } finally { D.close(); save(); refresh(); }
 }
-// (how long: they ask; you say; and you're with them, the screen kept on, till it's up or you go)
-async function howLong(D, what, joined) {
+// (how long: they ask; you say; and you're with them, the screen kept on, till it's up or you go. Or (leave) you leave them to it: they
+// carry on by themselves, as long as it takes them)
+async function howLong(D, what, joined, leave) {
   await D.line({ who: 'sub', text: say('focus_ask_' + what), expr: 'happy' }, 'choices');
-  const c = await D.choose(World.FOCUS_MINS.map(m => ({ label: FOCUS_LABEL[m] || `${m} minutes`, v: m })));
+  const c = await D.choose(World.FOCUS_MINS.map(m => ({ label: FOCUS_LABEL[m] || `${m} minutes`, v: m })).concat(leave ? [{ label: 'Leave {them} to it', v: 0 }] : []));
+  if (!c.v) { await D.line({ who: 'you', text: you('focus_leave'), react: 'soft' }); await D.line({ who: 'sub', text: say('focus_alone'), expr: 'happy' }); Sound.play('care'); return; }
   const r = World.focusStart(S, c.v, Clock.now(), { joined });
   if (!r.ok) { if (r.text) await D.line({ who: 'sub', text: r.text, expr: 'sulk' }); else toast('Not now.'); return; }
   wakeLock(true); Sound.play('care');
@@ -1738,7 +1747,7 @@ function playSheet() {
   if (modal || atWork()) return;
   if (S.ill) return toast(`${name()}’s not up to a game. Not till ${theyre()} better.`);
   sheet('Play with {them}', (body, sh) => list(sh));
-  const go = x => (FOCUS_OF[x] ? flow(() => suggestTalk(FOCUS_OF[x], {})) : x === 'cards' ? flow(() => snapFlow({})) : x === 'a puzzle' ? flow(() => puzzleFlow({})) : x === 'a board game' ? flow(() => raceFlow({})) : doCare('play', x));
+  const go = x => (FOCUS_OF[x] ? flow(() => suggestTalk(FOCUS_OF[x], { withYou: true })) : x === 'cards' ? flow(() => snapFlow({})) : x === 'a puzzle' ? flow(() => puzzleFlow({})) : x === 'a board game' ? flow(() => raceFlow({})) : doCare('play', x));
   function list(sh) {
     const fav = S.memory.known.pastime, star = xs => xs.map(([k, label, icon]) => [k, label + (k === fav ? ' ★' : ''), icon]);
     const pick = x => { if (remind(sh, x, () => list(sh), () => go(x))) return; sh.close(); go(x); };

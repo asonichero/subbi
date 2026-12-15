@@ -85,12 +85,14 @@ Staying up past bedtime is at something of their own too: what they were already
 
 #### Suggesting something
 You can suggest something for them to do by tapping it in the room:
-- **the telly**, to watch it with them;
-- **the computer**, for a game;
+- **the telly**, to watch it with them, or to suggest a film or something to watch on their own;
+- **the computer**, for a game with you, or a game on their own;
 - **the shelf**, for one of its four books, or **the book on the bedside table**, to carry on with it (how far through it they are is shown);
 - **the table**, for patience, some drawing, or the jigsaw.
 
 If they're already at the telly, a game or a book, the same tap offers to join them.
+
+**Suggested, not stayed for.** You don't have to stay for it. The telly and the computer offer it on their own as well as with you (*Suggest a film, on her own*); grounded, those aren't on offer, only time with you. A book or some drawing suggested from the room asks how long, as ever, with one more answer: *Leave her to it*. They go to it by themselves for as long as it takes them, like a pastime of their own, and it isn't time together. From *Play*, Watch TV, video games and drawing are always with you.
 
 It's a suggestion, not an order, so no is an answer, and never a breach:
 - **Low.** The lower their mood (mostly their lowest need), the likelier they can't face anything. They say why: worn out, hungry, feeling grubby, or just not up to it. If it's you they're short of and they trust you, they may ask to just sit with you instead: sitting with them is a cuddle.
@@ -101,7 +103,7 @@ It's a suggestion, not an order, so no is an answer, and never a breach:
 Taken up, whatever they were at is put down and they go to it; a different book from the shelf replaces the one on the go. While they're asleep, out, in the corner, writing lines or up past bedtime, the sheet says so instead. The table's pastimes they do on their own (they're to become mini-games to play with them).
 
 #### Together, for a while (the focus timer)
-The telly, a game, a book or a drawing, started or joined by you, is time together, for as long as you choose: the idea is that you're focused on your own thing, with them, the way a focus timer works. It's the same from the room, from *Play* (Watch TV, video games or drawing), and when they ask you to join them.
+The telly, a game, a book or a drawing, started or joined by you, is time together, for as long as you choose, unless you suggested it on their own or left them to it: the idea is that you're focused on your own thing, with them, the way a focus timer works. It's the same from the room, from *Play* (Watch TV, video games or drawing), and when they ask you to join them.
 
 The *Play* sheet is in two rows of icons, like Feed and Care: along the top, time together (Watch TV, video games, drawing); below, the games, played there and then (Snap, a puzzle, a board game). Their favourite is starred once you know it.
 - **How long.** They ask how long they'll read or draw for, or how long you'll play (a video game with you is two-player) or watch the telly with them: 15, 25 or 45 minutes, or an hour. A film's too long to keep the app open for, so the telly's for a set time too.
