@@ -471,7 +471,7 @@ function steady(box) {
   return () => { if (ro) ro.disconnect(); if (typeof removeEventListener !== 'undefined') removeEventListener('resize', again); };
 }
 
-const api = { frame, create, steady, W, H, TIMES };
+const api = { frame, create, steady, W, H, A, A_ARM, TIMES };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.SceneView = api;
 })(typeof window !== 'undefined' ? window : globalThis);

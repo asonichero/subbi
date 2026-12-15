@@ -68,6 +68,6 @@ test('the view over the arm draws, with each kind of bottoms, up and down', () =
   for (const bottomsStyle of ['trousers', 'skirt', 'shorts']) for (const C of [{ bottoms: 'up', under: 'up' }, { bottoms: 'down', under: 'down' }]) {
     const F = Scene.frame({ bottomsStyle }, 'f', { t: 1, position: 'arm', clothes: Object.assign({ top: 'down' }, C), marks: { thighsL: 0.5 }, implement: 'belt', area: 'thighs', swing: { phase: 'contact', t: 0, side: 'L' } });
     assert.equal(F.data.length, F.w * F.h * 4);
-    assert.ok(F.contact && F.contact[1] === 80 && F.contact[0] < 135, 'across both, on the backs of the thighs');
+    assert.ok(F.contact && F.contact[1] === Scene.A_ARM && F.contact[0] < 135, 'across both, on the backs of the thighs');
   }
 });
