@@ -123,12 +123,24 @@ function boot() {
   // (sound starts with a tap; and a button, pressed, bleeps)
   document.addEventListener('pointerdown', () => Sound.unlock(), true);
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('button')) Sound.play('tap'); }, true);
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  keepFresh();
   if (DEV) devTools();
   document.body.classList.toggle('sandbox', SANDBOX);
   try { S = store.load(); } catch (e) { return broken(e); }
   if (!localStorage.getItem('subbi.gate')) return gate();
   begin();
+}
+// (kept up to date: each time the app comes back to the front, it looks for a newer version, and one that's taken over is loaded at the
+// first quiet moment (nothing open, no scene or game under way) or the next time the app's brought back. The first install doesn't count.)
+function keepFresh() {
+  if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
+  const SW = navigator.serviceWorker; let had = !!SW.controller, due = false;
+  const quiet = () => !modal && !document.querySelector('.sheet, #veil') && !(S && (S.scene || S.snap || S.puzzle || S.race || S.cuddle || S.focus));
+  const go = () => { if (due && (document.visibilityState === 'hidden' || quiet())) location.reload(); };
+  SW.register('sw.js').then(reg => {
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; if (due) location.reload(); else reg.update().catch(() => {}); });
+  }).catch(() => {});
+  SW.addEventListener('controllerchange', () => { if (!had) { had = true; return; } if (due) return; due = true; go(); setInterval(go, 3000); });
 }
 function begin() {
   if (SANDBOX && !S) return sandboxNew();
