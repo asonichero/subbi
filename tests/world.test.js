@@ -140,6 +140,20 @@ test('consequences: only within the terms; given for nothing, it’s unfair; a f
   }
 });
 
+test('several at once: the worst, and a third of each of the others, up to one and a half more', () => {
+  const S = make({ rules: [{ type: 'treats' }, { type: 'tidy' }, { type: 'telly' }, { type: 'bedtime' }] }, 7); World.advance(S, T0 + 19 * HOUR); World.tick(S, T0 + 19 * HOUR + 1);
+  const R = k => S.rules.find(r => r.type === k).id, t = S.clock.t;
+  S.breaches.push({ id: 'a', rule: R('treats'), type: 'treats', t, how: 'caught', status: 'known', deliberate: true },
+    { id: 'b', rule: R('tidy'), type: 'tidy', t: t - 2 * HOUR, how: 'evidence', status: 'known' },
+    { id: 'c', rule: R('telly'), type: 'telly', t: t - 3 * HOUR, how: 'caught', status: 'known' });
+  // (1.6, and a third of 1 and 1)
+  assert.ok(Math.abs(World.severity(S, ['a', 'b', 'c']) - (1.6 + 2 / 3)) < 0.002);
+  // (never more than one and a half on top, nor past the cap)
+  for (let i = 0; i < 6; i++) S.breaches.push({ id: 'x' + i, rule: R('bedtime'), type: 'bedtime', t: t - (30 + 8 * i) * DAY, how: 'caught', status: 'known' });
+  assert.ok(Math.abs(World.severity(S, ['a', 'x0', 'x1']) - Math.min(3.3, 2 + Math.min(1.5, (2 + 1.6) / 3))) < 0.002);
+  assert.equal(World.severity(S, ['a', 'b', 'c', 'x0', 'x1', 'x2', 'x3']), 3.3);
+});
+
 test('the same rule again within a day of being dealt with: more serious, and at least a step past what it was given', () => {
   const Discipline = require('../js/discipline.js');
   const S = make({ rules: [{ type: 'telly' }, { type: 'manners' }] }, 7); World.advance(S, T0 + 19 * HOUR); World.tick(S, T0 + 19 * HOUR + 1);

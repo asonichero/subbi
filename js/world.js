@@ -2863,9 +2863,9 @@ function believe(S, evId, now) {
 }
 
 // ── Consequences ──
-// (how serious what's being answered is, together: the worst, and a little for each other, up to one more; never more than a firm spanking
-// within the usual terms can answer)
-const SEV_MAX = 3.3;
+// (how serious what's being answered is, together: the worst, and a third of each other's, up to one and a half more; never more than a
+// firm spanking within the usual terms can answer)
+const SEV_MAX = 3.3, SEV_REST = 1 / 3, SEV_REST_MAX = 1.5;
 // (the same rule broken again within a day of being dealt with for it, in earnest, fairly: when, and what it was given. Their word, or a
 // consequence for nothing, isn't dealing with it.)
 function againOf(S, b) {
@@ -2881,7 +2881,7 @@ function againOf(S, b) {
 const again = (S, id) => againOf(S, S.breaches.find(b => b.id === id));
 function combined(S, bs) {
   const sev = bs.map(b => Discipline.severity(b, ruleById(S, b.rule), { repeats: S.breaches.filter(x => x !== b && !x.playful && x.rule === b.rule && x.t < b.t && b.t - x.t < 7 * DAY && x.status !== 'unknown').length, again: againOf(S, b) })).sort((a, b) => b - a);
-  return sev.length ? Math.min(SEV_MAX, sev[0] + Math.min(1, 0.2 * sev.slice(1).reduce((a, b) => a + b, 0))) : 0;
+  return sev.length ? Math.min(SEV_MAX, sev[0] + Math.min(SEV_REST_MAX, SEV_REST * sev.slice(1).reduce((a, b) => a + b, 0))) : 0;
 }
 // (for the menu: how serious the known breaches given are together)
 const severity = (S, ids) => r3(combined(S, (ids || []).map(id => S.breaches.find(b => b.id === id && b.status === 'known')).filter(Boolean)));
@@ -2897,11 +2897,12 @@ function consequence(S, ids, kind, opts, now) {
   if (kind === 'spanking') {
     if (o.implement && !Sub.allows(S.sub, 'spanking', o.implement)) throw new Error('That isn’t in your terms with {them}.');
     // (the paddle and the belt: counted, a stroke at a time, as many as you set; with attitude in the count, the more sour or defiant they are)
-    const impl = o.implement || 'hand', R = Discipline.DETAILS.spanking.strokes;
-    const counted = COUNTED_WITH.includes(impl) ? { n: Math.round(clamp(o.strokes || R[2], R[0], R[1])), attitude: Math.round(3 * c01(sourness(S) + 0.5 * Math.max(0, S.rel.defiance - 0.5))) } : null;
+    // (attitude: how much of it there'd be in a count, now or once it's moved over the arm partway)
+    const impl = o.implement || 'hand', R = Discipline.DETAILS.spanking.strokes, attitude = Math.round(3 * c01(sourness(S) + 0.5 * Math.max(0, S.rel.defiance - 0.5)));
+    const counted = COUNTED_WITH.includes(impl) ? { n: Math.round(clamp(o.strokes || R[2], R[0], R[1])), attitude } : null;
     const position = positionFor(impl, o.position);
     S.scene = { kind, ids: bs.map(b => b.id), sev, rule: mainRule ? mainRule.id : null, t: now, implement: impl, position, counted };
-    return { scene: { profile: S.sub, rel: Object.assign({}, S.rel), marks: Object.assign({}, S.marks), implement: impl, position, rule: mainRule, counted } };
+    return { scene: { profile: S.sub, rel: Object.assign({}, S.rel), marks: Object.assign({}, S.marks), implement: impl, position, rule: mainRule, counted, attitude } };
   }
   return withRng(S, rng => {
     const w = Discipline.weight(kind, o), F = Discipline.fit(w, sev);
@@ -3208,10 +3209,12 @@ function spanked(S, result, now) {
   if (!word) { const E = Discipline.effects(F.verdict, sc.sev, F.diff); applyNeeds(S, E.needs); applyRel(S, E.rel); }
   settle(S, bs, now, F.verdict, 'spanking', w);
   if (word) Memory.add(S.memory, now, 'word', {}, 0.9);
-  // (their word, with the paddle or the belt: it goes back to later, and isn't raised again for a fortnight)
+  // (their word, with the paddle or the belt in your hand (moved to partway, or from the start): it goes back to later, and isn't raised
+  // again for a fortnight)
   let withdrawn = null;
-  if (word && TRUST[sc.implement] && S.sub.limits.implements.includes(sc.implement)) {
-    const k = withdrawn = sc.implement, L = S.sub.limits;
+  const inHand = result.implement || sc.implement;
+  if (word && TRUST[inHand] && S.sub.limits.implements.includes(inHand)) {
+    const k = withdrawn = inHand, L = S.sub.limits;
     L.implements = L.implements.filter(x => x !== k); L.later = (L.later || []).concat(k);
     if (S.flags.trust) S.flags.trust[k] = null;
     const asked = S.flags.trustAsked || (S.flags.trustAsked = {}); asked[k] = now; asked[k + 'Why'] = 'word';
@@ -3219,8 +3222,10 @@ function spanked(S, result, now) {
   }
   if (F.verdict === 'unwarranted') Memory.add(S.memory, now, 'unfair', { kind: 'spanking' }, 0.9);
   if (F.verdict === 'harsh') Memory.add(S.memory, now, 'harsh', { kind: 'spanking' }, 0.7);
-  const C = sc.counted && result.forfeit ? { counted: result.forfeit.counted, total: result.forfeit.total, extra: result.forfeit.extra, attitude: result.forfeit.attitude } : undefined;
-  Memory.add(S.memory, now, 'spanking', { verdict: F.verdict, hits: result.hits, peak: result.peak, outcome: result.outcome, implement: sc.implement || 'hand', counted: C }, 0.7);
+  const C = result.forfeit ? { counted: result.forfeit.counted, total: result.forfeit.total, extra: result.forfeit.extra, attitude: result.forfeit.attitude } : undefined;
+  // (what it'll be remembered for: the heaviest thing it was given with)
+  const used = (result.implements || []).concat(sc.implement || 'hand'), heaviest = used.reduce((a, k) => ((Discipline.IMPL[k] || 0) > (Discipline.IMPL[a] || 0) ? k : a), sc.implement || 'hand');
+  Memory.add(S.memory, now, 'spanking', { verdict: F.verdict, hits: result.hits, peak: result.peak, outcome: result.outcome, implement: heaviest, counted: C, moved: (result.moves || []).length || undefined }, 0.7);
   const after = { id: uid(S, 'p'), kind: 'aftercare', t: now, consequence: 'spanking', weight: w, rule: sc.rule, outcome: result.outcome, compliance: result.compliance || 0,
     mood: word ? null : result.defiance.to > 0.35 ? 'unbroken' : null };
   S.pending.push(after);

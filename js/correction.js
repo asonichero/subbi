@@ -19,6 +19,7 @@
 //   const c = Correction.create({ profile, rel, position: 'otk' | 'arm' | 'table' | 'worktop', implement, clothes: { top, bottoms, under }, marks, rng,
 //     voice: { react(key) → line | null, you(key) → line | null }, coverWaits, covers (false: no hand back over their seat), lights (play: their colours) })
 //   c.run(on?) · c.strike() (one smack) · c.stop() (up they get, as it is) · c.checkIn() (play: "Colour?") · c.set({ pace, strength, side, area, soothe }) · c.cream(on) (lowering what's in the way first) · c.implement(k) · c.implements() · c.dress({ top, bottoms, under })
+//   · c.move(position, implement, { counted }) (up, and over the arm for the paddle or the belt, counted; or back across your knee) · c.counts() (what can be counted, within their terms)
 //   · c.handDown() · c.takeHand() · c.end() · c.callWord() · c.update(dt) · c.on(fn)
 //   events: 'say' { who: 'you' | 'sub', key, text } · 'hit' {…} · 'cover' · 'pin' · 'break' · 'word' · 'light' { color, why } · 'red' · 'end' (the result)
 //   read: c.distress() · c.band() · c.phase() → { key, label } · c.face() · c.fight() · c.agitation() · c.squirm() · c.defiance() · c.receptive
@@ -62,6 +63,8 @@ const COUNTED = { paddle: 2.4, belt: 3.8 };
 // (what clothes take off the sting, as Thorn's session has it: trousers or a skirt over it, and underwear, which doesn't reach the thighs)
 const CUSHION = { bottoms: 0.4, under: 0.12 };
 const DRESS_TIME = 0.9;
+// (up off your knee and over the arm of the sofa, or back: this long, in seconds)
+const MOVE_TIME = 2.4;
 
 function create(opts) {
   const Pain = use('Pain', './pain.js'), Sub = use('Sub', './sub.js'), Rng = use('Rng', './rng.js');
@@ -70,7 +73,8 @@ function create(opts) {
   const listeners = [], emit = (type, data) => listeners.forEach(f => f(type, data));
   const position = POSITIONS.includes(o.position) ? o.position : 'otk';
   const st = { phase: 'turn', running: false, pace: 1, strength: 1, side: 'alt', nextSide: 'R', area: 'cheek', soothe: false, cream: false, creamNext: false, position,
-    implement: 'hand', word: false, swing: null, ending: null, act: null, t: 0 };
+    implement: 'hand', word: false, swing: null, ending: null, act: null, t: 0, counted: !!o.counted };
+  const moves = [];
   const coverWaits = o.coverWaits !== false, covers = o.covers !== false;
   st.red = false;
 
@@ -107,6 +111,31 @@ function create(opts) {
     emit('state'); return true;
   }
   if (o.implement) implement(o.implement, true);
+
+  // ── Moved: up, and over the arm of the sofa for the paddle or the belt, counted (or the paddle, counted, where they are); or, the count done,
+  // back across your knee to finish with the hand. What's built stays built: the heat, the marks, how far it's taken them, how much fight's
+  // left. Up they get, and down again, in a moment; nothing lands meanwhile ──
+  const counts = () => Object.keys(COUNTED).filter(k => Sub.allows(profile, 'spanking', k));
+  function move(position, k, opts) {
+    const counted = !!(opts && opts.counted) && k in COUNTED;
+    if (st.phase !== 'turn' || st.ending || st.word || st.red || st.act || st.swing || P.rx.cover) return false;
+    if (!POSITIONS.includes(position) || !(WHERE[k] || []).includes(position) || !Sub.allows(profile, 'spanking', k)) return false;
+    if (position === st.position && k === st.implement && counted === st.counted) return false;
+    const moving = position !== st.position;
+    st.running = false; st.soothe = false; st.cream = false; st.creamNext = false; P.rx.pinOn = false;
+    st.act = { t: 0, dur: moving ? MOVE_TIME : 0.8, to: Object.assign({}, clothes), move: { position, implement: k, counted, from: st.position } };
+    sayYou(moving ? 'move:' + position : k);
+    emit('state'); return true;
+  }
+  function moved(M) {
+    st.position = M.position; st.implement = M.implement; st.counted = M.counted;
+    moves.push({ t: r2(st.t), at: P.hits, position: M.position, implement: M.implement, counted: M.counted });
+    // (there: what it'll be with, and how they take it; back across your knee, how they settle)
+    if (M.from !== M.position && M.implement !== 'hand') { later(0.3, () => sayYou(M.implement)); later(1.8, () => { if (st.phase === 'turn' && !st.word) saySub(M.implement); }); }
+    else if (M.from !== M.position) later(0.4, () => { if (st.phase === 'turn' && !st.word) saySub('moved_' + M.position); });
+    else if (M.implement !== 'hand') later(1.4, () => { if (st.phase === 'turn' && !st.word) saySub(M.implement); });
+    emit('moved', { position: M.position, implement: M.implement, counted: M.counted });
+  }
 
   // ── How they fight it (Thorn's react, without the springs: agitation and the fight in them, for the sprite to draw) ──
   function react(dt) {
@@ -178,7 +207,7 @@ function create(opts) {
     const key = st.area + sw.side, imp = st.implement, cu = cushion();
     // (across both at once: as tender as the sorer of the two)
     const tender = BOTH.includes(imp) ? Math.max(marks[st.area + 'L'], marks[st.area + 'R']) : marks[key];
-    const w = o.counted ? COUNTED[imp] || 1 : 1;
+    const w = st.counted ? COUNTED[imp] || 1 : 1;
     const hit = P.pain.hit({ implement: imp, strength: st.strength * w, speed: st.pace, raised: sw.waited * (1 - 0.6 * P.rel.comfort), tender, cushion: cu });
     used.add(imp);
     const mk = MARKS[imp] || MARKS.hand, other = sw.side === 'L' ? 'R' : 'L', km = st.strength * w * (1 - 0.6 * cu);
@@ -283,7 +312,7 @@ function create(opts) {
   // ── Clothes: each layer changed takes a moment, and stops a run. Under can't come down with the bottoms still up, nor the bottoms go up
   // over it lowered. ──
   function dress(want) {
-    if (st.phase !== 'turn' || st.word || (st.ending && st.ending.stage !== 'dress')) return false;
+    if (st.phase !== 'turn' || st.word || (st.ending && st.ending.stage !== 'dress') || (st.act && st.act.move)) return false;
     const w = want || {}, next = Object.assign({}, clothes, w);
     if (next.under === 'down' && next.bottoms === 'up') { if (w.bottoms === 'up') next.under = 'up'; else next.bottoms = 'down'; }
     const layers = ['top', 'bottoms', 'under'].filter(k => next[k] !== clothes[k]);
@@ -291,7 +320,7 @@ function create(opts) {
     st.running = false; st.act = { t: 0, dur: DRESS_TIME * layers.length, to: next };
     emit('state'); return true;
   }
-  function acting(dt) { const A = st.act; if (!A) return; A.t += dt; if (A.t >= A.dur) { Object.assign(clothes, A.to); st.act = null; if (st.creamNext) { st.creamNext = false; if (bare()) creamOn(); } emit('state'); } }
+  function acting(dt) { const A = st.act; if (!A) return; A.t += dt; if (A.t >= A.dur) { Object.assign(clothes, A.to); st.act = null; if (A.move) moved(A.move); if (st.creamNext) { st.creamNext = false; if (bare()) creamOn(); } emit('state'); } }
   // ── The cream: on bare skin (lowering what's in the way first), rubbed in as soothing is; it takes the sting down faster. Worked in after the
   // last smack, they're seen to (result.salve: World.salve's four hours' ease). ──
   const bare = () => clothes.bottoms === 'down' && clothes.under === 'down';
@@ -337,7 +366,9 @@ function create(opts) {
     const pk = P.peak;
     result = { outcome, hits: P.hits, peak: r2(pk), band: BANDS[pk < 0.3 ? 0 : pk < 0.6 ? 1 : pk < 0.9 ? 2 : pk < 1 ? 3 : pk < Pain.PAIN.TOO_HARSH ? 4 : 5], position: st.position,
       defiance: { from: r2(P.def0), to: r2(P.def) }, compliance: r2(P.gain.compliance), resentment: r2(Math.min(1, P.gain.resentment)),
-      implements: [...used], marks: Object.assign({}, marks), duration: r2(st.t), covers: P.rx.n.covers, broke: !!P.said.yield, salve: outcome === 'done' && P.creamT >= 1.5 };
+      implements: [...used], marks: Object.assign({}, marks), duration: r2(st.t), covers: P.rx.n.covers, broke: !!P.said.yield, salve: outcome === 'done' && P.creamT >= 1.5,
+      // (what was in your hand when it stopped (their word, with the paddle: it's the paddle that goes back to later), and where it moved to)
+      implement: st.ending && st.ending.stage !== 'put' ? 'hand' : st.implement, moves: moves.slice() };
     // (play: their colours, as it went. Ended while they were at yellow is heeding it too)
     if (LT) result.lights = { yellows: LT.yellows, heeded: LT.heeded + (LT.color === 'yellow' && outcome !== 'red' ? 1 : 0), checks: LT.checks, red: outcome === 'red', whys: LT.whys.slice(), warm: r2(LT.warm) };
     emit('end', result);
@@ -373,6 +404,7 @@ function create(opts) {
     if (st.red || (result && result.outcome === 'red')) return { key: 'red', label: 'Red: stopped' };
     if (st.ending) return { key: 'ending', label: st.ending.stage === 'put' ? `Ending: the ${st.implement} down` : st.ending.stage === 'soothe' ? (st.cream ? 'Ending: the cream' : 'Ending: soothing') : 'Ending: dressing' };
     if (st.cream) return { key: 'cream', label: 'The cream' };
+    if (st.act && st.act.move) return { key: 'moving', label: st.act.move.from === st.act.move.position ? `The ${st.act.move.implement}` : st.act.move.position === 'arm' ? 'Over the arm of the sofa' : 'Back across your knee' };
     if (st.act) return { key: 'dressing', label: 'Clothes' };
     if (!P.hits) return { key: 'placed', label: 'Placed' };
     if (R.cover && !R.cover.done) return { key: 'covering', label: 'Covering: a hand back over {their} seat' };
@@ -395,7 +427,7 @@ function create(opts) {
   }
 
   return {
-    st, on: f => listeners.push(f), update, end, callWord, checkIn, implement: k => implement(k), dress, handDown, takeHand,
+    st, on: f => listeners.push(f), update, end, callWord, checkIn, implement: k => implement(k), dress, handDown, takeHand, move, counts,
     get lights() { return LT ? { color: LT.color, why: LT.why, warm: LT.warm, off: LT.off } : null; },
     implements: () => Object.keys(WHERE).filter(allowed),
     run(on) { if (on == null) on = !st.running; if (on && (!canRun() || st.soothe || st.cream || st.creamNext)) return false; st.running = !!on; emit('state'); return true; },
@@ -422,7 +454,7 @@ function create(opts) {
   };
 }
 
-const api = { create, TIMES, BANDS, AREAS, SPOTS, POSITIONS, WHERE, MARKS, BOTH, CUSHION, COVER_GAP };
+const api = { create, TIMES, BANDS, AREAS, SPOTS, POSITIONS, WHERE, MARKS, BOTH, CUSHION, COVER_GAP, COUNTED, MOVE_TIME };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Correction = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -2030,7 +2030,9 @@ async function give(kind, ids, opts) {
       const K = r.scene.counted;
       const res = await Spank.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: r.scene.profile, rel: r.scene.rel, marks: r.scene.marks, implement: r.scene.implement, position: r.scene.position,
         rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: Lines.voice(World.ctx(S, { rng: uiRng, rule: r.scene.rule })), name: name(), word: S.sub.word, scale: roomK,
-        counted: K ? { n: K.n, attitude: K.attitude, label: cap(r.scene.implement), say: (k, f) => say(k, { fills: f }) } : null });
+        counted: K ? { n: K.n, attitude: K.attitude, label: cap(r.scene.implement), say: (k, f) => say(k, { fills: f }) } : null,
+        // (partway: the paddle or the belt, counted, over the arm; the count done, back across your knee)
+        moves: { attitude: r.scene.attitude, say: (k, f) => say(k, { fills: f }), strokes: Discipline.DETAILS.spanking.strokes } });
       const out = World.spanked(S, res, Clock.now()); save(); refresh();
       if (res.outcome === 'word') toast(out.withdrawn ? `{They} used {their} word. It stopped, as it always will. ${cap(IMPL_NAME[out.withdrawn])} goes back to later, once there’s trust.` : `{They} used {their} word. It stopped, as it always will.`, 4200);
       else if (out.verdict === 'harsh') toast('That was harsh for what {theyd} done.', 3000);
@@ -2500,13 +2502,15 @@ function testSetup() {
   more.append(btn(TEST ? 'Into the sandbox' : 'Back to the sandbox', 'wide', () => { if (TEST) location.href = location.pathname + '?sandbox'; else enter(true); }), btn('Back to the real one', 'quiet wide', leaveSandbox));
   c.appendChild(more);
 }
+const tstAttitude = () => Math.round(3 * Math.min(1, 1.6 * TST.resentment + 0.4 * Math.max(0, TST.defiance - 0.5)));
 async function runTest() {
   const profile = Sub.create(Object.assign({}, S.sub, { style: TST.style, pain: { tolerance: TST.tolerance, resilience: S.sub.pain.resilience } }));
   const rel = Object.assign({}, S.rel, { defiance: TST.defiance, submission: TST.submission, comfort: TST.comfort, resentment: TST.resentment });
   const mk = TST.marks === 'none' ? {} : TST.marks === 'some' ? { cheekL: 0.3, cheekR: 0.3, sitspotL: 0.35, sitspotR: 0.35, thighsL: 0.1, thighsR: 0.1 } : { cheekL: 0.75, cheekR: 0.75, sitspotL: 0.85, sitspotR: 0.85, thighsL: 0.4, thighsR: 0.4 };
   const res = await Spank.open({ look: S.sub.look, body: S.sub.body, profile, rel, marks: mk, implement: TST.implement, position: World.positionFor(TST.implement, TST.position), clothes: Object.assign({ top: 'down' }, CLOTHES[TST.clothes]),
     rng: Rng.create((Date.now() ^ 0x5bd1e995) >>> 0), voice: Lines.voice(World.ctx(S, { rng: uiRng, profile })), name: name(), word: S.sub.word, scale: roomK,
-    counted: World.COUNTED_WITH.includes(TST.implement) ? { n: TST.strokes, attitude: Math.round(3 * Math.min(1, 1.6 * TST.resentment + 0.4 * Math.max(0, TST.defiance - 0.5))), label: cap(TST.implement), say: (k, f) => say(k, { fills: f }) } : null });
+    counted: World.COUNTED_WITH.includes(TST.implement) ? { n: TST.strokes, attitude: tstAttitude(), label: cap(TST.implement), say: (k, f) => say(k, { fills: f }) } : null,
+    moves: { attitude: tstAttitude(), say: (k, f) => say(k, { fills: f }), strokes: Discipline.DETAILS.spanking.strokes } });
   TST.last = Object.assign({}, res, { from: { implement: TST.implement, clothes: TST.clothes } });
   testSetup();
 }
@@ -2516,6 +2520,7 @@ function testResult(r) {
   p.append(el('h2', null, r.outcome === 'word' ? `Stopped: {they} used {their} word` : 'How it went'));
   const kv = el('div', 'kv'), add = (k, v) => kv.append(el('span', null, k), el('span', null, v));
   add(r.forfeit ? 'Strokes' : 'Smacks', r.forfeit ? `${r.hits} (counted ${r.forfeit.counted} of ${r.forfeit.total})` : String(r.hits)); add('How long', `${m}:${String(sec).padStart(2, '0')}`);
+  if ((r.moves || []).length) add('Moved', r.moves.map(x => x.position === 'arm' ? `over the arm (${x.implement})` : x.counted ? `the ${x.implement}, counted` : 'back across your knee').join(', then '));
   add('At its worst', `${cap(r.band)} (${Math.round(r.peak * 100)}%)`);
   add('Defiance', `${Math.round(r.defiance.from * 100)} → ${Math.round(r.defiance.to * 100)}`);
   add('Broke', r.broke ? 'Yes: {they} gave in' : 'No');

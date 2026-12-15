@@ -81,6 +81,8 @@ const SUB = {
   any: {
     // (in a spanking, as it goes: Thorn's keys)
     first: ['Oh!', 'Ah—'], plead: ['{You}—', 'Please—'], spent: ['…', 'Mm…', '…'], word: '{word}— {word}, please stop.',
+    // (the count done, back across your knee for the hand)
+    moved_otk: ['…Okay.', '*a long, shaky breath*', 'Okay— okay. I’m here.'],
     // (in the room)
     greetMorning: ['Morning.', 'Morning, {you}.', 'Is it morning already?'],
     greetDay: ['Hi.', 'Oh— hi.', 'There you are.'],
@@ -652,6 +654,9 @@ const YOU = {
   'place:arm': ['Over the arm of the sofa, {name}.', 'Here. Bend over the arm of the sofa. Hands on the cushions.', 'Over the arm. Feet on the floor, and stay there.'],
   'place:table': ['Over the table, {name}.', 'Bend over the table. Hold the sides.', 'Here. Chest down on the table.'],
   'place:worktop': ['Hands on the worktop, {name}. Step back. Bend.', 'Palms flat on the counter. Feet apart.', 'Over here. Both hands on the worktop, and keep them there.'],
+  // (partway: up off your knee and over the arm for the paddle or the belt; the count done, back across your knee)
+  'move:arm': ['Up. Over the arm of the sofa.', 'Up you get. Over the arm, hands on the cushions.', 'On your feet. Over the arm of the sofa, and stay there.'],
+  'move:otk': ['Up. Back across my knee.', 'Come here. Back over my lap.', 'Back across my knee, {name}.'],
   hands: ['Hand down, {name}.', 'Move the hand.', 'That hand goes back where it was.'],
   pin: ['That’s twice. I’ll hold it for you.', 'Give me your wrist. There.', 'All right. I’ve got it. Stay.'],
   take: ['Give me your wrist. There.', 'I’ll hold that for you.', 'All right. I’ve got it. Stay.'],
