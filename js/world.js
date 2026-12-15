@@ -1840,6 +1840,7 @@ function step(S, t0, t1, present, rng, ev) {
   // (trust follows everyday attention, slowly: kept up, it grows a little; left to run out, it wears away)
   if (!asleep(S)) S.rel.comfort = c01(S.rel.comfort + (S.needs.attention > 0.6 ? 0.012 : S.needs.attention < 0.2 ? -0.03 : 0) * hours / 16);
   feelings(S, hours, forgive);
+  holding(S, 'resentSince', S.rel.resentment > RESENT, t1); promised(S, t1, ev);
   const defTo = c01(S.sub.meters.wilfulness + 0.25 * (1 - S.needs.structure) - 0.3 * S.rel.submission);
   S.rel.defiance = c01(S.rel.defiance + (defTo - S.rel.defiance) * Math.min(1, 0.08 * hours / 24));
   // 9. whether the arrangement still holds
@@ -2760,6 +2761,70 @@ function end(S, t, why, ev, rng) {
   S.pending = []; S.activity = { kind: 'gone', since: t };
   const text = line(S, 'leave', rng); Memory.add(S.memory, t, 'ended', { reason: why }, 1); if (ev) ev.push({ t, type: 'ended', reason: why, text });
   return text;
+}
+// ── Talking it through: upset with you for a day and more ──
+// A grudge that's lasted a full day (resentment over RESENT the whole of it) is something to ask about, in Talk: you say you can see
+// they're upset, and ask why. Guarded (trust low, or the grudge deep), it's "nothing" at first, till you say you'd rather hear it. What they
+// tell you is what's actually upsetting them most: the thing they hold against you that's strongest in their memory over the last week (a
+// correction they thought unfair or too harsh, having to use their word or call red, being left alone ill, a deal or a later you didn't
+// keep, a sulk you left them in, a promise you broke), or, with none, that you're not around enough, or that they can't say. You say sorry
+// for that, and promise to do better. It doesn't clear the grudge (time does that, and doing better), but they trust you more for being
+// asked. With nothing they can put a finger on, you thank them for telling you, and it's a little trust. The promise is for a week: the same
+// again in it, and it's broken, which costs more than the talk gave, and they'll bring it up the next time; kept to the end, a little more
+// trust. Once asked, it's a full day before it can be asked again.
+//   World.canTalkThrough(S, now) · World.talkThrough(S, now) → { ok, cause, ask, nothing?, press?, why, sorry, promise?, thanks }
+//   S.flags.promise: { cause, t, until }
+const RESENT = 0.35, THROUGH_DAYS = 7, THROUGH_TRUST = 0.04, PROMISE_BROKEN = { comfort: -0.05, resentment: 0.04, desire: -0.02 }, PROMISE_KEPT = 0.02;
+// (what they can hold against you, by how much each weighs; type and is: how it's remembered, when it's not under its own name)
+const GRIEF = {
+  promiseBroken: { w: 1.2 }, unfair: { w: 1 }, word: { w: 0.9 }, harsh: { w: 0.8 }, red: { w: 0.7 }, leftIll: { w: 0.6 }, dealBroken: { w: 0.5 },
+  sulk: { w: 0.45, type: 'bratHandled', is: e => e.d.act === 'sulk' && !e.d.playful && (e.d.response === 'firm' || e.d.response === 'ignore') }, laterLapsed: { w: 0.35 },
+};
+const griefIs = (k, e) => e.type === (GRIEF[k].type || k) && (!GRIEF[k].is || GRIEF[k].is(e));
+// (what they'd call the correction: "that spanking")
+const GRIEF_THING = { warning: 'that warning', lines: 'those lines', corner: 'that corner time', earlyBed: 'that early night', privileges: 'losing my privileges', spanking: 'that spanking' };
+function grievance(S, now) {
+  let best = null, top = 0.03;
+  for (const e of Memory.recent(S.memory, now, THROUGH_DAYS * DAY)) for (const k in GRIEF) {
+    if (!griefIs(k, e)) continue;
+    const v = GRIEF[k].w * Memory.strength(e, now); if (v > top) { top = v; best = { cause: k, e }; }
+  }
+  return best;
+}
+function canTalkThrough(S, now) {
+  return S.bond.status === 'together' && S.rel.resentment > RESENT && S.flags.resentSince != null && now - S.flags.resentSince >= DAY && !asleep(S) && !isOut(S) && !S.scene && !S.cuddle;
+}
+function youLine(S, key, extra) { const r = lineRng(S); try { return Lines.you(key, ctx(S, Object.assign({}, extra, { rng: r }))); } finally { S.lineRng = r.state; } }
+function talkThrough(S, now) {
+  advance(S, now, { present: true });
+  if (!canTalkThrough(S, now)) return { ok: false, reason: 'notNow' };
+  return withRng(S, rng => {
+    const g = grievance(S, now), cause = g ? g.cause : S.needs.attention < 0.35 ? 'alone' : 'unsure', d = g ? g.e.d : {};
+    // (a promise broken: it's that they bring up, and what you promise again is what you promised before)
+    const about = cause === 'promiseBroken' ? d.cause : cause, guarded = S.rel.comfort < 0.45 || S.rel.resentment > 0.6;
+    const fills = { thing: GRIEF_THING[d.kind] || 'that', what: d.what || 'it' };
+    const out = { ok: true, cause, ask: youLine(S, 'through_ask'), why: line(S, 'through_' + cause, rng, { fills }), thanks: line(S, cause === 'unsure' ? 'through_thanksUnsure' : 'through_thanks', rng),
+      sorry: youLine(S, cause === 'unsure' ? 'through_listen' : 'through_sorry_' + cause, { fills }), promise: cause === 'unsure' ? null : youLine(S, 'through_promise_' + about, { fills }) };
+    if (guarded) Object.assign(out, { nothing: line(S, 'through_nothing', rng), press: youLine(S, 'through_press') });
+    // (asked again while a promise still stands: a little less, as you've said sorry before)
+    applyRel(S, { comfort: THROUGH_TRUST * (cause === 'unsure' ? 0.5 : 1) * (S.flags.promise ? 0.5 : 1) }); applyNeeds(S, { attention: 0.1 });
+    S.flags.resentSince = now; S.flags.promise = cause === 'unsure' ? null : { cause: about, t: now, until: now + THROUGH_DAYS * DAY };
+    Memory.add(S.memory, now, 'talkedThrough', { cause }, 0.6);
+    return out;
+  });
+}
+// (a promise made talking it through: the same again within the week, and it's broken (not being there, attention run right down); kept
+// to the end of the week, a little more trust)
+function promised(S, t, ev) {
+  const P = S.flags.promise; if (!P) return;
+  const broke = GRIEF[P.cause] ? S.memory.log.some(e => e.t > P.t && griefIs(P.cause, e)) : P.cause === 'alone' && S.needs.attention < 0.1 && !asleep(S);
+  if (broke) {
+    S.flags.promise = null; applyRel(S, PROMISE_BROKEN); Memory.add(S.memory, t, 'promiseBroken', { cause: P.cause }, 0.8);
+    ev.push({ t, type: 'promiseBroken', cause: P.cause, text: line(S, 'through_broken', null) });
+  } else if (t >= P.until) {
+    S.flags.promise = null; applyRel(S, { comfort: PROMISE_KEPT }); Memory.add(S.memory, t, 'promiseKept', { cause: P.cause }, 0.4);
+    ev.push({ t, type: 'promiseKept', cause: P.cause });
+  }
 }
 function talk(S, response, now) {
   advance(S, now, { present: true });
@@ -3729,7 +3794,7 @@ function force(S, what, opts, now) {
         M.log = M.log.filter(e => !SCRUB.includes(e.type));
         for (const e of gone) if (!(M.counts[e.type] = Math.max(0, (M.counts[e.type] || 1) - 1))) { delete M.counts[e.type]; delete M.firsts[e.type]; }
         S.rel.resentment = 0; S.rel.desire = Math.max(S.rel.desire, Sub.FEELINGS_START);
-        S.flags.sulkUntil = 0; S.flags.hurtSince = S.flags.collapseSince = null;
+        S.flags.sulkUntil = 0; S.flags.hurtSince = S.flags.collapseSince = S.flags.resentSince = S.flags.promise = null;
         const talked = S.bond.status === 'talk';
         if (S.bond.status !== 'ended') S.bond = { status: 'together', reason: null, since: talked ? t : S.bond.since, probation: 0, fresh: t };
         if (talked) S.pending = S.pending.filter(p => p.kind !== 'talk');
@@ -3767,7 +3832,7 @@ function force(S, what, opts, now) {
 
 // (the bad memories the sandbox's clean slate forgets: a correction unfair or harsh, their word or a red, left on their own ill, a deal
 // or a later let lapse, and a serious talk raised)
-const SCRUB = ['unfair', 'harsh', 'word', 'red', 'leftIll', 'dealBroken', 'laterLapsed', 'talkRaised'];
+const SCRUB = ['unfair', 'harsh', 'word', 'red', 'leftIll', 'dealBroken', 'laterLapsed', 'talkRaised', 'promiseBroken'];
 // ── For the room's display ──
 // A reminder to praise them: only once you've not praised them in a while (eight hours), and then for a rule kept, or something done as you
 // asked, in the last two hours (praise then counts for half as much again). Put away (World.hushPraise), it's not shown for as long again.
@@ -3799,7 +3864,7 @@ function task(S) {
 }
 function status(S) {
   const P = pressure(S);
-  return { t: S.clock.t, away: !!S.clock.away, bond: S.bond.status, activity: S.activity.kind, sulking: sulking(S),
+  return { t: S.clock.t, away: !!S.clock.away, bond: S.bond.status, activity: S.activity.kind, sulking: sulking(S), talkThrough: canTalkThrough(S, S.clock.t),
     grounded: S.flags.groundedUntil > S.clock.t, needs: Object.assign({}, S.needs), mood: r3(Needs.mood(S.needs)), pressure: r3(P), bratty: P > Brat.THRESHOLD,
     rel: Object.assign({}, S.rel), known: known(S).map(b => b.id), evidence: S.evidence.filter(e => !e.gone).map(e => ({ id: e.id, kind: e.kind, found: e.found })),
     pending: S.pending.map(p => ({ id: p.id, kind: p.kind, act: p.act, what: p.what })), marks: marked(S), sore: sore(S, S.clock.t), salved: marked(S) && salved(S, S.clock.t), room: Object.assign({}, S.room),
@@ -3809,7 +3874,7 @@ function status(S) {
     wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, trust: trustReady(S), dayTalk: canDayTalk(S, S.clock.t), earlyNight: canEarlyNight(S, S.clock.t), bedSoon: S.flags.bedSoon || null, feeling: feeling(S) };
 }
 
-const api = { again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, cuddleStart, cuddleDo, cuddleAnswer, cuddleEnd, KISS, CUDDLE, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+const api = { canTalkThrough, talkThrough, RESENT, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, cuddleStart, cuddleDo, cuddleAnswer, cuddleEnd, KISS, CUDDLE, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_FADE, TENDER_MIN, tenderFor, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;

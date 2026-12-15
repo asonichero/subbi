@@ -311,6 +311,8 @@ function digest(evs, back, title, all) {
     if (e.type === 'better') notes.push([e.cared ? 'e_sparkle' : 'e_cloud', `${name()}’s over the cold.`]);
     if (all && e.type === 'untucked') notes.push(['e_zzz', `${name()} went to sleep without being tucked in.`]);
     if (e.type === 'dealBroken') notes.push(['e_cloud', `You didn’t keep your end of the deal (${e.what}). ${name()} noticed.`]);
+    if (e.type === 'promiseBroken') notes.push(['e_cloud', `You broke your promise ${pn(PROMISE[e.cause] || 'to do better')}. ${name()} noticed.`]);
+    if (e.type === 'promiseKept') notes.push(['e_heart', `A week, and you kept your promise. ${name()} trusts you a little more for it.`]);
   }
   // (getting by on their own, more than once: said once, with how often)
   const often = (icon, k, one, many) => { const i = notes.findIndex(x => x[0] === icon && x[1] === one); if (i >= 0 && n[k] > 1) notes[i] = [icon, many(n[k])]; };
@@ -444,6 +446,9 @@ function events(evs) {
       case 'plantDied': toast('The plant’s died.', 3000); break;
       case 'kept': { const r = ruleOf(e.rule); if (r && KEPT[r.type] && S.activity.kind === 'idle') room.emote('e_sparkle', 2, `Kept to a rule: ${KEPT[r.type]()}.`); break; }
       case 'dealBroken': room.emote('e_cloud', 2.4, 'You didn’t keep your end of the deal.'); toast(`You didn’t keep your end of the deal: ${e.what}. ${name()} noticed.`, 3200); break;
+      case 'promiseBroken': room.emote('e_cloud', 2.6, 'You broke your promise.'); toast(`You promised ${pn(PROMISE[e.cause] || 'to do better')}, and didn’t. ${name()} noticed.`, 3400);
+        if (e.text && S.activity.kind !== 'asleep') bubble(e.text, 'sad'); break;
+      case 'promiseKept': room.emote('e_heart', 2, 'You kept your promise.'); toast(`A week, and you kept your promise. ${name()} trusts you a little more for it.`, 3200); break;
       case 'ended': return ending();
     }
   }
@@ -604,7 +609,7 @@ function poke() {
   // (at a game or the telly: they ask you to join; with you already, there's nothing to join, so it's as any other time)
   if (P && JOIN[P.what] && World.joinable(S, Clock.now())) return flow(joinFlow);
   const st = World.status(S);
-  if ((st.dayTalk || marksOpen()) && !(P && P.at === 'inBed')) return flow(talkMenu);
+  if ((st.dayTalk || st.talkThrough || marksOpen()) && !(P && P.at === 'inBed')) return flow(talkMenu);
   talkTo();
 }
 // (a playful swat, in passing: a tap on their seat or legs while their back's to you. It's on no menu. Where it can't be one (World.swat
@@ -637,17 +642,38 @@ async function upLateFlow() {
     await answer(D, 'sleep', World.chore(S, 'sleep', 'tell', Clock.now()));
   } finally { D.close(); }
 }
-// Talking to them, free: a few hours since you last asked, how their day's been; while they've marks, a look at them; or just a chat (talkTo).
+// Talking to them, free: upset with you a full day, talking it through; a few hours since you last asked, how their day's been; while they've
+// marks, a look at them; or just a chat (talkTo).
 async function talkMenu() {
   guideDone('talk');
   const st = World.status(S), opts = [];
+  if (st.talkThrough) opts.push({ label: 'Talk it through', v: 'through' });
   if (st.dayTalk) opts.push({ label: 'How’s your day been?', v: 'day' });
   if (marksOpen()) opts.push(MARKS_OPT);
   opts.push({ label: 'Just a chat', v: 'chat' });
   const D = talker(); let v = null;
-  try { v = (await D.choose(opts)).v; if (v === 'day') await dayFlow(D); }
+  try { v = (await D.choose(opts)).v; if (v === 'day') await dayFlow(D); else if (v === 'through') await throughFlow(D); }
   finally { D.close(); }
   if (v === 'chat') talkTo(); else if (v === 'marks') await checkFlow({});
+}
+// Talking it through (World.talkThrough): you ask what's wrong; guarded, it's nothing, till you ask again; what it is; sorry for that,
+// and a promise for the week; or, when they can't say, thanks for telling you that much. It doesn't clear the grudge: it's trust.
+const PROMISE = { unfair: 'to ask before you punish', harsh: 'to keep a consequence to what fits', word: 'to check in, and ease off sooner',
+  red: 'to check in, and ease off sooner', leftIll: 'to look after {them} when {theyre} poorly', dealBroken: 'to keep your deals',
+  laterLapsed: 'to deal with things when you say you will', sulk: 'to ask what’s wrong when {theyre} upset', alone: 'to be around more' };
+async function throughFlow(D) {
+  const r = World.talkThrough(S, Clock.now()); save(); refresh();
+  if (!r.ok) return refused(D, r);
+  const P = S.pastime; room.act('talk', 30, P ? { at: room.st.spot } : undefined);
+  await D.line({ who: 'you', text: r.ask, react: 'sad' });
+  if (r.nothing) { await D.line({ who: 'sub', text: r.nothing, expr: 'sulk' }); await D.line({ who: 'you', text: r.press, react: 'wistful' }); }
+  await D.line({ who: 'sub', text: r.why, expr: r.cause === 'unsure' ? 'wistful' : 'sad' });
+  await D.line({ who: 'you', text: r.sorry, react: 'wistful' });
+  if (r.promise) await D.line({ who: 'you', text: r.promise, react: 'wistful' });
+  await D.line({ who: 'sub', text: r.thanks, expr: 'tender' });
+  const pr0 = S.flags.promise;
+  toast(pr0 ? `${cap(pr().they)} trust${pr().s} you a little more for asking. You’ve promised ${pn(PROMISE[pr0.cause] || 'to do better')}: keep it a week, and it counts.`
+    : `${cap(pr().they)} trust${pr().s} you a little more for asking. The rest takes time, and doing better.`, 4200);
 }
 // Their marks: told to show you, offered the cream (Care), or asked for it (their request). A word first; then across your lap
 // (js/ui/check.js): how they look, and the cream if you put it on (straight away, offered or asked for); then up.
@@ -2168,6 +2194,10 @@ function themSheet() {
     const feel = World.feeling(S), FEEL = { hurt: 'Feelings for you: hurt', guarded: 'Feelings for you: guarded' };
     const kv = el('div', 'kv'); for (const [k, l] of REL) { const m = el('div', 'meter' + (k === 'defiance' || k === 'resentment' || (k === 'desire' && feel !== 'warm') ? ' warn' : '')), i = el('i'); i.style.width = Math.round((S.rel[k] || 0) * 100) + '%'; m.appendChild(i); kv.append(el('span', null, k === 'desire' && FEEL[feel] || l), m); }
     body.appendChild(kv);
+    // (upset with you a full day: talk it through; a promise you made, and how long it has to run)
+    if (World.status(S).talkThrough) body.appendChild(el('p', 'small', pn(`${name()}’s been upset with you for a while. Talk to {them}: ask what’s wrong.`)));
+    const Pm = S.flags.promise;
+    if (Pm) { const d = Math.max(1, Math.ceil((Pm.until - Clock.now()) / World.DAY)); body.appendChild(el('p', 'small', pn(`You promised ${PROMISE[Pm.cause] || 'to do better'}. ${d} day${d === 1 ? '' : 's'} to go.`))); }
     if (S.flags.spoilNoted) body.appendChild(el('p', 'small', SPOILT_NOTE(World.spoilt(S))));
     body.appendChild(el('div', 'group', 'What you know'));
     const K = S.memory.known, kn = el('div', 'kv'); World.tastes(S);

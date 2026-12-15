@@ -32,7 +32,7 @@ Milestone 2, the vertical slice, is playable on a phone:
 - what they remember, said back to you: the same rule broken again and how often, a run without breaking one, the anniversary of the day you met, the implement last time, nights running tucked in;
 - their feelings for you: they come with them, start high, and wear down with unfairness, harshness, grudges, neglect and being left ill; kept steady, they mend; hurt, it shows, and nearly gone, they keep their distance;
 - their marks, looked at and seen to: a marks check over your knee (they may do as told, with attitude, or refuse) that says how the marks stand, when they'll have faded and when they'll stop being tender; cream from Care, or as a spanking ends, eases sitting down for four hours, and they heal twice as fast meanwhile, the marks and the tenderness after them; and, sore, they may ask for some; only marks left pink or more leave them tender to sit on, so a light forfeit's flush just fades;
-- aftercare, the serious talk, and the ending;
+- aftercare, talking it through when they've been upset with you a day (what it is, sorry for that, and a promise for the week), the serious talk, and the ending;
 - save, export and import, away mode, and installing as an app (PWA).
 
 For trying things out there's a **sandbox** and a **correction test**. Neither is mentioned in the game itself: the sandbox is reached by its address, and both are in its menu, under *Sandbox*:
