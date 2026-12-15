@@ -56,8 +56,9 @@ test('the close-up: draws every state; clothes, marks, the hairbrush and the swi
   const bare = { clothes: { top: 'down', bottoms: 'down', under: 'down' } };
   assert.ok(diff(F(bare), F(Object.assign({ marks: { sitspotR: 0.8, sitspotL: 0.8, cheekR: 0.6, cheekL: 0.6 } }, bare))) > 100, 'marks show on bare skin');
   assert.ok(diff(a, F({ implement: 'hairbrush' })) > 50, 'the hairbrush, not the hand');
+  assert.ok(diff(a, F({ implement: 'spoon' })) > 50 && diff(F({ implement: 'hairbrush' }), F({ implement: 'spoon' })) > 30, 'the wooden spoon, not the hand or the brush');
   assert.ok(diff(a, F({ swing: { phase: 'lift', t: 0.3, side: 'R' } })) > 50, 'the hand raised');
-  for (const ph of ['lift', 'hold', 'strike', 'contact', 'rise', 'back']) for (const implement of ['hand', 'hairbrush']) F({ swing: { phase: ph, t: 0.05, side: 'L' }, implement });
+  for (const ph of ['lift', 'hold', 'strike', 'contact', 'rise', 'back']) for (const implement of ['hand', 'hairbrush', 'spoon']) F({ swing: { phase: ph, t: 0.05, side: 'L' }, implement });
   F({ covering: true }); F({ pinned: true }); F({ soothe: true, t: 1.2 }); F({ squirm: 1, fight: 0.4, t: 2 });
   for (const bottomsStyle of ['trousers', 'shorts', 'skirt']) for (const body of ['f', 'm']) for (const C of [base.clothes, { top: 'down', bottoms: 'down', under: 'down' }])
     assert.ok(opaque(Scene.frame({ bottomsStyle }, body, Object.assign({}, base, { clothes: C }))) > 0);

@@ -47,10 +47,11 @@ function play(name) {
 // ── The smack ──
 // (per implement: the noise's band (centre Hz, Q), how fast it dies (s), how loud; the thump's start and end pitch (Hz), length and
 // loudness; and a click on top: the hairbrush's wood, the belt's crack. The hand's a broad, fleshy slap; the hairbrush sharper, with a
-// knock; the paddle flat and deep, the loudest; the belt a thin, high crack with little body)
+// knock; the wooden spoon a lighter, higher tap; the paddle flat and deep, the loudest; the belt a thin, high crack with little body)
 const IMPACT = {
   hand: { band: [1300, 0.7], decay: 0.085, noise: 3.2, thump: [150, 55, 0.09, 2.2] },
   hairbrush: { band: [2300, 1.1], decay: 0.06, noise: 3.0, thump: [190, 80, 0.06, 1.4], click: [1150, 0.025, 1.2] },
+  spoon: { band: [2800, 1.2], decay: 0.05, noise: 2.6, thump: [230, 110, 0.05, 1.0], click: [1550, 0.02, 1.1] },
   paddle: { band: [950, 0.6], decay: 0.11, noise: 4.0, thump: [120, 42, 0.12, 2.8] },
   belt: { band: [3400, 0.9], decay: 0.045, noise: 3.6, thump: [240, 110, 0.04, 0.8], click: [2600, 0.012, 1.0] },
 };

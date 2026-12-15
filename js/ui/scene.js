@@ -71,7 +71,7 @@ function mats(L) {
   return M;
 }
 // (your right hand, drawn on its own over the rest)
-const HID = { sleeve: 1, cuff: 2, skin: 3, f1: 4, f2: 5, f3: 6, f4: 7, thumb: 8, wood: 9, woodHi: 10, bristle: 11, fist: 12, paddle: 13, paddleHi: 14, leather: 15, leatherHi: 16, buckle: 17 };
+const HID = { sleeve: 1, cuff: 2, skin: 3, f1: 4, f2: 5, f3: 6, f4: 7, thumb: 8, wood: 9, woodHi: 10, bristle: 11, fist: 12, paddle: 13, paddleHi: 14, leather: 15, leatherHi: 16, buckle: 17, spoon: 18, spoonIn: 19 };
 const HM = [];
 HM[HID.sleeve] = Pix.mat('#6a7a9a', { z: 1, shade: 2 }); HM[HID.cuff] = Pix.mat('#5a6a8a', { z: 1.5 }); HM[HID.skin] = Pix.mat('#d9a982', { z: 2, shade: 1 });
 HM[HID.f1] = Pix.mat('#d9a982', { z: 2.6 }); HM[HID.f2] = Pix.mat('#d9a982', { z: 2.4 }); HM[HID.f3] = Pix.mat('#d9a982', { z: 2.7 }); HM[HID.f4] = Pix.mat('#d9a982', { z: 2.5 });
@@ -85,6 +85,9 @@ HM[HID.paddleHi] = Pix.mat({ o: Pix.rgb('#4a2a16'), d: Pix.rgb('#8a5634'), b: Pi
 HM[HID.leather] = Pix.mat('#5e3624', { z: 2.9, shade: 1 });
 HM[HID.leatherHi] = Pix.mat({ o: Pix.rgb('#2e1a10'), d: Pix.rgb('#5e3624'), b: Pix.rgb('#84503a'), l: Pix.rgb('#84503a') }, { z: 2.95, outline: false, shade: 0 });
 HM[HID.buckle] = Pix.mat('#c8b070', { z: 3.3, shade: 1 });
+// (the wooden spoon: pale beech, the hollow of its bowl a shade darker)
+HM[HID.spoon] = Pix.mat('#d2a66c', { z: 3, shade: 1 });
+HM[HID.spoonIn] = Pix.mat({ o: Pix.rgb('#8a6438'), d: Pix.rgb('#b88a52'), b: Pix.rgb('#c49860'), l: Pix.rgb('#c49860') }, { z: 3.05, outline: false, shade: 0 });
 
 // ── Shapes the buffer doesn't have: a rectangle with rounded corners, and an ellipse, turned to point along (ux, uy) ──
 function rrect(P, cx, cy, hu, hv, r, ux, uy, id) {
@@ -390,14 +393,15 @@ function shadow(img, hand) {
   }
 }
 // Your right hand from above, the back of it: fingers together toward the top left, the thumb on the left; your arm from the bottom right. With
-// the hairbrush: a fist round the handle, the brush's bristles toward us (it's the flat back that lands). The paddle: a fist round its short
-// handle, the broad blade beyond, two holes through it. The belt: doubled over, both ends in your fist, the buckle by it, the loop beyond.
+// the hairbrush: a fist round the handle, the brush's bristles toward us (it's the flat back that lands). The wooden spoon: a fist round its
+// long handle, the bowl beyond, its hollow toward us (it's the back that lands). The paddle: a fist round its short handle, the broad blade
+// beyond, two holes through it. The belt: doubled over, both ends in your fist, the buckle by it, the loop beyond.
 function yourHand(P, hand, imp, left) {
-  const h = hand.h, sc = 1 + 0.55 * h, brush = imp === 'hairbrush', paddle = imp === 'paddle', belt = imp === 'belt', held = brush || paddle || belt;
+  const h = hand.h, sc = 1 + 0.55 * h, brush = imp === 'hairbrush', spoon = imp === 'spoon', paddle = imp === 'paddle', belt = imp === 'belt', held = brush || spoon || paddle || belt;
   // (the right hand's fingers toward the top left, its arm from the bottom right, the thumb on its left; the left hand the mirror of it)
   const ux = left ? 0.36 : -0.42, uy = left ? -0.93 : -0.91, vx = -uy, vy = ux, th = left ? 1 : -1;
   // (raised: up and to the left of its shadow, as the light falls)
-  const off = 13 * h, reach = brush ? 21 : paddle ? 23 : belt ? 19 : 3;
+  const off = 13 * h, reach = brush ? 21 : spoon ? 22 : paddle ? 23 : belt ? 19 : 3;
   const ax = hand.at[0] - off * 0.75 - ux * reach * sc, ay = hand.at[1] - off - uy * reach * sc;
   const p = (u, v) => [ax + ux * u * sc + vx * v * sc, ay + uy * u * sc + vy * v * sc];
   const [w0x, w0y] = p(-8, 0), [s0x, s0y] = p(-70, th * -8), [c0x, c0y] = p(-12, 0);
@@ -419,6 +423,12 @@ function yourHand(P, hand, imp, left) {
     rot(P, ...p(31.5, 0), 2.4 * sc, 4.1 * sc, ux, uy, HID.leather);
     P.capsule(...p(7, th * -3.2), ...p(30, th * -3.2), 0.5 * sc, 0.5 * sc, HID.leatherHi);
     rrect(P, ...p(8, th * 2.4), 1.6 * sc, 2.6 * sc, 0.6, ux, uy, HID.buckle);
+    return;
+  }
+  if (spoon) {
+    P.capsule(...p(3, 0), ...p(19, 0), 1.5 * sc, 1.3 * sc, HID.spoon);
+    rot(P, ...p(24, 0), 5.6 * sc, 4.2 * sc, ux, uy, HID.spoon);
+    rot(P, ...p(24.4, th * -0.4), 3.8 * sc, 2.7 * sc, ux, uy, HID.spoonIn);
     return;
   }
   if (brush) {

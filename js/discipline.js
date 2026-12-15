@@ -39,7 +39,7 @@ function weight(kind, o) {
   }
 }
 // (a spanking's weight, from how it went: what it was given with, and how far it took them)
-const IMPL = { hand: 0, hairbrush: 0.3, paddle: 0.5, belt: 0.5 };
+const IMPL = { hand: 0, spoon: 0.25, hairbrush: 0.3, paddle: 0.5, belt: 0.5 };
 function spanking(res) {
   const imp = Math.max(0, ...(res.implements || ['hand']).map(k => IMPL[k] || 0)), pk = res.peak || 0;
   return 1.6 + imp + 0.9 * Math.min(1, pk) + 0.4 * Math.max(0, pk - 1) + (res.hits > 0 ? 0 : -1);

@@ -100,7 +100,7 @@ const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight
 const NTH = ['', 'the first time', 'the second time', 'the third time', 'the fourth time', 'the fifth time', 'the sixth time', 'the seventh time', 'the eighth time', 'the ninth time', 'the tenth time'];
 // (a run worth remarking on, not every day of it: three, five, a week, ten days, two weeks, three, four, then each month)
 const MILESTONE = n => [3, 5, 7, 10, 14, 21, 28].includes(n) || (n >= 30 && n % 30 === 0);
-const IMPL = { hand: 'your hand', hairbrush: 'the hairbrush', paddle: 'the paddle', belt: 'the belt' }, IMPL_ORDER = ['hand', 'hairbrush', 'paddle', 'belt'];
+const IMPL = Sub.IMPL_NAME, IMPL_ORDER = ['hand', 'spoon', 'hairbrush', 'paddle', 'belt'];
 // (days in words: three days, a week, two weeks, a month, two months, a year)
 function span(d) {
   if (d < 7) return `${NUM[d]} day${d === 1 ? '' : 's'}`;
@@ -1073,11 +1073,11 @@ function raceSwatted(S, res, now) {
 const SCENES = {
   maintenance: { group: 'everyday', label: 'Maintenance', counted: [10, 20, 30] },
   asked: { group: 'everyday', label: 'You asked for it', counted: [6, 12] },
-  late: { group: 'role', label: 'Late for work', address: 'Boss', part: { implement: 'paddle', position: 'arm', where: 'Over the desk' } },
+  late: { group: 'role', label: 'Late for work', address: 'Boss', part: { implement: 'hairbrush', position: 'arm', where: 'Over the desk' } },
   speeding: { group: 'role', label: 'A speeding ticket', address: 'Officer', part: { implement: 'belt', position: 'arm', where: 'Over the bonnet' } },
   library: { group: 'role', label: 'Overdue books', address: 'honour', part: { implement: 'paddle', position: 'otk', where: 'Across my knee, quietly', shh: true } },
-  cards: { group: 'role', label: 'Cheating at cards', address: 'honour', part: { implement: 'paddle', position: 'arm', where: 'In the back room' } },
-  chef: { group: 'role', label: 'In the kitchen', address: 'Chef', part: { implement: 'hand', position: 'otk', where: 'Across my knee', chef: true } },
+  cards: { group: 'role', label: 'Cheating at cards', address: 'honour', part: { implement: 'belt', position: 'arm', where: 'In the back room' } },
+  chef: { group: 'role', label: 'In the kitchen', address: 'Chef', part: { implement: 'spoon', position: 'otk', where: 'Across my knee', chef: true } },
 };
 const ROLES = Object.keys(SCENES).filter(k => SCENES[k].group === 'role');
 const SCENE_ASK_LAPSE = 3 * HOUR, SCENE_GAP = 2 * HOUR, RED_HOURS = 12, MAINT_DAYS = 7, MAINT_ASK = 0.6, ASK_SCENE_AT = 0.5, ASK_SCENE_AGAIN = 6 * HOUR;
@@ -1779,7 +1779,12 @@ function step(S, t0, t1, present, rng, ev) {
   }
   // 8. marks fade over the day (faster while there's cream on them); resentment fades over days; so does doing as they're told, without correction (about a tenth a day: a
   // week left alone, and it's halved); defiance drifts toward what their needs and nature make it
-  const fade = Math.exp(-(hours + (SALVE_HEAL - 1) * creamHours(S, t0, t1)) / MARK_FADE); for (const k in S.marks) { S.marks[k] *= fade; if (S.marks[k] < MARK_GONE) delete S.marks[k]; }      // (not rounded: a step's fade is smaller than the rounding)
+  // (and the tenderness, sooner, on its own clock: twice as fast under the cream too)
+  if (marked(S) && S.flags.tenderH == null) S.flags.tenderH = tenderLeft(S);
+  const healed = hours + (SALVE_HEAL - 1) * creamHours(S, t0, t1);
+  if (S.flags.tenderH > 0) S.flags.tenderH = Math.max(0, S.flags.tenderH - healed);
+  const fade = Math.exp(-healed / MARK_FADE); for (const k in S.marks) { S.marks[k] *= fade; if (S.marks[k] < MARK_GONE) delete S.marks[k]; }      // (not rounded: a step's fade is smaller than the rounding)
+  if (!marked(S)) delete S.flags.tenderH;
   const forgive = S.sub.feelings ? S.sub.feelings.rate : 1;
   S.rel.resentment = c01(S.rel.resentment - 0.03 * forgive * hours / 24);
   S.rel.compliance = c01((S.rel.compliance || 0) * Math.exp(-COMPLIANCE_FADE * hours / 24));
@@ -3398,39 +3403,47 @@ function letGo(S, id, now) {
 // spanking ends: for four hours it eases sitting on them, and the marks fade twice as fast; the tenderness is what's left of them once
 // they've faded from sight, so it goes sooner too; and being looked after counts. More before it's worn off keeps it working four hours
 // from then. Sore, and not seen to, with you there, they may ask you for it (a request: World.answer).
-// (seen till they're under MARK_SEEN; tender to sit on for TENDER_AFTER hours more, and then gone. Tender only if they were left at MARK_SORE
-// or more: lighter (a handful of swats over their clothes), it's a flush that fades, and that's all: no sitting gingerly, no asking for cream)
+// (seen till they're under MARK_SEEN, and then gone. Tender to sit on for less: the evening, not the next day. Tender only if they were left
+// at MARK_SORE or more: lighter (a handful of swats over their clothes), it's a flush that fades, and that's all: no sitting gingerly, no
+// asking for cream. Tender for TENDER_FADE·ln(top / TENDER_MIN) hours from the marks at their reddest: about two hours just past MARK_SORE,
+// four and a half from pink, six from red, seven at most; the cream takes it twice as fast while it's working)
 const MARK_SORE = 0.25;
-const MARK_FADE = 8, MARK_SEEN = 0.05, TENDER_AFTER = 2, MARK_GONE = MARK_SEEN * Math.exp(-TENDER_AFTER / MARK_FADE), SALVE_HOURS = 4, SALVE_HEAL = 2, ASK_SALVE = 0.2, CHECK_AGAIN = 4, ASK_AGAIN = 3;
+const MARK_FADE = 8, MARK_SEEN = 0.05, MARK_GONE = MARK_SEEN, TENDER_FADE = 4, TENDER_MIN = 0.16, SALVE_HOURS = 4, SALVE_HEAL = 2, ASK_SALVE = 0.2, CHECK_AGAIN = 4, ASK_AGAIN = 3;
 const MARK_AREAS = { cheek: 'cheeks', sitspot: 'sit spots', thighs: 'thighs' };
 const marked = S => Object.keys(S.marks || {}).length > 0;
 const marksTop = S => Object.values(S.marks || {}).reduce((m, v) => Math.max(m, v), 0);
 const salved = (S, t) => { const v = S.flags.salve; return v != null && v >= (S.flags.markedAt || 0) && t - v < SALVE_HOURS * HOUR; };
-// (tender: set as they're marked; a save from before it, as it was then, tender while marked)
-const tender = S => marked(S) && S.flags.tender !== false;
+// (tender: set as they're marked (flags.tender: it reached MARK_SORE; flags.tenderH: hours of it left, without cream). A save from before
+// the hours: from the marks as they are now, at least as long as MARK_SORE's; from before the line, tender while marked)
+const tenderFor = top => (top >= MARK_SORE ? Math.max(0, TENDER_FADE * Math.log(top / TENDER_MIN)) : 0);
+const tenderLeft = S => !marked(S) || S.flags.tender === false ? 0 : S.flags.tenderH != null ? S.flags.tenderH : tenderFor(Math.max(MARK_SORE, marksTop(S)));
+const tender = S => tenderLeft(S) > 0;
 const sore = (S, t) => tender(S) && !salved(S, t);
-// (marked by a spanking: what's left of any before, with these. Tender if these reach MARK_SORE, or what was there before was, and still is)
+// (marked by a spanking: what's left of any before, with these. Tender if these reach MARK_SORE, for as long as these are worth, or as long
+// as what was there before still had)
 function setMarks(S, marks, now) {
-  const was = tender(S);
+  const was = tenderLeft(S);
   S.marks = Object.assign({}, marks); for (const k in S.marks) if (!(S.marks[k] >= MARK_GONE)) delete S.marks[k];
   if (marked(S)) S.flags.markedAt = now;
-  S.flags.tender = marked(S) && (was || marksTop(S) >= MARK_SORE);
+  S.flags.tenderH = marked(S) ? Math.max(was, tenderFor(marksTop(S))) : 0;
+  S.flags.tender = S.flags.tenderH > 0;
 }
 // (how much of a step the cream was working for, in hours: from when it went on, if that was since they were marked, for four hours)
 const creamHours = (S, t0, t1) => { const v = S.flags.salve; if (v == null || v < (S.flags.markedAt || 0)) return 0; return Math.max(0, Math.min(t1, v + SALVE_HOURS * HOUR) - Math.max(t0, v)) / HOUR; };
-// (hours from now till a mark at v has faded to x: twice as fast for what's left of the cream, then as ever)
-function fadeHours(S, now, v, x) {
-  if (!(v > x)) return 0;
-  const need = MARK_FADE * Math.log(v / x), c = salved(S, now) ? (S.flags.salve + SALVE_HOURS * HOUR - now) / HOUR : 0;
+// (hours from now till this many hours' healing is done: twice as fast for what's left of the cream, then as ever. A mark at v fading to x)
+function healHours(S, now, need) {
+  if (!(need > 0)) return 0;
+  const c = salved(S, now) ? (S.flags.salve + SALVE_HOURS * HOUR - now) / HOUR : 0;
   return need <= SALVE_HEAL * c ? need / SALVE_HEAL : c + need - SALVE_HEAL * c;
 }
+const fadeHours = (S, now, v, x) => (v > x ? healHours(S, now, MARK_FADE * Math.log(v / x)) : 0);
 // (how they look: red, pink, faint, or only a trace you'd have to know was there; where; and till when, from how they fade)
 function marksReport(S, now) {
   const M = S.marks || {}, top = marksTop(S);
   if (!(top > 0)) return { level: 'none', where: [], top: 0, salved: false };
   const level = top >= 0.6 ? 'red' : top >= 0.3 ? 'pink' : top >= MARK_SEEN ? 'faint' : 'trace';
   const where = Object.keys(MARK_AREAS).filter(a => Math.max(M[a + 'L'] || 0, M[a + 'R'] || 0) >= Math.max(MARK_SEEN, 0.4 * top) || (top < MARK_SEEN && (M[a + 'L'] || M[a + 'R']))).map(a => MARK_AREAS[a]);
-  return { level, where, top: r3(top), tender: tender(S), seenTill: now + fadeHours(S, now, top, MARK_SEEN) * HOUR, goneAt: now + fadeHours(S, now, top, MARK_GONE) * HOUR,
+  return { level, where, top: r3(top), tender: tender(S), light: S.flags.tender === false, seenTill: now + fadeHours(S, now, top, MARK_SEEN) * HOUR, tenderTill: now + healHours(S, now, tenderLeft(S)) * HOUR,
     salved: salved(S, now), salvedTill: salved(S, now) ? S.flags.salve + SALVE_HOURS * HOUR : null };
 }
 // (told to show you; offered the cream, from Care; or asked for it themselves and you said yes)
@@ -3720,7 +3733,7 @@ function status(S) {
 }
 
 const api = { again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, cuddleStart, cuddleDo, cuddleAnswer, cuddleEnd, KISS, CUDDLE, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
-  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_AFTER, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
+  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_FADE, TENDER_MIN, tenderFor, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;
 })(typeof window !== 'undefined' ? window : globalThis);

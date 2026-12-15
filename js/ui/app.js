@@ -107,6 +107,8 @@ function talker() { return Dialogue.create({ name: name(), look: S.sub.look, bod
 function sheet(title, build, opts) {
   const veil = el('div'); veil.id = 'veil';
   const sh = el('div', 'sheet panel' + (opts && opts.centred ? ' centred' : '')), head = el('div', 'head'), body = el('div', 'body');
+  // (over another sheet: above it, and it dimmed)
+  if (document.querySelector('.sheet')) { veil.style.zIndex = 22; sh.style.zIndex = 23; }
   head.append(el('h2', null, title), btn('Close', 'quiet', close)); sh.append(head, body);
   veil.addEventListener('click', close); document.body.append(veil, sh);
   let closed = false, onClose = opts && opts.onClose;
@@ -641,12 +643,11 @@ function whenLocal(t) {
 }
 function marksCaption(R) {
   const where = R.where.length ? ` across ${pr().their} ${andList(R.where)}` : '';
-  // (both when they'll have faded from sight and when they'll stop being tender: the cream, while it's working, brings both sooner)
-  const they = R.salved ? 'With the cream still working, they' : 'They', seen = whenLocal(R.seenTill), gone = whenLocal(R.goneAt);
-  // (a light one: a flush that fades, and no tenderness after)
-  if (!R.tender) return R.level === 'trace' ? `${MARK_LEVEL.trace}${where}, and nothing to feel: it was light.` : `${MARK_LEVEL[R.level]}${where}. ${they} should have faded by ${seen}, and it was light: nothing tender after.`;
-  if (R.level === 'trace') return `${MARK_LEVEL.trace}${where}: nothing much to see, but ${R.salved ? 'with the cream still working, ' : ''}tender to sit on till ${gone}.`;
-  return `${MARK_LEVEL[R.level]}${where}. ${seen === gone ? `${they} should have faded, and stopped being tender, by ${seen}.` : `${they} should have faded by ${seen}, and stopped being tender by ${gone}.`}`;
+  // (when they'll stop being tender, and when they'll have faded from sight, later: the cream, while it's working, brings both sooner)
+  const they = R.salved ? 'With the cream still working, they' : 'They', seen = whenLocal(R.seenTill), till = whenLocal(R.tenderTill);
+  // (a light one: a flush that fades, and no tenderness after; or the tenderness over, and the marks still fading)
+  if (!R.tender) return R.level === 'trace' ? `${MARK_LEVEL.trace}${where}, and nothing to feel.` : `${MARK_LEVEL[R.level]}${where}. ${they} should have faded by ${seen}, ${R.light ? 'and it was light: nothing tender after' : 'and they’re not tender any more'}.`;
+  return `${MARK_LEVEL[R.level]}${where}. ${R.salved ? 'With the cream still working, tender' : 'Tender'} to sit on till ${till}; they should have faded from sight by ${seen}.`;
 }
 // Come and sit with me (js/ui/cuddle.js): on your lap on the sofa, for as long as you're there or till you end it. Cuddle, on the Care sheet,
 // asks; poorly, in bed, it's a cuddle where they are (careCuddle). They may not want to (sour, or wary of you). The world goes on ticking under it, the sandbox's clock too.
@@ -1541,7 +1542,7 @@ async function plantRemind() {
   } finally { D.close(); }
 }
 // The paddle or the belt, agreed for later, now there's trust: raise it, or leave it a week. They say yes, or not yet; either is an answer.
-const IMPL_NAME = { hand: 'your hand', hairbrush: 'the hairbrush', paddle: 'the paddle', belt: 'the belt' };
+const IMPL_NAME = Sub.IMPL_NAME, IMPL_LABEL = Sub.IMPL_LABEL;
 async function trustFlow(k) {
   const D = talker();
   try {
@@ -1803,16 +1804,16 @@ const SCENE_LIST = ['maintenance', 'asked', 'late', 'speeding', 'library', 'card
 const SCENE_ABOUT = {
   maintenance: 'An agreed ritual, counted. Nothing to answer for: it keeps things steady. Make it weekly, and {theyll} come to expect it.',
   asked: 'For when {theyve} been angling for it, in fun. Counted, and {they} may want more.',
-  late: 'You’re the boss, and {theyre} late for the third time this week. Then over the desk, with the paddle.',
-  speeding: 'You’re the officer, and {theyve} been pulled over. Then over the bonnet, with the belt.',
-  library: 'You’re the librarian, and {their} books are overdue. Then the paddle, across your knee, quietly.',
-  cards: 'You’re the pit boss, and {theyve} won one hand too many. Then the back room, with the paddle.',
-  chef: 'You’re the head chef, and {theyve} sent out burnt plates. Counted across your knee, with a “Chef” for each.',
+  late: 'You’re the boss, and {theyre} late for the third time this week. Then over the desk, with the hairbrush {they} keep{s} in {their} work bag.',
+  speeding: 'You’re the officer, and {theyve} been pulled over. Then over the bonnet, with your belt.',
+  library: 'You’re the librarian, and {their} books are overdue. Then the paddle you keep for persistent late-returners, across your knee, quietly.',
+  cards: 'You’re the pit boss, and {theyve} won one hand too many. Then the back room, with your belt.',
+  chef: 'You’re the head chef, and {theyve} sent out burnt plates. The wooden spoon, across your knee, with a “Chef” for each.',
 };
 const COUNT_WORD = { 6: 'Six', 10: 'Ten', 12: 'Twelve', 20: 'Twenty', 30: 'Thirty' };
 const sceneTitle = id => World.SCENES[id].label;
 // (what the role's part is with, if it's in their terms: the hand, if not)
-const partNote = id => { const P = World.SCENES[id].part; return P && P.implement !== 'hand' && !Sub.allows(S.sub, 'spanking', P.implement) ? ` The ${P.implement} isn’t in {their} terms, so it’s your hand, counted.` : ''; };
+const partNote = id => { const P = World.SCENES[id].part; return P && P.implement !== 'hand' && !Sub.allows(S.sub, 'spanking', P.implement) ? ` ${cap(IMPL_NAME[P.implement])} isn’t in {their} terms, so it’s your hand, counted.` : ''; };
 function scenesSheet() {
   if (modal || atWork()) return;
   const fav = S.memory.known.role;
@@ -1836,7 +1837,7 @@ function scenesSheet() {
 function sceneVoice(sc, counted, place, address) {
   const fills = address !== undefined ? { you: address, You: address } : {};
   const ctx = World.ctx(S, { rng: uiRng, fills }), base = Lines.voice(World.ctx(S, { rng: uiRng })), L = part => Lines.scene(sc.id, part, ctx, null, sc.manner);
-  const MID = counted ? [] : ['first', 'flinching', 'struggling', 'plead', 'defy'], IMPL = ['hairbrush', 'paddle', 'belt'];
+  const MID = counted ? [] : ['first', 'flinching', 'struggling', 'plead', 'defy'], IMPL = ['hairbrush', 'spoon', 'paddle', 'belt'];
   // (past the edge, still in character: it's feeling real, and that's the point. Their colours, as themselves)
   return {
     react: k => (k === 'start' || k === 'end' ? L(k) : MID.includes(k) ? L('mid') : k === 'edge' || k === 'past' ? L('edge') || L('mid') : IMPL.includes(k) ? L('there') || base.react(k)
@@ -1849,7 +1850,7 @@ function partSay(sc, address) {
   const fills = { you: address, You: address };
   return (k, f) => {
     const ctx = World.ctx(S, { rng: uiRng, fills: Object.assign({}, f, fills) });
-    return Lines.scene(sc.id, 'count.' + String(k).replace(/^count_/, ''), ctx, null, sc.manner) || (k === 'part' ? Lines.scene(sc.id, 'part', ctx, null, sc.manner) : null) || Lines.say(k, ctx);
+    return Lines.scene(sc.id, 'count.' + String(k).replace(/^count_/, ''), ctx, null, sc.manner) || (k === 'part' || k === 'partHand' ? Lines.scene(sc.id, k, ctx, null, sc.manner) : null) || Lines.say(k, ctx);
   };
 }
 const SCENE_NO = { red: 'Not so soon after red.', sore: '{Theyre} still sore.', again: 'You’ve only just had one.', word: 'Not so soon after {their} word.', guarded: '{Theyre} guarded with you just now.', sour: '{Theyre} not in the mood for play.', low: '{Theyre} feeling low.' };
@@ -1920,7 +1921,7 @@ async function sceneFlow(id, o) {
       const g = World.sceneSettle(S, 'spank', Clock.now()); save();
       await D.line({ who: 'you', text: g.you, react: face }); await D.line({ who: 'sub', text: g.text, expr: face });
       D.close();
-      const P = Object.assign({}, g.part, { attitude: g.attitude, say: partSay(sc, g.address), label: g.part.implement === 'hand' ? 'Counted' : cap(g.part.implement) });
+      const P = Object.assign({}, g.part, { attitude: g.attitude, say: partSay(sc, g.address), label: g.part.implement === 'hand' ? 'Counted' : IMPL_LABEL[g.part.implement] });
       res = await Spank.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: g.profile, rel: g.rel, marks: g.marks, implement: 'hand',
         rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: sceneVoice(sc, false, null, g.address), name: name(), word: S.sub.word, scale: roomK, lights: true, part: P });
     }
@@ -2029,7 +2030,12 @@ function correctSheet() {
       if (k === 'corner' && Sub.allows(S.sub, 'corner', 'bare')) opts.appendChild(btn('Bare', C.bare && C.kind === k ? 'on' : '', e => { e.stopPropagation(); C.bare = !C.bare; C.kind = k; sh.redraw(); }));
       if (k === 'privileges') step('Hours', 'hours', Discipline.DETAILS.privileges.hours, 12, v => String(v));
       if (k === 'earlyBed') step('Hours early', 'bedHours', Discipline.DETAILS.earlyBed.hours, 1, v => String(v));
-      if (k === 'spanking') for (const i of S.sub.limits.implements) opts.appendChild(btn(i === 'hand' ? 'Hand' : cap(i), C.implement === i && C.kind === k ? 'on' : '', e => { e.stopPropagation(); C.implement = i; C.kind = k; sh.redraw(); }));
+      // (your hand, or an implement, picked from a list: what's in their terms)
+      if (k === 'spanking') {
+        const others = S.sub.limits.implements.filter(i => i !== 'hand'), chosen = C.implement !== 'hand' && others.includes(C.implement);
+        opts.appendChild(btn('Hand', !chosen && C.kind === k ? 'on' : '', e => { e.stopPropagation(); C.implement = 'hand'; C.kind = k; sh.redraw(); }));
+        if (others.length) opts.appendChild(btn(chosen ? IMPL_LABEL[C.implement] : 'Implement…', chosen && C.kind === k ? 'on' : '', e => { e.stopPropagation(); implPicker(others, C.implement, i => { C.implement = i; C.kind = k; sh.redraw(); }); }));
+      }
       // (the paddle and the belt: counted, a stroke at a time, so how many)
       if (k === 'spanking' && World.COUNTED_WITH.includes(C.implement)) step('Strokes', 'strokes', Discipline.DETAILS.spanking.strokes, 2, v => String(v));
       // (where: the paddle across your knee or over the arm of the sofa; the belt over the arm, always)
@@ -2044,6 +2050,16 @@ function correctSheet() {
     go.disabled = !C.kind; body.appendChild(go);
   }, { centred: true });
   function optsOf() { const k = C.kind; return k === 'lines' ? { count: C.count } : k === 'corner' ? { minutes: C.minutes, bare: C.bare && Sub.allows(S.sub, 'corner', 'bare') } : k === 'privileges' ? { hours: C.hours } : k === 'earlyBed' ? { hours: C.bedHours } : k === 'spanking' ? { implement: C.implement, position: World.positionFor(C.implement, C.position), strokes: World.COUNTED_WITH.includes(C.implement) ? C.strokes : undefined } : {}; }
+}
+// (an implement, picked from a list over the sheet: each with its picture, and how it's had)
+function implPicker(list, cur, done) {
+  sheet('An implement', (body, sh) => {
+    for (const k of list) {
+      const b = btn('', 'wide implpick' + (k === cur ? ' on' : ''), () => { sh.close(); done(k); }), t = el('span', 'grow');
+      t.append(el('b', null, IMPL_LABEL[k]), el('small', null, World.COUNTED_WITH.includes(k) ? 'Counted: a stroke at a time, and {they} count{s}' : 'Across your knee, as it comes'));
+      b.append(img(k, 1), t); body.appendChild(b);
+    }
+  }, { centred: true });
 }
 async function give(kind, ids, opts) {
   if (S.ill) return toast('{Theyre} poorly. It’ll keep till {theyre} better.');
@@ -2062,7 +2078,7 @@ async function give(kind, ids, opts) {
       const K = r.scene.counted;
       const res = await Spank.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: r.scene.profile, rel: r.scene.rel, marks: r.scene.marks, implement: r.scene.implement, position: r.scene.position,
         rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: Lines.voice(World.ctx(S, { rng: uiRng, rule: r.scene.rule })), name: name(), word: S.sub.word, scale: roomK,
-        counted: K ? { n: K.n, attitude: K.attitude, label: cap(r.scene.implement), say: (k, f) => say(k, { fills: f }) } : null,
+        counted: K ? { n: K.n, attitude: K.attitude, label: IMPL_LABEL[r.scene.implement], say: (k, f) => say(k, { fills: f }) } : null,
         // (partway: the paddle or the belt, counted, over the arm; the count done, back across your knee)
         moves: { attitude: r.scene.attitude, say: (k, f) => say(k, { fills: f }), strokes: Discipline.DETAILS.spanking.strokes } });
       const out = World.spanked(S, res, Clock.now()); save(); refresh();
@@ -2515,7 +2531,7 @@ function testSetup() {
     p.innerHTML = '';
     p.append(el('h2', null, 'Set up'));
     p.append(el('p', 'small', 'How they resist'), segOf(Object.keys(Sub.STYLES).map(k => [k, Sub.STYLES[k].label]), k => TST.style === k, k => { TST.style = k; }));
-    p.append(el('p', 'small', 'With'), segOf(S.sub.limits.implements.map(k => [k, k === 'hand' ? 'Hand' : cap(k)]), k => TST.implement === k, k => { TST.implement = k; }));
+    p.append(el('p', 'small', 'With'), segOf(S.sub.limits.implements.map(k => [k, IMPL_LABEL[k]]), k => TST.implement === k, k => { TST.implement = k; }));
     // (the paddle and the belt: counted, a stroke at a time)
     if (World.COUNTED_WITH.includes(TST.implement)) p.append(el('p', 'small', 'Strokes, counted'), segOf([6, 12, 18, 24].map(n => [n, String(n)]), n => TST.strokes === n, n => { TST.strokes = n; }));
     if (TST.implement === 'paddle') p.append(el('p', 'small', 'Where'), segOf([['otk', 'Across my knee'], ['arm', 'Over the sofa arm']], k => TST.position === k, k => { TST.position = k; }));
@@ -2541,7 +2557,7 @@ async function runTest() {
   const mk = TST.marks === 'none' ? {} : TST.marks === 'some' ? { cheekL: 0.3, cheekR: 0.3, sitspotL: 0.35, sitspotR: 0.35, thighsL: 0.1, thighsR: 0.1 } : { cheekL: 0.75, cheekR: 0.75, sitspotL: 0.85, sitspotR: 0.85, thighsL: 0.4, thighsR: 0.4 };
   const res = await Spank.open({ look: S.sub.look, body: S.sub.body, profile, rel, marks: mk, implement: TST.implement, position: World.positionFor(TST.implement, TST.position), clothes: Object.assign({ top: 'down' }, CLOTHES[TST.clothes]),
     rng: Rng.create((Date.now() ^ 0x5bd1e995) >>> 0), voice: Lines.voice(World.ctx(S, { rng: uiRng, profile })), name: name(), word: S.sub.word, scale: roomK,
-    counted: World.COUNTED_WITH.includes(TST.implement) ? { n: TST.strokes, attitude: tstAttitude(), label: cap(TST.implement), say: (k, f) => say(k, { fills: f }) } : null,
+    counted: World.COUNTED_WITH.includes(TST.implement) ? { n: TST.strokes, attitude: tstAttitude(), label: IMPL_LABEL[TST.implement], say: (k, f) => say(k, { fills: f }) } : null,
     moves: { attitude: tstAttitude(), say: (k, f) => say(k, { fills: f }), strokes: Discipline.DETAILS.spanking.strokes } });
   TST.last = Object.assign({}, res, { from: { implement: TST.implement, clothes: TST.clothes } });
   testSetup();

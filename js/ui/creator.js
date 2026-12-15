@@ -58,7 +58,7 @@ function open(root_, o) {
     traits: { needy: 0.5, playful: 0.5, appetite: 0.5, tidy: 0.5 },
     rules: Object.keys(Rules.TYPES).map(k => ({ type: k, on: k in DEFAULT_RULES, time: (Rules.TYPES[k].params || {}).time ? DEFAULT_RULES[k] || Rules.TYPES[k].params.time : null, strictness: 'firm' })),
     schedule: { wake: '07:30', bed: '23:30', work: null },
-    limits: { consequences: Sub.CONSEQUENCES.slice(), implements: ['hand', 'hairbrush'], later: [], bare: true, kisses: Sub.KISSES.slice() },
+    limits: { consequences: Sub.CONSEQUENCES.slice(), implements: ['hand', 'hairbrush', 'spoon'], later: [], bare: true, kisses: Sub.KISSES.slice() },
   };
   chosen = C;
   let step = 0;
@@ -226,7 +226,7 @@ function open(root_, o) {
       p.appendChild(el('h2', null, 'A spanking, with')).style.marginTop = 'calc(var(--u) * 8)';
       // (the paddle and the belt: agreed for later, once there's trust, when it comes they're asked; or, once they've said yes, in the terms now)
       L.later = L.later || [];
-      for (const k of ['hand', 'hairbrush', 'paddle', 'belt']) {
+      for (const k of Sub.IMPLEMENTS) {
         const later = k === 'paddle' || k === 'belt', fixed = k === 'hand', now = L.implements.includes(k), on = now || L.later.includes(k), row = el('div', 'li'), c = check(on || fixed, fixed);
         row.style.padding = 'calc(var(--u) * 3) 0';
         if (!fixed) c.onclick = () => {
@@ -235,7 +235,7 @@ function open(root_, o) {
           else L.implements = L.implements.concat(k);
           draw();
         };
-        const label = { hand: 'Your hand', hairbrush: 'A hairbrush', paddle: 'A paddle', belt: 'A belt' }[k] + (later ? (now ? ' ({they} said yes, once there was trust)' : ' (later, once there’s trust)') : '');
+        const label = { hand: 'Your hand', hairbrush: 'A hairbrush', spoon: 'A wooden spoon', paddle: 'A paddle', belt: 'A belt' }[k] + (later ? (now ? ' ({they} said yes, once there was trust)' : ' (later, once there’s trust)') : '');
         row.append(c, el('span', 'grow', label)); p.appendChild(row);
       }
       p.appendChild(el('small', null, 'Agreed for later, the paddle and the belt come into it only once there’s trust between you, and only if {they} say{s} yes when you ask. If {they} use{s} {their} word with one, it goes back to later.'));

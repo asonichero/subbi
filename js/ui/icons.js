@@ -34,6 +34,10 @@ const ART = {
   privileges: ['..kkkkk..', '..kbbbk.r', '..kbbbkr.', '..kbbrkk.', '..kbrbk..', '..krbbk..', '.rkkkkk..', 'r........'],
   spanking: ['..k.k.k..', '.ktktktk.', '.ktktktk.', '.ktttttkk', '.ktttttktk', '.kttttttk.', '..kttttk..', '...kkkk...'],
   hairbrush: ['...kkk...', '..knnnk..', '..knnnk..', '..knnnk..', '...knk...', '...knk...', '...knk...', '....k....'],
+  // (the implements, to pick from: the wooden spoon, the paddle, the belt; the hand is the spanking's own)
+  spoon: ['.....kkk.', '....kTTnk', '....kTnnk', '....knnNk', '...knkkk.', '..knk....', '.knk.....', '.kk......'],
+  paddle: ['..kkkkk..', '.knnnnnk.', '.knNnNnk.', '.knnnnnk.', '.knnnnnk.', '..kknkk..', '...knk...', '...kkk...'],
+  belt: ['.kkk.....', 'kyYyk....', 'kykyNk...', '.kkNNNk..', '..kNNNNk.', '...kNNNNk', '....kNNNk', '.....kkk.'],
   // play: the computer, a drawing and its pencil, a hand of cards, a jigsaw piece, a board game (a film is the telly)
   pc: ['kkkkkkkkk', 'kbbbbbbbk', 'kbcbbbbbk', 'kbbbbbbbk', 'kbbbbbbbk', 'kkkkkkkkk', '...kkk...', '.kkkkkkk.'],
   pencil: ['kkkkkk.k.', 'kwwwwkkok', 'kwywwkkok', 'kyyywkkok', 'kwywwkkok', 'kwwgwkkTk', 'kgggwk.k.', 'kkkkkk...'],

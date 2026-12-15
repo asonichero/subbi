@@ -38,7 +38,10 @@ const STYLES = {
 };
 // What can be done when a rule's broken, lightest first, and what a spanking can be given with. The terms set which of them the sub agrees to.
 const CONSEQUENCES = ['warning', 'lines', 'corner', 'earlyBed', 'privileges', 'spanking'];
-const IMPLEMENTS = ['hand', 'hairbrush', 'paddle', 'belt'], LATER = ['paddle', 'belt'];
+const IMPLEMENTS = ['hand', 'hairbrush', 'spoon', 'paddle', 'belt'], LATER = ['paddle', 'belt'];
+// (what each is called: on a button, and in a sentence)
+const IMPL_LABEL = { hand: 'Hand', hairbrush: 'Hairbrush', spoon: 'Wooden spoon', paddle: 'Paddle', belt: 'Belt' };
+const IMPL_NAME = { hand: 'your hand', hairbrush: 'the hairbrush', spoon: 'the wooden spoon', paddle: 'the paddle', belt: 'the belt' };
 // (kisses, in a cuddle: which they're happy to have; all three unless they say otherwise. On the lips also waits for trust: js/world.js)
 const KISSES = ['forehead', 'cheek', 'lips'];
 const DEFAULT_LIMITS = { consequences: CONSEQUENCES.slice(), implements: ['hand', 'hairbrush'] };
@@ -197,7 +200,7 @@ function pn(text, sub) {
   });
 }
 
-const api = { REASONS, STYLES, CONSEQUENCES, IMPLEMENTS, LATER, KISSES, DEFAULT_LIMITS, FEELINGS, FEELINGS_START, FOODS, DISHES, MEAL_KINDS, dish, favFoods, PASTIMES, APPROACHES, PRONOUNS, LOOK, LOOK_STYLES, look,
+const api = { REASONS, STYLES, CONSEQUENCES, IMPLEMENTS, IMPL_LABEL, IMPL_NAME, LATER, KISSES, DEFAULT_LIMITS, FEELINGS, FEELINGS_START, FOODS, DISHES, MEAL_KINDS, dish, favFoods, PASTIMES, APPROACHES, PRONOUNS, LOOK, LOOK_STYLES, look,
   create, pronouns, speakOf, pn, allows, wriggle, grow, startRel };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Sub = api;

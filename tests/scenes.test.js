@@ -29,7 +29,7 @@ test('seven scenes, each with its lines: in character, out of it, every manner, 
       const a = World.roleAddress(S, id), ctx = World.ctx(S, { rng, fills: Object.assign({ you: a, You: a }, facts) }), D = Lines.SCENE[id];
       assert.equal(a, { late: 'Boss', speeding: 'Officer', chef: 'Chef' }[id] || World.ADDRESS[addr]);
       assert.ok(!D.off && !D.settle, 'nobody’s let off');
-      const parts = ['open', 'charge', 'reckon', 'reckonHand', 'reckonReply', 'place', 'start', 'mid', 'edge', 'end', 'part', 'there', 'after'].concat(World.SCENES[id].part.position === 'arm' ? ['move'] : []);
+      const parts = ['open', 'charge', 'reckon', 'reckonHand', 'reckonReply', 'place', 'start', 'mid', 'edge', 'end', 'part', 'partHand', 'there', 'after'].concat(World.SCENES[id].part.position === 'arm' ? ['move'] : []);
       D.beats.forEach((B, i) => { parts.push(`beats.${i}.her`); for (const k of Object.keys(B).filter(k => k !== 'her')) for (const x of Object.keys(B[k]).filter(x => x !== 'label')) parts.push(`beats.${i}.${k}.${x}`); });
       for (const m of ['contrite', 'stubborn', 'cheeky']) for (const p of parts) for (let k = 0; k < 4; k++) {
         const l = Lines.scene(id, p, ctx, null, m); assert.ok(l && !/[{}]/.test(l), `${addr} ${id} ${p} ${m}: ${l}`);
@@ -80,7 +80,7 @@ test('maintenance: counted, nothing on the list, no verdict; it steadies them, a
 });
 
 test('a role play: the charge, two exchanges that build the count, nobody let off; warmed up across your knee, then the role’s own part', () => {
-  const S = ready(4); S.flags.playUrge = 0.7;
+  const S = ready(4); S.flags.playUrge = 0.7; S.sub.limits.implements = ['hand'];
   const r = World.sceneStart(S, 'late', t); assert.ok(r.ok, r.reason); assert.ok(r.role && r.charge && r.open && !r.reply && !r.settle);
   assert.equal(r.address, 'Boss'); assert.ok(['contrite', 'stubborn', 'cheeky'].includes(r.manner));
   // (minutes late this week: the count it starts from)
@@ -90,15 +90,16 @@ test('a role play: the charge, two exchanges that build the count, nobody let of
   const x = World.sceneBeat(S, 'press', t); assert.equal(x.n, Math.min(30, r.n + 5)); assert.ok(x.you && x.text && x.next);
   const y = World.sceneBeat(S, 'bluff', t); assert.equal(y.n, x.n); assert.ok(y.you && y.text && !y.next);
   assert.equal(World.sceneBeat(S, 'press', t), null, 'two exchanges, no more');
-  // (the paddle isn't in their terms: the hand, counted, across your knee)
+  // (the hairbrush isn't in their terms: the hand, counted, across your knee)
   const g = World.sceneSettle(S, 'spank', t + MIN); assert.ok(g.you && g.text && g.profile && g.lights && S.scene);
   assert.deepEqual([g.part.implement, g.part.position, g.part.fallback, g.part.n], ['hand', 'otk', true, y.n]);
   const out = World.sceneDone(S, { outcome: 'done', hits: 40, peak: 0.8, marks: { cheek: 0.5 }, forfeit: { counted: y.n, total: y.n, extra: 0 } }, t + 9 * MIN);
   assert.ok(out.you && out.text && !out.tooHard && !S.scene); assert.ok(S.marks.cheek > 0); assert.ok(S.flags.playUrge < 0.7);
   assert.ok(S.memory.log.some(e => e.type === 'scene' && e.d.id === 'late' && e.d.n === y.n));
-  // (in their terms: the paddle over the desk, the belt over the bonnet, the paddle across your knee, quietly; the kitchen's the hand)
-  const P = ready(5); P.sub.limits.implements = ['hand', 'hairbrush', 'paddle', 'belt'];
-  for (const [id, impl, pos] of [['late', 'paddle', 'arm'], ['speeding', 'belt', 'arm'], ['library', 'paddle', 'otk'], ['cards', 'paddle', 'arm'], ['chef', 'hand', 'otk']]) {
+  // (in their terms, each role's own: the hairbrush from their bag, over the desk; the officer's belt, over the bonnet; the librarian's paddle,
+  // across your knee, quietly; the pit boss's belt, in the back room; the wooden spoon, across your knee, in the kitchen)
+  const P = ready(5); P.sub.limits.implements = ['hand', 'hairbrush', 'spoon', 'paddle', 'belt'];
+  for (const [id, impl, pos] of [['late', 'hairbrush', 'arm'], ['speeding', 'belt', 'arm'], ['library', 'paddle', 'otk'], ['cards', 'belt', 'arm'], ['chef', 'spoon', 'otk']]) {
     P.memory.log = P.memory.log.filter(e => e.type !== 'scene');
     const s0 = World.sceneStart(P, id, t); assert.ok(s0.ok, id + ' ' + s0.reason);
     for (let b = s0.beat; b; ) b = World.sceneBeat(P, b.opts[b.opts.length - 1].v, t).next;

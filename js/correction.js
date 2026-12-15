@@ -47,19 +47,20 @@ const SPOTS = ['cheekL', 'cheekR', 'sitspotL', 'sitspotR', 'thighsL', 'thighsR']
 // worktop are kept, unseen)
 const POSITIONS = ['otk', 'arm', 'table', 'worktop'];
 // (which implements each position allows. Thorn has the paddle and the belt standing only, over the table or at the worktop. Here: the hand
-// and the hairbrush across your knee; the paddle across your knee or over the arm of the sofa; the belt over the arm only, doubled over in
-// your hand)
-const WHERE = { hand: ['otk', 'table', 'worktop'], hairbrush: ['otk', 'table', 'worktop'], paddle: POSITIONS, belt: ['arm', 'table', 'worktop'] };
+// and the wooden spoon across your knee; the hairbrush there, or over the arm of the sofa (a role play's desk); the paddle across your knee
+// or over the arm; the belt over the arm only, doubled over in your hand)
+const WHERE = { hand: ['otk', 'table', 'worktop'], hairbrush: POSITIONS, spoon: ['otk', 'table', 'worktop'], paddle: POSITIONS, belt: ['arm', 'table', 'worktop'] };
 // (after a hand back over the seat is dealt with, it can't come back until this many more smacks)
 const COVER_GAP = 12;
 // (Thorn: what each implement leaves where it lands, per smack at full strength: on the spot struck, on the same area's other side, on the
 // other areas of the side struck, and of the other side)
 // The belt lands across both cheeks at once, so it lays as much on each (and which side doesn't come into it).
-const MARKS = { hand: [0.032, 0, 0.005, 0], hairbrush: [0.05, 0, 0.006, 0], paddle: [0.04, 0.03, 0.012, 0.01], belt: [0.036, 0.036, 0.006, 0.006] };
+const MARKS = { hand: [0.032, 0, 0.005, 0], hairbrush: [0.05, 0, 0.006, 0], spoon: [0.044, 0, 0.005, 0], paddle: [0.04, 0.03, 0.012, 0.01], belt: [0.036, 0.036, 0.006, 0.006] };
 const BOTH = ['belt'];
 // (counted: one stroke a tap, each one counted aloud (js/ui/spank.js), so each a full, deliberate one: this much a quick smack's weight, in
-// what it hurts and what it leaves. Set so a dozen at Firm, bare, brings a sub of middling tolerance to the edge)
-const COUNTED = { paddle: 2.4, belt: 3.8 };
+// what it hurts and what it leaves. Set so a dozen at Firm, bare, brings a sub of middling tolerance to the edge. The paddle and the belt are
+// always counted (COUNTS); the hairbrush and the wooden spoon only as a role play's part, a stroke at a time)
+const COUNTED = { hairbrush: 2.4, spoon: 2.4, paddle: 2.4, belt: 3.8 }, COUNTS = ['paddle', 'belt'];
 // (what clothes take off the sting, as Thorn's session has it: trousers or a skirt over it, and underwear, which doesn't reach the thighs)
 const CUSHION = { bottoms: 0.4, under: 0.12 };
 const DRESS_TIME = 0.9;
@@ -92,7 +93,7 @@ function create(opts) {
   const used = new Set();
   // (their colours, in play: how warmed up they are, the strain building on each count, and an implement they've gone off today, maybe)
   const LT = o.lights ? { color: 'green', why: null, warm: 0, strain: { fast: 0, hard: 0, implement: 0, much: 0 }, over: 0, yellows: 0, heeded: 0, checks: 0, whys: [], off: null } : null;
-  if (LT) { const others = ['hairbrush', 'paddle', 'belt'].filter(k => Sub.allows(profile, 'spanking', k) && k !== o.keep); if (others.length && rng.chance(0.25)) LT.off = rng.pick(others); }
+  if (LT) { const others = ['hairbrush', 'spoon', 'paddle', 'belt'].filter(k => Sub.allows(profile, 'spanking', k) && k !== o.keep); if (others.length && rng.chance(0.25)) LT.off = rng.pick(others); }
 
   // ── Delays, counted in update() ──
   const timers = [];
@@ -115,7 +116,7 @@ function create(opts) {
   // ── Moved: up, and over the arm of the sofa for the paddle or the belt, counted (or the paddle, counted, where they are); or, the count done,
   // back across your knee to finish with the hand. What's built stays built: the heat, the marks, how far it's taken them, how much fight's
   // left. Up they get, and down again, in a moment; nothing lands meanwhile ──
-  const counts = () => Object.keys(COUNTED).filter(k => Sub.allows(profile, 'spanking', k));
+  const counts = () => COUNTS.filter(k => Sub.allows(profile, 'spanking', k));
   function move(position, k, opts) {
     const counted = !!(opts && opts.counted) && k in COUNTED;
     if (st.phase !== 'turn' || st.ending || st.word || st.red || st.act || st.swing || P.rx.cover) return false;
@@ -237,10 +238,10 @@ function create(opts) {
 
   // ── Their colours (play) ──
   // (comfortable, as warmed up as they are: Steady, a touch brisker, and Firm from the start, up to Fast and Very hard once warm; tougher, a little more. The
-  // hairbrush from halfway warm, the paddle and the belt from three-quarters; one they've gone off today, never)
+  // hairbrush and the wooden spoon from halfway warm, the paddle and the belt from three-quarters; one they've gone off today, never)
   const tolr = () => (profile.pain && profile.pain.tolerance != null ? profile.pain.tolerance : 0.5);
   const okPace = () => 1.25 + 0.75 * LT.warm + 0.25 * (tolr() - 0.5), okStrength = () => 1 + 0.5 * LT.warm + 0.2 * (tolr() - 0.5);
-  const implOk = () => st.implement === 'hand' || (st.implement !== LT.off && LT.warm >= (st.implement === 'hairbrush' ? 0.5 : 0.75));
+  const implOk = () => st.implement === 'hand' || (st.implement !== LT.off && LT.warm >= (st.implement === 'hairbrush' || st.implement === 'spoon' ? 0.5 : 0.75));
   const MUCH = 1.75, MUCH_OK = 1.5, WARM_HITS = 24, OVER_RED = 3;
   const excess = k => (k === 'fast' ? Math.max(0, st.pace - okPace()) : k === 'hard' ? Math.max(0, st.strength - okStrength()) : k === 'implement' ? (implOk() ? 0 : st.implement === LT.off ? 0.35 : 0.3)
     : P.pain.distress() >= MUCH_OK ? 1 : 0);
@@ -454,7 +455,7 @@ function create(opts) {
   };
 }
 
-const api = { create, TIMES, BANDS, AREAS, SPOTS, POSITIONS, WHERE, MARKS, BOTH, CUSHION, COVER_GAP, COUNTED, MOVE_TIME };
+const api = { create, TIMES, BANDS, AREAS, SPOTS, POSITIONS, WHERE, MARKS, BOTH, CUSHION, COVER_GAP, COUNTED, COUNTS, MOVE_TIME };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Correction = api;
 })(typeof window !== 'undefined' ? window : globalThis);

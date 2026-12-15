@@ -14,6 +14,7 @@ const PAIN = {
   implement: {
     hand: { base: 0.8, sting: 0.55 },
     hairbrush: { base: 1.4, sting: 0.6 },     // (Subbi; Thorn: base 1.15, sting 0.68, which left its lasting ache no more than the hand's)
+    spoon: { base: 1.15, sting: 0.72 },       // (Subbi: the wooden spoon, a small, light bowl on a long handle: more than the hand, and stingy, less than the hairbrush)
     paddle: { base: 1.5, sting: 0.42 },
     belt: { base: 1.2, sting: 0.78 },
   },

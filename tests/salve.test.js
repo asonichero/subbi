@@ -1,6 +1,7 @@
-// Their marks, looked at and seen to (js/world.js): marks fade as they always have, and sitting on them stings till they're gone. Told to
-// show you, they let you, grumble, or refuse; the cream eases it for four hours, and they fade twice as fast for those hours, the tenderness
-// after them too, there or as the spanking ends; and sore, not seen to, with you there, they may ask for it.
+// Their marks, looked at and seen to (js/world.js): marks fade as they always have, and sitting on them stings for the evening, not the next
+// day: the tenderness goes well before the marks do. Told to show you, they let you, grumble, or refuse; the cream eases it for four hours,
+// and the marks and the tenderness both go twice as fast for those hours, there or as the spanking ends; and sore, not seen to, with you
+// there, they may ask for it.
 const test = require('node:test'), assert = require('node:assert/strict');
 globalThis.window = globalThis;
 const World = require('../js/world.js'), Rng = require('../js/rng.js'), Sim = require('../tools/simulate.js');
@@ -13,19 +14,26 @@ const RED = { cheekL: 0.8, cheekR: 0.75, sitspotL: 0.6, sitspotR: 0.6, thighsL: 
 const marked = (seed, mk) => { const S = make(seed); World.tick(S, T0 + MIN); World.force(S, 'marks', mk || RED, S.clock.t); return S; };
 
 const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} against ${b}`);
-test('sore till the marks have gone; the cream eases it for four hours, and they fade twice as fast while it’s working', () => {
+test('tender for the evening, not the next day; the cream eases it for four hours, and the marks and the tenderness go twice as fast while it’s working', () => {
   const A = marked(), B = marked(); let t = A.clock.t;
-  const goneB = World.marksReport(B, t).goneAt;
+  const RB = World.marksReport(B, t);
   assert.equal(World.status(A).sore, true);
+  near((RB.tenderTill - t) / HOUR, World.tenderFor(0.8), 'tender for as long as their reddest is worth');
+  assert.ok(RB.tenderTill - t > 5 * HOUR && RB.tenderTill - t < 7 * HOUR, 'red: about six hours'); assert.ok(RB.seenTill - t > 20 * HOUR, 'and to be seen for about a day');
   const r = World.salve(A, t); assert.ok(r.ok); assert.equal(r.until, t + World.SALVE_HOURS * HOUR);
   assert.equal(World.status(A).sore, false); assert.equal(World.status(A).salved, true);
-  near((goneB - World.marksReport(A, t).goneAt) / HOUR, World.SALVE_HOURS * (World.SALVE_HEAL - 1), 'the report: gone four hours sooner for it');
+  const RA = World.marksReport(A, t);
+  near((RB.seenTill - RA.seenTill) / HOUR, World.SALVE_HOURS * (World.SALVE_HEAL - 1), 'the report: faded from sight four hours sooner for it');
+  near((RA.tenderTill - t) / HOUR, World.tenderFor(0.8) / World.SALVE_HEAL, 'and tender for half as long');
   World.tick(A, t + 3 * HOUR); World.tick(B, t + 3 * HOUR);
   assert.equal(World.status(A).sore, false, 'three hours on, still eased');
   near(A.marks.cheekL / RED.cheekL, Math.exp(-6 / 8), 'three hours of cream, six hours’ fading'); near(B.marks.cheekL / RED.cheekL, Math.exp(-3 / 8), 'without it, three');
-  World.tick(A, t + 4.5 * HOUR); World.tick(B, t + 4.5 * HOUR); assert.equal(World.status(A).sore, true, 'worn off: sore again, while there are marks');
+  World.tick(A, t + 4.5 * HOUR); World.tick(B, t + 4.5 * HOUR);
+  assert.equal(World.status(A).sore, false, 'the cream worn off, and the tenderness gone with it'); assert.equal(World.status(A).marks, true, 'though the marks still show');
+  assert.equal(World.status(B).sore, true, 'without it, still tender');
   near(A.marks.cheekL / B.marks.cheekL, Math.exp(-4 / 8), 'four hours ahead');
   World.tick(A, t + 9 * HOUR); World.tick(B, t + 9 * HOUR); near(A.marks.cheekL / B.marks.cheekL, Math.exp(-4 / 8), 'and then fading as ever');
+  assert.equal(World.status(B).sore, false, 'nine hours on, not tender without it either'); assert.equal(World.status(B).marks, true);
   // (more before it's worn off: four hours from then)
   const C = marked(); World.salve(C, t); World.tick(C, t + 3 * HOUR); assert.equal(World.salve(C, t + 3 * HOUR).again, true);
   World.tick(C, t + 7 * HOUR); assert.equal(World.status(C).salved, false); near(C.marks.cheekL / RED.cheekL, Math.exp(-14 / 8), 'seven hours of cream');
@@ -40,22 +48,22 @@ test('light, and nothing lingers: a handful of swats over their clothes leaves a
   const T = marked(5, { cheekL: 0.4 }); assert.equal(World.status(T).sore, true);
   World.force(T, 'marks', { cheekL: 0.12 }, t); assert.equal(World.status(T).sore, true, 'what was there before still is');
   // (an old save, from before the line: as it was, tender while marked)
-  const O = marked(6, { cheekL: 0.1 }); delete O.flags.tender; assert.equal(World.status(O).sore, true);
+  const O = marked(6, { cheekL: 0.1 }); delete O.flags.tender; delete O.flags.tenderH; assert.equal(World.status(O).sore, true);
+  // (a save from before the hours: as long as the marks as they are now are worth)
+  const P = marked(7); delete P.flags.tenderH; near((World.marksReport(P, P.clock.t).tenderTill - P.clock.t) / HOUR, World.tenderFor(0.8), 'from the marks');
 });
 
-test('the tenderness after the marks goes sooner too: the cream brings both forward', () => {
-  const A = marked(), B = marked(), t = A.clock.t; World.salve(A, t);
-  const RA = World.marksReport(A, t), RB = World.marksReport(B, t);
-  near((RB.seenTill - RA.seenTill) / HOUR, 4, 'faded from sight four hours sooner'); near((RB.goneAt - RA.goneAt) / HOUR, 4, 'and tender four hours less');
-  World.tick(A, RB.goneAt - 2 * HOUR); World.tick(B, RB.goneAt - 2 * HOUR);
-  assert.equal(World.status(A).marks, false, 'no longer tender'); assert.equal(World.status(B).sore, true, 'without it, still tender to sit on');
-  // (tender for a couple of hours after they've faded from sight, no more; cream on then, and it's over in half the time)
-  const C = marked(), D = marked(), seen = World.marksReport(C, t).seenTill;
-  near((World.marksReport(C, t).goneAt - seen) / HOUR, World.TENDER_AFTER, 'tender for two hours after');
-  const tc = seen + 0.5 * HOUR; World.tick(C, tc); World.tick(D, tc);
-  assert.equal(World.marksReport(C, tc).level, 'trace'); assert.equal(World.status(C).sore, true, 'nothing to see, still tender');
-  World.salve(C, tc); near((World.marksReport(C, tc).goneAt - tc) / HOUR, (World.TENDER_AFTER - 0.5) / 2, 'the rest of it in half the time');
-  World.tick(D, seen + World.TENDER_AFTER * HOUR + 10 * MIN); assert.equal(World.status(D).marks, false, 'and without it, gone two hours after');
+test('the tenderness goes first, long before the marks; cream on partway takes the rest of it in half the time', () => {
+  const C = marked(), D = marked(), t = C.clock.t, R = World.marksReport(C, t);
+  assert.ok(R.tenderTill < R.seenTill, 'tender for less long than they show');
+  const tc = t + 2 * HOUR; World.tick(C, tc); World.tick(D, tc);
+  const left = (World.marksReport(C, tc).tenderTill - tc) / HOUR; near(left, World.tenderFor(0.8) - 2, 'two hours of it gone');
+  World.salve(C, tc); near((World.marksReport(C, tc).tenderTill - tc) / HOUR, left / 2, 'the rest of it in half the time');
+  World.tick(D, R.tenderTill + 10 * MIN); assert.equal(World.status(D).sore, false, 'without it, gone when it said'); assert.equal(World.status(D).marks, true, 'the marks still there');
+  World.tick(D, R.seenTill + 10 * MIN); assert.equal(World.status(D).marks, false, 'then faded from sight, and gone');
+  // (lighter, sooner: just past the line, a couple of hours; at their reddest, still not into the next day)
+  const lo = World.tenderFor(World.MARK_SORE), hi = World.tenderFor(1); assert.ok(lo > 1.5 && lo < 2.5, 'just past the line: ' + lo); assert.ok(hi > 6 && hi < 8, 'at the reddest: ' + hi);
+  assert.equal(World.tenderFor(World.MARK_SORE - 0.01), 0, 'under the line: none');
 });
 
 test('a new spanking over the cream: sore again; cream as the spanking ends: seen to', () => {
@@ -96,10 +104,10 @@ test('nothing to look at, or not now: no marks, asleep', () => {
   assert.equal(World.checkMarks(N, N.clock.t).reason, 'asleep');
 });
 
-test('how they look, as they fade: red, pink, faint, a trace, then gone', () => {
+test('how they look, as they fade: red, pink, faint, then gone', () => {
   const S = marked(5, { cheekL: 0.9, cheekR: 0.9 }); const seen = [];
   for (let h = 0; h < 40; h += 0.5) { World.tick(S, T0 + MIN + h * HOUR); const r = World.marksReport(S, S.clock.t); if (seen[seen.length - 1] !== r.level) seen.push(r.level); }
-  assert.deepEqual(seen, ['red', 'pink', 'faint', 'trace', 'none']);
+  assert.deepEqual(seen, ['red', 'pink', 'faint', 'none']);
 });
 
 test('sore and not seen to, with you there: they ask; not now, and they don’t ask again for a while; seen to, it’s dropped', () => {

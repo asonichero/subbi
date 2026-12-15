@@ -1,6 +1,6 @@
 // Subbi: the spanking, played: js/correction.js (Thorn's session, in 2D) with the close-up from above (js/ui/scene.js), their face beside it
 // (we can't see it from up here), what's said, and your controls: start and stop, soothe, the cream, the pace and how hard, which side, where, the hand
-// or the hairbrush, their clothes, and ending it. A hand back over their seat waits for you: tell them to move it, or hold the wrist. Their
+// or an implement (picked from a list), their clothes, and ending it. A hand back over their seat waits for you: tell them to move it, or hold the wrist. Their
 // word stops everything at once, and nothing here can override it. Across your knee only.
 //
 //   Spank.open({ look, body, profile, rel, marks, implement, position? ('otk', or 'arm': over the arm of the sofa), clothes?, rng, voice, name, word, forfeit?, counted? })
@@ -25,14 +25,14 @@
 //   guidance under it, for warming up and building; yellow, with why, and what would put it right; red, and it stops, as their word does)
 (function (root) {
 'use strict';
-const { Correction, SceneView, Figure, Pix, Icons } = root;
+const { Correction, SceneView, Figure, Pix, Icons, Sub } = root;
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = pn(text); return e; }
 // (the sub's pronouns in what's shown: js/sub.js's Sub.pn)
 const pn = t => (root.Sub && root.Sub.pn ? root.Sub.pn(t) : t);
 const btn = (label, cls, fn) => { const b = el('button', 'btn' + (cls ? ' ' + cls : ''), label); b.type = 'button'; if (fn) b.addEventListener('click', fn); return b; };
 const AREAS = [['cheek', 'Cheeks'], ['sitspot', 'Sit spots'], ['thighs', 'Thighs']];
 const SIDES = [['alt', 'Both'], ['L', 'Left'], ['R', 'Right']];
-const IMPL = { hand: 'Hand', hairbrush: 'Hairbrush', paddle: 'Paddle', belt: 'Belt' }, COUNTED = ['paddle', 'belt'];
+const IMPL = root.Sub.IMPL_LABEL, NAME = root.Sub.IMPL_NAME, COUNTED = ['paddle', 'belt'];
 
 function open(o) {
   return new Promise(resolve => {
@@ -97,7 +97,7 @@ function open(o) {
       if (D >= 1.5) return 'Near {their} limit: ease off, soothe, or bring it to an end.';
       if (D >= 1) return 'Past the edge: this is where it feels real. Check in now and then.';
       if (counting) return '';
-      if (PART && !partDone && L.warm >= WARMED) return PART.implement === 'hand' ? 'Warmed up: count them out when you’re ready.' : `Warmed up: the ${PART.implement}, when you’re ready.`;
+      if (PART && !partDone && L.warm >= WARMED) return PART.implement === 'hand' ? 'Warmed up: count them out when you’re ready.' : `Warmed up: ${NAME[PART.implement]}, when you’re ready.`;
       if (L.warm < 0.5) return 'Warming up: keep it steady and firm for now.';
       if (L.warm < 1) return 'Warming up: you can build a little now.';
       return 'Warmed up: build as you like. The edge is the bar’s middle mark.';
@@ -126,8 +126,33 @@ function open(o) {
     };
     const areaS = seg('Where', () => AREAS, () => c.st.area, v => c.set({ area: v }));
     const sideS = seg('Which side', () => SIDES, () => c.st.side, v => c.set({ side: v }), true);
-    // (the paddle and the belt aren't picked up partway: they're counted, chosen before it starts)
-    const implS = seg('With', () => c.implements().filter(k => !COUNTED.includes(k)).map(k => [k, IMPL[k]]), () => c.st.implement, v => c.implement(v), true);
+    // ── With: your hand, or an implement, picked from a list over the controls. The hairbrush or the wooden spoon, in your hand at once; the
+    // paddle or the belt, counted (up, and over, a stroke at a time: below). A role play has its own, so none here ──
+    const CNT = MOVES ? c.counts() : [];
+    const pickList = () => PART ? [] : Object.keys(IMPL).filter(k => k !== 'hand' && (CNT.includes(k) || (!COUNTED.includes(k) && Sub.allows(o.profile, 'spanking', k))));
+    const handB = btn('Hand', '', () => { c.implement('hand'); sync(); }), implB = btn('Implement…', '', () => openPick());
+    handB.title = pn('Your bare hand'); implB.title = pn('Pick an implement: what’s in {their} terms');
+    const withRow = pickList().length ? el('div', 'two') : null; if (withRow) withRow.append(handB, implB);
+    let pickOpen = false;
+    const pickBox = el('div', 'cover panel move pick hide');
+    function openPick() { c.run(false); c.set({ soothe: false }); pickOpen = true; drawPick(); sync(); }
+    function drawPick() {
+      pickBox.innerHTML = '';
+      pickBox.append(el('b', null, 'An implement'), el('small', null, 'In your hand straight away, or counted: up {they} get{s}, and a stroke at a time.'));
+      for (const k of pickList()) {
+        const counted = COUNTED.includes(k), here = counted || c.implements().includes(k);
+        const b = btn('', 'wide item' + (c.st.implement === k ? ' on' : ''), () => pick(k)), i = el('img'); i.src = Icons.url(k, 1); i.alt = '';
+        const t = el('span', 'grow'); t.append(el('span', null, IMPL[k]), el('small', null, counted ? 'Counted, a stroke at a time' : c.st.implement === k ? 'In your hand' : 'Straight into your hand'));
+        b.append(i, t); b.disabled = !here; pickBox.appendChild(b);
+      }
+      pickBox.appendChild(btn('Not now', 'big wide', () => { pickOpen = false; sync(); }));
+    }
+    function pick(k) {
+      pickOpen = false;
+      if (COUNTED.includes(k)) { M.k = k; mvOpen = true; drawMove(); }
+      else c.implement(k);
+      sync();
+    }
     // (clothes: the bottoms and the underwear, as they are; the underwear can't come down with the bottoms still up. The top stays down: it
     // comes to just above their seat)
     const clothes = el('div'), cl = el('div', 'seg'); cl.setAttribute('role', 'group'); cl.setAttribute('aria-label', pn('{Their} clothes')); clothes.append(cl);
@@ -151,21 +176,15 @@ function open(o) {
     const strokeRow = el('div', 'two'); if (!PLAY) strokeRow.append(smackB, callB);
     // ── Moved partway: the paddle or the belt, counted (a stroke at a time, as many as you say); the count done, back across your knee for
     // the hand, or that's enough ──
-    const CNT = MOVES ? c.counts() : [], SR = (MOVES && MOVES.strokes) || [4, 30, 12];
+    const SR = (MOVES && MOVES.strokes) || [4, 30, 12];
     const M = { k: CNT[0], pos: 'arm', n: SR[2] };
     let mvOpen = false;
-    const moveB = CNT.length ? btn(CNT.length > 1 ? 'The paddle or the belt, counted' : `The ${CNT[0]}, counted`, 'wide', () => openMove()) : null;
-    if (moveB) moveB.title = pn('Up {they} get{s}, and on with the paddle or the belt, a stroke at a time, {them} counting');
     const mvBox = el('div', 'cover panel move hide');
-    function openMove() {
-      if (c.st.cream || c.st.creamNext) c.cream(false);
-      c.run(false); c.set({ soothe: false }); mvOpen = true; drawMove(); sync();
-    }
     function drawMove() {
+      if (c.st.cream || c.st.creamNext) c.cream(false);
       mvBox.innerHTML = '';
-      mvBox.append(el('b', null, 'Counted, a stroke at a time'), el('small', null, '{They} count{s} each one. What’s built stays built.'));
+      mvBox.append(el('b', null, `${IMPL[M.k]}: counted, a stroke at a time`), el('small', null, '{They} count{s} each one. What’s built stays built.'));
       const row = (label, opts, get, set) => { const d = el('div', 'seg'); for (const [v, l] of opts) d.appendChild(btn(l, v === get() ? 'on' : '', () => { set(v); drawMove(); })); mvBox.append(el('div', 'lab', label), d); };
-      if (CNT.length > 1) row('With', CNT.map(k => [k, IMPL[k]]), () => M.k, v => { M.k = v; });
       if (M.k === 'paddle') row('Where', [['otk', 'Across my knee'], ['arm', 'Over the sofa arm']], () => M.pos, v => { M.pos = v; });
       else mvBox.append(el('small', null, 'Over the arm of the sofa.'));
       const n = el('div', 'step');
@@ -181,15 +200,15 @@ function open(o) {
     }
     // ── A role play's own part: once they're warmed up, up and over (or the hand, counted), as many as it came to ──
     const WARMED = 0.75; let partDone = false;
-    const partB = PART ? btn(PART.implement === 'hand' ? `Count them out: ${PART.n}` : `${PART.where}: the ${PART.implement}, ${PART.n}`, 'wide', () => goPart()) : null;
+    const partB = PART ? btn(PART.implement === 'hand' ? `Count them out: ${PART.n}` : `${PART.where}: ${NAME[PART.implement]}, ${PART.n}`, 'wide', () => goPart()) : null;
     if (partB) partB.title = pn(PART.implement === 'hand' ? 'Once {they}’re warmed up: one at a time, and {they} count{s}' : 'Once {they}’re warmed up: up {they} get{s}, and a stroke at a time, {them} counting');
     function goPart() {
       if (partDone || !c.lights || c.lights.warm < WARMED) return;
       if (c.st.cream || c.st.creamNext) c.cream(false);
       c.run(false); c.set({ soothe: false });
       const k = PART.implement;
-      if (k !== c.st.implement || PART.position !== c.st.position) { if (!c.move(PART.position, k, { counted: COUNTED.includes(k) })) return; }
-      else { const t = PART.say('part'); if (t) { said.textContent = pn(t); said.className = 'said panel you'; saidT = 2.4 + t.length / 40; } }
+      if (k !== c.st.implement || PART.position !== c.st.position) { if (!c.move(PART.position, k, { counted: k !== 'hand' })) return; }
+      else { const t = PART.say(k === 'hand' ? 'partHand' : 'part'); if (t) { said.textContent = pn(t); said.className = 'said panel you'; saidT = 2.4 + t.length / 40; } }
       partDone = true; if (F) rounds.push(F);
       FF = { n: PART.n, attitude: PART.attitude | 0, say: PART.say, label: PART.label || (k === 'hand' ? 'Counted' : IMPL[k]) };
       F = newF(FF); counting = true; layout(); sync();
@@ -205,7 +224,7 @@ function open(o) {
       ctl.innerHTML = '';
       if (counting && !PLAY) ctl.append(...[dist, bandRow, guide, yel, countL, strokeRow, shhB, hard.box, areaS, c.st.implement === 'belt' || (c.st.act && c.st.act.move && c.st.act.move.implement === 'belt') ? null : sideS, clothes, MOVES || PART ? afterBox : null, endB].filter(Boolean));
       else if (counting) ctl.append(dist, bandRow, guide, yel, countL, smackB, callB, attBox, endB);
-      else ctl.append(...[dist, bandRow, guide, yel, two, two2, areaS, sideS, implS, moveB, partDone ? null : partB, clothes, endB].filter(Boolean));
+      else ctl.append(...[dist, bandRow, guide, yel, two, two2, areaS, sideS, withRow, partDone ? null : partB, clothes, endB].filter(Boolean));
       if (!o.lights) { guide.remove(); yel.remove(); }
     }
     layout();
@@ -215,7 +234,7 @@ function open(o) {
     cover.append(el('b', null, 'A hand back over {their} seat.'), el('small', null, 'It waits for you.'),
       btn('Tell {them} to move it', 'go big wide', () => { c.handDown(); sync(); }), btn('Hold {their} wrist', 'big wide', () => { c.takeHand(); sync(); }));
     const word = el('div', 'word panel hide'); view.append(word);
-    const deck = el('div', 'deck'); deck.append(ctl, cover, mvBox);
+    const deck = el('div', 'deck'); deck.append(ctl, cover, mvBox, pickBox);
     wrap.append(view, deck); document.body.appendChild(wrap);
     // (centred on the screen: the controls hold their tallest, so the view stays put as a line or a panel comes and goes)
     const unsteady = SceneView.steady(ctl);
@@ -322,7 +341,7 @@ function open(o) {
         for (const b of [hard.box, areaS, sideS, clothes].filter(x => x.isConnected).flatMap(x => [...x.querySelectorAll('button')])) b.disabled = b.disabled || off;
         const after = !!(MOVES || PART) && F.done && !F.called && c.st.phase === 'turn' && !c.st.ending && !c.st.word && !c.st.red;
         afterBox.classList.toggle('hide', !after); backB.textContent = c.st.position !== 'otk' ? 'Back across my knee' : c.st.implement !== 'hand' ? 'Finish with my hand' : 'Carry on with my hand';
-        mvBox.classList.add('hide');
+        mvBox.classList.add('hide'); pickBox.classList.add('hide');
         return;
       }
       if (counting) return syncF();
@@ -334,10 +353,12 @@ function open(o) {
       pace.draw(); hard.draw(); segs.forEach(f => f()); drawClothes();
       if (!c.hits) creamB.disabled = true;
       if (busy || (c.st.act && c.st.act.move)) for (const b of ctl.querySelectorAll('button')) b.disabled = true;
-      if (moveB) moveB.disabled = busy || c.covering || !!c.st.act;
+      if (withRow) { handB.classList.toggle('on', c.st.implement === 'hand'); const on = c.st.implement !== 'hand'; implB.textContent = on ? IMPL[c.st.implement] : 'Implement…'; implB.classList.toggle('on', on);
+        implB.disabled = busy || c.covering || !!c.st.act; handB.disabled = implB.disabled; }
       if (partB) partB.disabled = busy || c.covering || !!c.st.act || !c.lights || c.lights.warm < WARMED || c.lights.color !== 'green';
       if (mvOpen && (busy || c.covering)) mvOpen = false;
-      mvBox.classList.toggle('hide', !mvOpen);
+      if (pickOpen && (busy || c.covering)) pickOpen = false;
+      mvBox.classList.toggle('hide', !mvOpen); pickBox.classList.toggle('hide', !pickOpen);
       cover.classList.toggle('hide', !c.covering);
     }
     function syncF() {
