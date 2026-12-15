@@ -7,6 +7,7 @@
 // down, turned away), is the portrait beside it (js/ui/spank.js). No sexual content: a seat, marks, and a person's reactions.
 //
 //   SceneView.frame(look, body, s) → { w, h, data, contact } (pure) · SceneView.create(canvas, { look, body }) → { draw(s) }
+//   SceneView.steady(box) → stop(): a centred screen's growing box, held at its tallest
 //   s: { t, swing: { phase, t, side } | null, area, implement, soothe, salve (the cream, 0–1: its sheen), clothes, marks, squirm, fight, covering, pinned, hits }
 (function (root) {
 'use strict';
@@ -403,7 +404,21 @@ function create(cv, o) {
   return { draw, set: x => Object.assign(opts, x), W, H };
 }
 
-const api = { frame, create, W, H, TIMES };
+// ── Held steady ──
+// (a screen centred on the phone, the scene or a game: the box that grows and shrinks as a line or a row of buttons comes and goes holds the
+// tallest it's been, so what's above it doesn't shift up and down. When there isn't room for it all, it scrolls (or shrinks) as it is; a
+// change of screen size lets go and starts again. → stop())
+function steady(box) {
+  let tall = 0;
+  const fit = () => { const h = box.scrollHeight; if (h > box.clientHeight + 1 || h <= tall) return; tall = h; box.style.minHeight = h + 'px'; };
+  const again = () => { tall = 0; box.style.minHeight = ''; fit(); };
+  const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
+  if (ro) ro.observe(box);
+  if (typeof addEventListener !== 'undefined') addEventListener('resize', again);
+  return () => { if (ro) ro.disconnect(); if (typeof removeEventListener !== 'undefined') removeEventListener('resize', again); };
+}
+
+const api = { frame, create, steady, W, H, TIMES };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.SceneView = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -28,6 +28,7 @@ function open(o) {
     ctl.append(cap, row);
     const deck = el('div', 'deck'); deck.appendChild(ctl);
     wrap.append(view, deck); document.body.appendChild(wrap);
+    const unsteady = SceneView.steady(ctl);
     const say = (who, text, secs) => { if (!text) return; said.textContent = pn(text); said.className = 'said panel' + (who === 'you' ? ' you' : ''); S.saidT = secs || 2.4 + text.length / 40; };
     function buttons(list) { row.innerHTML = ''; row.className = list.length > 1 ? 'two' : ''; for (const [label, cls, fn] of list) row.appendChild(btn(label, 'big wide ' + (cls || ''), fn)); }
     // (a layer at a time, a moment each)
@@ -72,7 +73,7 @@ function open(o) {
       V.draw({ t: T, swing: null, area: 'cheek', implement: 'hand', soothe: S.stage === 'cream', salve: S.cream, clothes, marks: o.marks || {}, squirm: S.stage === 'cream' ? 0.15 : 0, fight: 0.2, hits: 0 });
       raf = requestAnimationFrame(frame);
     }
-    function close() { cancelAnimationFrame(raf); wrap.remove(); resolve({ salved: S.salved }); }
+    function close() { cancelAnimationFrame(raf); unsteady(); wrap.remove(); resolve({ salved: S.salved }); }
     buttons([['Take a look', 'go', look]]);
     raf = requestAnimationFrame(frame);
   });

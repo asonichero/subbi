@@ -148,6 +148,8 @@ function open(o) {
     ctl.append(handsB);
     wrap.append(top, said, table, ctl);
     document.body.appendChild(wrap);
+    // (centred on the screen: the top, what's said and the buttons hold their tallest, so the table stays put)
+    const unsteady = [top, said, ctl].map(x => SceneView.steady(x));
 
     // what's shown: the pile as it stands on screen (a step behind the game, while their turn plays out), the piece you've picked, theirs
     const V = { pile: G.pile.slice(), sel: null, lift: null, taking: null, ghost: null }, slots = G.pile.slice();
@@ -245,7 +247,7 @@ function open(o) {
         if (res.gap != null) { status.textContent = 'One piece missing.'; setFace(G.mode === 'malicious' ? 'neutral' : 'smug'); await wait(1600); }
         else { play('done'); status.textContent = 'Done!'; setFace('happy'); await wait(1600); }
       }
-      clearTimeout(saidT); wrap.remove(); resolve(res);
+      clearTimeout(saidT); unsteady.forEach(u => u()); wrap.remove(); resolve(res);
     }
     current = { stop: finish };
     setFace('happy'); sync(); next();

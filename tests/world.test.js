@@ -752,6 +752,32 @@ test('together, for a while (the focus timer): the share of a game with you that
   const G = ready(5); G.flags.groundedUntil = t + 5 * HOUR; assert.equal(World.suggest(G, 'tv', t, { agreed: true }).reason, 'grounded'); assert.ok(World.suggest(G, 'tv', t, { agreed: true, together: true }).ok);
 });
 
+test('their drawings: only the newest one unshown is brought up, for a day; one waiting to be shown, they don’t start drawing again', () => {
+  const t = T0 + 9 * HOUR;
+  const MIN = World.MIN, ready = (seed, prefs) => { const S = make(prefs ? { sub: { name: 'Robin', age: 27, pronouns: 'she', style: 'overt', word: 'Lantern', reasons: ['habits'], prefs } } : {}, seed); World.advance(S, t, { present: true }); S.activity = { kind: 'idle', since: t }; S.pastime = null; S.pending = []; S.flags.sulkUntil = 0; for (const k in S.needs) S.needs[k] = 0.6; return S; };
+  // (three finished, none of them shown you: tapping them brings up the newest, and only that; shown, the older ones don’t follow)
+  const B = ready(6);
+  for (const [s, i] of [['plant', 0], ['cat', 1], ['house', 2]]) World.force(B, 'drawing', { proud: false, subject: s }, t + i * HOUR);
+  B.pending = []; World.advance(B, t + 3 * HOUR, { present: true });
+  const sh = World.drawingToShow(B); assert.equal(sh.mode, 'shy'); assert.equal(sh.d.subject, 'house', 'the newest');
+  assert.ok(World.drawingShown(B, sh.d.id, 'praise', t + 3 * HOUR).ok);
+  B.pending = []; B.pastime = null; assert.equal(World.drawingToShow(B), null, 'the older ones are put away');
+  // (and a day on, an unshown one isn’t brought up either)
+  const D = ready(7); World.force(D, 'drawing', { proud: false }, t); D.pending = [];
+  assert.ok(World.drawingToShow(D)); World.advance(D, t + 25 * HOUR); D.pending = []; D.pastime = null;
+  assert.equal(World.drawingToShow(D), null, 'a day on, it’s been put away');
+  // (drawing’s their favourite; one waiting to be shown you, they do something else till you’ve seen it)
+  let drew = 0, waiting = 0;
+  for (let seed = 1; seed <= 8; seed++) {
+    const F = ready(seed, { pastime: 'drawing' }); World.force(F, 'drawing', { proud: true }, t);
+    for (let x = t; x < t + 5 * HOUR; x += 15 * MIN) {
+      const ev = World.advance(F, x + 15 * MIN, { present: true }) || [];
+      if (F.pending.some(p => p.kind === 'drawing')) { waiting++; if (ev.some(e => e.type === 'pastime' && e.what === 'drawing')) drew++; }
+    }
+  }
+  assert.ok(waiting > 100, `waiting a good while: ${waiting}`); assert.equal(drew, 0, 'no drawing while one waits');
+});
+
 test('their drawings: they get better at it; one they’re proud of is brought to you; what they say is of the drawing; the fridge holds three', () => {
   const MIN = World.MIN, t = T0 + 9 * HOUR, Lines = require('../js/lines.js');
   const ready = seed => { const S = make({}, seed); World.advance(S, t, { present: true }); S.activity = { kind: 'idle', since: t }; S.pastime = null; S.pending = []; S.flags.sulkUntil = 0; for (const k in S.needs) S.needs[k] = 0.6; return S; };

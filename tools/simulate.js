@@ -30,16 +30,16 @@ function spank(S, scene, to, strength, rng) {
   return c.result;
 }
 const ALL = ['reassure', 'explain', 'ask'];
-// How each policy looks after them: when it checks in (hours of the day), and what it does there.
+// How each policy looks after them: when it checks in (hours of the day), and what it does there (drawings: looks at the ones they bring).
 const POLICY = {
-  attentive: { visits: [8, 12.5, 18, 21.5], care: true, deal: 'fair', aftercare: ALL },
+  attentive: { visits: [8, 12.5, 18, 21.5], care: true, deal: 'fair', aftercare: ALL, drawings: true },
   neglect: { visits: [], care: false },
   lenient: { visits: [8, 12.5, 18, 21.5], care: true, deal: 'letGo' },
   harsh: { visits: [8, 12.5, 18, 21.5], care: true, deal: 'harsh', aftercare: [] },
   unfair: { visits: [8, 18], care: true, deal: 'fair', unfair: 0.3, aftercare: ['reassure'] },
   unkind: { visits: [8, 18], care: true, deal: 'fair', unfair: 0.1, aftercare: ['reassure'] },
-  'absent-weekdays': { visits: [8, 21.5], care: true, deal: 'fair', aftercare: ALL, weekendOnly: [12.5, 18] },
-  working: { visits: [8, 21.5], care: true, deal: 'fair', aftercare: ALL, weekendOnly: [12.5, 18], work: { from: '09:00', to: '17:00' } },
+  'absent-weekdays': { visits: [8, 21.5], care: true, deal: 'fair', aftercare: ALL, weekendOnly: [12.5, 18], drawings: true },
+  working: { visits: [8, 21.5], care: true, deal: 'fair', aftercare: ALL, weekendOnly: [12.5, 18], work: { from: '09:00', to: '17:00' }, drawings: true },
 };
 // (you're there for the visit, not for the hours before it: the time since you last looked plays out without you, and you arrive a few
 // minutes before you do anything, as you would opening the app)
@@ -58,6 +58,8 @@ function visit(S, now, P, rng, log) {
     if (S.needs.clean < 0.4) World.care(S, 'bath', now);
     if (S.room.mess > 0.5) World.care(S, 'tidy', now);
   }
+  // (a drawing they've brought you: looked at, and praised, by a player who takes an interest)
+  if (P.drawings) for (const p of S.pending.filter(x => x.kind === 'drawing')) World.drawingShown(S, p.drawing, 'praise', now);
   for (const p of S.pending.filter(x => x.kind === 'brat')) World.handleBrat(S, p.id, P.deal === 'letGo' ? 'ignore' : { sass: 'firm', deliberate: 'firm', mischief: 'play', sulk: 'attention' }[p.act], now);
   // (asked for a treat: yes; asked for some cream on their marks: seen to)
   for (const p of S.pending.filter(x => x.kind === 'request')) {

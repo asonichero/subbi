@@ -294,6 +294,8 @@ function pastimeOptions(S, privileges, only) {
   if (privileges) opts.push(['tv', fav === 'a film' ? 2.2 : 1], ['games', fav === 'video games' ? 2.2 : 0.4 + 0.8 * play]);
   return only ? opts.filter(([k]) => PASTIMES[k].privilege) : opts;
 }
+// (what they'd pick for themselves: not a drawing while one's waiting to be shown you)
+const ownPick = (S, opts) => (S.pending.some(p => p.kind === 'drawing') ? opts.filter(([k]) => k !== 'drawing') : opts);
 // (at a loose end: up, free, not sulking, and not waiting on you for aftercare or a talk)
 // (with you, for a while (S.focus), they aren't: nothing of their own takes them off it, but bedtime's deadline still comes)
 const atLooseEnd = (S, t) => S.activity.kind === 'idle' && !(S.flags.sulkUntil > t) && !S.scene && S.bond.status === 'together' && !S.pending.some(p => p.kind === 'aftercare') && !S.focus && !S.snap && !S.puzzle && !S.race;
@@ -326,7 +328,7 @@ function pastimes(S, t0, t1, present, ev) {
   pastRng(S, rng => {
     if (!rng.chance(1 - Math.exp(-PASTIME_RATE * (t1 - t0) / HOUR))) return;
     const grounded = S.flags.groundedUntil > t1, sneak = grounded && !present && sneaks(S, rng);
-    const what = rng.weighted(pastimeOptions(S, !grounded || sneak, sneak)), D = PASTIMES[what];
+    const what = rng.weighted(ownPick(S, pastimeOptions(S, !grounded || sneak, sneak))), D = PASTIMES[what];
     startPastime(S, what, rng.pick(D.at), t1, rng.int(D.mins[0], D.mins[1]), rng, ev);
     if (sneak) brokeGrounding(S, what, t1, false, rng, ev);
   });
@@ -357,7 +359,7 @@ function stayUp(S, t, mins, present, rng, ev, want) {
     stopPastime(S, t, ev);
     pastRng(S, r => {
       sneak = want ? grounded && !!PASTIMES[want].privilege : grounded && sneaks(S, r);
-      what = want || r.weighted(pastimeOptions(S, !grounded || sneak, sneak));
+      what = want || r.weighted(ownPick(S, pastimeOptions(S, !grounded || sneak, sneak)));
       at = r.pick(PASTIMES[what].at.filter(x => x !== 'bed'));
     });
   }
@@ -398,9 +400,10 @@ function readInBed(S, t) {
 // A drawing is a record (S.art.wip while it's on the go, then S.art.list): what it's of, the part they weren't sure of, how good it came
 // out (q: their skill, which grows with every minute they draw, and the day's luck), and how proud they are of it. Everything said about it
 // comes from the record, and js/ui/drawing.js draws it from the same. It takes a few sittings. Finished and proud of it, they bring it to
-// you (a request: S.pending kind 'drawing', for six hours); otherwise it waits till you ask, or tap them. Your answer: praise it, thank them
-// for it (it's yours to keep), or put it on the fridge, the most of all. The fridge holds three; full, one comes down first. Not now, and
-// they're a little let down.
+// you (a request: S.pending kind 'drawing', for six hours); otherwise it waits till you ask, or tap them: the newest one, for a day, and
+// the older ones are put away with the rest, not brought up again. One waiting to be shown you, they don't pick up the pencils again of
+// their own accord till you've seen it. Your answer: praise it, thank them for it (it's yours to keep), or put it on the fridge, the most of
+// all. The fridge holds three; full, one comes down first. Not now, and they're a little let down.
 //   S.art: { skill, n, wip, list: [drawing], fridge: [drawing] } · a drawing: { id, subject, part, q, pride, mins, need, seed, t, status }
 //   (status: 'new', then 'praised' | 'given' | 'fridge' | 'declined')
 // (m: about how long it takes, in minutes of steady drawing)
@@ -415,7 +418,7 @@ const DRAW = {
 // (how long one takes: its subject, quicker the better they are at it, and a little luck, settled when they start it; and each sitting, their
 // mood: settled, they get on; low or restless, slower. Finished partway through a sitting, they carry on at it, touching it up, till the
 // sitting's over, and it's done then: their skill, which every minute adds to, is what it comes out as.)
-const FRIDGE = 3, PROUD = 0.6, SHOW_HOURS = 6, SKILL_PER_MIN = 0.0005;
+const FRIDGE = 3, PROUD = 0.6, SHOW_HOURS = 6, SHY_HOURS = 24, SKILL_PER_MIN = 0.0005;
 const drawNeed = (S, D, rng) => Math.round(D.m * (1.25 - 0.5 * art(S).skill) * (0.85 + 0.3 * rng.next()));
 const drawPace = S => Math.max(0.75, Math.min(1.15, 0.7 + 0.5 * Needs.mood(S.needs)));
 function art(S) {
@@ -478,8 +481,9 @@ function drawingToShow(S, id) {
   const d = p && A.list.find(x => x.id === p.drawing);
   if (d) return { d, mode: d.pride >= PROUD ? 'proud' : 'shy', text: p.text };
   if (S.pastime && S.pastime.what === 'drawing' && A.wip) return { d: A.wip, mode: 'wip', progress: drawnSoFar(S) };
-  const n = A.list.find(x => x.status === 'new');
-  return n ? { d: n, mode: 'shy' } : null;
+  // (one finished and not shown you, shy of it: the newest, for a day. Older ones are put away with the rest)
+  const n = A.list.reduce((a, x) => (x.done != null && (!a || x.done > a.done) ? x : a), null);
+  return n && n.status === 'new' && S.clock.t - n.done < SHY_HOURS * HOUR ? { d: n, mode: 'shy' } : null;
 }
 function drawingShown(S, id, how, now, opts) {
   advance(S, now, { present: true });

@@ -199,7 +199,7 @@ body.still *, body.still *::before, body.still *::after { animation: none !impor
 #toast.gone { opacity: 0; pointer-events: none; }
 
 /* ── The correction, close up ── */
-#scene { position: fixed; inset: 0; z-index: 25; background: var(--night); display: flex; flex-direction: column; align-items: center; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+#scene { position: fixed; inset: 0; z-index: 25; background: var(--night); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
 #scene .view { position: relative; flex: none; margin-top: calc(var(--u) * 4); }
 #scene .view canvas.main { display: block; }
 #scene .face { position: absolute; left: calc(var(--u) * 4); top: calc(var(--u) * 4); width: calc(var(--u) * 48); height: calc(var(--u) * 48); background: #e8d0b0; box-shadow: 0 0 0 var(--u) var(--ink); }
@@ -208,7 +208,7 @@ body.still *, body.still *::before, body.still *::after { animation: none !impor
 #scene .corner .phase { position: static; }
 #scene .said { position: absolute; left: calc(var(--u) * 4); right: calc(var(--u) * 4); bottom: calc(var(--u) * 4); padding: calc(var(--u) * 3) calc(var(--u) * 5); transition: opacity 0.3s; }
 #scene .said.you { color: var(--blue); } #scene .said.gone { opacity: 0; }
-#scene .deck { position: relative; width: min(100%, calc(var(--u) * 210)); flex: 1 1 auto; min-height: 0; display: flex; }
+#scene .deck { position: relative; width: min(100%, calc(var(--u) * 210)); flex: 0 1 auto; min-height: 0; display: flex; }
 #scene .ctl { width: 100%; padding: calc(var(--u) * 6); display: flex; flex-direction: column; gap: calc(var(--u) * 6); overflow-y: auto; flex: 1 1 auto; min-height: 0; -webkit-overflow-scrolling: touch; }
 #scene .ctl > * { flex: none; }
 #scene .dist { display: flex; align-items: center; gap: calc(var(--u) * 5); color: var(--paper2); }
@@ -245,15 +245,16 @@ body.still *, body.still *::before, body.still *::after { animation: none !impor
 .cons .step .v { min-width: calc(var(--u) * 16); text-align: center; }
 
 /* Snap, at the table: their face and the score, the table (their cards, the pile, yours), Snap! and Cheat! */
-#snapview, #puzzleview, #raceview { position: fixed; inset: 0; z-index: 25; background: var(--night); display: flex; flex-direction: column; align-items: center; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+#snapview, #puzzleview, #raceview { position: fixed; inset: 0; z-index: 25; background: var(--night); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
 #snapview .top, #puzzleview .top, #raceview .top { width: min(100%, calc(var(--u) * 210)); display: flex; align-items: center; gap: calc(var(--u) * 4); padding: calc(var(--u) * 4); }
 #snapview .face, #puzzleview .face, #raceview .face { width: calc(var(--u) * 40); height: calc(var(--u) * 40); flex: none; background: #e8d0b0; box-shadow: 0 0 0 var(--u) var(--ink); image-rendering: pixelated; }
 #snapview .who, #puzzleview .who, #raceview .who { flex: 1; min-width: 0; color: var(--paper); display: flex; flex-direction: column; }
 #snapview .who .status, #puzzleview .who .status, #raceview .who .status { color: var(--gold); min-height: 1.3em; }
 #snapview .said, #puzzleview .said, #raceview .said { width: min(100% - var(--u) * 8, calc(var(--u) * 202)); padding: calc(var(--u) * 2) calc(var(--u) * 5); text-align: center; transition: opacity 0.3s; }
 #snapview .said.gone, #puzzleview .said.gone, #raceview .said.gone { opacity: 0; }
-/* (the table: as tall as what's on it, and no taller, centred in the space between the top and the buttons, as the room is) */
-#snapview .table, #puzzleview .table, #raceview .table { position: relative; width: min(100% - var(--u) * 8, calc(var(--u) * 202)); flex: 0 1 auto; min-height: 0; margin: auto 0;
+#snapview .said:empty::before, #puzzleview .said:empty::before, #raceview .said:empty::before { content: '\00a0'; }
+/* (the table: as tall as what's on it, and no taller; the top, the table and the buttons together, centred on the screen) */
+#snapview .table, #puzzleview .table, #raceview .table { position: relative; width: min(100% - var(--u) * 8, calc(var(--u) * 202)); flex: 0 1 auto; min-height: 0;
   background: #9a6a42; box-shadow: inset 0 0 0 var(--u) #5a3a22, inset 0 0 0 calc(var(--u) * 3) #b07e52; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 8); padding: calc(var(--u) * 8) 0; overflow: hidden; }
 #snapview canvas.card { width: calc(var(--u) * 44); height: calc(var(--u) * 59); image-rendering: pixelated; display: block; }
 #snapview .stack { position: relative; width: calc(var(--u) * 44); height: calc(var(--u) * 59); padding: 0; border: 0; background: none; }
@@ -271,8 +272,6 @@ body.still *, body.still *::before, body.still *::after { animation: none !impor
 #snapview .pile.fan canvas.under { transform: translate(calc(var(--u) * -27), 0) rotate(-16deg); }
 #snapview .pile.fan canvas.over { transform: translate(calc(var(--u) * 27), 0) rotate(16deg); }
 #snapview .ctl, #puzzleview .ctl, #raceview .ctl { width: min(100% - var(--u) * 8, calc(var(--u) * 202)); display: flex; gap: calc(var(--u) * 5); padding: calc(var(--u) * 5) 0; }
-/* (Snap: the buttons right under the table, the two together centred in the space below the top, so Snap! is in reach of a thumb) */
-#snapview .table { margin: auto 0 0; } #snapview .ctl { margin-bottom: auto; }
 #snapview .ctl .snap { flex: 2; font-size: 1.35em; padding-top: calc(var(--u) * 7); padding-bottom: calc(var(--u) * 7); }
 #snapview .ctl .cheat, #puzzleview .ctl .cheat, #raceview .ctl .cheat { flex: 1; }
 #snapview .ctl .btn:disabled, #puzzleview .ctl .btn:disabled, #raceview .ctl .btn:disabled { opacity: 0.45; }

@@ -84,6 +84,8 @@ function open(o) {
     ctl.append(snapB, cheatB);
     wrap.append(top, said, table, ctl);
     document.body.appendChild(wrap);
+    // (centred on the screen: the top, what's said and the buttons hold their tallest, so the table stays put)
+    const unsteady = [top, said, ctl].map(x => SceneView.steady(x));
 
     // what's shown: their cards (lifted, for a peek), the pile (two on top; one tucked under; fanned as a false snap's grabbed)
     const V = { pile: [], peek: false, tucked: false, fan: false, expr: 'happy' };
@@ -165,7 +167,7 @@ function open(o) {
         play('done'); render(); status.textContent = res.winner === 'draw' ? 'A draw.' : res.winner === 'you' ? 'You win.' : `${o.name} wins.`;
         setFace(res.winner === 'them' ? 'happy' : res.winner === 'you' ? 'pout' : 'surprised'); await wait(1400);
       }
-      clearTimeout(saidT); wrap.remove(); resolve(res);
+      clearTimeout(saidT); unsteady.forEach(u => u()); wrap.remove(); resolve(res);
     }
     current = { stop: finish };
     setFace('happy'); sync(); next();

@@ -133,6 +133,8 @@ function open(o) {
     const word = el('div', 'word panel hide'); view.append(word);
     const deck = el('div', 'deck'); deck.append(ctl, cover);
     wrap.append(view, deck); document.body.appendChild(wrap);
+    // (centred on the screen: the controls hold their tallest, so the view stays put as a line or a panel comes and goes)
+    const unsteady = SceneView.steady(ctl);
 
     // ── What's said ──
     let saidT = 0;
@@ -246,7 +248,7 @@ function open(o) {
       raf = requestAnimationFrame(frame);
     }
     function close() {
-      cancelAnimationFrame(raf); wrap.remove();
+      cancelAnimationFrame(raf); unsteady(); wrap.remove();
       if (F && result) result.forfeit = { counted: F.counted, total: F.total, extra: F.extra, forgot: F.forgot, missed: F.missed, attitude: F.attitude, called: F.called };
       resolve(result);
     }

@@ -93,6 +93,8 @@ function open(o) {
     ctl.append(rollB, countB);
     wrap.append(top, said, table, ctl);
     document.body.appendChild(wrap);
+    // (centred on the screen: the top, what's said and the buttons hold their tallest, so the table stays put)
+    const unsteady = [top, said, ctl].map(x => SceneView.steady(x));
 
     const base = document.createElement('canvas'); base.width = W; base.height = H; paintBoard(base.getContext('2d'), house);
     const V = { pos: { you: 0, them: 0 }, fly: null, face: 1 };
@@ -217,7 +219,7 @@ function open(o) {
       if (closed) return; closed = true; clearTimeout(turnT); current = null;
       const res = Race.result(G);
       if (res.finished) { render(); status.textContent = res.winner === 'you' ? 'You’re home first!' : `${o.name}’s home first.`; await wait(900); }
-      clearTimeout(saidT); clearTimeout(cardT); wrap.remove(); resolve(res);
+      clearTimeout(saidT); clearTimeout(cardT); unsteady.forEach(u => u()); wrap.remove(); resolve(res);
     }
     current = { stop: finish };
     setFace('happy'); sync(); next();

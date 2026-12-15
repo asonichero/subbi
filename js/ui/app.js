@@ -451,8 +451,15 @@ function chips() {
     box.appendChild(c);
   };
   guideChip(box);
-  if (S.bond.status === 'talk') chip('e_exclaim', `${name()} needs to talk to you`, seriousTalk, 'urgent');
   if (World.status(S).tuck) chip('e_zzz', `Tuck ${name()} in`, tuckFlow, 'hot');
+  // (asleep, for the night or a nap: nothing of theirs to see to till they're up. It all keeps, and shows again when they wake)
+  if (S.activity.kind !== 'asleep') awakeChips(chip, asSheet);
+  if (saveDue()) chip('away', 'It’s been a while: save a copy of {them}?', asSheet(() => exportSave()), null,
+    { label: 'Not now', fn: () => { try { localStorage.setItem(EXPORTED_KEY + '.hush', String(Date.now())); } catch (e) { /* */ } chips(); } });
+}
+// (what they've brought you, what's come to light, and what's waiting on you: while they're up)
+function awakeChips(chip, asSheet) {
+  if (S.bond.status === 'talk') chip('e_exclaim', `${name()} needs to talk to you`, seriousTalk, 'urgent');
   const tr = World.status(S).trust; if (tr) chip('e_heart', `Talk to ${name()} about ${IMPL_NAME[tr]}`, () => trustFlow(tr));
   if (S.ill && S.bond.status === 'together') chip('e_sick', `${name()}’s poorly`, asSheet(poorlySheet));
   for (const p of S.pending) {
@@ -472,8 +479,6 @@ function chips() {
   const pd = World.praiseDue(S, Clock.now());
   if (pd) chip('e_sparkle', `${cap(pd.what ? choreDid(pd.what) + ', as asked' : (KEPT[pd.type] || (() => 'kept to a rule'))())}: praise ${pr().them}?`, asSheet(() => doCare('praise')), null,
     { label: 'Not this time', fn: () => { World.hushPraise(S, Clock.now()); save(); chips(); } });
-  if (saveDue()) chip('away', 'It’s been a while: save a copy of {them}?', asSheet(() => exportSave()), null,
-    { label: 'Not now', fn: () => { try { localStorage.setItem(EXPORTED_KEY + '.hush', String(Date.now())); } catch (e) { /* */ } chips(); } });
   if (S.room.hidden && !S.pending.some(p => p.kind === 'brat' && p.act === 'mischief')) chip('e_question', `${cap(S.room.hidden)} ${/s$/.test(S.room.hidden) ? 'have' : 'has'} gone missing`, async () => { toast(`No sign of ${S.room.hidden}. ${cap(pr().they)} might know.`); });
 }
 // (a week since the last copy saved, or since you met, and not put off in the last few days; not in the sandbox)
