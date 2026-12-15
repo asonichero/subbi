@@ -1338,7 +1338,7 @@ function step(S, t0, t1, present, rng, ev) {
   else if (A.kind === 'out') { if (t1 >= A.until) comeHome(S, t1, present, rng, ev); }
   else if (A.kind === 'eating') { if (t1 >= A.until) finishMeal(S, t1, present, rng, ev); }
   else if (A.kind === 'chore') choreStep(S, t1, present, rng, ev);
-  else if (busy(S)) { if (t1 >= A.until) finishConsequence(S, t1, rng, ev); }
+  else if (busy(S)) { if (t1 >= A.until) finishConsequence(S, t1, rng, ev, present); }
   else {
     const bed = intendedBed(S, t1), dl = bedDeadline(S), meaning = S.flags.stayingUp != null && t1 - S.flags.stayingUp < 6 * HOUR;
     // (to work on a working day; not the day you met: they took that one off)
@@ -2620,13 +2620,34 @@ function settle(S, bs, now, verdict, kind, w) {
     Memory.add(S.memory, now, 'playAnswered', {}, 0.3);
   }
 }
-function finishConsequence(S, t, rng, ev) {
+function finishConsequence(S, t, rng, ev, present) {
   const A = S.activity; S.activity = { kind: 'idle', since: t };
   // (lines or corner time after a spanking: what it does, once it's done)
   if (A.follow) { const E = Discipline.follow(A.follow, S.rel); applyNeeds(S, E.needs); applyRel(S, E.rel); }
   S.pending.push(A.after);
-  Memory.add(S.memory, t, 'served', { kind: A.kind }, 0.3);
-  ev.push({ t, type: 'served', kind: A.kind, text: line(S, A.kind === 'corner' ? 'corner_done' : 'lines_done', rng), aftercare: A.after.id });
+  // (how they come out of it: js/world.js's servedMood. Sour, to your face, is back-talk: the manners rule broken, if it's a rule)
+  const mood = servedMood(S, A, rng), e = { t, type: 'served', kind: A.kind, mood, aftercare: A.after.id };
+  e.text = line(S, (A.kind === 'corner' ? 'corner_done' : 'lines_done') + (mood === 'quiet' ? '' : '_' + mood), rng);
+  if (mood === 'sour') {
+    applyRel(S, { defiance: 0.01 });
+    const m = present !== false && ruleOfType(S, 'manners');
+    if (m) { const b = breach(S, rng, m, 'caught', t, { deliberate: true }); b.knownAt = t; e.breach = b.id; }
+  }
+  Memory.add(S.memory, t, 'served', { kind: A.kind, mood }, 0.3);
+  ev.push(e);
+}
+// (their time up, in the corner or at their lines, how they are as they come out of it. After a spanking that reached them, sorry; one that
+// didn't (unbroken), and sour's likelier. Real attitude comes of resentment, defiance well up, a mood gone flat, and a spanking just had takes
+// most of it out of them; the more compliant, the less. Otherwise sorry, the more submissive and compliant; or quiet. Fond of you, after
+// something light and in a playful mood, a little cheek, in fun.)
+function servedMood(S, A, rng) {
+  const R = S.rel, spanked = !!A.follow, unbroken = !!(A.after && A.after.mood === 'unbroken');
+  const sour = c01(sourness(S) + 0.6 * Math.max(0, R.defiance - 0.4) + (unbroken ? 0.25 : 0) - (spanked && !unbroken ? 0.35 : 0) - 0.3 * (R.compliance || 0));
+  if (rng.chance(c01(1.2 * (sour - 0.25)))) return 'sour';
+  if (spanked && !unbroken) return rng.chance(0.8) ? 'contrite' : 'quiet';
+  if (rng.chance(c01(0.2 + 0.5 * R.submission + 0.4 * (R.compliance || 0) - R.defiance))) return 'contrite';
+  if (!spanked && feeling(S) === 'warm' && fondness(S) > 0.4 && (S.flags.playUrge || 0) > 0.4 && rng.chance(0.4)) return 'cheeky';
+  return 'quiet';
 }
 // ── The first evening: they test you, once, with something small, in front of you (js/ui/app.js's guide: after you've looked after them,
 // they see whether you meant it). A treat taken without asking, if that's a rule; else back-talk, the room, the bed or the washing-up. Caught,

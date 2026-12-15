@@ -429,14 +429,22 @@ const SUB = {
     take_earlyBed: ['But it’s so early.', '…Yes, {you}.'],
     take_privileges: ['All of it? Fine.', '…Okay.'],
     refuse: ['No. I’m not doing it.', 'You can’t make me.', 'I’m done with this.'],
-    corner_done: ['Can I come out now?', '…Am I done?'],
+    // (their time up, in the corner or at their lines: how they come out of it is how they are. Quiet, mostly; sorry, after a spanking that
+    // reached them; sour, real attitude, which is back-talk; warm and fond after something light, a little cheek, in fun)
+    corner_done: ['…Am I done?', 'Can I come out now?', '…Is it time?'],
+    corner_done_contrite: ['…Can I come out? I’m sorry.', 'I’ve had a think. I’m sorry.', '…I’m ready to say sorry properly.'],
+    corner_done_sour: ['Can I come out now, or what?', 'That was pointless.', '…Satisfied?'],
+    corner_done_cheeky: ['I know every crack in that wall now. Intimately.', 'Done. I counted the dots on the wallpaper. Twice.'],
     // (after a spanking, before its aftercare: up from your lap, waiting to hear if there's more; then told)
     follow_wait: ['…Is that it?', '…Can I get up?', '…', '…Are we done?'],
     follow_lines: ['…Yes, {you}.', '…Okay. Pen and paper.'],
     follow_corner: ['…Yes, {you}.', '…Okay.'],
     follow_privileges: ['…That’s fair.', '…Okay. I know.'],
     follow_bed: ['…Yes, {you}. Goodnight.', '…Okay. Night.'],
-    lines_done: ['Done. Every single one.', 'There. Happy?'],
+    lines_done: ['Done. Every single one.', 'Finished.', 'That’s all of them.'],
+    lines_done_contrite: ['Done. All of them. I’m sorry.', '…Finished. I meant every one.', 'All done. I won’t do it again.'],
+    lines_done_sour: ['There. Happy?', 'Done. Not that it changes anything.', 'Fine. Done. Can I go now?'],
+    lines_done_cheeky: ['Done. Neatest handwriting you’ve ever seen, by the way.', 'All done. I only drew one tiny doodle on the last page.'],
     // (when it's not right between you: js/world.js)
     talk_unfair: ['Can we talk? Properly? Some of what’s been happening hasn’t been fair.', 'I need to say something. You’ve been punishing me for things that aren’t things.'],
     talk_harsh: ['Can we talk? It’s been too much. More than I agreed to.', 'I need to say something. It’s gone too far, lately.'],

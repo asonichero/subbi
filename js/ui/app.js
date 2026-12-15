@@ -358,6 +358,9 @@ function taskView(k) {
 // What happened just now, in front of you. (BRAT_THOUGHT: what their bratting means, in the bubble over their head.)
 const BRAT_THOUGHT = { sass: 'Cheeky, and testing you.', deliberate: 'Breaking a rule on purpose, to see what you’ll do.', mischief: 'Up to mischief: {theyre} bored.',
   sulk: 'Sulking: {they} want{s} you to notice.' };
+// (done with lines or the corner: the face, and the thought, by how they come out of it)
+const SERVED = { quiet: ['sad', 'e_dots', 2, '{Their} consequence is done.'], contrite: ['teary', 'e_tear', 2, 'Done, and sorry.'],
+  sour: ['defiant', 'e_anger', 2.2, 'Done, and still sour about it.'], cheeky: ['smug', 'e_note', 2, 'Done, and a little cheeky with it: in fun.'] };
 function events(evs) {
   for (const e of evs) {
     switch (e.type) {
@@ -392,7 +395,9 @@ function events(evs) {
       case 'bed': toast(World.status(S).tuck ? `${name()} has gone to bed. Tuck ${pr().them} in?` : `${name()} has gone to bed.`); break;
       case 'dozed': toast(`${name()} has dozed off.`); break;
       case 'checkin': { const m = S.inbox[S.inbox.length - 1]; Sound.play('pager'); room.act('call'); toast(`${name()} paged you${m ? `: “${m.text}”` : '.'}`, 3200); break; }
-      case 'served': bubble(e.text, 'sad'); room.emote('e_dots', 2, '{Their} consequence is done.'); break;
+      // (their time up: how they come out of it. Sour, it's back-talk, and the manners rule if it's one)
+      case 'served': bubble(e.text, SERVED[e.mood] ? SERVED[e.mood][0] : 'sad'); room.emote(...(SERVED[e.mood] || SERVED.quiet).slice(1));
+        if (e.breach) toast('Back-talk, as {they} finished. That’s the manners rule broken.', 3200); break;
       case 'talk': Sound.play('caught'); bubble(e.text, 'concerned'); room.emote('e_exclaim', 2.4, '{They} need{s} a serious talk with you.'); break;
       // (the chores, done on their own, or as asked; the plant gone; a deal you didn't keep)
       case 'madeBed': room.act('makeBed'); break;

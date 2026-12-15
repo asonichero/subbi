@@ -1177,3 +1177,32 @@ test('asked to join them at their game: only when they’d have you; a game left
   S.pastime = { what: 'puzzle', at: 'table', since: t, until: t + HOUR }; S.flags.suggestNo = null;
   assert.ok(World.joinable(S, t) && World.puzzleStart(S, t, { joined: true }).ok, 'and the next one can start');
 });
+
+test('done with lines or the corner: how they come out of it follows how they are, and real attitude is back-talk', () => {
+  const count = (fn, n) => { const c = {}; for (let seed = 1; seed <= n; seed++) { const m = fn(seed); c[m] = (c[m] || 0) + 1; } return c; };
+  // (corner time after a spanking that reached them: sorry, mostly; sour, hardly ever)
+  const afterSpanking = seed => {
+    const S = make({}, seed); World.advance(S, T0 + 4 * HOUR); World.tick(S, T0 + 4 * HOUR + 1);
+    const rule = S.rules.find(r => r.type === 'bedtime'); S.breaches.push({ id: 'b1', rule: rule.id, type: 'bedtime', t: S.clock.t, how: 'caught', status: 'known' });
+    const { scene } = World.consequence(S, ['b1'], 'spanking', { implement: 'hand' }, S.clock.t);
+    const out = World.spanked(S, Sim.spank(S, scene, 0.9, 1, Rng.create(seed)), S.clock.t);
+    const p = S.pending.find(x => x.id === out.aftercare); p.mood = null;
+    const c = World.followUp(S, out.aftercare, 'corner', { minutes: 10 }, S.clock.t);
+    const e = World.tick(S, c.until + 1000).find(x => x.type === 'served'); assert.ok(e && e.text);
+    return e.mood;
+  };
+  const a = count(afterSpanking, 20);
+  assert.ok((a.contrite || 0) >= 12, JSON.stringify(a)); assert.ok((a.sour || 0) <= 2, JSON.stringify(a));
+  // (lines on their own, resentful and defiant, with the manners rule: sour often, and each time it's the rule broken, to your face)
+  const sour = seed => {
+    const S = make({ rules: [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'manners' }] }, seed); World.advance(S, T0 + 4 * HOUR); World.tick(S, T0 + 4 * HOUR + 1);
+    Object.assign(S.rel, { resentment: 0.45, defiance: 0.8, compliance: 0, submission: 0.2 });
+    const r = World.consequence(S, [], 'lines', { count: 10 }, S.clock.t); if (!r.until) return 'refused';
+    const e = World.tick(S, r.until + 1000).find(x => x.type === 'served');
+    if (e.mood === 'sour') { const b = S.breaches.find(x => x.id === e.breach); assert.ok(b && b.status === 'known' && b.deliberate, 'back-talk, caught'); }
+    else assert.ok(!e.breach);
+    return e.mood;
+  };
+  const s = count(sour, 20);
+  assert.ok((s.sour || 0) >= 10 && (s.quiet || 0) <= 2 && !s.cheeky, JSON.stringify(s));
+});
