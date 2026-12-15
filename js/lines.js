@@ -28,7 +28,7 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 // ── What they did, in their own words (for {did}) ──
 const DID = {
   bedtime: 'I stayed up', checkin: 'I didn’t check in', treats: 'I took a treat without asking', tidy: 'I left the room in a state',
-  manners: 'I spoke to you like that', telly: 'I had the telly on through dinner', chores: 'I didn’t do the {chore}', shower: 'I skipped my shower',
+  manners: 'I spoke to you like that', telly: 'I had the telly on at a meal', chores: 'I didn’t do the {chore}', shower: 'I skipped my shower',
   honesty: 'I lied to you', defied: 'I walked out of my consequence', bed: 'I didn’t make my bed', told: 'I didn’t do what you asked',
   grounded: 'I had the telly or a game on while I was grounded', playfair: 'I didn’t play fair',
 };
@@ -98,12 +98,19 @@ const SUB = {
     need_fun: ['I’m so bored.', 'There’s nothing to do.', 'Can we do something?'],
     need_structure: ['Nobody minds what I do anyway.', 'Does anything I do even matter?', 'I could do anything I liked, couldn’t I.'],
     // (getting by on their own)
-    self_fed: ['I’m doing myself some pasta.', 'Just beans on toast. It’ll do.', 'There’s not much in. Omelette, I think.', 'Cheese on toast, again.', 'I’m starving. Stir-fry.'],
+    self_fed: ['I’m making {dish}.', 'Just {dish}. It’ll do.', 'I’m starving. {Dish}, I think.', '{Dish}. I can’t face anything more.', 'There’s not much in. {Dish} it is.'],
+    self_fedFav: ['I’m making {dish}. My favourite.', '{Dish}. I could eat it every day.', 'I fancy {dish}. I always fancy {dish}.'],
+    self_fedQuick: ['No time. {Dish}, on the go.', '{Dish}, quick, before I have to go.'],
+    self_fedIll: ['Just some soup. In bed.', 'I managed some soup.'],
     self_wash: ['That’s better.', 'I feel human again.', 'Clean, finally.'],
     self_nap: ['Just resting my eyes…', 'Five minutes. Ten, at most.', '*yawns* I’m having a lie down.'],
-    care_meal: ['Thank you. That’s lovely.', 'Oh, that smells good.', 'Thank you, {you}.', { t: '{food}! You remembered.', if: c => c.fav }],
-    care_mealFav: ['Oh— {food}. That’s my favourite. How did you know?', '{food}? I love {food}.'],
+    care_meal: ['Thank you. That’s lovely.', 'Oh, that smells good.', 'Thank you, {you}.', { t: '{Food}! You remembered.', if: c => c.fav },
+      { t: 'Oh, {food}. Proper comfort food.', if: c => c.comfort && !c.fav }, { t: '{Food}. I’ll feel better for that.', if: c => c.good && !c.fav },
+      { t: '{Food}, at this time of day? I’m not complaining.', if: c => c.odd }],
+    care_mealFav: ['Oh— {food}. That’s my favourite. How did you know?', '{Food}? I love {food}.'],
+    care_mealGreens: ['{Food} again? I won’t say no. I could do with something green soon, though.', 'Thank you. …Could we have a vegetable at some point? Just one.'],
     care_full: ['I couldn’t eat another thing.', 'I’m full, honestly.'],
+    care_tooMuch: ['I couldn’t manage {food}, not now. Something lighter?', '{Food}? I’d never finish it. I’m not that hungry.'],
     care_snack: ['Ta.', 'Thanks.'],
     care_treat: ['A treat? For me?', 'Oh, thank you!'],
     care_bath: ['Oh, that’s lovely. Thank you.', 'A proper bath. Thank you.'],

@@ -46,7 +46,40 @@ const DEFAULT_LIMITS = { consequences: CONSEQUENCES.slice(), implements: ['hand'
 // what you do decides whether they keep. FEELINGS is how readily they forgive you: how fast what's hurt mends, and a grudge fades)
 const FEELINGS = { slowly: 0.7, usual: 1.0, easily: 1.3 }, FEELINGS_START = 0.8;
 // (the likes you find out in play: js/world.js reveals them)
-const FOODS = ['pancakes', 'toast and jam', 'noodles', 'curry', 'a fry-up', 'pasta', 'soup', 'a bacon sandwich', 'porridge with honey', 'pizza'];
+// Meals: three kinds, for the time of day (breakfast; a proper meal, in the evening; something light, at lunch or late), and a favourite
+// of each. Each dish: how filling it is (fill: what it does for hunger), minutes at the hob, cooking their own (cook), minutes to eat
+// (eat), and how good it is for them (good: 1 keeps them well, 0 neither way, -1 comfort food: a treat, but a run of it leaves them run
+// down). js/world.js uses the table.
+const MEAL_KINDS = ['breakfast', 'main', 'light'];
+const DISHES = [
+  { name: 'toast and jam', kind: 'breakfast', fill: 0.3, cook: 4, eat: 8, good: 0 },
+  { name: 'yoghurt and fruit', kind: 'breakfast', fill: 0.3, cook: 3, eat: 8, good: 1 },
+  { name: 'porridge with honey', kind: 'breakfast', fill: 0.4, cook: 6, eat: 10, good: 1 },
+  { name: 'pancakes', kind: 'breakfast', fill: 0.5, cook: 15, eat: 15, good: 0 },
+  { name: 'a bacon sandwich', kind: 'breakfast', fill: 0.5, cook: 10, eat: 10, good: -1 },
+  { name: 'a fry-up', kind: 'breakfast', fill: 0.75, cook: 20, eat: 20, good: -1 },
+  { name: 'a salad', kind: 'light', fill: 0.3, cook: 8, eat: 12, good: 1 },
+  { name: 'a sandwich', kind: 'light', fill: 0.35, cook: 4, eat: 8, good: 0 },
+  { name: 'soup', kind: 'light', fill: 0.35, cook: 10, eat: 12, good: 1 },
+  { name: 'noodles', kind: 'light', fill: 0.4, cook: 6, eat: 12, good: 0 },
+  { name: 'a cheese toastie', kind: 'light', fill: 0.4, cook: 8, eat: 8, good: -1 },
+  { name: 'beans on toast', kind: 'light', fill: 0.45, cook: 8, eat: 10, good: 0 },
+  { name: 'a stir-fry', kind: 'main', fill: 0.55, cook: 15, eat: 15, good: 1 },
+  { name: 'pasta', kind: 'main', fill: 0.6, cook: 20, eat: 18, good: 0 },
+  { name: 'pizza', kind: 'main', fill: 0.6, cook: 15, eat: 15, good: -1 },
+  { name: 'curry', kind: 'main', fill: 0.65, cook: 40, eat: 20, good: 0 },
+  { name: 'a stew', kind: 'main', fill: 0.7, cook: 60, eat: 20, good: 1 },
+  { name: 'a roast dinner', kind: 'main', fill: 0.8, cook: 75, eat: 25, good: 0 },
+];
+const FOODS = DISHES.map(d => d.name);
+const dish = name => DISHES.find(d => d.name === name) || null;
+// (a favourite of each kind; an older save's one favourite kept as its kind's, and the others picked from the seed)
+function favFoods(prefs, seed) {
+  const out = Object.assign({}, prefs.foods || {}), was = dish(prefs.food);
+  if (was && !out[was.kind]) out[was.kind] = was.name;
+  MEAL_KINDS.forEach((k, i) => { if (!dish(out[k]) || dish(out[k]).kind !== k) { const list = DISHES.filter(d => d.kind === k), h = Math.abs(Math.sin(((seed || 1) + i * 7.31) * 12.9898) * 43758.5453) % 1; out[k] = list[Math.floor(h * list.length)].name; } });
+  return out;
+}
 const PASTIMES = ['cards', 'drawing', 'a film', 'a puzzle', 'video games', 'a board game'];
 const APPROACHES = ['reassure', 'explain', 'ask'];
 const PRONOUNS = {
@@ -90,7 +123,10 @@ function create(input, rng) {
   const feelings = typeof I.feelings === 'number' ? clamp(I.feelings, 0.5, 1.5) : FEELINGS[I.feelings] || FEELINGS.usual;
   // (what they like, decided now and found out in play)
   const pick = list => (rng ? rng.pick(list) : list[0]);
-  const prefs = Object.assign({ food: pick(FOODS), pastime: pick(PASTIMES), approach: pick(APPROACHES) }, I.prefs || {});
+  const prefs = Object.assign({ pastime: pick(PASTIMES), approach: pick(APPROACHES) }, I.prefs || {});
+  const foods = {}; for (const k of MEAL_KINDS) foods[k] = pick(DISHES.filter(d => d.kind === k)).name;
+  if (dish(prefs.food)) foods[dish(prefs.food).kind] = prefs.food;
+  prefs.foods = favFoods({ foods: Object.assign(foods, prefs.foods || {}) }, 1); delete prefs.food;
   return {
     name, age, pronouns, body, style, word, reasons,
     look: look(I.look),
@@ -161,7 +197,7 @@ function pn(text, sub) {
   });
 }
 
-const api = { REASONS, STYLES, CONSEQUENCES, IMPLEMENTS, LATER, KISSES, DEFAULT_LIMITS, FEELINGS, FEELINGS_START, FOODS, PASTIMES, APPROACHES, PRONOUNS, LOOK, LOOK_STYLES, look,
+const api = { REASONS, STYLES, CONSEQUENCES, IMPLEMENTS, LATER, KISSES, DEFAULT_LIMITS, FEELINGS, FEELINGS_START, FOODS, DISHES, MEAL_KINDS, dish, favFoods, PASTIMES, APPROACHES, PRONOUNS, LOOK, LOOK_STYLES, look,
   create, pronouns, speakOf, pn, allows, wriggle, grow, startRel };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Sub = api;

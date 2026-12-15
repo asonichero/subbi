@@ -386,7 +386,7 @@ function events(evs) {
         if (e.how === 'caught') { Sound.play('caught'); room.emote('e_exclaim', 2, 'Caught in the act.'); const r = ruleOf(e.rule); toast(`Caught: ${r ? Rules.label(r) : 'a rule broken'}.`); if (e.first && r && r.type === 'treats') room.act('treat'); bubble(e.text || say('caught', { rule: r }), e.text ? 'smug' : 'shy'); } break;
       case 'upLate': if (e.text) bubble(e.text, 'defiant'); break;
       // (sat down to it: the room plays it out as long as it takes; up late, or poorly, eaten where they are)
-      case 'fended': if (S.activity.kind !== 'eating') room.act('fend'); if (e.text) bubble(e.text, 'neutral'); break;
+      case 'fended': if (S.activity.kind !== 'eating') room.act('fend'); if (e.text) bubble(e.text, e.fav ? 'happy' : 'neutral'); if (e.learned) toast(`${cap(e.food)}: a favourite.`); break;
       case 'washed': room.act('wash'); toast(e.morning ? `${name()}’s gone for a shower.` : `${name()}’s gone for a wash.`); setTimeout(() => { if (e.text) bubble(e.text, 'happy'); }, 13000); break;
       case 'nap': toast(`${name()}’s having a nap.`); if (e.text) bubble(e.text, 'sleepy'); break;
       case 'napEnd': room.emote('e_sparkle', 1.6, 'Up from {their} nap.'); break;
@@ -1216,7 +1216,8 @@ const atWork = () => {
 const CHORE_AT = { dishes: 'doing the washing-up', tidy: 'tidying up' };
 function taskSaid() {
   const A = S.activity, mins = Math.max(1, Math.ceil((A.until - Clock.now()) / World.MIN)), left = mins === 1 ? 'a minute' : `${mins} minutes`;
-  if (A.kind === 'eating') return Clock.now() < (A.cooked || 0) ? `${name()}’s cooking. It’ll keep till {theyve} eaten: about ${left}.` : `${name()}’s eating. It’ll keep till {theyve} finished: about ${left}.`;
+  const what = A.food ? ' ' + A.food : '';
+  if (A.kind === 'eating') return Clock.now() < (A.cooked || 0) ? `${name()}’s cooking${what}. It’ll keep till {theyve} eaten: about ${left}.` : `${name()}’s eating${what}. It’ll keep till {theyve} finished: about ${left}.`;
   return `${name()}’s ${CHORE_AT[A.what] || 'busy'}${A.told ? ', as you asked' : ''}. It’ll keep till {theyve} finished: about ${left}.`;
 }
 async function thingFlow(id) {
@@ -1673,12 +1674,29 @@ function choices(sh, title, list, fav, pick) {
   for (const x of list) { const b = btn(cap(x) + (x === fav ? ' ★' : ''), 'wide', () => pick(x)); b.style.justifyContent = 'flex-start'; l.appendChild(b); }
   sh.body.appendChild(l);
 }
+// (what to make: breakfast, something light, or a proper meal, the one for the time of day open first; each dish, how filling it is and
+// whether it's good for them or comfort food; the favourite of each kind starred, once you know it)
+const MEAL_TABS = [['breakfast', 'Breakfast'], ['light', 'Something light'], ['main', 'A proper meal']];
+const FILL_WORD = f => (f >= 0.7 ? 'hearty' : f >= 0.5 ? 'filling' : 'light');
+function mealChoices(sh, kind) {
+  const K = S.memory.known, now = World.mealNow(S, Clock.now());
+  sh.body.innerHTML = ''; sh.body.appendChild(el('div', 'group', 'What to make'));
+  const tabs = el('div', 'seg'); for (const [k, l] of MEAL_TABS) tabs.appendChild(btn(l, k === kind ? 'on' : '', () => mealChoices(sh, k))); sh.body.appendChild(tabs);
+  const l = el('div', 'list'); l.style.marginTop = 'calc(var(--u) * 5)';
+  for (const d of Sub.DISHES.filter(x => x.kind === kind)) {
+    const b = btn('', 'wide', () => { sh.close(); doCare('meal', d.name); }); b.style.justifyContent = 'space-between';
+    const note = [cap(FILL_WORD(d.fill)), d.good > 0 ? 'good for {them}' : d.good < 0 ? 'comfort food' : null].filter(Boolean).join(' · ');
+    b.append(el('span', null, cap(d.name) + (K[World.FAV_KEY[kind]] === d.name ? ' ★' : '')), el('span', 'state', note)); l.appendChild(b);
+  }
+  sh.body.appendChild(l);
+  if (kind !== now) sh.body.appendChild(el('p', 'small', kind === 'breakfast' ? 'Breakfast, at this time of day? Why not.' : 'Not what {they}’d usually have now, but {they} won’t mind.'));
+}
 function feedSheet() {
   if (modal || atWork()) return;
   const sh = sheet('Feed {them}', body => { grid(body, FEED, pick); if (S.ill) body.appendChild(el('p', 'small', '{Theyre} poorly: a meal is soup, in bed.')); lowNote(body); });
   function pick(k) {
     if (k === 'meal' && S.ill) { sh.close(); return doCare('meal', 'soup'); }
-    if (k === 'meal') return choices(sh, 'What to make', Sub.FOODS, S.memory.known.food, x => { sh.close(); doCare('meal', x); });
+    if (k === 'meal') return mealChoices(sh, World.mealNow(S, Clock.now()));
     if (remind(sh, k, () => sh.redraw(), () => doCare(k))) return;
     sh.close(); doCare(k);
   }
@@ -1738,7 +1756,8 @@ function doCare(k, what) {
   if (r.nursed) nursedNote();
   if (r.fav) toast(`${cap(what)}: a favourite.`);
   if (r.owed) toast('You’ve kept your end of the deal.');
-  if (r.breach) toast('The telly’s on through dinner. That’s a rule broken.', 3000);
+  if (r.breach) { const m = World.localMin(Clock.now(), S.clock.tz), k = World.mealKind(m), meal = k === 'breakfast' ? 'breakfast' : k === 'main' ? 'dinner' : m >= 11 * 60 && m < 17 * 60 ? 'lunch' : 'supper';
+    toast(`The telly’s on through ${meal}. That’s a rule broken.`, 3000); }
   save(); refresh();
 }
 // Correct: something to answer for, or a scene, as play (js/world.js's SCENES). Nothing to answer for, and the first's greyed, saying so;
@@ -2040,8 +2059,9 @@ function themSheet() {
     const kv = el('div', 'kv'); for (const [k, l] of REL) { const m = el('div', 'meter' + (k === 'defiance' || k === 'resentment' || (k === 'desire' && feel !== 'warm') ? ' warn' : '')), i = el('i'); i.style.width = Math.round((S.rel[k] || 0) * 100) + '%'; m.appendChild(i); kv.append(el('span', null, k === 'desire' && FEEL[feel] || l), m); }
     body.appendChild(kv);
     body.appendChild(el('div', 'group', 'What you know'));
-    const K = S.memory.known, kn = el('div', 'kv');
-    kn.append(el('span', null, 'Favourite food'), el('span', null, K.food ? cap(K.food) : 'Not yet'), el('span', null, 'Favourite thing to do'), el('span', null, K.pastime ? cap(K.pastime) : 'Not yet'),
+    const K = S.memory.known, kn = el('div', 'kv'); World.tastes(S);
+    for (const [k, l] of [['breakfast', 'Favourite breakfast'], ['light', 'Favourite light meal'], ['main', 'Favourite proper meal']]) kn.append(el('span', null, l), el('span', null, K[World.FAV_KEY[k]] ? cap(K[World.FAV_KEY[k]]) : 'Not yet'));
+    kn.append(el('span', null, 'Favourite thing to do'), el('span', null, K.pastime ? cap(K.pastime) : 'Not yet'),
       el('span', null, 'What helps afterwards'), el('span', null, K.approach ? { reassure: 'Being reassured', explain: 'Hearing why it mattered', ask: 'Being asked how {they} {is}' }[K.approach] : 'Not yet'));
     body.appendChild(kn);
     // (what's ahead: the paddle and the belt, agreed for later, and where each stands)
@@ -2102,7 +2122,7 @@ function diary(e) {
   const ago = Memory.ago(Clock.now() - e.t), rule = id => { const r = ruleOf(id); return r ? Rules.label(r) : 'a rule'; };
   const t = {
     met: 'You met.', ruleAdded: null, breach: e.d.how === 'caught' ? `Broke a rule in front of you: ${rule(e.d.rule)}.` : null, confessed: `Owned up: ${rule(e.d.rule)}.`,
-    care: e.d.action === 'praise' ? 'You praised {them}.' : e.d.action === 'cuddle' ? 'A cuddle.' : e.d.action === 'play' ? 'You played together.' : e.d.action === 'meal' ? 'You made {them} a meal.' : null,
+    care: e.d.action === 'praise' ? 'You praised {them}.' : e.d.action === 'cuddle' ? 'A cuddle.' : e.d.action === 'play' ? 'You played together.' : e.d.action === 'meal' ? (e.d.food ? `You made {them} ${e.d.food}.` : 'You made {them} a meal.') : null,
     consequence: `${Discipline.LABELS[e.d.kind] || 'A consequence'}${e.d.verdict === 'harsh' ? ' (harsh)' : e.d.verdict === 'unwarranted' ? ' (unfair)' : ''}.`,
     spanking: `A spanking${e.d.implement && e.d.implement !== 'hand' ? ' with ' + IMPL_NAME[e.d.implement] : ''}: ${e.d.hits} smacks${e.d.outcome === 'word' ? ', stopped by {their} word' : ''}.`,
     marksCheck: e.d.how === 'does' || e.d.how === 'attitude' ? `You looked at {their} marks${e.d.how === 'attitude' ? ', to some grumbling' : ''}.` : null,
@@ -2112,7 +2132,7 @@ function diary(e) {
     together: e.d.action === 'meal' ? 'You ate together, after.' : 'You sat together, after.', book: `Finished ${e.d.title}.`,
     followUp: { lines: 'Lines, after a spanking.', corner: 'Corner time, after a spanking.', privileges: 'Privileges lost, after a spanking.', bed: 'Sent to bed, after a spanking.' }[e.d.kind],
     excused: `You let it go: ${rule(e.d.rule)}.`, didAsked: `${cap(choreDid(e.d.what))}, as you asked.`, refused: '{They} refused a consequence.', brat: e.d.playful ? 'Cheeky, in fun.' : { sass: 'Answered back.', deliberate: 'Broke a rule on purpose.', mischief: 'Mischief.', sulk: 'Sulked.' }[e.d.act], playAnswered: 'Cheek, answered: just what {they} {was} after.', drawingPraised: 'You praised {their} drawing.', drawingGiven: '{They} gave you a drawing.', drawingFridge: `{Their} drawing went on the fridge.`,
-    talk: 'A serious talk. You listened.', cuddle: `On your lap${e.d.mins >= 1 ? `, ${e.d.mins} minute${e.d.mins === 1 ? '' : 's'}` : ''}${e.d.kisses ? `, ${e.d.kisses === 1 ? 'a kiss' : e.d.kisses + ' kisses'}` : ''}.`, firstKiss: 'A first kiss, on the lips.', cuddleNo: '{They} didn’t want a cuddle.', cuddleDozed: '{They} fell asleep on you.', talkRaised: '{They} asked for a serious talk.', awayStart: 'You went away.', awayEnd: null, ended: '{They} left.', lieWorked: null, unfair: null, harsh: null, kept: null, served: null, bratHandled: null, bratLater: null, snap: 'A game of Snap.', letWin: 'You let {them} win at Snap.', cheated: '{They} cheated at Snap, in fun.', puzzle: `A jigsaw: ${World.PUZZLE_PICS[e.d.picture] || 'a picture'}.`, hidPiece: '{They} hid a jigsaw piece, in fun.', race: `A race game${e.d.rules === 'house' ? ', house rules' : ''}.`, miscounted: '{They} miscounted at the race game, in fun.', forfeit: e.d.tooHard ? 'Forfeit swats: too hard for a forfeit.' : 'Forfeit swats, paid.', houseRules: null, laterLapsed: 'You said later, and later never came.', gotAway: null, slid: null, fended: 'Fended for {themself}.',
+    talk: 'A serious talk. You listened.', cuddle: `On your lap${e.d.mins >= 1 ? `, ${e.d.mins} minute${e.d.mins === 1 ? '' : 's'}` : ''}${e.d.kisses ? `, ${e.d.kisses === 1 ? 'a kiss' : e.d.kisses + ' kisses'}` : ''}.`, firstKiss: 'A first kiss, on the lips.', cuddleNo: '{They} didn’t want a cuddle.', cuddleDozed: '{They} fell asleep on you.', talkRaised: '{They} asked for a serious talk.', awayStart: 'You went away.', awayEnd: null, ended: '{They} left.', lieWorked: null, unfair: null, harsh: null, kept: null, served: null, bratHandled: null, bratLater: null, snap: 'A game of Snap.', letWin: 'You let {them} win at Snap.', cheated: '{They} cheated at Snap, in fun.', puzzle: `A jigsaw: ${World.PUZZLE_PICS[e.d.picture] || 'a picture'}.`, hidPiece: '{They} hid a jigsaw piece, in fun.', race: `A race game${e.d.rules === 'house' ? ', house rules' : ''}.`, miscounted: '{They} miscounted at the race game, in fun.', forfeit: e.d.tooHard ? 'Forfeit swats: too hard for a forfeit.' : 'Forfeit swats, paid.', houseRules: null, laterLapsed: 'You said later, and later never came.', gotAway: null, slid: null, fended: e.d.food ? `Made {themself} ${e.d.food}.` : 'Fended for {themself}.',
   }[e.type];
   return t ? [t, ago] : null;
 }

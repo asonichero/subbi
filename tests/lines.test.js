@@ -9,7 +9,7 @@ test('every line fills, for every style and pronouns, with nothing left in brace
   const M = Memory.create(); Memory.learn(M, 'food', 'soup', 0); Memory.learn(M, 'pastime', 'cards', 0);
   for (const style of Object.keys(Sub.STYLES)) for (const pronouns of ['she', 'he', 'they']) {
     const p = profile({ style, pronouns }), rule = Rules.make('chores', {});
-    const ctx = { profile: p, title: 'Sir', rng: Rng.create(1), mem: M, now: 0, rule, fav: true, fills: { thing: 'the washing-up', Thing: 'The washing-up', want: 'cards', impl: 'the paddle', subject: 'the plant', part: 'the pot', n: 'three', times: 'twice', picture: 'a lighthouse', num: 'four', missed: 'three' } };   // (a chore told: what it is, what they'd bargain for; the paddle, raised; a drawing, and the bit they weren't sure of; a forfeit's count)
+    const ctx = { profile: p, title: 'Sir', rng: Rng.create(1), mem: M, now: 0, rule, fav: true, fills: { thing: 'the washing-up', Thing: 'The washing-up', want: 'cards', impl: 'the paddle', subject: 'the plant', part: 'the pot', n: 'three', times: 'twice', picture: 'a lighthouse', num: 'four', missed: 'three', dish: 'a stir-fry', food: 'pancakes' } };   // (a chore told: what it is, what they'd bargain for; the paddle, raised; a drawing, and the bit they weren't sure of; a forfeit's count)
     const keys = new Set(Object.keys(Lines.SUB.any).concat(Object.keys(Lines.SUB[style])));
     for (const k of keys) for (let i = 0; i < 6; i++) {
       const t = Lines.say(k, ctx); assert.ok(t, `${style}/${pronouns}: ${k}`); assert.doesNotMatch(t, /[{}]/, `${style}/${k}: ${t}`);

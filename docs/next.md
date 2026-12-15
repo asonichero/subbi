@@ -2,12 +2,8 @@
 
 Your ideas, written down at the end of the session that built timed meals and chores, the early night and cooking. These are planning notes and none of it is built yet. Under each idea are the questions to settle and what's already in place to build on.
 
-## Meals with more to them
-- **Kinds:** breakfast, a main meal and a light meal, each with a favourite of its own. Today there's one favourite food (`sub.prefs.food`, found out as `memory.known.food`), so saves need moving to one for each kind.
-- **Time:** cooking and eating time set by the dish, not one range for every meal.
-- **How filling:** a level of hunger met per dish, for example toast or porridge < pancakes < a fry-up.
-- **How good it is for them:** this can touch other things, such as rest, the chance of a cold, or mood. It needs a light touch, so it's never a lecture.
-- To settle: does the Feed sheet offer what suits the time of day, and do their own meals follow the same kinds?
+## Meals with more to them (built)
+- See design.md, "What's for breakfast": three kinds by the time of day, a favourite of each, and each dish with its own fill, cooking and eating time, and what it does for them.
 
 ## Spoiling them
 - Praise given too often, with nothing to earn it, wears thin: it counts for less, and they come to expect it.

@@ -1,7 +1,7 @@
 // The world (js/world.js), the save (js/save.js), and the balance (tools/simulate.js): a sub's life on your clock.
 const test = require('node:test'), assert = require('node:assert/strict');
 globalThis.window = globalThis;
-const World = require('../js/world.js'), Save = require('../js/save.js'), Rng = require('../js/rng.js'), Correction = require('../js/correction.js'), Sim = require('../tools/simulate.js'), BratM = require('../js/brat.js');
+const World = require('../js/world.js'), Save = require('../js/save.js'), Rng = require('../js/rng.js'), Correction = require('../js/correction.js'), Sim = require('../tools/simulate.js'), BratM = require('../js/brat.js'), Sub = require('../js/sub.js');
 const { HOUR, DAY, MIN } = World;
 const T0 = Date.UTC(2026, 0, 5, 8, 0);      // (a Monday, eight in the morning, in UTC: tz 0)
 const make = (o, seed) => World.create(Object.assign({
@@ -245,8 +245,8 @@ test('aftercare: none after a warning; after privileges lost, once they’re bac
   S.needs.attention = 0.2;
   // (the cuddle first: at a meal, they're eating till it's done)
   const hug = World.care(S, 'cuddle', now + 2 * 60e3); assert.ok(hug.together);
-  S.needs.fed = 0; const meal = World.care(S, 'meal', now + 2 * 60e3); assert.ok(meal.together); const fed = S.needs.fed;
-  assert.ok(fed > 0.55 + 0.3, `a meal together gives more than a meal: ${fed}`);
+  S.needs.fed = 0; const meal = World.care(S, 'meal', now + 2 * 60e3, { food: 'pasta' }); assert.ok(meal.together); const fed = S.needs.fed;
+  assert.ok(fed > 0.6 + 0.3, `a meal together gives more than a meal: ${fed}`);
   assert.ok(S.memory.log.filter(x => x.type === 'together').length === 2);
   const T = make({ sub: { name: 'Robin', age: 27, style: 'overt', word: 'Lantern', limits: { consequences: ['warning', 'lines'] } } }); World.tick(T, T0 + 2 * HOUR);
   T.pending.push({ id: 'pa', kind: 'aftercare', t: T.clock.t, consequence: 'lines', weight: 1, outcome: 'done', compliance: 0 });
@@ -259,10 +259,10 @@ test('care: diminishing returns, refused when full, their favourite found out; s
   S.needs.attention = 0.2; const a = World.care(S, 'talk', T0 + HOUR), b = World.care(S, 'talk', T0 + HOUR + 60e3);
   assert.ok(a.effect > b.effect);
   S.needs.fed = 0.95; assert.equal(World.care(S, 'meal', T0 + HOUR + 120e3).reason, 'full');
-  S.needs.fed = 0.3; const fav = World.care(S, 'meal', T0 + 2 * HOUR, { food: S.sub.prefs.food });
-  assert.ok(fav.fav); assert.equal(S.memory.known.food, S.sub.prefs.food); assert.ok(fav.text.includes(S.sub.prefs.food));
+  S.needs.fed = 0.9; World.tick(S, T0 + 2 * HOUR); S.needs.fed = 0.4; const light = World.tastes(S).light, fav = World.care(S, 'meal', T0 + 2 * HOUR, { food: light });
+  assert.ok(fav.fav); assert.equal(S.memory.known.foodLight, light); assert.ok(fav.text.toLowerCase().includes(light));
   // (a meal takes as long as it takes: nothing else till they've eaten)
-  assert.equal(fav.until, S.activity.until); assert.ok(fav.until - (T0 + 2 * HOUR) >= 15 * MIN && fav.until - (T0 + 2 * HOUR) <= 25 * MIN);
+  const D = Sub.dish(light); assert.equal(fav.until, S.activity.until); assert.ok(fav.until - (T0 + 2 * HOUR) >= D.eat * 0.9 * MIN - 1 && fav.until - (T0 + 2 * HOUR) <= D.eat * 1.2 * MIN + 1);
   assert.equal(World.care(S, 'talk', T0 + 2 * HOUR + 1000).reason, 'eating');
   // (and then, as like as not, the washing-up: that too, till it's done)
   let t2 = fav.until + MIN; World.tick(S, t2); assert.notEqual(S.activity.kind, 'eating');
@@ -565,8 +565,9 @@ test('getting by on their own: something scrappy when they’re hungry, a wash i
   // (hungry: they fend, earlier and for less than a meal of yours, and leave the dishes)
   const F = make(); F.needs.fed = 0.29; F.room.dishes = 0;
   const fe = World.advance(F, T0 + World.STEP, { present: false }).find(e => e.type === 'fended');
-  assert.ok(fe && Lines.SUB.any.self_fed.includes(fe.text), 'they made themselves something');
-  assert.ok(F.needs.fed > 0.6 && F.needs.fed < 0.66, `fed ${F.needs.fed}`);
+  const D = Sub.dish(fe && fe.food);
+  assert.ok(D && fe.text.toLowerCase().includes(D.name), 'they made themselves something');
+  assert.ok(Math.abs(F.needs.fed - (0.29 + D.fill)) < 0.02, `fed ${F.needs.fed}`);
   // (ten minutes or so to eat it, and the plate in the sink after)
   assert.equal(F.activity.kind, 'eating'); assert.equal(F.room.dishes, 0);
   World.advance(F, F.activity.until + MIN, { present: false }); assert.equal(F.room.dishes, 1);

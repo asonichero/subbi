@@ -1583,12 +1583,20 @@ function step(S, t0, t1, present, rng, ev) {
   if (!asleep(S) && !poorly && !isOut(S)) S.room.mess = c01(S.room.mess + 0.03 * hours * (1.2 - S.sub.traits.tidy));
   // 3. fending for themselves, getting hungry: something scrappy, and the dishes left (poorly, only once they're really hungry)
   if (!asleep(S) && !busy(S) && !isOut(S) && !S.scene && !S.cuddle && S.needs.fed < (poorly ? FEND / 2 : FEND)) {
-    applyNeeds(S, { fed: FENDED, attention: -0.03 });
     // (up and free, they sit down to it, and the plate goes in the sink after; up late, or poorly in bed, it's eaten where they are)
-    // (cooked, and sat down to; work due before it would be eaten, something quick, eaten on the go)
-    const eat = rng.int(MEAL_MINS[0], MEAL_MINS[1]), cook = rng.int(COOK_MINS[0], COOK_MINS[1]), rushed = atWork(S, t1 + (eat + cook) * MIN);
-    if (S.activity.kind === 'idle' && !rushed) startMeal(S, t1, eat, true, cook); else S.room.dishes = Math.min(DISHES_MAX, (S.room.dishes || 0) + 1);
-    Memory.add(S.memory, t1, 'fended', {}, 0.35); today(S).fended++; ev.push({ t: t1, type: 'fended', text: line(S, 'self_fed', rng) });
+    // (cooked, and sat down to; work due before it would be eaten, something quick, eaten on the go; poorly, soup)
+    const kind = mealNow(S, t1); let D = poorly ? Sub.dish('soup') : ownDish(S, kind, rng, false);
+    const eat = eatMins(D, rng), cook = cookMins(D, rng);
+    const rushed = !poorly && atWork(S, t1 + (eat + cook) * MIN), sat = S.activity.kind === 'idle' && !rushed;
+    if (!sat && !poorly) D = ownDish(S, kind, rng, true);
+    applyNeeds(S, { fed: D ? D.fill : FENDED, attention: -0.03 }); ate(S, D, 1);
+    if (sat) startMeal(S, t1, eat, true, cook, D.name); else S.room.dishes = Math.min(DISHES_MAX, (S.room.dishes || 0) + 1);
+    // (their favourite, and you're there: they say so, and now you know)
+    const fav = D.name === tastes(S)[D.kind], learned = fav && present && Memory.learn(S.memory, FAV_KEY[D.kind], D.name, t1);
+    if (learned) S.memory.known.food = D.name;
+    const key = poorly ? 'self_fedIll' : !sat ? 'self_fedQuick' : fav && present ? 'self_fedFav' : 'self_fed';
+    Memory.add(S.memory, t1, 'fended', { food: D.name }, 0.35); today(S).fended++;
+    ev.push({ t: t1, type: 'fended', food: D.name, fav, learned: !!learned, text: line(S, key, rng, { fills: { dish: D.name } }) });
   }
   // 3b. a wash in the evening, if they skipped the morning's and feel it; not when they're skipping it against your rule
   if (S.flags.washedDay !== day && !S.flags.willWash && !ruleOfType(S, 'shower') && S.needs.clean < 0.5 && m1 >= WASH_FROM && atLooseEnd(S, t1) && !S.pastime) {
@@ -2095,10 +2103,49 @@ const MEAL_MINS = [15, 25], COOK_MINS = [10, 20], DISH_MINS = 2, TIDY_MINS = 1.5
 const messItems = m => clamp(Math.round(clamp(m || 0, 0, 1) * MESS_N * 1.1 - 1.2), 0, MESS_N), messOf = k => (k <= 0 ? 0.05 : (k + 1.2) / (MESS_N * 1.1));
 const choreCount = (S, what) => (what === 'dishes' ? S.room.dishes || 0 : messItems(S.room.mess));
 const choreMins = (S, what, half) => { const n = choreCount(S, what); return Math.max(1, half ? Math.ceil(n / 2) : n) * (what === 'dishes' ? DISH_MINS : TIDY_MINS); };
-// (cook: minutes at the hob first, for a meal of their own; cooked: when it's on the table)
-function startMeal(S, t, mins, own, cook) {
+// (cook: minutes at the hob first, for a meal of their own; cooked: when it's on the table; food: what it is)
+function startMeal(S, t, mins, own, cook, food) {
   stopPastime(S, t); const c = t + (cook || 0) * MIN;
-  S.activity = { kind: 'eating', since: t, until: c + mins * MIN, own: !!own, cooked: c };
+  S.activity = { kind: 'eating', since: t, until: c + mins * MIN, own: !!own, cooked: c, food: food || null };
+}
+// ── What's for breakfast ──
+// Meals come in three kinds, by the time of day: breakfast in the morning, a proper meal in the evening, something light at lunch or late
+// (mealKind). They have a favourite of each, found out one at a time (FAV_KEY, in what you know). A dish fills them by its own measure, and
+// takes its own time to eat, and to cook, when it's their own (js/sub.js's DISHES). What it does for them, lightly: something good for them
+// keeps them well (less run down, so less likely to wake with a cold); comfort food is a treat, and a little fun, but a run of it (diet,
+// over the last few meals) leaves them run down, and a heavy meal leaves them sleepy. They don't lecture: after a run of it, they might
+// say they could do with something green. Full up, they turn down a heavy one. Their own meals, hungry, are what suits the time and
+// doesn't take long (nothing that's an hour at the hob), their favourite as often as not; late for work, the quickest, on the go.
+const FAV_KEY = { breakfast: 'foodBreakfast', main: 'foodMain', light: 'foodLight' }, OWN_COOK_MAX = 45;
+const mealKind = m => (m >= 5 * 60 && m < 11 * 60 ? 'breakfast' : m >= 16.5 * 60 && m < 21 * 60 ? 'main' : 'light');
+const mealNow = (S, t) => mealKind(localMin(t, S.clock.tz));
+// (their favourites: an older save's one favourite kept as its kind's, and what you'd found out of it)
+function tastes(S) {
+  const P = S.sub.prefs, K = S.memory.known;
+  if (!P.foods || Sub.MEAL_KINDS.some(k => !Sub.dish(P.foods[k]))) {
+    P.foods = Sub.favFoods(P, S.seed);
+    const d = Sub.dish(K.food); if (d && P.foods[d.kind] === K.food && !K[FAV_KEY[d.kind]]) { K[FAV_KEY[d.kind]] = K.food; K[FAV_KEY[d.kind] + 'At'] = K.foodAt; }
+  }
+  return P.foods;
+}
+const eatMins = (D, rng) => (D ? rng.int(Math.round(D.eat * 0.9), Math.round(D.eat * 1.2)) : rng.int(MEAL_MINS[0], MEAL_MINS[1]));
+const cookMins = (D, rng) => (D ? rng.int(Math.max(2, Math.round(D.cook * 0.9)), Math.round(D.cook * 1.25)) : rng.int(COOK_MINS[0], COOK_MINS[1]));
+// (what they make themselves: k, the kind; quick, the quickest of it)
+function ownDish(S, kind, rng, quick) {
+  const list = Sub.DISHES.filter(d => d.kind === kind && d.cook <= OWN_COOK_MAX);
+  if (quick) return list.reduce((a, b) => (b.cook < a.cook ? b : a));
+  const fav = Sub.dish(tastes(S)[kind]);
+  if (fav && fav.cook <= OWN_COOK_MAX && rng.chance(0.4)) return fav;
+  const lazy = 1 + clamp(0.6 - S.needs.rest, 0, 0.6) * 2;
+  return rng.weighted(list.map(d => [d, Math.exp(-lazy * d.cook / 25)]));
+}
+// (eaten: what it does for them, at k of its full effect)
+function ate(S, D, k) {
+  if (!D) return;
+  const F = S.flags; F.diet = r3((F.diet || 0) * 0.7 + D.good * 0.3);
+  if (D.good > 0) F.rundown = Math.max(0, (F.rundown || 0) - 0.5 * k);
+  if (D.good < 0) { applyNeeds(S, { fun: 0.04 * k }); F.rundown = (F.rundown || 0) + (F.diet <= -0.4 ? 1 : 0.5) * k; }
+  if (D.fill >= 0.7) applyNeeds(S, { rest: -0.03 * k });
 }
 function finishMeal(S, t, present, rng, ev) {
   const A = S.activity; S.room.dishes = Math.min(DISHES_MAX, (S.room.dishes || 0) + 1);
@@ -2586,6 +2633,9 @@ function care(S, action, now, opts) {
       else if (action !== 'meal') { out.ok = false; out.reason = 'sulking'; out.text = line(S, 'care_refuse', rng); return out; }
     }
     if (action === 'meal' && S.needs.fed > 0.9) { out.ok = false; out.reason = 'full'; out.text = line(S, 'care_full', rng); return out; }
+    // (a meal: what you make them, or whatever suits the time; poorly, soup. Fairly full, they'd rather not face a heavy one)
+    const D = action === 'meal' ? Sub.dish(S.ill ? 'soup' : o.food) || (o.food ? null : rng.pick(Sub.DISHES.filter(d => d.kind === mealNow(S, now)))) : null;
+    if (D && D.fill >= 0.65 && S.needs.fed > 0.6) { out.ok = false; out.reason = 'tooMuch'; out.text = line(S, 'care_tooMuch', rng, { fills: { food: D.name } }); return out; }
     // (their drawing, shown you and praised: it means more than praise out of nowhere, and they carry on with it)
     const work = action === 'praise' && o.work && S.pastime && S.pastime.what === 'drawing';
     // (asked to join them, and you did: a game with you, of what they were at, in its place)
@@ -2598,24 +2648,29 @@ function care(S, action, now, opts) {
     if (work) { key = 'care_praiseDrawing'; out.work = true; }
     if (joined) { key = 'care_playJoined'; out.joined = joined; }
     if (action === 'praise' && Memory.recent(S.memory, now, 2 * HOUR, ['served', 'kept', 'didAsked']).length) k *= 1.5;
-    applyNeeds(S, C.gives, k); S.last[action] = now;
+    const diet = S.flags.diet || 0;
+    applyNeeds(S, D ? Object.assign({}, C.gives, { fed: D.fill }) : C.gives, k); S.last[action] = now; ate(S, D, k);
     // (a bath you give them is their wash for the day: it keeps a shower rule as well as one they take themselves)
     if (action === 'bath') { showered(S, now, []); today(S).washed = 'bath'; }
     if (action === 'meal') today(S).meals++;
     if (work) { applyNeeds(S, { attention: 0.06, fun: 0.05 }); applyRel(S, { desire: 0.01 }); Memory.add(S.memory, now, 'drawingPraised', {}, 0.3); }
     if (joined) applyNeeds(S, { attention: 0.06 });
-    // (their favourite food, or pastime: found out, and better)
+    // (their favourite food (of its kind), or pastime: found out, and better)
     const favKey = action === 'meal' ? 'food' : action === 'play' ? 'pastime' : null;
     if (favKey) {
-      const list = favKey === 'food' ? Sub.FOODS : Sub.PASTIMES, chosen = o[favKey] || rng.pick(list);
+      const chosen = action === 'meal' ? (D ? D.name : o.food) : o.pastime || rng.pick(Sub.PASTIMES);
       out[favKey] = chosen;
-      if (chosen === S.sub.prefs[favKey]) {
+      if (action === 'meal' ? D && chosen === tastes(S)[D.kind] : chosen === S.sub.prefs.pastime) {
         applyNeeds(S, { fun: 0.1, attention: 0.05 });
-        const isNew = Memory.learn(S.memory, favKey, chosen, now);
+        const isNew = Memory.learn(S.memory, action === 'meal' ? FAV_KEY[D.kind] : favKey, chosen, now);
+        if (action === 'meal') S.memory.known.food = chosen;
         key = isNew ? (action === 'meal' ? 'care_mealFav' : 'care_playFav') : key;
         out.fav = true;
       }
     }
+    // (after a run of comfort food, another: they'd not say no, but they could do with something green)
+    if (D && !out.fav && D.good < 0 && diet <= -0.4 && key === 'care_meal') key = 'care_mealGreens';
+    if (D) { out.kind = D.kind; out.good = D.good; }
     // (just after aftercare: a meal is eating with you, a cuddle sitting with you; once each)
     const tg = S.flags.together;
     if (tg && now <= tg.until && tg.left.includes(action)) {
@@ -2625,7 +2680,7 @@ function care(S, action, now, opts) {
     }
     if (action === 'meal') {
       // (up and about, they sit down to it, and the plate goes in the sink when they've done; poorly, soup in bed, and the bowl's in the sink)
-      if (S.activity.kind === 'idle' && !S.ill) { startMeal(S, now, rng.int(MEAL_MINS[0], MEAL_MINS[1]), false); out.until = S.activity.until; }
+      if (S.activity.kind === 'idle' && !S.ill) { startMeal(S, now, eatMins(D, rng), false, 0, out.food); out.until = S.activity.until; }
       else S.room.dishes = Math.min(DISHES_MAX, (S.room.dishes || 0) + 1);
       const tv = ruleOfType(S, 'telly'); if (tv && !S.ill) tellyAtMeal(S, tv, now, rng, out);
     }
@@ -2638,9 +2693,10 @@ function care(S, action, now, opts) {
     if (action === 'play' && out.pastime) { const T = today(S); if (!T.played.includes(out.pastime)) T.played.push(out.pastime); }
     // (answering bratting through care: play for mischief)
     if (action === 'play') { const m = S.pending.find(p => p.kind === 'brat' && p.act === 'mischief'); if (m) { resolveBrat(S, m, 'play', now); S.room.hidden = null; S.room.moved = false; } }
-    out.text = out.text || line(S, key, rng, { fav: out.fav, fills: work && art(S).wip ? drawFills(art(S).wip) : favKey && out[favKey] ? { [favKey]: out[favKey] } : {} });
+    const odd = D && ((D.kind === 'breakfast' && mealNow(S, now) === 'main') || (D.kind === 'main' && mealNow(S, now) === 'breakfast'));
+    out.text = out.text || line(S, key, rng, { fav: out.fav, comfort: !!(D && D.good < 0), good: !!(D && D.good > 0), odd, fills: work && art(S).wip ? drawFills(art(S).wip) : favKey && out[favKey] ? { [favKey]: out[favKey] } : {} });
     out.effect = k;
-    Memory.add(S.memory, now, 'care', { action }, 0.2);
+    Memory.add(S.memory, now, 'care', action === 'meal' && out.food ? { action, food: out.food } : { action }, 0.2);
     return out;
   });
 }
@@ -3489,7 +3545,7 @@ function status(S) {
     wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, trust: trustReady(S), dayTalk: canDayTalk(S, S.clock.t), earlyNight: canEarlyNight(S, S.clock.t), bedSoon: S.flags.bedSoon || null, feeling: feeling(S) };
 }
 
-const api = { again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, cuddleStart, cuddleDo, cuddleAnswer, cuddleEnd, KISS, CUDDLE, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, SCENES, sceneNo, sceneStart, sceneSettle, sceneDone, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+const api = { again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, cuddleStart, cuddleDo, cuddleAnswer, cuddleEnd, KISS, CUDDLE, tastes, mealKind, mealNow, FAV_KEY, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, SCENES, sceneNo, sceneStart, sceneSettle, sceneDone, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_AFTER, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;
