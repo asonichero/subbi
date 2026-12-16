@@ -630,6 +630,26 @@ Thorn's `desire` track, turned round. In Thorn it grows from nothing. Here the a
 
 There's no sexual content.
 
+## Notifications
+Off until turned on, from Notifications in the menu's Settings. A ping on the phone when something's waiting on you while you're away; never a rule broken, which is yours to find.
+- **What for**, each its own switch, in this order of importance:
+  - a serious talk;
+  - waking up poorly;
+  - their morning check-in page;
+  - getting into bed, to be tucked in, while there's time (45 minutes);
+  - asking for something, while they're home and awake;
+  - aftercare due;
+  - lines to check;
+  - missing you, once, when their attention runs low;
+  - and, off to start with: a drawing to show you, and home from work.
+- **Never while you're there**, asleep or out at work. Nothing while the app's open; a ping already showing is put away when you come back.
+- **Worked out on leaving.** The page copies the save and plays the next 24 hours forward, as away (`World.advance` with `present: false`; the same every time for the same save), and picks out what would want you (`js/notify.js`). Coming back calls it all off, and it's worked out again the next time you leave. What it says will happen, happens, unless you come back first.
+- **Quiet hours** (23:30 to 07:00 to start with): a serious talk or falling poorly waits till they end; anything else in them is let go. **At most six a day** (one to twelve), the most important kept. The same kind twice within half an hour is one.
+- **On the lock screen**, discreetly: "Asking for something.", "Could do with you." for aftercare, "Has something for you to check." for lines. A switch shows what they're asking for, and says aftercare and lines plainly.
+- **What leaves the phone.** Only the times to ping it and the phone's push address, to Subbi's push server (`server/`, a Cloudflare Worker). The server sends an empty push at each time; the words stay on the phone, kept for the service worker in IndexedDB (`js/notestore.js`), which shows the ones that are due. Leaving sends the times as a beacon; coming back sends a cancel.
+- **On an iPhone or iPad**, only once Subbi's been added to the Home Screen and opened from there (iOS 16.4 or later).
+- **The sandbox** never sends any; its sheet shows what one looks like.
+
 ## Look and art
 - **The room** is a 3/4 top-down studio, 192×220 art pixels. It's scaled to the screen in whole-number steps, so the pixels stay square and crisp.
 - **The UI's pixel** (`--u`, `fit()` in `js/ui/app.js`) is whole device pixels too, so the pixel font stays crisp. It's as big as the width allows (196 across), but never at the room's expense: the room keeps the biggest scale it could have with the smallest UI, and the UI grows only while it does. The room gets the height that's left once the top row, the needs and the buttons have had theirs, measured on the screen.

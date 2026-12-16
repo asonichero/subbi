@@ -1,0 +1,73 @@
+// Notifications, worked out ahead (js/notify.js): what's picked from a copy run on as if you'd gone, and what your settings let through.
+const test = require('node:test'), assert = require('node:assert/strict');
+globalThis.window = globalThis;
+const World = require('../js/world.js'), Notify = require('../js/notify.js');
+const { HOUR, MIN } = World;
+const T0 = Date.UTC(2026, 0, 5, 8, 0);
+const make = seed => World.create({ now: T0, tz: 0, seed, title: 'Sir', sub: { name: 'Robin', age: 27, pronouns: 'she', style: 'overt', word: 'Lantern', reasons: ['habits'] },
+  rules: [{ type: 'bedtime', params: { time: '22:30' } }, { type: 'checkin' }, { type: 'treats' }, { type: 'tidy' }, { type: 'manners' }] });
+const ON = { on: true };
+
+test('notifications: off, ended or away, none; on, the next day’s from a copy, and the real one’s left alone', () => {
+  const S = make(5); World.advance(S, T0 + 10 * HOUR, { present: true });
+  assert.deepEqual(Notify.forecast(S, S.clock.t, {}), []);
+  const before = JSON.stringify(S), items = Notify.forecast(S, S.clock.t, ON);
+  assert.equal(JSON.stringify(S), before, 'the copy, not them');
+  assert.ok(items.length > 0 && items.every(x => x.at > S.clock.t && x.at <= S.clock.t + Notify.HORIZON && x.title === 'Robin' && x.body && x.tag === 'subbi-' + x.kind));
+  assert.deepEqual(items.map(x => x.at), items.map(x => x.at).sort((a, b) => a - b));
+  const E = JSON.parse(before); E.bond.status = 'ended'; assert.deepEqual(Notify.forecast(E, S.clock.t, ON), []);
+  const A = JSON.parse(before); A.clock.away = { since: S.clock.t }; assert.deepEqual(Notify.forecast(A, S.clock.t, ON), []);
+});
+
+test('notifications: the morning page, getting into bed and missing you, when they happen; once each, and never a rule broken', () => {
+  let paged = 0, tucked = 0;
+  for (const seed of [1, 2, 3, 5, 9, 11]) {
+    const S = make(seed); World.advance(S, T0 + 10 * HOUR, { present: true });
+    const now = S.clock.t, items = Notify.forecast(S, now, ON);
+    assert.ok(items.filter(x => x.kind === 'missing').length <= 1, 'missing you, once');
+    assert.ok(items.every(x => Notify.KINDS.some(K => K.k === x.kind)));
+    // (what really happens, left alone, is what was forecast)
+    const R = JSON.parse(JSON.stringify(S)), ev = World.advance(R, now + Notify.HORIZON, { present: false });
+    const page = items.find(x => x.kind === 'checkin');
+    if (page) { paged++; assert.ok(ev.some(e => e.type === 'checkin' && e.t === page.at)); assert.match(page.body, /^Paged you: “.+”$/); }
+    const tuck = items.find(x => x.kind === 'tuck');
+    if (tuck) { tucked++; assert.ok(ev.some(e => e.type === 'bed' && e.t === tuck.at)); assert.ok(ev.some(e => e.type === 'untucked')); }
+  }
+  assert.ok(paged >= 4 && tucked >= 3, `paged ${paged}, tucked ${tucked}`);
+  // (missing you: not when they've company enough)
+  const S = make(3); World.advance(S, T0 + 10 * HOUR, { present: true }); S.needs.attention = 1;
+  const far = Notify.forecast(S, S.clock.t, ON).find(x => x.kind === 'missing');
+  assert.ok(!far || far.at - S.clock.t > 6 * HOUR, 'not soon, with plenty of attention');
+});
+
+test('notifications: your settings: the kinds, quiet hours (a talk or a cold waits; the rest are let go), the most a day, one of a kind at a time', () => {
+  const s = Notify.settings({ on: true, cap: 3, quiet: { on: true, from: 22 * 60, to: 7 * 60 } });
+  const at = (h, m) => T0 - 8 * HOUR + h * HOUR + (m || 0) * MIN;      // (T0's day, midnight, plus)
+  const found = [
+    { kind: 'missing', at: at(12) }, { kind: 'ask', at: at(13), what: 'scene' }, { kind: 'ask', at: at(13, 10), what: 'salve' },
+    { kind: 'tuck', at: at(22, 40) }, { kind: 'talk', at: at(23) }, { kind: 'drawing', at: at(14) }, { kind: 'checkin', at: at(9) },
+  ];
+  const out = Notify.choose(found, at(8), at(8) + 24 * HOUR, s, 0);
+  // (drawing off by default; the tuck in quiet hours, let go; the talk, moved to seven; the second ask within the half hour, the same news)
+  assert.ok(!out.some(x => x.kind === 'drawing' || x.kind === 'tuck'));
+  const talk = out.find(x => x.kind === 'talk'); assert.equal(talk.at, at(31));
+  assert.equal(out.filter(x => x.kind === 'ask').length, 1);
+  // (three a day: all of that day's, in time order; the talk's on the next day. Two: the more pressing kept, the check-in and the ask over missing you)
+  assert.deepEqual(out.map(x => x.kind), ['checkin', 'missing', 'ask', 'talk']);
+  const two = Notify.choose(found, at(8), at(8) + 24 * HOUR, Object.assign({}, s, { cap: 2 }), 0);
+  assert.deepEqual(two.map(x => x.kind), ['checkin', 'ask', 'talk']);
+  const noAsk = Notify.choose(found, at(8), at(8) + 24 * HOUR, Notify.settings({ on: true, kinds: { ask: false }, quiet: { on: false } }), 0);
+  assert.ok(!noAsk.some(x => x.kind === 'ask') && noAsk.some(x => x.kind === 'tuck'));
+  assert.ok(Notify.inQuiet({ on: true, from: 1380, to: 420 }, 30) && !Notify.inQuiet({ on: true, from: 1380, to: 420 }, 600) && !Notify.inQuiet({ on: false, from: 1380, to: 420 }, 30));
+});
+
+test('notifications: what’s said on a lock screen: plain unless you’ve said to show it', () => {
+  assert.equal(Notify.words('ask', { what: 'scene' }, false), 'Asking for something.');
+  assert.equal(Notify.words('ask', { what: 'scene' }, true), 'Asking for a spanking, in fun.');
+  assert.equal(Notify.words('ask', { what: 'illTv' }, false), 'Asking for the telly.');
+  assert.equal(Notify.words('aftercare', {}, false), 'Could do with you.');
+  assert.equal(Notify.words('lines', {}, false), 'Has something for you to check.');
+  for (const K of Notify.KINDS) assert.ok(Notify.words(K.k, {}, false), K.k);
+  // (the times sent: to the minute, once each)
+  assert.deepEqual(Notify.times([{ at: 90000 }, { at: 110000 }, { at: 30000 }]), [60000, 120000]);
+});

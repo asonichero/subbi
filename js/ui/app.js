@@ -147,6 +147,7 @@ function begin() {
   if (!S) return create();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   S.clock.tz = tz();
+  notifyBack(); pushRefresh();
   if (S.scene) { const k = S.scene.kind; World.cancelScene(S); setTimeout(() => toast(k === 'forfeit' ? 'The forfeit didn’t finish. Call it square.' : k === 'play' ? 'The scene didn’t finish. That’s all right: it was only play.' : 'The spanking didn’t finish. It’s still to be dealt with.'), 800); }
   if (TEST) return testSetup();
   if (!S.termsDone) return terms();
@@ -165,7 +166,7 @@ function gate() {
   const p = el('div', 'panel');
   p.append(el('h2', null, 'For adults only'));
   p.append(el('p', null, 'Subbi is a game for adults about consensual discipline between adults. It includes spanking (clothes lowered, marks shown), lines and corner time. There’s no sexual content, and everyone in it is an adult.'));
-  p.append(el('p', null, 'Everything you make stays on this device. Nothing is sent anywhere.'));
+  p.append(el('p', null, 'Everything you make stays on this device. Nothing is sent anywhere, unless you turn on notifications: then only the times to ping your phone.'));
   const row = el('label', 'li'), box = el('span', 'check'); let ok = false;
   row.append(box, el('span', 'grow', 'I’m 18 or over, and old enough to see adult content where I live.'));
   row.addEventListener('click', () => { ok = !ok; box.classList.toggle('on', ok); go.disabled = !ok; });
@@ -2780,6 +2781,7 @@ function menuSheet() {
     toggle('Marks', 'marks', v => (v ? 'Shown' : 'Hidden'));
     toggle('Less movement', 'still', v => (v ? 'On' : 'Off'));
     toggle('Bigger text', 'big', v => (v ? 'On' : 'Off'));
+    if (!TEST) row('Notifications', () => { sh.close(); notifySheet(); });
     group('Save');
     const ex = exportedAt();
     l.appendChild(el('p', 'small note', ex ? `Last copy saved ${Memory.ago(Date.now() - ex)}.` : 'No copy saved yet. Everything’s on this device only.'));
@@ -2811,7 +2813,7 @@ function aboutSheet() {
   sheet('About Subbi', body => {
     body.append(el('p', null, 'Subbi is a game for adults about consensual discipline between adults. There’s no sexual content, and everyone in it is an adult.'),
       el('p', null, '{Their} word always works. If it’s called, everything stops at once, and nothing you do can override it.'),
-      el('p', null, 'Everything stays on this device, in your browser’s storage. Nothing is sent anywhere. Export a copy to keep it safe or move it to another device.'),
+      el('p', null, 'Everything stays on this device, in your browser’s storage. Nothing is sent anywhere, unless you turn on notifications: then only the times to ping your phone go to Subbi’s push server, and the words stay here. Export a copy to keep it safe or move it to another device.'),
       el('p', 'small', 'The spanking engine is Thorn’s, ported to 2D.'));
   });
 }
@@ -2836,10 +2838,109 @@ function startOver() {
   store.clear(); S = null; location.reload();
 }
 
+// ── Notifications (js/notify.js): kept on this device, not in the save. On, and with the push server set up (Notify.PUSH), what's coming is
+// worked out as you leave, kept here for the service worker (js/notestore.js), and the server's given only the times to ping this phone.
+// Back, it's all called off and anything still showing is put away. Never from the sandbox or the correction test. ──
+const NOTIFY_KEY = 'subbi.notify', NOTIFY_SENT = 'subbi.notify.sent', NOTIFY_END = 'subbi.notify.endpoint';
+let notifySet = (() => { try { return Notify.settings(JSON.parse(localStorage.getItem(NOTIFY_KEY) || 'null')); } catch (e) { return Notify.settings(); } })();
+function setNotify(patch) { notifySet = Notify.settings(Object.assign({}, notifySet, patch)); try { localStorage.setItem(NOTIFY_KEY, JSON.stringify(notifySet)); } catch (e) { /* (private browsing) */ } }
+const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const pushReady = () => !!(Notify.PUSH.url && Notify.PUSH.key);
+const canPush = () => 'serviceWorker' in navigator && 'PushManager' in root && 'Notification' in root && location.protocol !== 'file:';
+let pushEndpoint = (() => { try { return localStorage.getItem(NOTIFY_END); } catch (e) { return null; } })(), testAt = 0;
+const keepEndpoint = e => { pushEndpoint = e || null; try { if (e) localStorage.setItem(NOTIFY_END, e); else localStorage.removeItem(NOTIFY_END); } catch (x) { /* */ } };
+function b64u(s) { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); }
+async function pushSubscribe() {
+  const reg = await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(Notify.PUSH.key) }));
+  keepEndpoint(sub.endpoint); return sub;
+}
+async function pushUnsubscribe() {
+  notifyBack();
+  try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (e) { /* */ }
+  keepEndpoint(null);
+}
+// (on opening: the subscription as it is now, renewed if the browser let the old one go)
+function pushRefresh() {
+  if (SANDBOX || TEST || !notifySet.on || !pushReady() || !canPush()) return;
+  navigator.serviceWorker.ready.then(reg => reg.pushManager.getSubscription()).then(sub => (sub ? keepEndpoint(sub.endpoint) : Notification.permission === 'granted' ? pushSubscribe() : null)).catch(() => {});
+}
+// (sent as a beacon: it goes even as the page is put away, and it's plain text, so there's nothing to ask first)
+const beacon = (path, body) => { try { return navigator.sendBeacon(Notify.PUSH.url.replace(/\/$/, '') + path, new Blob([JSON.stringify(body)], { type: 'text/plain' })); } catch (e) { return false; } };
+const TEST_NOTE = () => ({ id: 'test', at: testAt, kind: 'test', title: name(), body: pn('This is how {they}’ll reach you.'), tag: 'subbi-test' });
+// (leaving: the next day's, worked out from a copy; by the phone's own clock)
+function notifyLeave() {
+  if (SANDBOX || TEST || !notifySet.on || !pushReady() || !pushEndpoint || !S) return;
+  const skew = Clock.now() - Date.now();
+  const items = (S.bond.status === 'together' ? Notify.forecast(S, Clock.now(), notifySet, { fmt: pn }) : []).map(x => Object.assign(x, { at: x.at - skew }));
+  if (testAt > Date.now()) items.push(TEST_NOTE());
+  beacon('/schedule', { endpoint: pushEndpoint, times: Notify.times(items) });
+  NoteStore.put(items).catch(() => {});
+  try { localStorage.setItem(NOTIFY_SENT, '1'); } catch (e) { /* */ }
+}
+// (back: called off, and put away)
+function notifyBack() {
+  if (SANDBOX || TEST) return;
+  let sent = false; try { sent = !!localStorage.getItem(NOTIFY_SENT); localStorage.removeItem(NOTIFY_SENT); } catch (e) { /* */ }
+  if (sent && pushReady() && pushEndpoint && !(testAt > Date.now())) { beacon('/cancel', { endpoint: pushEndpoint }); NoteStore.clear().catch(() => {}); }
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.ready.then(r => r.getNotifications()).then(ns => ns.forEach(n => { if (n.tag !== 'subbi-test') n.close(); })).catch(() => {});
+}
+// (a test, in a minute or so, through the server: it comes even with the app open)
+async function notifyTest() {
+  testAt = Date.now() + 60000;
+  await NoteStore.put([TEST_NOTE()]);
+  beacon('/schedule', { endpoint: pushEndpoint, times: Notify.times([TEST_NOTE()]) });
+  toast('A test is on its way: give it a minute or two.', 3200);
+}
+// (what one looks like, shown here and now: no server needed)
+async function notifyPreview() {
+  if (!canPush()) return toast('This browser can’t show notifications.');
+  if (Notification.permission !== 'granted' && (await Notification.requestPermission()) !== 'granted') return toast('Notifications weren’t allowed.');
+  const reg = await navigator.serviceWorker.ready;
+  reg.showNotification(name(), { body: pn('Getting into bed. Tuck {them} in?'), tag: 'subbi-test', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png' });
+}
+function notifySheet() {
+  sheet('Notifications', (body, sh) => {
+    body.appendChild(el('p', null, pn('A ping on this phone when something’s waiting on you while you’re away: {their} morning page, something {they} ask{s} for, getting into bed, and the like. Never a rule broken: that’s for you to find.')));
+    if (SANDBOX) { body.append(el('p', 'small', 'The sandbox never sends any. Here’s what one looks like:'), btn('Show me one', 'wide', notifyPreview)); return; }
+    if (!pushReady()) { body.appendChild(el('p', 'small', 'Notifications aren’t switched on for Subbi yet.')); return; }
+    if (!canPush()) { body.appendChild(el('p', 'small', IOS && !STANDALONE ? 'On an iPhone or iPad, add Subbi to your Home Screen first (in Safari, Share, then Add to Home Screen), open it from there, and turn them on here.' : 'This browser can’t show notifications.')); return; }
+    if (Notification.permission === 'denied') { body.appendChild(el('p', 'small', 'Notifications are blocked for Subbi. Allow them in your browser’s or phone’s settings, then come back here.')); return; }
+    const l = el('div', 'list notif');
+    const toggle = (label, on, fn) => { const b = btn('', 'wide', fn); b.style.justifyContent = 'space-between'; b.append(el('span', null, pn(label)), el('span', 'state', on ? 'On' : 'Off')); b.setAttribute('aria-pressed', String(!!on)); l.appendChild(b); };
+    const stepper = (label, v, dn, up) => { const r = el('div', 'li'), st = el('span', 'step'); st.append(btn('−', '', () => { dn(); sh.redraw(); }), el('span', 'v', v), btn('+', '', () => { up(); sh.redraw(); })); r.append(el('span', 'grow', label), st); l.appendChild(r); };
+    toggle('Notifications', notifySet.on, async () => {
+      if (notifySet.on) { setNotify({ on: false }); await pushUnsubscribe(); return sh.redraw(); }
+      try {
+        if ((await Notification.requestPermission()) !== 'granted') { toast('Notifications weren’t allowed.'); return sh.redraw(); }
+        await pushSubscribe(); setNotify({ on: true }); toast('Notifications on.');
+      } catch (e) { toast('Couldn’t turn them on: ' + (e.message || 'try again later.'), 3600); }
+      sh.redraw();
+    });
+    if (notifySet.on) {
+      l.appendChild(el('div', 'group', 'What for'));
+      for (const K of Notify.KINDS) toggle(K.label, notifySet.kinds[K.k], () => { setNotify({ kinds: Object.assign({}, notifySet.kinds, { [K.k]: !notifySet.kinds[K.k] }) }); sh.redraw(); });
+      l.appendChild(el('div', 'group', 'When'));
+      const q = notifySet.quiet, half = (m, d) => ((m + d * 30) % 1440 + 1440) % 1440, setQ = x => setNotify({ quiet: Object.assign({}, q, x) });
+      toggle('Quiet hours', q.on, () => { setQ({ on: !q.on }); sh.redraw(); });
+      if (q.on) { stepper('From', hhmm(q.from), () => setQ({ from: half(q.from, -1) }), () => setQ({ from: half(q.from, 1) })); stepper('To', hhmm(q.to), () => setQ({ to: half(q.to, -1) }), () => setQ({ to: half(q.to, 1) })); }
+      l.appendChild(el('p', 'small note', pn('In your quiet hours, a serious talk or {them} falling poorly waits till they’re over; the rest are let go.')));
+      stepper('The most in a day', String(notifySet.cap), () => setNotify({ cap: Math.max(1, notifySet.cap - 1) }), () => setNotify({ cap: Math.min(12, notifySet.cap + 1) }));
+      l.appendChild(el('div', 'group', 'On the lock screen'));
+      toggle('Show what {theyre} asking for', notifySet.reveal, () => { setNotify({ reveal: !notifySet.reveal }); sh.redraw(); });
+      l.appendChild(el('p', 'small note', notifySet.reveal ? 'Shown in full: anyone who sees your lock screen will too.' : 'Off, it just says “Asking for something.”, and aftercare and lines are kept vague too: anyone nearby can see a lock screen.'));
+      const b = btn('Send a test', 'wide', notifyTest); b.style.justifyContent = 'flex-start'; l.appendChild(b);
+    }
+    body.appendChild(l);
+    body.appendChild(el('p', 'small', 'What’s sent: only the times to ping this phone, to Subbi’s push server. The words stay here. Back in the app, anything still to come is called off, and worked out again when you leave.'));
+  });
+}
+
 // ── Coming and going: when the app's hidden, save; when it's back, catch up as if away, and say what happened ──
 document.addEventListener('visibilitychange', () => {
   if (!S || !room) return;
-  if (document.visibilityState === 'hidden') { S.lastSeen = Clock.now(); hiddenAt = Date.now(); save(); return; }
+  if (document.visibilityState === 'hidden') { S.lastSeen = Clock.now(); hiddenAt = Date.now(); save(); notifyLeave(); return; }
+  notifyBack();
   if (S.snap && SnapView.active) { if (Date.now() - hiddenAt <= FOCUS_GRACE) return; SnapView.stop(); return; }
   if (S.puzzle && PuzzleView.active) { if (Date.now() - hiddenAt <= FOCUS_GRACE) return; PuzzleView.stop(); return; }
   if (S.race && RaceView.active) { if (Date.now() - hiddenAt <= FOCUS_GRACE) return; RaceView.stop(); return; }
