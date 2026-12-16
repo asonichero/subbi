@@ -499,6 +499,19 @@ const SUB = {
     admit: ['…Okay. I did. I’m sorry I said I didn’t.', '…Yes. It was me. I’m sorry.'],
     caught: ['Oh. You saw that.', '…That wasn’t what it looked like.', 'Ah.'],
     askTreat: ['May I have a treat?', 'Can I have something sweet? Please?', 'I asked first. Can I?'],
+    // (a cuddle: wanting you, and saying so; or, spoilt, after one they've no need of; said no to, either way)
+    askCuddle: ['Can I come and sit with you?', 'Cuddle? Please?', 'I’ve hardly had you today. Can I have a cuddle?', 'Would you hold me for a bit?'],
+    askCuddle_whine: ['Cuddle me. Pleeease?', 'You haven’t cuddled me in *ages*.', '*drapes over the sofa arm* I need a cuddle. I’m wasting away.', 'Just a little one? Go on.'],
+    askCuddle_no: ['…Oh. Okay.', 'Okay. Later, then?', '…Right. Okay.'],
+    askCuddle_noWhine: ['Hmph.', 'Fine. Be like that.', '*flops back* Fine.'],
+    // (grounded: their privileges back, once they've been good; or whined for, long before)
+    askBack: ['I’ve been good. Could I have my privileges back?', 'Is there any chance of the telly back? I’ve been really good.', 'Have I been good enough to have my things back yet?'],
+    askBack_whine: ['How much longer? This is so boring.', 'Can I have my stuff back? Pleeease?', 'I’ve *learnt my lesson*. Can I have the telly back now?'],
+    askBack_no: ['Okay. That’s fair.', '…Okay. Till it’s up, then.', 'Worth asking. Okay.'],
+    askBack_noWhine: ['Ugh. Fine.', 'This is so unfair.', '*groans* Fine.'],
+    // (given back early: earned, and glad of it; not, and they know it)
+    unground_earned: ['Really? Thank you!', 'Oh! Thank you. I did try.', 'Thank you, {you}. I’ll keep it up.'],
+    unground: ['Really? …Okay! Thanks!', 'Oh. Already? Thanks!', '*can’t quite believe it* Thank you.'],
     askCorrection: ['Can you… deal with it? I can’t stop thinking about it.', 'I need it to be over. Will you?', '{Did}. I want it dealt with, so I can stop carrying it.'],
     // (consequences, given)
     warned: ['Yes, {you}.', 'Okay. I hear you.', 'I know. Sorry.'],
@@ -524,6 +537,8 @@ const SUB = {
     cuddle_no: ['Not right now.', 'I’d rather not.', '…I’m fine where I am.'],
     cuddle_start: ['*climbs into your lap* Hi.', 'Mm. My favourite seat.', '*curls up against you* This is nice.', 'Room for me? …There’s always room for me.'],
     cuddle_startCool: ['…Okay.', '*sits, a little stiffly* Okay.', 'For a bit.'],
+    cuddle_startAsked: ['*climbs straight into your lap* Thank you.', 'Mm. That’s better.', '*burrows in* I needed this.'],
+    cuddle_startWhined: ['Knew you would. *settles in*', 'Mm. Good. *wriggles in*', 'See? Easy.'],
     cuddle_startSulk: ['…Fine. *climbs into your lap anyway*', '*comes, slowly* …I’m still cross. *leans in*', '…Only because you asked.'],
     // (kisses: the forehead, the cheek, the lips; the first on the lips; turned to the cheek, not yet; a flurry)
     cuddle_forehead: ['*eyes close* Mm.', '*a small, happy sigh*', '…I like it when you do that.'],
@@ -795,6 +810,14 @@ const YOU = {
   // (come and sit with me; a little longer; that's enough for now; carried to bed; woken gently)
   focus_leave: ['I’ll leave you to it.', 'I’ll leave you to it. Enjoy it.', 'Off you go. I’ve things to do.'],
   cuddle_ask: ['Come and sit with me.', 'Come here, {name}. Sit with me.', 'Come here. On my lap.'],
+  // (asked for one: yes; not now; and a whine, said no to)
+  cuddle_yes: ['Come here, then.', 'Of course. Come here.', 'Come on, then. On my lap.'],
+  cuddle_no: ['Not just now, {name}. Later.', 'In a bit. Not now.'],
+  cuddle_noWhine: ['You’ve had plenty of cuddles today.', 'Not for whining, no.'],
+  // (grounded: their privileges back early; asked, and not yet; whined for, and no)
+  unground: ['You’ve been good. You can have your privileges back.', 'That’s enough. You can have your things back.'],
+  back_no: ['Not till it’s up, {name}.', 'No. You’ll have them back when it’s up.'],
+  back_noWhine: ['Whining won’t make it any shorter.', 'No. And asking like that won’t help.'],
   cuddle_longer: ['A little longer.', 'Stay a bit.', 'Not yet. Stay.'],
   cuddle_up: ['Off you go.', 'Go on, then.', 'All right. Up you get.'],
   cuddle_end: ['That’s enough for now.', 'Up you get.', 'All right, sweetheart. Up you get.'],

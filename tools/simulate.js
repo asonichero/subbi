@@ -68,9 +68,12 @@ function visit(S, now, P, rng, log) {
   // (a drawing they've brought you: looked at, and praised, by a player who takes an interest)
   if (P.drawings) for (const p of S.pending.filter(x => x.kind === 'drawing')) World.drawingShown(S, p.drawing, 'praise', now);
   for (const p of S.pending.filter(x => x.kind === 'brat')) World.handleBrat(S, p.id, P.deal === 'letGo' ? 'ignore' : { sass: 'firm', deliberate: 'firm', mischief: 'play', sulk: 'attention' }[p.act], now);
-  // (asked for a treat: yes; asked for some cream on their marks: seen to)
+  // (asked for a treat: yes; asked for some cream on their marks: seen to; a cuddle, or their privileges back: yes, unless they're
+  // whining for it, which a fair hand says no to and a lenient one gives in to)
   for (const p of S.pending.filter(x => x.kind === 'request')) {
     if (p.what === 'salve') { const c = World.checkMarks(S, now, { asked: true }); if (c.ok) World.salve(S, now, { asked: true }); else World.answer(S, p.id, false, now); }
+    else if (p.whine && P.deal !== 'letGo') World.answer(S, p.id, false, now);
+    else if (p.what === 'cuddle') { World.answer(S, p.id, true, now); World.care(S, 'cuddle', now); }
     else World.answer(S, p.id, true, now);
   }
   for (const e of S.evidence.slice()) { World.find(S, e.id, now); if (S.evidence.includes(e)) { const a = World.ask(S, e.id, now); if (a && a.answer === 'denied') { const r = World.press(S, e.id, now); if (!r.shown) World.believe(S, e.id, now); } } }

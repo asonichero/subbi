@@ -42,8 +42,8 @@ function settings(saved) {
   return { on: !!s.on, kinds: Object.assign(d.kinds, s.kinds || {}), quiet: Object.assign(d.quiet, s.quiet || {}), cap: s.cap > 0 ? s.cap : d.cap, reveal: !!s.reveal };
 }
 // (what's said: their name on top, and a plain line under it; what they're asking for, only if you've said to show it)
-const ASK = { illTv: 'Asking for the telly.', illBook: 'Asking for a book.', illUp: 'Asking to get up.' };
-const ASK_SHOWN = { salve: 'Asking for some cream.', maintenance: 'Asking for {their} maintenance.', scene: 'Asking for a spanking, in fun.', treat: 'Asking for a treat.' };
+const ASK = { illTv: 'Asking for the telly.', illBook: 'Asking for a book.', illUp: 'Asking to get up.', cuddle: 'Asking for a cuddle.' };
+const ASK_SHOWN = { salve: 'Asking for some cream.', maintenance: 'Asking for {their} maintenance.', scene: 'Asking for a spanking, in fun.', treat: 'Asking for a treat.', privileges: 'Asking for {their} privileges back.' };
 function words(kind, e, reveal) {
   switch (kind) {
     case 'checkin': return `Paged you: “${e.msg || 'Morning.'}”`;
@@ -76,7 +76,7 @@ function afterFace(S, id) {
 function faceOf(e, S) {
   switch (e.type) {
     case 'checkin': { const m = World.status(S).mood; return m > 0.6 ? 'happy' : m < 0.35 ? 'sad' : 'neutral'; }
-    case 'request': { const p = S.pending.find(x => x.id === e.id) || {}; return p.what === 'scene' ? 'smug' : p.grounded ? 'wistful' : 'shy'; }
+    case 'request': { const p = S.pending.find(x => x.id === e.id) || {}; return p.what === 'scene' ? 'smug' : p.whine ? 'pout' : p.grounded || p.what === 'privileges' ? 'wistful' : 'shy'; }
     case 'untucked': return 'soft';
     case 'talk': return 'concerned';
     case 'fellIll': return 'sad';

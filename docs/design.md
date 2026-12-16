@@ -8,6 +8,7 @@ This brief records the decisions made so far. The open questions are at the end.
 
 | Area | Decision |
 |---|---|
+| Name | Subbi: settled as the product's name. |
 | The sub | Made only in the creator (no presets). Any gender: separate base bodies for women and men, with pronouns chosen. Who they are can be changed later from their sheet (*Change …*), the creator again on one page: name and age (still 18 or over), pronouns and body, looks, how they resist and what they're like, why they asked, what they call you, and their usual waking and bed times, and their terms (what they agree to be given, and their word). The terms are checked as at the start: a warning is always allowed, the hand comes with any spanking, and the word can't be empty or their name. A new way of resisting moves them by the difference between the old style and the new, so what they've learned since stays. A new waking time takes effect that night, or straight away if they're asleep. |
 | You | Unseen, as on a Tamagotchi. Your taps are your hands. The sub addresses you by the name or title you choose. |
 | Memory | Scripted and offline. An event log and traits that change over time feed written line packs. Built so a Claude layer could be added later. |
@@ -116,6 +117,12 @@ The *Play* sheet is in two rows of icons, like Feed and Care: along the top, tim
 
 While they're grounded, giving them a treat, or a film or video game to play with you, asks you first: a short reminder of when the grounding ends and what it took away, with no warning attached. It's still yours to give. When they ask you for a treat, the same reminder sits over yes and no. A meal, a bath, a game with you, tidying, or any consequence but a warning stops what they're at, and a book they were reading goes on the bedside table. These choices draw on a generator of their own, so the rest of the day plays out as it would have.
 
+**Privileges back early.** While they're grounded, the talk menu has *You can have your privileges back*. It's yours to give whenever, but it lands differently by how they've done:
+- **Earned:** at least half of it served, no rule broken since it started (the breach it was for doesn't count), and no bratting going on. They're glad, and it's a little trust. The first time is grace. Again within two days of letting something go (or another early return), it spoils them, as a second let-off does.
+- **Not earned:** it spoils them (0.04), and a little of the structure it was meant to give goes with it.
+- **They ask, too.** Once it's earned, now and then, with you there and them free: "I've been good. Could I have my privileges back?" Spoilt, they whine for them sooner, earned or not ("How much longer? This is so boring."), but never once they've broken a rule since. *Yes, have them back*, or *Not till it's up*: earned, they take that, and it's structure; whined for, saying no holds the line. Not again for four hours either way.
+- Its aftercare, if it was a consequence's, comes once they're free, as it would have at the end. Lately notes it (*Privileges back early*, and *{they} earned it* if they did).
+
 Tapping them while they're at something:
 - **Cards, a video game, a jigsaw or the telly**: they ask you to join them. That's all it is: join (play, where the game is, and their own game ends there: at cards it's Snap, at the jigsaw a jigsaw with you), or don't. It isn't talk, and it isn't care unless you join. They only ask when they'd say yes: not sulking, not busy with anything else, and not at a game with you already. A game with you left open when the app closed (in the sandbox, even with the clock stopped) ends on the way back in, so it can't stand in the way of the next.
 - **A drawing**: they show it to you, held up, as far as it's got. Praise it so far and it's praise, and a little more (they remember it); they carry on drawing. Finished drawings are below.
@@ -125,6 +132,7 @@ Tapping them while they're at something:
 
 ### Come and sit with me
 A cuddle of its own: on your lap on the sofa, for as long as you're there or till you end it. *Cuddle*, on the Care sheet, asks them; it's the only way in. (Poorly, in bed, it's a cuddle where they are, with no scene: see "Being poorly".) "Sit with them", when they're too low for what you suggested, asks them too.
+- **They ask, too.** Wanting your attention (it's under 0.35), with you there and them free, and not sour with you or guarded, they ask for one ("Can I come and sit with you?"). *Come here* is the cuddle, and a need met never spoils them. *Not now*, and they feel a little brushed off. Spoilt, they whine for one when they've had plenty ("You haven't cuddled me in *ages*."): given in to, it spoils them a little (0.02); *Not now* holds the line ("Not for whining, no."). Not again for three hours; unanswered, it lapses after an hour. Cuddling them from Care while they're asking counts as yes.
 - **Asked.** They come, unless they're sour or their feelings for you have worn thin: then they may not want to ("Not right now."), and that isn't naughty. Sulking, it reaches them, as a cuddle does, and ends the sulk. Just after aftercare, it's sitting with you.
 - **The picture.** Close up: them from the shoulders up, their head on your shoulder, your arm round them, your hand on their far arm (js/ui/cuddle.js). Their face is their portrait: it blinks, goes pink at a kiss, and closes its eyes when they doze off. You're the shoulder and the jumper the spanking scene gives you, your head out of the picture.
 - **What it gives.** Attention, most at first and less as it goes on; a little fun and rest; and trust, up to 0.03 a time (`CUDDLE` in js/world.js).
@@ -204,7 +212,8 @@ They can turn house rules down, and that isn't naughty: it's them telling you ho
   - **Smack:** one smack a tap, and only once the last has landed and been counted. They count each aloud ("Three. Ow.", "Five, Sir."). It ends itself once the count's made.
   - **Wanting more.** Warm, fond and playful, not sore, and not sour, they may want more than the die said, and "forget" to count one, or two: nothing's said after the smack. *Call out the count* ("I didn't hear a count. That one doesn't count.") and that one doesn't count, so it's one more ("Counted 2 of 5 · one added back"); they grin ("Did I forget? Silly me."), and after, they've had what they wanted. Let it go by, with the next smack or a few seconds' quiet, and they catch it up themselves ("…Three. Four."): the total stands, and after, they mention you didn't notice. *Call out the count* is greyed out while they keep the count.
   - **Sour.** Sour, more so having lost the game or after playing it mean, and less so hoping it'd help, they pay it with attitude: a count with a dig ("Four. Happy now?"), or a mutter instead of a count ("I'm not counting."), which you can call out like any missed count, and which they answer with more ("Fine. Whatever."). A grumble's just that. After two, *That's attitude* appears: it stops the forfeit there, and it's a real correction now. Whatever else was owed goes with it; it's a breach of *No back-talk* if that's one of your rules, else of *Play fair*, known, on purpose, and the Correct sheet opens with it on the list ("attitude, paying a forfeit"). Let the attitude go by, and they got away with it, a little (defiance).
-  - **That's enough** ends it sooner. Their word stops it, as ever, and nothing more is owed. Their colours count here as in a scene (below): red, and it was more than a forfeit.
+  - **That's enough** ends it sooner. Their word stops it, as ever, and nothing more is owed.
+  - **No colours.** A forfeit has no traffic light: the die has set the count and the implement, so there's nothing to put right. Only their word ends it early, and they say it themselves if their distress reaches the too-harsh bar.
 - **The corner:** after the swats ("And five minutes in the corner."), or on its own if there were none. *The corner, then* or let them off. Facing the wall, hands on their head, as a corner time is, bare if the bare card was drawn and their terms allow a bare corner (covered after the swats, they lower them once they're there; the swats let off, it still stands for the corner), but as play: nothing on the list, and no aftercare. Tap them when they fidget, peek or let their hands slip and it's a minute more, five at most. Done, they come out of it quiet, cheeky if warm and playful ("I learnt the wallpaper. Ask me anything about it."), or grumbling if sour, and that's only a grumble: not back-talk. Their word or red during the swats takes the corner off too, and attitude called takes it with everything else. If you go, it ends there: no slipping off on the list.
 - **Yours:** the cuddle, or something you like about them (three to choose from), or *Not now*, which they mind a little. After corner time, once they're out.
 
@@ -251,7 +260,7 @@ There are seven, in two groups:
 
 **It's meant to feel real.** Made up or not, the consequence should land, and a sub in play generally wants that too. So past the edge of resistance (the distress bar's middle mark) isn't too much: it's where a scene lands, and they stay in character there ("I'll never be late again— never—"). Fond of you and wanting it, they can take a little more in play than in a correction: their tolerance is lifted by 0.04, plus up to 0.1 more with fondness, but not if they're sour.
 
-**Their colours.** In a scene, and in a forfeit, they have a traffic light, shown beside the band, with *Colour?* to check in.
+**Their colours.** In a scene (not a forfeit, which has only their word), they have a traffic light, shown beside the band, with *Colour?* to check in.
 - **Warming up.** They warm up over the first couple of dozen smacks. From the start, Steady and Firm are comfortable; once warm, up to Fast and Very hard. The hairbrush and the wooden spoon are comfortable from halfway warm, the paddle and the belt from three-quarters. Over clothes, pace and strength are felt less. Now and then they've gone off an implement for the day, and that one never sits right.
 - **Yellow.** Each smack over what's comfortable builds a strain, and enough of it and they call yellow, with why:
   - too fast ("Yellow— too quick. Give me a second between them?"), the pace (not how soon a stroke follows the last, a stroke at a time);
@@ -452,12 +461,13 @@ Give them what they haven't earned, again and again, and they come to take it fo
 - **Treats:** more than one a day, or one whenever they ask.
 - **Their favourite meal every time:** three of the last four meals you made them.
 - **Warnings with nothing behind them:** a second warning for the same rule within two days, with nothing stronger in between. The app says so as you give it.
-- **Let off again and again:** letting something go once is grace; again within two days, it spoils.
+- **Let off again and again:** letting something go once is grace; again within two days, it spoils. Privileges given back early count as a let-off; given back before they've earned them, they spoil whatever (see "Privileges back early").
+- **A cuddle whenever they whine for one:** a cuddle they need never spoils; one they're whining for, given in to, does.
 - **A sulk over nothing, rewarded with attention.** A sulk over nothing is one that comes while their needs are met and there's nothing to resent.
 - **Their bargains:** taking the deal when they bargain over a chore.
 - **Five more minutes:** giving in when they ask for it at bedtime. Sent to bed, they ask, and it's yours to give or not: *Five minutes, then* or *No. Now.*
 
-**What undoes it** is holding a line: a consequence carried out (anything but a warning); a treat they asked for, said no to; *No deals*; a chore done as they were told; bed now, not in five minutes; a sulk over nothing left alone, which isn't held against you as much as usual. It also fades by itself over a few days.
+**What undoes it** is holding a line: a consequence carried out (anything but a warning); a treat they asked for, said no to; a whine for a cuddle, or for their privileges back, said no to; *No deals*; a chore done as they were told; bed now, not in five minutes; a sulk over nothing left alone, which isn't held against you as much as usual. It also fades by itself over a few days.
 
 **What it does:**
 - They brat a little more: up to 0.2 more brat pressure.
@@ -647,7 +657,7 @@ Off until turned on, from Notifications in the menu's Settings. A ping on the ph
 - **Quiet hours** (23:30 to 07:00 to start with): a serious talk or falling poorly waits till they end; anything else in them is let go. **At most six a day** (one to twelve), the most important kept. The same kind twice within half an hour is one.
 - **The picture** is your sub's face, head and shoulders, in the expression the conversation it leads to opens with, as they'll be then:
   - the check-in page, by their mood;
-  - asking, shy (smug for a scene; wistful for the telly while grounded);
+  - asking, shy (smug for a scene; wistful for the telly while grounded, or for their privileges back; a pout when they're whining);
   - getting into bed, soft;
   - a serious talk, concerned;
   - poorly, sad;
@@ -802,4 +812,3 @@ The ✕ on the chip skips the guide. The menu has the guide again (*Tutorial*), 
 ## Open questions
 - **Art.** By default I'll draw the sprites in code as palette-indexed data. The pipeline will also take PNG sprite sheets (for example, Aseprite exports) if you'd rather bring in an artist later.
 - **Hosting.** Some static hosts' acceptable-use policies restrict adult content with nudity. Choose a host before the public release, including where the push server will run.
-- **Name.** Is "Subbi" the product name?

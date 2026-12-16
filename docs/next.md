@@ -7,7 +7,7 @@ Your ideas, written down at the end of the session that built timed meals and ch
 
 ## Spoiling them (built)
 - See design.md, "Spoiling". It covers what spoils them (praise without cause, treats, favourites every time, empty warnings, repeated let-offs, sulks rewarded, deals, five more minutes), what undoes it, and what it does.
-- Not built: privileges back early, since grounding can't be lifted early yet. Their need for attention isn't a request you can answer yet either, so a cuddle given whenever they whine for one isn't built.
+- Since built as well: privileges back early (design.md, "Privileges back early"), and their need for attention as an ask, so a cuddle given whenever they whine for one spoils them (design.md, "Come and sit with me").
 
 ## Cuddling as a scene of its own (built)
 - See design.md, "Come and sit with me": on your lap, kisses within their terms (the lips with trust), dozing off and carried to bed, asking to get up.

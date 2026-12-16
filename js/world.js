@@ -1068,8 +1068,9 @@ function raceSettle(S, what, now) {
       }
       // (how: bare, or with an implement their terms allow, over the arm of the sofa for the belt, or the paddle if it said so)
       const impl = O.implement && Sub.allows(S.sub, 'spanking', O.implement) ? O.implement : 'hand', position = positionFor(impl, O.arm ? 'arm' : null), bare = !!O.bare;
+      // (no colours: the die's said what it is, and there's nothing to put right. Their word stops it, and it comes of itself at the too-harsh bar)
       S.scene = { kind: 'forfeit', n: O.swats, t: now, implement: impl, position, bare, attitude, more };
-      return Object.assign(out, { n: O.swats, attitude, more, profile: S.sub, rel: Object.assign({}, S.rel), marks: Object.assign({}, S.marks), implement: impl, position, bare, lights: true });
+      return Object.assign(out, { n: O.swats, attitude, more, profile: S.sub, rel: Object.assign({}, S.rel), marks: Object.assign({}, S.marks), implement: impl, position, bare, lights: false });
     }
     if (what === 'corner') {
       if (!(O.corner > 0) || !Sub.allows(S.sub, 'corner') || busy(S) || S.scene) return { ok: false };
@@ -1710,20 +1711,23 @@ function cuddleStart(S, now, o) {
   if (S.activity.kind !== 'idle') return { ok: false, reason: S.activity.kind };
   if (S.scene || S.focus || S.snap || S.puzzle || S.race) return { ok: false, reason: 'busy' };
   if (S.pending.some(p => p.kind === 'aftercare')) return { ok: false, reason: 'aftercare' };
+  // (they'd asked for one: it's that, however you came to it)
+  const ask = S.pending.find(p => p.kind === 'request' && p.what === 'cuddle'), asked = !!(o && o.asked) || !!ask, whined = ask ? !!ask.whine : !!(o && o.whine);
+  if (ask) cuddleAsked(S, ask);
   return withRng(S, rng => {
     const sulk = sulking(S), f = feeling(S);
-    // (sour, or wary of you: they may not want to)
-    const no = sulk ? 0 : c01(1.5 * (sourness(S) - 0.25) + (f === 'guarded' ? 0.4 : f === 'hurt' ? 0.15 : 0));
+    // (sour, or wary of you: they may not want to; not when they asked)
+    const no = sulk || asked ? 0 : c01(1.5 * (sourness(S) - 0.25) + (f === 'guarded' ? 0.4 : f === 'hurt' ? 0.15 : 0));
     if (rng.chance(no)) { Memory.add(S.memory, now, 'cuddleNo', {}, 0.2); return { ok: false, reason: 'no', text: line(S, 'cuddle_no', rng) }; }
     stopPastime(S, now);
     // (what a cuddle gives, as one does; a sulk reached; and just after aftercare, sitting with you)
     const since = S.last.cuddle != null ? (now - S.last.cuddle) / HOUR : Infinity;
     applyNeeds(S, Needs.CARE.cuddle.gives, Needs.effect('cuddle', since)); S.last.cuddle = now;
-    let key = 'cuddle_start' + (f === 'warm' ? '' : 'Cool');
+    let key = asked ? (whined ? 'cuddle_startWhined' : 'cuddle_startAsked') : 'cuddle_start' + (f === 'warm' ? '' : 'Cool');
     if (sulk) { const s = S.pending.find(p => p.kind === 'brat' && p.act === 'sulk'); if (s) resolveBrat(S, s, 'attention', now); S.flags.sulkUntil = 0; key = 'cuddle_startSulk'; }
     const tg = S.flags.together;
     if (tg && now <= tg.until && tg.left.includes('cuddle')) { applyNeeds(S, Discipline.TOGETHER.cuddle); tg.left = tg.left.filter(x => x !== 'cuddle'); key = 'care_togetherCuddle'; Memory.add(S.memory, now, 'together', { action: 'cuddle' }, 0.3); }
-    S.cuddle = { since: now, mins: 0, dozing: null, wants: null, longer: 0, quietUntil: 0, kisses: { forehead: 0, cheek: 0, lips: 0 }, recent: [], comfort: 0, hairAt: null, from: (o && o.from) || 'care' };
+    S.cuddle = { since: now, mins: 0, dozing: null, wants: null, longer: 0, quietUntil: 0, kisses: { forehead: 0, cheek: 0, lips: 0 }, recent: [], comfort: 0, hairAt: null, from: (o && o.from) || (asked ? 'asked' : 'care') };
     return { ok: true, text: line(S, key, rng), sulk, together: key === 'care_togetherCuddle' };
   });
 }
@@ -1836,14 +1840,14 @@ function endCuddle(S, t, how, rng, ev) {
 // Given what they haven't earned, again and again, they come to take it for granted (S.flags.spoil, 0 to 1). What spoils them: praise
 // with nothing to praise (a little now and then; much more within three hours of the last, and more again within the hour); treats, more than one a day, or whenever they ask; their favourite meal every time; a second warning for the
 // same thing within two days, with nothing behind the first; let off again within two days; a sulk with nothing behind it, answered with attention; their bargains
-// taken; giving in to "five more minutes" at bedtime. What undoes it is holding a line: a consequence carried out, a treat or a deal
+// taken; giving in to "five more minutes" at bedtime; privileges back before they've earned them; a cuddle whenever they whine for one. What undoes it is holding a line: a consequence carried out, a treat or a deal
 // said no to, a chore done when they were told, bed when you said; and it fades of itself over a few days (SPOIL.fade, hours).
 // Spoilt, they brat a little more (brat pressure), value praise, treats, games and their favourites less, ask for treats and bargain
 // more, and sulk over nothing; praise and treats get a flat thanks. Past SPOIL.noted it shows (a note in the app, and in Lately), and
 // it stops showing once it's back under SPOIL.over. S.flags.spoilNews: 'now' or 'over', for the app to say, once.
 const SPOIL = { fade: 72, noted: 0.4, over: 0.2,
-  give: { praise: 0.015, praiseOften: 0.04, treat: 0.02, treatAsked: 0.02, favMeals: 0.02, warning: 0.05, letGo: 0.03, sulk: 0.04, deal: 0.02, bedLater: 0.03 },
-  hold: { consequence: 0.05, treatNo: 0.03, told: 0.02, sulk: 0.03, deal: 0.02, bed: 0.03 } };
+  give: { praise: 0.015, praiseOften: 0.04, treat: 0.02, treatAsked: 0.02, favMeals: 0.02, warning: 0.05, letGo: 0.03, sulk: 0.04, deal: 0.02, bedLater: 0.03, cuddle: 0.02, unground: 0.04 },
+  hold: { consequence: 0.05, treatNo: 0.03, told: 0.02, sulk: 0.03, deal: 0.02, bed: 0.03, cuddle: 0.02, back: 0.03 } };
 const spoilt = S => S.flags.spoil || 0;
 function spoil(S, d, t) {
   const F = S.flags; F.spoil = c01(spoilt(S) + d);
@@ -2073,6 +2077,9 @@ function step(S, t0, t1, present, rng, ev) {
   illAsk(S, hours, t1, ev);
   // 6c. a scene, as play: maintenance once it's a habit, or a spanking in fun; they ask
   if (!S.cuddle) askScene(S, hours, t1, present, ev);
+  // 6d. wanting your attention, a cuddle; and grounded, once it's earned, their privileges back
+  askCuddle(S, hours, t1, present, ev);
+  if (!S.cuddle) askBack(S, hours, t1, present, ev);
   // 7. evidence nobody found in time: they got away with it
   for (const e of S.evidence) if (!e.found && t1 >= e.expires) {
     e.gone = true; const b = S.breaches.find(x => x.id === e.breach);
@@ -3511,6 +3518,19 @@ function answer(S, id, yes, now) {
     applyNeeds(S, { attention: -0.01 }); if (p.what === 'maintenance') applyRel(S, { comfort: -0.005 }); S.flags.askedScene = now;
     return { ok: true, what: p.what, text: withRng(S, rng => line(S, 'askScene_no', rng)) };
   }
+  // (a cuddle: yes, and it's one (World.cuddleStart, asked); a need, met, never spoils, and a whine given in to does. Not now: a whine,
+  // and that's a line held; a real need, and they feel brushed off)
+  if (p.what === 'cuddle') {
+    if (yes) { cuddleAsked(S, p); return { ok: true, what: 'cuddle', cuddle: true, whine: !!p.whine }; }
+    if (p.whine) { spoil(S, -SPOIL.hold.cuddle, now); applyRel(S, { defiance: 0.005 }); } else { applyNeeds(S, { attention: -0.02 }); applyRel(S, { comfort: -0.01 }); }
+    return { ok: true, what: 'cuddle', whine: !!p.whine, text: withRng(S, rng => line(S, p.whine ? 'askCuddle_noWhine' : 'askCuddle_no', rng)) };
+  }
+  // (their privileges back: yes, and they're back (World.unground); not yet, and earned, they take it; whined for, it's a line held)
+  if (p.what === 'privileges') {
+    if (yes) return Object.assign(unground(S, now, { asked: true }), { what: 'privileges' });
+    if (p.whine) { spoil(S, -SPOIL.hold.back, now); applyRel(S, { defiance: 0.005 }); } else applyNeeds(S, { structure: 0.02 });
+    return { ok: true, what: 'privileges', whine: !!p.whine, text: withRng(S, rng => line(S, p.whine ? 'askBack_noWhine' : 'askBack_no', rng)) };
+  }
   if (yes) { applyNeeds(S, { fed: 0.08, fun: 0.1, attention: 0.04 }, valued(S)); applyNeeds(S, { structure: 0.02 }); spoil(S, SPOIL.give.treatAsked, now); }
   else { applyRel(S, { defiance: 0.01 }); spoil(S, -SPOIL.hold.treatNo, now); }
   return { ok: true, what: 'treat' };
@@ -3633,7 +3653,7 @@ function consequence(S, ids, kind, opts, now) {
       case 'warning': break;      // (said, and left there: no aftercare, and none needed)
       case 'privileges':
         // (and its aftercare once they have them back, when they're up and about)
-        S.flags.groundedUntil = now + (o.hours || 24) * HOUR; S.flags.afterGrounded = (S.flags.afterGrounded || []).concat([after]); out.aftercareBack = S.flags.groundedUntil; break;
+        ground(S, now, now + (o.hours || 24) * HOUR); S.flags.afterGrounded = (S.flags.afterGrounded || []).concat([after]); out.aftercareBack = S.flags.groundedUntil; break;
       case 'earlyBed': {
         // (and its aftercare the morning after, when they wake)
         const bed = Rules.minutesOf(ruleOfType(S, 'bedtime') ? ruleOfType(S, 'bedtime').params.time : S.schedule.bed);
@@ -3985,7 +4005,7 @@ function followUp(S, id, kind, opts, now) {
     }
     case 'privileges':
       // (its aftercare waits till they have them back)
-      S.flags.groundedUntil = Math.max(S.flags.groundedUntil || 0, now + (o.hours || 24) * HOUR); applyNeeds(S, E.needs); applyRel(S, E.rel);
+      ground(S, now, now + (o.hours || 24) * HOUR); applyNeeds(S, E.needs); applyRel(S, E.rel);
       S.pending = S.pending.filter(x => x !== p); S.flags.afterGrounded = (S.flags.afterGrounded || []).concat([p]); out.back = S.flags.groundedUntil; break;
     case 'bed':
       S.pending = S.pending.filter(x => x !== p); S.flags.afterWake = (S.flags.afterWake || []).concat([p]);
@@ -4000,7 +4020,7 @@ function letGo(S, id, now) {
   const E = Discipline.excuse(b); applyNeeds(S, E.needs); applyRel(S, E.rel);
   b.status = 'excused'; const r = ruleById(S, b.rule); if (r && !r.builtIn) Rules.slid(r);
   // (let off once is grace; let off again within two days, and they're learning they'll be let off)
-  if (Memory.recent(S.memory, now, 48 * HOUR, ['excused']).length) spoil(S, SPOIL.give.letGo, now);
+  if (Memory.recent(S.memory, now, 48 * HOUR, ['excused', 'ungrounded']).length) spoil(S, SPOIL.give.letGo, now);
   Memory.add(S.memory, now, 'excused', { rule: b.rule }, 0.3);
   return withRng(S, rng => ({ ok: true, text: line(S, 'excused', rng) }));
 }
@@ -4125,6 +4145,85 @@ function askSalve(S, hours, t, present, ev) {
   const p = { id: uid(S, 'p'), kind: 'request', what: 'salve', t, text: line(S, 'askSalve', r) };
   S.pending.push(p); ev.push({ t, type: 'request', what: 'salve', id: p.id, text: p.text });
 }
+// ── Privileges back early ──
+// Grounded (S.flags.groundedUntil), you can give them back before it's up (World.unground): from the talk menu, or when they ask. Earned
+// (half of it served, nothing broken since it started, and no bratting going on), it's a kindness, and the first is grace; again within two
+// days of letting something go, it spoils, as a second let-off does. Not earned, it spoils whenever: the grounding came to nothing. Its
+// aftercare comes as it would have at the end (S.flags.afterGrounded). They ask for them back now and then, once they've earned it; spoilt,
+// they whine for them sooner, and never once they've broken a rule since.
+const ASK_BACK_AGAIN = 4 * HOUR, BACK_HALF = 0.5;
+// (grounded till `until`, or for longer if it's that already: when it started, and how long it is in all, kept for what's served)
+function ground(S, now, until) {
+  const F = S.flags;
+  if (!(F.groundedUntil > now)) { F.groundedFrom = now; F.groundedFor = 0; F.groundedUntil = now; }
+  if (until > F.groundedUntil) { F.groundedFor = (F.groundedFor || 0) + until - F.groundedUntil; F.groundedUntil = until; }
+}
+function groundServed(S, now) {
+  const F = S.flags, total = F.groundedFor || DAY, from = F.groundedFrom != null ? F.groundedFrom : F.groundedUntil - total;
+  const served = c01((total - Math.max(0, F.groundedUntil - now)) / total), broke = S.breaches.some(b => b.t > from);
+  const bratting = pressure(S) > Brat.THRESHOLD || S.pending.some(p => p.kind === 'brat' && !p.playful);
+  return { served, broke, bratting, earned: served >= BACK_HALF && !broke && !bratting };
+}
+function unground(S, now, o) {
+  advance(S, now, { present: true });
+  const F = S.flags;
+  if (S.bond.status !== 'together') return { ok: false, reason: 'gone' };
+  if (!(F.groundedUntil > now)) return { ok: false, reason: 'notGrounded' };
+  if (asleep(S)) return { ok: false, reason: 'asleep' };
+  if (isOut(S)) return { ok: false, reason: 'out' };
+  const G = groundServed(S, now), asked = !!(o && o.asked), again = Memory.recent(S.memory, now, 48 * HOUR, ['excused', 'ungrounded']).length > 0;
+  S.pending = S.pending.filter(p => !(p.kind === 'request' && p.what === 'privileges'));
+  F.groundedUntil = now; F.groundPaused = null;
+  // (earned: glad, and a little closer to you; not earned, it didn't hold, and they've learnt that)
+  if (G.earned) { applyRel(S, { comfort: 0.01 }); applyNeeds(S, { fun: 0.03 }); if (again) spoil(S, SPOIL.give.letGo, now); }
+  else { applyNeeds(S, { structure: -0.03, fun: 0.03 }); spoil(S, SPOIL.give.unground, now); }
+  Memory.add(S.memory, now, 'ungrounded', { earned: G.earned, asked }, 0.3);
+  const spoils = !G.earned || again;
+  return withRng(S, rng => ({ ok: true, earned: G.earned, served: r3(G.served), broke: G.broke, bratting: G.bratting, asked, spoils,
+    text: line(S, G.earned ? 'unground_earned' : 'unground', rng) }));
+}
+function askBack(S, hours, t, present, ev) {
+  const F = S.flags, grounded = F.groundedUntil > t, mine = p => p.kind === 'request' && p.what === 'privileges';
+  if (!grounded && S.pending.some(mine)) S.pending = S.pending.filter(p => !mine(p));
+  if (!present || !grounded || asleep(S) || busy(S) || isOut(S) || S.ill || S.scene || sulking(S) || S.bond.status !== 'together') return;
+  if (!atLooseEnd(S, t) || S.pending.some(p => p.kind === 'request' || p.kind === 'aftercare' || p.kind === 'brat') || (F.afterWake || []).length) return;
+  if (t - (F.askedBack || 0) < ASK_BACK_AGAIN) return;
+  const G = groundServed(S, t), sp = spoilt(S);
+  const rate = G.earned ? 0.25 * (0.3 + S.rel.comfort) * (1 - 0.5 * S.rel.defiance) : !G.broke && sp > 0.2 ? 0.8 * (sp - 0.2) : 0;
+  if (!(rate > 0)) return;
+  // (a draw of its own, as asking for cream is)
+  const r = Rng.create(((S.seed >>> 0) ^ Math.imul(Math.floor(t / STEP), 3266489917)) >>> 0);
+  if (!r.chance(1 - Math.exp(-rate * hours))) return;
+  F.askedBack = t;
+  const p = { id: uid(S, 'p'), kind: 'request', what: 'privileges', t, whine: G.earned ? undefined : true, text: line(S, G.earned ? 'askBack' : 'askBack_whine', r) };
+  S.pending.push(p); ev.push({ t, type: 'request', what: 'privileges', id: p.id, text: p.text, whine: p.whine });
+}
+// ── Come and sit with me, asked for ──
+// Wanting your attention (S.needs.attention low), with you there and free, and not sour with you, they ask for a cuddle. Given, it's a
+// cuddle on your lap (World.cuddleStart), and a need met never spoils. Spoilt, they whine for one when they've had plenty: given in to, that
+// spoils them a little, and a no holds the line. A real need said no to, and they feel brushed off. Not again for a while; unanswered, it lapses.
+const ASK_CUDDLE_AT = 0.35, ASK_CUDDLE_AGAIN = 3 * HOUR, CUDDLE_ASK_LAPSE = HOUR;
+function askCuddle(S, hours, t, present, ev) {
+  const mine = p => p.kind === 'request' && p.what === 'cuddle', lapsed = p => mine(p) && (t - p.t > CUDDLE_ASK_LAPSE || asleep(S) || isOut(S) || S.ill);
+  if (S.pending.some(lapsed)) S.pending = S.pending.filter(p => !lapsed(p));
+  if (!present || asleep(S) || busy(S) || isOut(S) || S.ill || S.scene || S.cuddle || sulking(S) || S.bond.status !== 'together') return;
+  if (!atLooseEnd(S, t) || S.pending.some(p => p.kind === 'request' || p.kind === 'aftercare' || p.kind === 'brat') || (S.flags.afterWake || []).length) return;
+  if (t - (S.flags.askedCuddle || 0) < ASK_CUDDLE_AGAIN) return;
+  const f = feeling(S); if (f === 'guarded' || sourness(S) > 0.4) return;
+  const A = S.needs.attention, need = A < ASK_CUDDLE_AT, sp = spoilt(S);
+  const rate = need ? 0.5 * (0.3 + S.rel.comfort) * (1 + 2 * (ASK_CUDDLE_AT - A)) * (f === 'hurt' ? 0.5 : 1) : A < 0.8 && sp > 0.2 ? 0.8 * (sp - 0.2) : 0;
+  if (!(rate > 0)) return;
+  const r = Rng.create(((S.seed >>> 0) ^ Math.imul(Math.floor(t / STEP), 2869860233)) >>> 0);
+  if (!r.chance(1 - Math.exp(-rate * hours))) return;
+  S.flags.askedCuddle = t;
+  const p = { id: uid(S, 'p'), kind: 'request', what: 'cuddle', t, whine: need ? undefined : true, text: line(S, need ? 'askCuddle' : 'askCuddle_whine', r) };
+  S.pending.push(p); ev.push({ t, type: 'request', what: 'cuddle', id: p.id, text: p.text, whine: p.whine });
+}
+// (asked for, and given: the ask's done with; a whine given in to spoils them a little; a need met, they're glad you came)
+function cuddleAsked(S, p) {
+  S.pending = S.pending.filter(x => x !== p);
+  if (p.whine) spoil(S, SPOIL.give.cuddle, S.clock.t); else applyRel(S, { comfort: 0.005 });
+}
 // ── Aftercare: after a consequence (not a warning) ──
 // You answer them one way; then they're free, and for a few minutes after, a meal or a cuddle is eating with you, sitting with you (care).
 function aftercare(S, info, now) {
@@ -4206,7 +4305,16 @@ function force(S, what, opts, now) {
       }
       case 'request': {
         S.pending = S.pending.filter(p => p.kind !== 'request');
-        const w = ['salve', 'maintenance', 'scene', 'illTv', 'illBook', 'illUp'].includes(o.what) ? o.what : 'treat';
+        const w = ['salve', 'maintenance', 'scene', 'illTv', 'illBook', 'illUp', 'cuddle', 'privileges'].includes(o.what) ? o.what : 'treat';
+        // (a cuddle or their privileges back, as a need, or earned; or whined for)
+        if (w === 'cuddle' || w === 'privileges') {
+          if (w === 'privileges' && !(S.flags.groundedUntil > t)) throw new Error('{Theyre} not grounded.');
+          if (w === 'cuddle' && (S.ill || S.cuddle)) throw new Error(S.ill ? '{Theyre} poorly: a cuddle in bed is on the Poorly menu.' : '{Theyre} on your lap already.');
+          const whine = o.whine ? true : undefined, p = { id: uid(S, 'p'), kind: 'request', what: w, t, whine,
+            text: line(S, (w === 'cuddle' ? 'askCuddle' : 'askBack') + (whine ? '_whine' : ''), rng) };
+          if (w === 'cuddle') S.flags.askedCuddle = t; else S.flags.askedBack = t;
+          S.pending.push(p); ev.push({ t, type: 'request', what: w, id: p.id, text: p.text, whine }); break;
+        }
         if (w === 'salve' && !marked(S)) throw new Error('No marks to put cream on.');
         if (ILL_REQ.includes(w) && !(S.ill && S.activity.kind === 'poorly')) throw new Error('{Theyre} not poorly in bed.');
         if (w === 'illTv' && illHas(S, 'tv')) throw new Error('{They} can see the telly already.');
@@ -4245,10 +4353,16 @@ function force(S, what, opts, now) {
         const b = rule ? breach(S, rng, rule, 'caught', t, { deliberate: true, what }) : null; if (b) b.knownAt = t;
         ev.push({ t, type: 'upLate', breach: b && b.id, what, text: rule ? line(S, 'deliberate', rng, { rule }) : null }); break;
       }
+      // (grounded for a day, so much of it served already (o.served, 0 to 1); or not grounded, with nothing to it (o.off))
+      case 'ground': {
+        if (o.off) { S.flags.groundedUntil = t; S.flags.groundPaused = null; break; }
+        const H = (o.hours || 24) * HOUR, from = t - c01(o.served || 0) * H;
+        S.flags.groundedUntil = 0; ground(S, from, from + H); break;
+      }
       // (grounded, and the telly or a game taken back: in front of you, on purpose; or out of your sight. Grounds them first, if they aren't.)
       case 'sneak': {
         const what = o.what === 'games' ? 'games' : 'tv', D = PASTIMES[what];
-        if (!(S.flags.groundedUntil > t)) S.flags.groundedUntil = t + DAY;
+        if (!(S.flags.groundedUntil > t)) ground(S, t, t + DAY);
         stopPastime(S, t, ev); S.activity = { kind: 'idle', since: t };
         startPastime(S, what, D.at[0], t, rng.int(D.mins[0], D.mins[1]), rng, ev);
         const b = brokeGrounding(S, what, t, !!o.present, rng, ev, !!o.present);
@@ -4375,7 +4489,7 @@ function status(S) {
     wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, trust: trustReady(S), dayTalk: canDayTalk(S, S.clock.t), earlyNight: canEarlyNight(S, S.clock.t), bedSoon: S.flags.bedSoon || null, feeling: feeling(S) };
 }
 
-const api = { illDrink, illFeel, illUp, onTheMend, illHas, MEND_HOURS, DRINK_GAP, DRINK_MINS, clearUp, TISSUE_RATE, TISSUE_MAX, illTalk, illWant, illMood, creamSoon, ILL_WANT_GAP, CREAM_SOON, illCuddleStart, illCuddleEnd, ILL_CUDDLE, canTalkThrough, talkThrough, RESENT, MEND_RATE, MEND_TO, KEPT_WORD, canOwnUp, ownUp, OWN_WITHIN, canCheckIn, checkIn, standBy, canChoose, letChoose, strictWeek, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, cuddleStart, cuddleDo, cuddleAnswer, cuddleEnd, KISS, CUDDLE, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+const api = { unground, groundServed, BACK_HALF, ASK_BACK_AGAIN, ASK_CUDDLE_AT, ASK_CUDDLE_AGAIN, illDrink, illFeel, illUp, onTheMend, illHas, MEND_HOURS, DRINK_GAP, DRINK_MINS, clearUp, TISSUE_RATE, TISSUE_MAX, illTalk, illWant, illMood, creamSoon, ILL_WANT_GAP, CREAM_SOON, illCuddleStart, illCuddleEnd, ILL_CUDDLE, canTalkThrough, talkThrough, RESENT, MEND_RATE, MEND_TO, KEPT_WORD, canOwnUp, ownUp, OWN_WITHIN, canCheckIn, checkIn, standBy, canChoose, letChoose, strictWeek, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, cuddleStart, cuddleDo, cuddleAnswer, cuddleEnd, KISS, CUDDLE, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_FADE, TENDER_MIN, tenderFor, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;

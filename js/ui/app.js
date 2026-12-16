@@ -534,10 +534,12 @@ function moodWord() {
 }
 const BRAT = { sass: 'Answered back', deliberate: 'Broke a rule, on purpose', mischief: 'Up to mischief', sulk: 'Sulking' };
 const PLAY = { sass: 'Being cheeky', deliberate: 'Broke a rule, grinning', mischief: 'Up to something, grinning', cheat: 'Cheated at Snap, grinning', hide: 'Hid a jigsaw piece, grinning', miscount: 'Miscounted, grinning' };
-const REQ_ICON = { salve: 'salve', maintenance: 'spanking', scene: 'spanking', illTv: 'telly', illBook: 'book', illUp: 'rest' },
-  REQ_CHIP = { salve: 'Asking for some cream', maintenance: 'Asking for {their} maintenance', scene: 'Asking for a spanking, in fun', illTv: 'Asking for the telly', illBook: 'Asking for a book', illUp: 'Asking to get up' };
+const REQ_ICON = { salve: 'salve', maintenance: 'spanking', scene: 'spanking', illTv: 'telly', illBook: 'book', illUp: 'rest', cuddle: 'cuddle', privileges: 'telly' },
+  REQ_CHIP = { salve: 'Asking for some cream', maintenance: 'Asking for {their} maintenance', scene: 'Asking for a spanking, in fun', illTv: 'Asking for the telly', illBook: 'Asking for a book', illUp: 'Asking to get up',
+    cuddle: 'Asking for a cuddle', privileges: 'Asking for {their} privileges back' };
 const REQ_EMOTE = { salve: 'Asking you for some cream on {their} marks.', maintenance: 'Asking you for {their} maintenance.', scene: 'Asking you for a spanking, in fun.',
-  illTv: 'Asking if the telly can come round to the bed.', illBook: 'Asking you to bring {them} a book.', illUp: 'Asking to get up, to the sofa.' };
+  illTv: 'Asking if the telly can come round to the bed.', illBook: 'Asking you to bring {them} a book.', illUp: 'Asking to get up, to the sofa.',
+  cuddle: 'Asking you for a cuddle.', privileges: 'Asking for {their} privileges back.' };
 function chips() {
   const box = $('#chips'); if (!box) return; box.innerHTML = '';
   // (a conversation runs as a flow; a sheet opens as it is, since a sheet won't open over a flow)
@@ -644,7 +646,7 @@ function poke() {
   // (at a game or the telly: they ask you to join; with you already, there's nothing to join, so it's as any other time)
   if (P && JOIN[P.what] && World.joinable(S, Clock.now())) return flow(joinFlow);
   const st = World.status(S);
-  if ((st.dayTalk || st.talkThrough || st.ownUp || st.checkIn || st.choose || marksOpen()) && !(P && P.at === 'inBed')) return flow(talkMenu);
+  if ((st.dayTalk || st.talkThrough || st.ownUp || st.checkIn || st.choose || st.grounded || marksOpen()) && !(P && P.at === 'inBed')) return flow(talkMenu);
   talkTo();
 }
 // (a playful swat, in passing: a tap on their seat or legs while their back's to you. It's on no menu. Where it can't be one (World.swat
@@ -688,15 +690,28 @@ async function talkMenu() {
   if (st.checkIn) opts.push({ label: st.checkIn === 'yesterday' ? 'How are you feeling about yesterday?' : 'How are you feeling about the other day?', v: 'checkin' });
   if (st.dayTalk) opts.push({ label: 'How’s your day been?', v: 'day' });
   if (st.choose) opts.push({ label: 'What would you like to do?', v: 'choose' });
+  if (st.grounded) opts.push({ label: 'You can have your privileges back', v: 'back' });
   if (marksOpen()) opts.push(MARKS_OPT);
   opts.push({ label: 'Just a chat', v: 'chat' });
   const D = talker(); let v = null, play = null;
   try {
     v = (await D.choose(opts)).v;
     if (v === 'day') await dayFlow(D); else if (v === 'through') await throughFlow(D); else if (v === 'own') await ownFlow(D);
-    else if (v === 'checkin') await checkInFlow(D); else if (v === 'choose') play = await chooseFlow(D);
+    else if (v === 'checkin') await checkInFlow(D); else if (v === 'choose') play = await chooseFlow(D); else if (v === 'back') await backFlow(D);
   } finally { D.close(); }
   if (v === 'chat') talkTo(); else if (v === 'marks') await checkFlow({}); else if (play) await playWith(play, { chosen: true });
+}
+// Privileges back before their grounding's up (World.unground): earned, a kindness; not, and they learn a grounding needn't hold.
+async function backFlow(D) {
+  const r = World.unground(S, Clock.now()); save(); refresh();
+  if (!r.ok) return refused(D, r);
+  await D.line({ who: 'you', text: you('unground'), react: 'soft' });
+  await D.line({ who: 'sub', text: r.text, expr: r.earned ? 'happy' : 'surprised' });
+  backToast(r);
+}
+function backToast(r) {
+  const after = (S.flags.afterGrounded || []).length || S.pending.some(p => p.kind === 'aftercare' && p.back);
+  toast(`Privileges back${r.earned ? ': {they} earned it' : ''}.${after ? ' Aftercare once {theyre} free.' : ''}`, 3000);
 }
 // A correction you got wrong (World.ownUp): within the hour, "I got that wrong". Most of the grudge it left goes, and it isn't held against you.
 async function ownFlow(D) {
@@ -780,9 +795,9 @@ function marksCaption(R) {
 // Come and sit with me (js/ui/cuddle.js): on your lap on the sofa, for as long as you're there or till you end it. Cuddle, on the Care sheet,
 // asks; poorly, in bed, it's a cuddle where they are (careCuddle). They may not want to (sour, or wary of you). The world goes on ticking under it, the sandbox's clock too.
 const CUDDLE_REFUSED = { busy: 'Not now: {theyre} busy with you already.', aftercare: 'Aftercare first.', already: '{Theyre} already on your lap.' };
-async function cuddleScene() {
+async function cuddleScene(o) {
   if (atWork()) return;
-  const ask = you('cuddle_ask'), r = World.cuddleStart(S, Clock.now(), {}); save(); refresh();
+  const asked = !!(o && o.asked), ask = you(asked ? 'cuddle_yes' : 'cuddle_ask'), r = World.cuddleStart(S, Clock.now(), { asked, whine: !!(o && o.whine) }); save(); refresh();
   if (!r.ok) { if (r.text) { toast(`“${ask}”`, 1800); setTimeout(() => bubble(r.text, 'neutral'), 900); } else toast(CUDDLE_REFUSED[r.reason] || REFUSED[r.reason] || 'Not now.'); return; }
   guideDone('care'); Sound.play('care');
   const m = World.localMin(Clock.now(), S.clock.tz), night = m < 6 * 60 || m >= 20 * 60;
@@ -1408,7 +1423,7 @@ async function raceFlow(o) {
         if (sc && sc.ok) {
           D.close();
           const sres = await Spank.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: sc.profile, rel: sc.rel, marks: sc.marks, implement: sc.implement,
-            position: sc.position, clothes: sc.bare ? { bottoms: 'down', under: 'down' } : undefined, rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: forfeitVoice(sc.n, sc.attitude > 0), name: name(), word: S.sub.word, scale: roomK, lights: true,
+            position: sc.position, clothes: sc.bare ? { bottoms: 'down', under: 'down' } : undefined, rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: forfeitVoice(sc.n, sc.attitude > 0), name: name(), word: S.sub.word, scale: roomK, lights: false,
             forfeit: { n: sc.n, more: sc.more, attitude: sc.attitude, say: (k, f) => say(k, { fills: f }) } });
           const sw = World.raceSwatted(S, sres, Clock.now()); save(); refresh();
           D = talker();
@@ -2023,6 +2038,8 @@ async function requestFlow(id) {
   if (p.what === 'maintenance' || p.what === 'scene') return sceneAsked(p);
   if (p.what === 'illTv' || p.what === 'illBook') return illAsked(p);
   if (p.what === 'illUp') return illUpAsked(p);
+  if (p.what === 'cuddle') return cuddleAskedFlow(p);
+  if (p.what === 'privileges') return backAskedFlow(p);
   const D = talker();
   try {
     await D.line({ who: 'sub', text: p.text, expr: 'shy' }, 'choices');
@@ -2030,6 +2047,38 @@ async function requestFlow(id) {
     World.answer(S, id, o.v, Clock.now());
     await D.line({ who: 'sub', text: o.v ? 'Thank you!' : 'Okay.', expr: o.v ? 'happy' : 'pout' });
     if (o.v) room.act('treat');
+  } finally { D.close(); }
+}
+// (asked for a cuddle: yes, and they're on your lap; not now, and a need goes unmet, or a whine gets nowhere)
+async function cuddleAskedFlow(p) {
+  const D = talker(); let yes = false;
+  try {
+    await D.line({ who: 'sub', text: p.text, expr: p.whine ? 'pout' : 'shy' }, 'choices');
+    yes = (await D.choose([{ label: 'Come here', v: true }, { label: 'Not now', v: false }])).v;
+    if (!yes) {
+      const r = World.answer(S, p.id, false, Clock.now()); save(); refresh();
+      await D.line({ who: 'you', text: you(p.whine ? 'cuddle_noWhine' : 'cuddle_no'), react: 'soft' });
+      await D.line({ who: 'sub', text: (r && r.text) || 'Okay.', expr: p.whine ? 'sulk' : 'sad' });
+    }
+  } finally { D.close(); }
+  if (yes) { World.answer(S, p.id, true, Clock.now()); await cuddleScene({ asked: true, whine: !!p.whine }); }
+}
+// (grounded, asking for their privileges back: yes, and they have them; not till it's up)
+async function backAskedFlow(p) {
+  const D = talker();
+  try {
+    await D.line({ who: 'sub', text: p.text, expr: p.whine ? 'pout' : 'wistful' }, 'choices');
+    const o = await D.choose([{ label: 'Yes, have them back', v: true }, { label: 'Not till it’s up', v: false }], null, groundedNote('privileges'));
+    const r = World.answer(S, p.id, o.v, Clock.now()); save(); refresh();
+    if (!r) return;
+    if (o.v && r.ok) {
+      await D.line({ who: 'you', text: you('unground'), react: 'soft' });
+      await D.line({ who: 'sub', text: r.text, expr: r.earned ? 'happy' : 'smug' });
+      backToast(r);
+    } else if (!o.v) {
+      await D.line({ who: 'you', text: you(p.whine ? 'back_noWhine' : 'back_no'), react: p.whine ? 'neutral' : 'soft' });
+      await D.line({ who: 'sub', text: r.text || 'Okay.', expr: p.whine ? 'sulk' : 'neutral' });
+    } else if (r.reason) toast(REFUSED[r.reason] || 'Not now.');
   } finally { D.close(); }
 }
 // (asked for some cream on their marks: yes, and they're across your lap; not now, and they won't ask again for a while)
@@ -2238,10 +2287,10 @@ function playSheet() {
 const PRIVILEGE = { treat: 'Treats are', 'a film': 'The telly is', 'video games': 'Games are' };
 function groundedNote(what) {
   const until = S.flags.groundedUntil, t = S.clock.t, tz = S.clock.tz;
-  if (!PRIVILEGE[what] || !(until > t)) return null;
+  if (!(until > t) || !(PRIVILEGE[what] || what === 'privileges')) return null;
   const d = World.dayOf(until, tz) - World.dayOf(t, tz), P = pr();
-  return `${name()}’s grounded till ${hhmm(World.localMin(until, tz))}${d <= 0 ? '' : d === 1 ? ' tomorrow' : ' the day after tomorrow'}. ` +
-    `${PRIVILEGE[what]} one of the privileges ${P.they}’${P.has === 'have' ? 've' : 's'} lost.`;
+  const till = `${name()}’s grounded till ${hhmm(World.localMin(until, tz))}${d <= 0 ? '' : d === 1 ? ' tomorrow' : ' the day after tomorrow'}.`;
+  return what === 'privileges' ? till : `${till} ${PRIVILEGE[what]} one of the privileges ${P.they}’${P.has === 'have' ? 've' : 's'} lost.`;
 }
 function doCare(k, what) {
   const o = k === 'meal' ? { food: what } : k === 'play' ? { pastime: what } : {};
@@ -2688,7 +2737,7 @@ function diary(e) {
     withdrawn: `${cap(IMPL_NAME[e.d.implement] || 'It')} went back to later: {they} used {their} word with it.`, aftercare: 'Aftercare.', word: '{They} used {their} word.',
     together: e.d.action === 'meal' ? 'You ate together, after.' : 'You sat together, after.', book: `Finished ${e.d.title}.`,
     followUp: { lines: 'Lines, after a spanking.', corner: 'Corner time, after a spanking.', privileges: 'Privileges lost, after a spanking.', bed: 'Sent to bed, after a spanking.' }[e.d.kind],
-    excused: `You let it go: ${rule(e.d.rule)}.`, spoilt: '{They} started taking things for granted.', unspoilt: '{They} stopped taking things for granted.', didAsked: `${cap(choreDid(e.d.what))}, as you asked.`, refused: '{They} refused a consequence.', brat: e.d.playful ? 'Cheeky, in fun.' : { sass: 'Answered back.', deliberate: 'Broke a rule on purpose.', mischief: 'Mischief.', sulk: 'Sulked.' }[e.d.act], playAnswered: 'Cheek, answered: just what {they} {was} after.', drawingPraised: 'You praised {their} drawing.', drawingGiven: '{They} gave you a drawing.', drawingFridge: `{Their} drawing went on the fridge.`,
+    excused: `You let it go: ${rule(e.d.rule)}.`, ungrounded: e.d.earned ? 'Privileges back early: {they} earned it.' : 'Privileges back early.', spoilt: '{They} started taking things for granted.', unspoilt: '{They} stopped taking things for granted.', didAsked: `${cap(choreDid(e.d.what))}, as you asked.`, refused: '{They} refused a consequence.', brat: e.d.playful ? 'Cheeky, in fun.' : { sass: 'Answered back.', deliberate: 'Broke a rule on purpose.', mischief: 'Mischief.', sulk: 'Sulked.' }[e.d.act], playAnswered: 'Cheek, answered: just what {they} {was} after.', drawingPraised: 'You praised {their} drawing.', drawingGiven: '{They} gave you a drawing.', drawingFridge: `{Their} drawing went on the fridge.`,
     talk: 'A serious talk. You listened.', cuddle: `On your lap${e.d.mins >= 1 ? `, ${e.d.mins} minute${e.d.mins === 1 ? '' : 's'}` : ''}${e.d.kisses ? `, ${e.d.kisses === 1 ? 'a kiss' : e.d.kisses + ' kisses'}` : ''}.`, firstKiss: 'A first kiss, on the lips.', cuddleNo: '{They} didn’t want a cuddle.', cuddleDozed: '{They} fell asleep on you.', talkRaised: '{They} asked for a serious talk.', awayStart: 'You went away.', awayEnd: null, ended: '{They} left.', lieWorked: null, unfair: null, harsh: null, kept: null, served: null, bratHandled: null, bratLater: null, snap: 'A game of Snap.', letWin: 'You let {them} win at Snap.', cheated: '{They} cheated at Snap, in fun.', puzzle: `A jigsaw: ${World.PUZZLE_PICS[e.d.picture] || 'a picture'}.`, hidPiece: '{They} hid a jigsaw piece, in fun.', race: `A race game${e.d.rules === 'house' ? ', house rules' : ''}.`, miscounted: '{They} miscounted at the race game, in fun.', forfeit: e.d.tooHard ? 'Forfeit swats: too hard for a forfeit.' : 'Forfeit swats, paid.', houseRules: null, laterLapsed: 'You said later, and later never came.', gotAway: null, slid: null, fended: e.d.food ? `Made {themself} ${e.d.food}.` : 'Fended for {themself}.',
   }[e.type];
   return t ? [t, ago] : null;
@@ -3071,7 +3120,8 @@ function sandboxSheet() {
       ['upLate', 'Stay up late', () => force('upLate')], ['checkin', 'Page you', () => force('checkin')], ['out', S.activity.kind === 'out' ? 'Home from work' : 'Off to work',
         () => force('out', S.activity.kind === 'out' ? { on: false, present: SBX.here } : { hours: 8, present: SBX.here })], ['mess', 'Make a mess', () => force('mess', { mess: 0.8 })], ['tidy', 'Tidy the room', () => force('mess', { mess: 0 })],
       ['marks', 'Fresh marks', () => force('marks', { cheekL: 0.7, cheekR: 0.7, sitspotL: 0.8, sitspotR: 0.8, thighsL: 0.3, thighsR: 0.3 })], ['clear', 'Clear the marks', () => force('marks', {})],
-      ['salve', 'Ask for cream', () => force('request', { what: 'salve' })], ['maintenance', 'Ask for maintenance', () => force('request', { what: 'maintenance' })], ['scene', 'Ask for a spanking', () => force('request', { what: 'scene' })]];
+      ['salve', 'Ask for cream', () => force('request', { what: 'salve' })], ['maintenance', 'Ask for maintenance', () => force('request', { what: 'maintenance' })], ['scene', 'Ask for a spanking', () => force('request', { what: 'scene' })],
+      ['cuddle', 'Ask for a cuddle', () => force('request', { what: 'cuddle' })], ['cuddleWhine', 'Whine for a cuddle', () => force('request', { what: 'cuddle', whine: true })]];
     body.appendChild(segOf(other.map(([k, l]) => [k, l]), () => false, k => { sh.close(); other.find(x => x[0] === k)[2](); }));
     // (the chores as they stand; and how they'll answer the next time they're told to do one)
     body.appendChild(el('div', 'group', 'Chores'));
@@ -3110,6 +3160,10 @@ function sandboxSheet() {
     const late = [['tv', 'Up late: telly'], ['games', 'Up late: a game'], ['reading', 'Up late: a book'], ['cards', 'Up late: cards'], ['drawing', 'Up late: drawing'],
       ['puzzle', 'Up late: a jigsaw'], ['sneakTv', 'Sneak the telly'], ['sneakGames', 'Sneak a game']];
     body.appendChild(segOf(late, () => false, k => { sh.close(); if (k === 'sneakTv' || k === 'sneakGames') force('sneak', { what: k === 'sneakTv' ? 'tv' : 'games', present: SBX.here }); else force('upLate', { what: k }); }));
+    // (grounded for a day: just now, or half of it served; asking for them back, or whining for them; or not grounded at all)
+    const gr = World.status(S).grounded, grounds = [['ground', 'Grounded, a day'], ['half', 'Half served']].concat(gr ? [['ask', 'Ask for them back'], ['whine', 'Whine for them back'], ['off', 'Not grounded']] : []);
+    const g3 = segOf(grounds, () => false, k => { sh.close(); if (k === 'ask' || k === 'whine') force('request', { what: 'privileges', whine: k === 'whine' }); else force('ground', k === 'off' ? { off: true } : { served: k === 'half' ? 0.5 : 0 }); });
+    g3.style.marginTop = 'calc(var(--u) * 3)'; body.appendChild(g3);
     body.appendChild(el('div', 'group', '{Their} own time'));
     const own = [['tv', 'Watch TV'], ['games', 'Play a game'], ['reading', 'Read a book'], ['cards', 'Patience'], ['drawing', 'Draw'], ['puzzle', 'A jigsaw'], ['', 'Stop']];
     body.appendChild(segOf(own, k => (S.pastime ? S.pastime.what : '') === k && !!k, k => { sh.close(); force('pastime', { what: k }); }));
