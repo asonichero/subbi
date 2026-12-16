@@ -121,6 +121,7 @@ function open(o) {
       const how = [O.bare ? 'bare' : null, O.implement ? 'with ' + Race.IMPL[O.implement] : null, O.arm ? 'over the arm' : null].filter(Boolean).join(', ');
       if (O.swats) bits.push(`${o.name} owes ${NUM[O.swats] || O.swats} swats${how ? ', ' + how : ''}`);
       else if (how) bits.push(`anything ${o.name} owes: ${how}`);
+      if (O.corner) bits.push(`${O.swats ? 'then' : o.name + ' owes'} ${O.corner} minutes in the corner`);
       if (O.you.length) bits.push(`you owe ${O.you.map(k => (k === 'cuddle' ? 'a cuddle' : 'a compliment')).join(' and ')}`);
       owed.textContent = bits.length ? bits.join('; ') + '.' : '';
       const mine = G.next === 'you' && !busy && !closed && !G.over;
@@ -167,7 +168,7 @@ function open(o) {
     async function forfeit(f) {
       showCard(f); play('brat'); render();
       const k = f.who === 'you' ? { swap: 'race_inSwapYou', letOff: 'race_inLetOff' }[f.kind] || 'race_inYouForfeit'
-        : { swats: 'race_inSwats', extra: 'race_inExtra', bare: 'race_inBare', implement: 'race_inImplement', swap: 'race_inSwap', miss: 'race_inMiss', back: 'race_inBack', manners: 'race_inManners', nice: 'race_inNice' }[f.kind];
+        : { swats: 'race_inSwats', extra: 'race_inExtra', bare: 'race_inBare', implement: 'race_inImplement', corner: 'race_inCorner', swap: 'race_inSwap', miss: 'race_inMiss', back: 'race_inBack', manners: 'race_inManners', nice: 'race_inNice' }[f.kind];
       await wait(600); if (closed) return;
       line(say(k), f.who === 'you' ? (f.kind === 'letOff' ? 'happy' : 'smug') : f.kind === 'nice' ? 'shy' : ['swats', 'extra', 'bare', 'implement'].includes(f.kind) ? 'shy' : f.kind === 'swap' ? 'smug' : 'pout', 2200);
       if (f.kind === 'back') { await wait(500); V.pos[f.who] = f.from; await walk(f.who, f.from, f.to - f.from, false); }

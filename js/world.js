@@ -960,10 +960,10 @@ function raceRules(S, rules, now) {
     return { rules: R.rules, declined: why, text: line(S, key, rng) };
   });
 }
-// (what their terms allow in the forfeits: swats at all; bare; which implements)
+// (what their terms allow in the forfeits: swats at all; bare; which implements; corner time)
 function raceTerms(S) {
   const swats = Sub.allows(S.sub, 'spanking'), L = S.sub.limits;
-  return { swats, bare: swats && L.bare !== false, implements: swats ? (L.implements || []).filter(k => k !== 'hand' && Sub.allows(S.sub, 'spanking', k)) : [] };
+  return { swats, bare: swats && L.bare !== false, implements: swats ? (L.implements || []).filter(k => k !== 'hand' && Sub.allows(S.sub, 'spanking', k)) : [], corner: Sub.allows(S.sub, 'corner') };
 }
 function raceProgress(S, res) { if (S.race) { S.race.turns = res.turns; S.race.cheats = res.cheats; } }
 function raceEnd(S, res, now) {
@@ -1006,7 +1006,7 @@ function raceOver(S, res, t, rng, ev) {
   const Sr = S.raceSeries || (S.raceSeries = { games: 0, you: 0, them: 0 });
   Sr.rules = rules;
   if (fin && !ev) { Sr.games++; Sr[res.winner === 'you' ? 'you' : 'them']++; }
-  if (!ev && rules === 'house' && O && (O.swats > 0 || (O.you && O.you.length))) S.raceOwed = out.owed = { swats: O.swats || 0, you: (O.you || []).slice(), bare: !!O.bare && O.swats > 0, implement: O.swats > 0 && O.implement || null, arm: !!O.arm && O.swats > 0, t, lost: Sr.you > Sr.them, mode };
+  if (!ev && rules === 'house' && O && (O.swats > 0 || O.corner > 0 || (O.you && O.you.length))) S.raceOwed = out.owed = { swats: O.swats || 0, you: (O.you || []).slice(), bare: !!O.bare && O.swats > 0, implement: O.swats > 0 && O.implement || null, arm: !!O.arm && O.swats > 0, corner: O.corner || 0, t, lost: Sr.you > Sr.them, mode };
   else S.raceOwed = null;
   // (another? Finished, with you here, and not tired, low, sulking or near bed, and not all night: they may ask, more if playful, more
   // still as a sore loser, or to settle it at one each; or you can)
@@ -1042,10 +1042,11 @@ function raceAgain(S, now, o) {
     const mode = gameMode(S, S.flags.raceForce, rng), rules = Sr.rules || 'plain', O = S.raceOwed;
     S.race = { since: now, mode, rules, asked: !!o.theyAsked, turns: 0, again: Sr.games };
     return { ok: true, text: o.theyAsked ? null : line(S, 'race_againYes', rng), rules,
-      game: Object.assign({ seed: rng.int(1, 2 ** 30), mode, rules, owed: O ? { swats: O.swats, you: O.you.slice(), bare: O.bare, implement: O.implement, arm: O.arm } : null, series: Object.assign({}, Sr) }, raceTerms(S)) };
+      game: Object.assign({ seed: rng.int(1, 2 ** 30), mode, rules, owed: O ? { swats: O.swats, you: O.you.slice(), bare: O.bare, implement: O.implement, arm: O.arm, corner: O.corner || 0 } : null, series: Object.assign({}, Sr) }, raceTerms(S)) };
   });
 }
-// (settling up: their swats, over your knee (the scene's set up here; World.raceSwatted takes it), or let off; yours, paid, or not)
+// (settling up: their swats, over your knee (the scene's set up here; World.raceSwatted takes it), or let off; then their time in the corner,
+// as play (World.raceCorner's), or let off; yours, paid, or not)
 function raceSettle(S, what, now) {
   const O = S.raceOwed; if (!O) return null;
   advance(S, Math.max(S.clock.t, now), { present: true });
@@ -1070,13 +1071,21 @@ function raceSettle(S, what, now) {
       S.scene = { kind: 'forfeit', n: O.swats, t: now, implement: impl, position, bare, attitude, more };
       return Object.assign(out, { n: O.swats, attitude, more, profile: S.sub, rel: Object.assign({}, S.rel), marks: Object.assign({}, S.marks), implement: impl, position, bare, lights: true });
     }
-    if (what === 'letOff') { out.text = line(S, S.rel.desire >= WARM && (S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful) > 0.55 ? 'race_letOffAw' : 'race_letOff', rng); Object.assign(O, { swats: 0, bare: false, implement: null, arm: false }); }
+    if (what === 'corner') {
+      if (!(O.corner > 0) || !Sub.allows(S.sub, 'corner') || busy(S) || S.scene) return { ok: false };
+      const mins = O.corner; O.corner = 0; stopPastime(S, now);
+      S.activity = { kind: 'corner', since: now, until: now + mins * MIN, play: true };
+      Memory.add(S.memory, now, 'raceCorner', { mins }, 0.2);
+      Object.assign(out, { mins, until: S.activity.until, text: line(S, 'race_cornerGo', rng) });
+    }
+    else if (what === 'letOff') { out.text = line(S, S.rel.desire >= WARM && (S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful) > 0.55 ? 'race_letOffAw' : 'race_letOff', rng); Object.assign(O, { swats: 0, bare: false, implement: null, arm: false }); }
+    else if (what === 'cornerOff') { O.corner = 0; out.text = line(S, 'race_cornerOff', rng); }
     else if (what === 'cuddle' || what === 'praise') {
       const i = O.you.indexOf(what); if (i < 0) return { ok: false }; O.you.splice(i, 1);
       if (what === 'cuddle') { applyNeeds(S, { attention: 0.06 }); applyRel(S, { comfort: 0.005 }); S.last.cuddle = now; out.text = line(S, 'race_cuddle', rng); }
       else { applyNeeds(S, { attention: 0.05, fun: 0.02 }); applyRel(S, { desire: 0.01 }); out.text = line(S, 'race_praised', rng); }
     } else if (what === 'skip') { applyNeeds(S, { attention: -0.01 }); out.text = line(S, 'race_youSkip', rng); O.you = []; }
-    if (!(O.swats > 0) && !O.you.length) S.raceOwed = null;
+    if (!(O.swats > 0) && !(O.corner > 0) && !O.you.length) S.raceOwed = null;
     return out;
   });
 }
@@ -1088,8 +1097,13 @@ function raceSettle(S, what, now) {
 function raceSwatted(S, res, now) {
   const sc = S.scene; if (!sc || sc.kind !== 'forfeit') return null;
   const F = res.forfeit || {};
-  S.scene = null; if (S.raceOwed) { Object.assign(S.raceOwed, { swats: 0, bare: false, implement: null, arm: false }); if (F.called || !S.raceOwed.you.length) S.raceOwed = null; }
   const word = res.outcome === 'word';
+  // (their word, or red: the corner's off too; attitude called, everything left owed is)
+  S.scene = null;
+  if (S.raceOwed) {
+    Object.assign(S.raceOwed, { swats: 0, bare: false, implement: null, arm: false }); if (word || res.outcome === 'red') S.raceOwed.corner = 0;
+    if (F.called || (!S.raceOwed.you.length && !(S.raceOwed.corner > 0))) S.raceOwed = null;
+  }
   setMarks(S, res.marks, now);
   if (res.salve && marked(S)) salveOn(S, now, { during: true });
   return withRng(S, rng => {
@@ -3651,6 +3665,7 @@ function settle(S, bs, now, verdict, kind, w) {
   }
 }
 function finishConsequence(S, t, rng, ev, present) {
+  if (S.activity.play) return finishPlayCorner(S, t, rng, ev, present);
   const A = S.activity; S.activity = { kind: 'idle', since: t };
   // (lines or corner time after a spanking: what it does, once it's done)
   if (A.follow) { const E = Discipline.follow(A.follow, S.rel); applyNeeds(S, E.needs); applyRel(S, E.rel); }
@@ -3669,6 +3684,17 @@ function finishConsequence(S, t, rng, ev, present) {
     if (m) { const b = breach(S, rng, m, 'caught', t, { deliberate: true }); b.knownAt = t; e.breach = b.id; }
   }
   Memory.add(S.memory, t, 'served', { kind: A.kind, mood }, 0.3);
+  ev.push(e);
+}
+// (a race forfeit's corner time, done: play, so no aftercare and nothing on the list. They come out of it quiet, cheeky if they're warm and
+// playful, or grumbling if they're sour, and that's only a grumble. Not here, it ends when you go, as a game at the table does.)
+function finishPlayCorner(S, t, rng, ev, present) {
+  const A = S.activity; S.activity = { kind: 'idle', since: t };
+  const pl = S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful;
+  const mood = sourness(S) >= SOUR && rng.chance(0.6) ? 'sour' : feeling(S) === 'warm' && rng.chance(c01(0.25 + 0.6 * (pl - 0.4) + 0.4 * (S.flags.playUrge || 0))) ? 'cheeky' : 'quiet';
+  if (present !== false) { applyNeeds(S, { attention: 0.03, structure: 0.02 }); applyRel(S, { submission: 0.005 }); }
+  const e = { t, type: 'served', kind: 'corner', play: true, mood, early: present === false && t < A.until, corner: { calls: A.calls || 0, added: Math.round((A.added || 0) / MIN), bare: false } };
+  e.text = present === false ? null : line(S, 'race_cornerDone' + (mood === 'quiet' ? '' : '_' + mood), rng);
   ev.push(e);
 }
 // ── Lines, not always as they should be ──
@@ -3746,7 +3772,8 @@ function checkLines(S, id, answer, now) {
 // you coming and be as they should be; else it's there to see, till they notice you (three more minutes, caught). Or they slip off out of the
 // corner altogether: refusing a consequence, on the list, as giving up on lines is. Each half-minute's doing is worked out on its own, by its
 // own generator, so it's the same however often it's asked, and the rest of the day plays out as it would have.
-const CORNER = { bucket: 15000, add: 2 * MIN, caught: 3 * MIN, addMax: 10 * MIN, quiet: 45000, seen: 30000, leave: 0.2 };
+// A race forfeit's corner time is play: a minute more when called (two, caught relaxing), five at most; and it ends when you go.
+const CORNER = { bucket: 15000, add: 2 * MIN, caught: 3 * MIN, addMax: 10 * MIN, quiet: 45000, seen: 30000, leave: 0.2, play: { add: MIN, caught: 2 * MIN, addMax: 5 * MIN } };
 const cornerRng = (S, A, n) => Rng.create(((S.seed >>> 0) ^ Math.imul(((Math.floor(A.since / 1000) >>> 0) + Math.imul(n, 7919)) >>> 0, 2654435761)) >>> 0);
 function cornerRestless(S, A, t) {
   const R = S.rel, spent = A.follow && !(A.after && A.after.mood === 'unbroken') ? 0.6 : 1, f = c01((t - A.since) / Math.max(MIN, A.until - A.since));
@@ -3773,7 +3800,7 @@ function cornerCall(S, now) {
   const A = S.activity; if (A.kind !== 'corner') return { ok: false, reason: 'gone' };
   const x = cornerAct(S, now); if (!x) return { ok: false, reason: 'still' };
   return withRng(S, rng => {
-    const more = Math.min(x.relaxed ? CORNER.caught : CORNER.add, Math.max(0, CORNER.addMax - (A.added || 0)));
+    const C = A.play ? CORNER.play : CORNER, more = Math.min(x.relaxed ? C.caught : C.add, Math.max(0, C.addMax - (A.added || 0)));
     A.until += more; A.added = (A.added || 0) + more; A.calls = (A.calls || 0) + 1; A.quietUntil = now + CORNER.quiet; A.calledN = x.n;
     if (x.relaxed) { A.relaxed = null; Memory.add(S.memory, now, 'cornerCaught', { how: x.act }, 0.4); }
     applyNeeds(S, { structure: 0.01, attention: 0.01 }); applyRel(S, { compliance: 0.01 });
@@ -3783,6 +3810,7 @@ function cornerCall(S, now) {
 }
 function cornerStep(S, t0, t1, present, rng, ev) {
   const A = S.activity, dt = Math.max(0, Math.min(t1, A.until) - Math.max(t0, A.since)) / MIN;
+  if (A.play && !present) return finishPlayCorner(S, Math.min(t1, A.until), rng, ev, false);
   if (present) {
     A.watched = (A.watched || 0) + dt;
     // (back in sight, relaxed: they may hear you first; else it's there to see, till they notice you)

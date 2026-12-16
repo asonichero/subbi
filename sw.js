@@ -1,6 +1,6 @@
 // Subbi: the service worker. Everything the app needs is cached on install, so it opens offline and installs as an app. Cache first; a new
 // VERSION replaces the old cache, and the app (js/ui/app.js's keepFresh) loads it at its first quiet moment. Nothing is ever sent anywhere: the save stays in the browser's storage.
-const VERSION = 'subbi-m2-112';
+const VERSION = 'subbi-m2-113';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'fonts/subbi-pixel.otf', 'icons/icon-192.png', 'icons/icon-512.png',
   'js/rng.js', 'js/pain.js', 'js/talk.js', 'js/sub.js', 'js/needs.js', 'js/memory.js', 'js/rules.js', 'js/snap.js', 'js/puzzle.js', 'js/race.js', 'js/brat.js', 'js/discipline.js', 'js/lines.js',
   'js/world.js', 'js/save.js', 'js/correction.js', 'js/ui/pix.js', 'js/ui/figure.js', 'js/ui/avatar.js', 'js/ui/icons.js', 'js/ui/room.js', 'js/ui/scene.js',

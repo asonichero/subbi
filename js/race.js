@@ -5,7 +5,8 @@
 // Theirs: swats, paid after, as many as the die said on the roll that landed them there, or two more for luck; and how what's owed is
 // paid: bare, or with an implement their terms allow (the belt, and sometimes the paddle, over the arm of the sofa) (all of these only if
 // their terms allow a spanking; bare, only if they allow bare); a turn missed, nose to the wall, back three, asking properly for every roll
-// till the end, something nice said about you, or swapping places with you.
+// till the end, something nice said about you, swapping places with you, or five minutes in the corner, after, as play (if their terms allow
+// corner time; up to fifteen).
 // Yours: a cuddle, after, something you like about them, after, letting them off two of what they owe, a turn missed, back three, or
 // swapping places with them.
 //
@@ -15,7 +16,8 @@
 // back to where the die put them (shortcut, slip or forfeit and all). Called on a turn they counted right: you were wrong.
 //
 //   Race.create({ seed, mode: 'fair' | 'playful' | 'malicious', rules: 'plain' | 'house', swats (bool: their terms allow a spanking), bare (bool: and
-//   bare), implements ([spoon, hairbrush, paddle, belt]: those their terms allow), owed? ({ swats, you, bare, implement, arm }: carried over from
+//   bare), implements ([spoon, hairbrush, paddle, belt]: those their terms allow), corner (bool: corner time), owed? ({ swats, you, bare, implement,
+//   arm, corner (minutes) }: carried over from
 //   the game before, in a rematch: it's added to, and settled after the last) }) → game
 //   Race.roll(G) → { who, skipped } | { who, roll, from, to (where the move ended), steps, cheat: null | { real, delta, how }, jump, forfeit, home }
 //   Race.accuse(G) → { caught, from, to, jump, forfeit } · Race.done(G)
@@ -34,17 +36,20 @@ const FORFEITS = {
   extra: { who: 'them', swats: true, text: 'Two more swats, after, for luck.' },
   bare: { who: 'them', how: true, text: 'Bare: whatever’s owed is taken bare.' },
   implement: { who: 'them', how: true, text: 'An implement, for whatever’s owed.' },
+  corner: { who: 'them', text: 'Five minutes in the corner, after.' },
   miss: { text: 'Miss a turn: nose to the wall.' }, back: { text: 'Back three squares.' }, swap: { text: 'Swap places with the other player.' },
   manners: { who: 'them', text: 'Ask properly for every roll, till the end.' }, nice: { who: 'them', text: 'Say something nice about the other player.' },
   cuddle: { who: 'you', text: 'A cuddle, after.' }, praise: { who: 'you', text: 'Tell {them} something you like about {them}, after.' },
   letOff: { who: 'you', text: 'Let {them} off two of what {they} owe{s}.' },
 };
+const CORNER_MINS = 5, CORNER_MAX = 15;
 const COUNT = ['', 'One swat', 'Two swats', 'Three swats', 'Four swats', 'Five swats', 'Six swats'];
 // (their deck: swats three times over, the rest once; what's allowed decides the rest)
 function deck(G, who) {
   if (who === 'you') return ['cuddle', 'praise', 'miss', 'back', 'swap'].concat(G.swats ? ['letOff'] : []);
-  if (!G.swats) return ['miss', 'back', 'manners', 'nice', 'swap'];
-  return ['swats', 'swats', 'swats', 'extra', 'miss', 'back', 'manners', 'nice', 'swap'].concat(G.bare ? ['bare'] : [], G.impls.length ? ['implement'] : []);
+  const corner = G.corner ? ['corner'] : [];
+  if (!G.swats) return ['miss', 'back', 'manners', 'nice', 'swap'].concat(corner);
+  return ['swats', 'swats', 'swats', 'extra', 'miss', 'back', 'manners', 'nice', 'swap'].concat(G.bare ? ['bare'] : [], G.impls.length ? ['implement'] : [], corner);
 }
 
 function create(o) {
@@ -52,9 +57,9 @@ function create(o) {
   const r = Rng.create(o.seed || 1), mode = o.mode || 'fair', rules = o.rules === 'house' ? 'house' : 'plain';
   const G = {
     pos: { you: 0, them: 0 }, next: 'you', turns: 0, theirTurns: 0, mode, rules, swats: !!o.swats, over: false, winner: null,
-    bare: !!o.swats && !!o.bare, impls: o.swats ? (o.implements || []).filter(k => IMPL[k]) : [],
+    bare: !!o.swats && !!o.bare, impls: o.swats ? (o.implements || []).filter(k => IMPL[k]) : [], corner: !!o.corner,
     miss: { you: false, them: false }, manners: false, decks: { you: [], them: [] }, forfeits: [],
-    owed: { swats: (o.owed && o.owed.swats) || 0, you: ((o.owed && o.owed.you) || []).slice(), bare: !!(o.owed && o.owed.bare), implement: (o.owed && o.owed.implement) || null, arm: !!(o.owed && o.owed.arm) },
+    owed: { swats: (o.owed && o.owed.swats) || 0, you: ((o.owed && o.owed.you) || []).slice(), bare: !!(o.owed && o.owed.bare), implement: (o.owed && o.owed.implement) || null, arm: !!(o.owed && o.owed.arm), corner: (o.owed && o.owed.corner) || 0 },
     cheats: [], cheatsLeft: mode === 'playful' ? r.int(1, 2) : mode === 'malicious' ? 3 : 0, plan: mode === 'playful' ? r.int(2, 6) : 0, window: null, wrong: 0, rs: 0,
   };
   G.rs = r.state;
@@ -76,6 +81,7 @@ function draw(G, who, r, roll) {
   if (kind === 'swats') { const n = Math.max(1, Math.min(6, roll || 1)); G.owed.swats += n; out.n = n; out.text = `${COUNT[n]}, after: what the die said.`; }
   else if (kind === 'extra') { G.owed.swats += 2; out.n = 2; }
   else if (kind === 'bare') G.owed.bare = true;
+  else if (kind === 'corner') { G.owed.corner = Math.min(CORNER_MAX, (G.owed.corner || 0) + CORNER_MINS); out.n = G.owed.corner; if (out.n > CORNER_MINS) out.text = `Five more minutes in the corner, after: ${out.n} in all.`; }
   else if (kind === 'implement') {
     const k = r.pick(G.impls), arm = k === 'belt' || (k === 'paddle' && r.chance(0.5));
     Object.assign(G.owed, { implement: k, arm }); out.implement = k; out.arm = arm;
@@ -162,10 +168,10 @@ function done(G) { return G.over; }
 function result(G) {
   return { finished: G.over, winner: G.winner, you: G.pos.you, them: G.pos.them, mode: G.mode, rules: G.rules,
     cheats: G.cheats.map(c => ({ delta: c.delta, how: c.how, caught: c.caught })), wrong: G.wrong, turns: G.turns,
-    owed: { swats: G.owed.swats, you: G.owed.you.slice(), bare: G.owed.bare, implement: G.owed.implement, arm: G.owed.arm }, forfeits: G.forfeits.length, manners: G.manners };
+    owed: { swats: G.owed.swats, you: G.owed.you.slice(), bare: G.owed.bare, implement: G.owed.implement, arm: G.owed.arm, corner: G.owed.corner || 0 }, forfeits: G.forfeits.length, manners: G.manners };
 }
 
-const api = { N, JUMPS, FORFEIT_AT, FORFEITS, IMPL, create, roll, accuse, done, result };
+const api = { N, JUMPS, FORFEIT_AT, FORFEITS, IMPL, CORNER_MINS, CORNER_MAX, create, roll, accuse, done, result };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Race = api;
 })(typeof window !== 'undefined' ? window : globalThis);
