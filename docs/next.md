@@ -1,6 +1,6 @@
 # Next: notes for the next session
 
-Your ideas, written down at the end of the session that built timed meals and chores, the early night and cooking. All of them are now built except role play, which waits on our conversation; each built one points to its section in design.md.
+Your ideas, written down at the end of the session that built timed meals and chores, the early night and cooking. All of them are now built, role play included; each built one points to its section in design.md.
 
 ## Meals with more to them (built)
 - See design.md, "What's for breakfast": three kinds by the time of day, a favourite of each, and each dish with its own fill, cooking and eating time, and what it does for them.
@@ -27,8 +27,8 @@ Your ideas, written down at the end of the session that built timed meals and ch
 ## Over the arm of the sofa (built)
 - See design.md, under Discipline: "over the arm of the sofa", its view from above, and the belt across both cheeks at once.
 
-## Role play
-- The six scenes need work. Talk it through with you before building anything.
+## Role play (built)
+- Talked through, then built: five roles (late for work, a speeding ticket, overdue library books, cheating at cards, a kitchen), each with its own implement and form of address, and a favourite role found out in play. See design.md and the README's scenes.
 
 ## A possible order
 1. Lines not done as expected (engine, small).

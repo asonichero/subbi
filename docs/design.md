@@ -709,7 +709,7 @@ Off until turned on, from Notifications in the menu's Settings. A ping on the ph
 ## Milestones
 1. **The engine.** *Done.* Port `pain`, `talk`, `grow` and the line structure. Take the correction logic out of `session.js`. Write the needs, rules, brat and memory systems, and the clock with catch-up. All of it tested headless with `node --test`, plus a balance harness (`tools/simulate.js`) that plays each way of looking after them over weeks.
 2. **A vertical slice.** *Done.* The 18+ gate, the creator, the terms conversation, the studio room, needs and care actions, about five rules, all four ways of catching, all four kinds of bratting, the discipline menu with an interactive spanking (hand and hairbrush), aftercare, memory-driven lines, save and export, away mode, and installing as a PWA.
-3. **Notifications.** Web push through a small server that sends what the app has scheduled.
+3. **Notifications.** *Done.* Web push through a small server (`server/`, a Cloudflare Worker) that sends what the app has scheduled. See "Notifications" above.
 4. **Play and economy.** Coins and trust milestones, a shop, dress-up, decorating, and the first mini-games.
 5. **Release.** More rules, consequences and implements; hosting; the terms and privacy pages; polish.
 
