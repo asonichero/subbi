@@ -1532,7 +1532,8 @@ function illUp(S, now, o) {
     const I = S.ill;
     if (o.no) { I.no = I.no || {}; I.no.up = now; applyNeeds(S, { fun: -0.02 }); return { ok: true, no: true, text: line(S, 'illUp_no', rng) }; }
     if (!onTheMend(S, now)) return { ok: false, reason: 'notYet', text: line(S, 'illUp_notYet', rng) };
-    I.up = now; stopPastime(S, now, null);
+    // (at the telly or a book, they carry on with it on the sofa, and you with them if you were)
+    I.up = now; if (S.pastime && S.pastime.ill) S.pastime.at = 'sofa'; else stopPastime(S, now, null);
     const tvBack = bedTv(S); if (tvBack) S.room.tv = null;
     const nursed = nurse(S, now, 'sofa');
     applyNeeds(S, { fun: 0.05, attention: 0.03 }); applyRel(S, { comfort: 0.005 });
@@ -2368,7 +2369,8 @@ function illAsk(S, hours, t, ev) {
   const mine = p => p.kind === 'request' && ILL_REQ.includes(p.what), I = S.ill;
   if (!I || S.activity.kind !== 'poorly') { if (S.pending.some(mine)) S.pending = S.pending.filter(p => !mine(p)); return; }
   S.pending = S.pending.filter(p => !(mine(p) && (p.what === 'illTv' ? illHas(S, 'tv') : p.what === 'illUp' ? !!I.up : !!S.room.book)));
-  if (S.focus || S.scene || S.cuddle || S.bond.status !== 'together' || S.pending.some(p => p.kind === 'request' || p.kind === 'aftercare')) return;
+  // (with you at the telly or a book, or cuddled up, they still ask: what they're asking for waits till after, or comes along)
+  if (S.scene || S.bond.status !== 'together' || S.pending.some(p => p.kind === 'request' || p.kind === 'aftercare')) return;
   const grounded = S.flags.groundedUntil > t, no = I.no || {}, again = k => !(t - (no[k] || -1e15) < ILL_ASK_AGAIN * HOUR);
   const what = onTheMend(S, t) && !I.up && again('up') ? 'up' : !S.room.book && again('book') ? 'book' : !illHas(S, 'tv') && again('tv') && !(grounded && no.tvGrounded) ? 'tv' : null; if (!what) return;
   const [after, rate] = ILL_ASK[what === 'tv' && grounded ? 'tvGrounded' : what];
@@ -2418,8 +2420,9 @@ function illHelp(S, what, now, o) {
     Memory.add(S.memory, now, 'illHelp', { what, asked, grounding }, 0.4);
     const key = grounding ? 'illGot_' + grounding : (asked ? 'illGot_' : 'illSurprise_') + what;
     const out = { ok: true, what, asked, grounded, grounding, nursed, text: line(S, key, rng) };
-    // (asked for: they take it up now, and would like you with them)
-    if (asked) {
+    // (asked for: they take it up now, and would like you with them; with you at something else already, or cuddled up, it's for after)
+    if (asked && (S.focus || S.illCuddle)) out.later = true;
+    else if (asked) {
       const k = what === 'tv' ? 'tv' : 'reading', D = PASTIMES[k];
       stopPastime(S, now, null); startPastime(S, k, I.up ? 'sofa' : 'inBed', now, rng.int(D.mins[0], D.mins[1]), rng, null); Object.assign(S.pastime, { ill: true, suggested: true });
       out.started = k; out.join = line(S, what === 'tv' ? 'illJoin_tv' : 'illJoin_book', rng);

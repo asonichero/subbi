@@ -171,3 +171,20 @@ test('better, they remember it some days on: what they liked best; left alone, t
   const L = poorly(2, t); World.force(L, 'ill', { on: false }, t + 20 * HOUR);
   assert.equal(L.flags.remember.kind, 'leftIll');
 });
+
+test('with you at the telly, or cuddled up, they still ask; what they asked for waits till after, and getting up takes the telly to the sofa, you too', () => {
+  let S = null, asked = null;
+  for (let seed = 1; seed <= 8 && !asked; seed++) {
+    S = poorly(seed, t); S.room.tv = 'bed'; S.ill.wokeAt = t + DAY; S.room.book = null;
+    World.force(S, 'pastime', { what: 'tv' }, t); S.pastime.ill = true;
+    assert.ok(World.focusStart(S, 60, t + MIN, { joined: true }).ok);
+    for (let k = 1; k <= 5 && !asked; k++) { World.advance(S, t + MIN + k * 10 * MIN, { present: true }); asked = S.pending.find(p => p.kind === 'request' && p.what === 'illBook'); }
+  }
+  assert.ok(asked, 'they ask for a book while you watch with them');
+  const now = S.clock.t, r = World.illHelp(S, 'book', now + MIN, { book: 1 });
+  assert.ok(r.ok && r.asked && r.later && !r.join); assert.ok(S.focus, 'still watching together'); assert.equal(S.pastime.what, 'tv');
+  // (on the mend: up, and the telly with them, and you)
+  S.ill.until = now + 5 * HOUR;
+  const u = World.illUp(S, now + 2 * MIN); assert.ok(u.ok && u.tvBack);
+  assert.ok(S.focus, 'still together'); assert.equal(S.pastime.what, 'tv'); assert.equal(S.pastime.at, 'sofa');
+});

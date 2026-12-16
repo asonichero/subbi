@@ -1004,7 +1004,7 @@ async function illAsked(p) {
     if (!r.ok) return toast(REFUSED[r.reason] || 'Not now.');
     Sound.play('care'); room.emote('e_heart', 2.4, tv ? 'Grateful you brought the telly round.' : 'Grateful for the book.');
     await D.line({ who: 'sub', text: r.text, expr: grounding ? 'tender' : 'happy' });
-    toast(pn((tv ? 'The telly’s at the foot of the bed now, facing {them}.' : `${cap(World.BOOKS[book])}, by the bed.`) + groundingToast(r) + (r.nursed ? ' That’s looking after {them}, too.' : '')), 3800);
+    toast(pn((tv ? 'The telly’s at the foot of the bed now, facing {them}.' : `${cap(World.BOOKS[book])}, by the bed.`) + (r.later ? ' For after.' : '') + groundingToast(r) + (r.nursed ? ' That’s looking after {them}, too.' : '')), 3800);
     await illJoin(D, r);
   } finally { D.close(); save(); refresh(); }
 }
