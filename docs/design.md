@@ -177,12 +177,13 @@ In the sandbox, the panel sets how they'll do the next jigsaw: as they are, fair
 ### The race game, with you
 Pick *A board game* from the Play sheet. They can say no as they can to Snap. You sit on the rug with the board between you.
 
-The game (`js/race.js`, and `js/ui/race.js` for the board): our own race board of forty squares, back and forth in five rows, with green shortcuts up and red slips back, and a die. You roll, they roll; first home wins. About twenty turns.
+The game (`js/race.js`, and `js/ui/race.js` for the board): our own race board of forty-eight squares, back and forth in six rows of eight, with five green shortcuts up and five red slips back, and a die. You roll, they roll; first home wins. About twenty-five turns.
 
-**Plain or house rules.** Before you start, you choose. Some days they ask for house rules themselves ("House rules, though. Yes?"), from fondness and playfulness, and you can still say plain. Under house rules, seven squares carry a star: land on one and you draw a forfeit, read out on a card.
-- **Theirs:** swats, after, as many as the die said on the roll that landed them there (one to six); miss a turn; back three; ask nicely before every roll for a while ("Can I roll, please, {you}?"); something nice about you.
-- **Yours:** a cuddle, after; something you like about them, after; miss a turn; back three.
-- **No swats** if their terms don't include a spanking: their deck has none.
+**Plain or house rules.** Before you start, you choose. Some days they ask for house rules themselves ("House rules, though. Yes?"), from fondness and playfulness, and you can still say plain. Under house rules, fifteen squares carry a star (nearly one in three, none on a shortcut or a slip): land on one and you draw a forfeit, read out on a card.
+- **Theirs:** swats, after, as many as the die said on the roll that landed them there (one to six), three times in the deck; two more, for luck; and how whatever's owed is paid: **bare** ("Bare? …Oh, you're enjoying this."), or with **an implement** their terms allow, the wooden spoon, the hairbrush, the paddle or the belt (the last drawn stands; the belt over the arm of the sofa, the paddle half the time); miss a turn; back three; ask nicely before every roll for a while ("Can I roll, please, {you}?"); something nice about you; or swap places with you.
+- **Yours:** a cuddle, after; something you like about them, after; let them off two of what they owe ("Best card in the deck."); miss a turn; back three; or swap places with them.
+- **No swats** if their terms don't include a spanking: their deck has none, nor any of how it's paid, and yours has no letting off. Bare only if their terms allow it (as for the corner); an implement only one their terms allow, at the time it's paid, or it's the hand.
+- Owed so far shows under their name, how it's to be paid included ("Alex owes five swats, bare, with the wooden spoon"). Settling up says it too, and opens the count as drawn: bare from the start, the implement in your hand, over the arm (*Over the arm, then*) or across your knee. A miscount caught takes back what it drew, a swap or how it's paid as well.
 
 They can turn house rules down, and that isn't naughty: it's them telling you how they are. They do if they're sore (marked, or spanked in the last few hours), if they used their word in the last day, if they're hurt rather than warm, if they're sour, or if they're low.
 

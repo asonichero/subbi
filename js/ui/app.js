@@ -1384,17 +1384,20 @@ async function raceFlow(o) {
     const O = S.raceOwed; if (!O) return;
     // (settling up: theirs first)
     if (O.swats > 0) {
-      const n = O.swats, words = RaceView.NUM[n] || String(n);
-      await D.line({ who: 'you', text: `Settling up. That’s ${words} swats you owe me.`, react: 'shy' });
-      await D.line({ who: 'sub', text: say('race_owe'), expr: 'shy' }, 'choices');
-      const c = await D.choose([{ label: 'Over my knee, then', v: 'swats' }, { label: 'I’ll let you off', v: 'letOff' }], null, `${cap(words)} swats, one at a time with the hand, and {they} count{s} them. As play: nothing on the list. {Their} word stops it, as ever.`);
+      // (how it's paid: bare, an implement, over the arm of the sofa, as the forfeits said)
+      const n = O.swats, words = RaceView.NUM[n] || String(n), impl = O.implement && Sub.allows(S.sub, 'spanking', O.implement) ? O.implement : 'hand', arm = World.positionFor(impl, O.arm ? 'arm' : null) === 'arm';
+      const how = [O.bare ? 'bare' : null, impl !== 'hand' ? `with ${Sub.IMPL_NAME[impl]}` : null, arm ? 'over the arm of the sofa' : null].filter(Boolean).join(', ');
+      await D.line({ who: 'you', text: `Settling up. That’s ${words} swats you owe me${how ? ', ' + how : ''}.`, react: 'shy' });
+      await D.line({ who: 'sub', text: say(impl !== 'hand' ? 'race_oweImpl' : O.bare ? 'race_oweBare' : 'race_owe'), expr: 'shy' }, 'choices');
+      const c = await D.choose([{ label: arm ? 'Over the arm, then' : 'Over my knee, then', v: 'swats' }, { label: 'I’ll let you off', v: 'letOff' }], null,
+        `${cap(words)} swats, one at a time ${impl === 'hand' ? 'with the hand' : `with ${Sub.IMPL_NAME[impl]}`}${O.bare ? ', bare' : ''}${arm ? ', over the arm of the sofa' : ''}, and {they} count{s} them. As play: nothing on the list. {Their} word stops it, as ever.`);
       if (c.v === 'letOff') { const l = World.raceSettle(S, 'letOff', Clock.now()); save(); await D.line({ who: 'you', text: 'Go on. I’ll let you off.', react: 'happy' }); if (l && l.text) await D.line({ who: 'sub', text: l.text, expr: 'smug' }); }
       else {
         const sc = World.raceSettle(S, 'swats', Clock.now()); save();
         if (sc && sc.ok) {
           D.close();
-          const sres = await Spank.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: sc.profile, rel: sc.rel, marks: sc.marks, implement: 'hand',
-            rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: forfeitVoice(sc.n, sc.attitude > 0), name: name(), word: S.sub.word, scale: roomK, lights: true,
+          const sres = await Spank.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: sc.profile, rel: sc.rel, marks: sc.marks, implement: sc.implement,
+            position: sc.position, clothes: sc.bare ? { bottoms: 'down', under: 'down' } : undefined, rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: forfeitVoice(sc.n, sc.attitude > 0), name: name(), word: S.sub.word, scale: roomK, lights: true,
             forfeit: { n: sc.n, more: sc.more, attitude: sc.attitude, say: (k, f) => say(k, { fills: f }) } });
           const sw = World.raceSwatted(S, sres, Clock.now()); save(); refresh();
           D = talker();

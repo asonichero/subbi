@@ -1,5 +1,5 @@
-// Subbi: the race game, on the rug (js/race.js plays it). Their face along the top, where you both are, and what's owed; the board, forty
-// squares winding up from the bottom left, the shortcuts (green arrows up) and slips (red arrows down), and under house rules the forfeit
+// Subbi: the race game, on the rug (js/race.js plays it). Their face along the top, where you both are, and what's owed; the board, forty-
+// eight squares, six rows of eight, winding up from the bottom left, the shortcuts (green arrows up) and slips (red arrows down), and under house rules the forfeit
 // squares (gold, starred); the die under it. Yours: Roll. Theirs, after a beat: the die, and their counter moves a square at a time
 // (asking first, if a forfeit's told them to: Go on lets them). Miscounting shows: the die says one thing and the counter goes another; in
 // fun they count it out loud. Count!, till your next roll; home on their own move, it waits on you, Count! or Good game, as a miscount home
@@ -13,7 +13,7 @@ function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.
 // (the sub's pronouns in what's shown: js/sub.js's Sub.pn)
 const pn = t => (root.Sub && root.Sub.pn ? root.Sub.pn(t) : t);
 const btn = (label, cls, fn) => { const b = el('button', 'btn' + (cls ? ' ' + cls : ''), label); b.type = 'button'; if (fn) b.addEventListener('click', fn); return b; };
-const INK = '#3a2228', Q = 14, COLS = 8, ROWS = 5, LEFT = 11, TOP = 2, W = LEFT + COLS * Q + 2, H = TOP + ROWS * Q + 2;
+const INK = '#3a2228', Q = 14, COLS = 8, ROWS = 6, LEFT = 11, TOP = 2, W = LEFT + COLS * Q + 2, H = TOP + ROWS * Q + 2;
 const COLOUR = { you: '#3a6ad8', them: '#d84a4a' };
 const WORDS = ['', 'One', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
 const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
@@ -118,7 +118,9 @@ function open(o) {
       draw(); paintDie(die, V.face);
       score.textContent = `You: ${V.pos.you} · ${o.name}: ${V.pos.them}`;
       const O = G.owed, bits = [];
-      if (O.swats) bits.push(`${o.name} owes ${NUM[O.swats] || O.swats} swats`);
+      const how = [O.bare ? 'bare' : null, O.implement ? 'with ' + Race.IMPL[O.implement] : null, O.arm ? 'over the arm' : null].filter(Boolean).join(', ');
+      if (O.swats) bits.push(`${o.name} owes ${NUM[O.swats] || O.swats} swats${how ? ', ' + how : ''}`);
+      else if (how) bits.push(`anything ${o.name} owes: ${how}`);
       if (O.you.length) bits.push(`you owe ${O.you.map(k => (k === 'cuddle' ? 'a cuddle' : 'a compliment')).join(' and ')}`);
       owed.textContent = bits.length ? bits.join('; ') + '.' : '';
       const mine = G.next === 'you' && !busy && !closed && !G.over;
@@ -164,10 +166,13 @@ function open(o) {
     }
     async function forfeit(f) {
       showCard(f); play('brat'); render();
-      const k = f.who === 'you' ? 'race_inYouForfeit' : { swats: 'race_inSwats', miss: 'race_inMiss', back: 'race_inBack', manners: 'race_inManners', nice: 'race_inNice' }[f.kind];
+      const k = f.who === 'you' ? { swap: 'race_inSwapYou', letOff: 'race_inLetOff' }[f.kind] || 'race_inYouForfeit'
+        : { swats: 'race_inSwats', extra: 'race_inExtra', bare: 'race_inBare', implement: 'race_inImplement', swap: 'race_inSwap', miss: 'race_inMiss', back: 'race_inBack', manners: 'race_inManners', nice: 'race_inNice' }[f.kind];
       await wait(600); if (closed) return;
-      line(say(k), f.who === 'you' ? 'smug' : f.kind === 'nice' ? 'shy' : f.kind === 'swats' ? 'shy' : 'pout', 2200);
+      line(say(k), f.who === 'you' ? (f.kind === 'letOff' ? 'happy' : 'smug') : f.kind === 'nice' ? 'shy' : ['swats', 'extra', 'bare', 'implement'].includes(f.kind) ? 'shy' : f.kind === 'swap' ? 'smug' : 'pout', 2200);
       if (f.kind === 'back') { await wait(500); V.pos[f.who] = f.from; await walk(f.who, f.from, f.to - f.from, false); }
+      // (places swapped: both counters cross the board)
+      if (f.kind === 'swap' && f.swap.you[0] !== f.swap.you[1]) { await wait(400); V.pos.you = f.swap.you[0]; V.pos.them = f.swap.them[0]; await fly('you', f.swap.you[0], f.swap.you[1]); if (closed) return; await fly('them', f.swap.them[0], f.swap.them[1]); }
       await wait(1300);
     }
     async function yours() {

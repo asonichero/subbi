@@ -945,8 +945,7 @@ function raceStart(S, now, o) {
     stopPastime(S, now);
     S.race = { since: now, mode, rules: null, asked: ask, turns: 0 };
     S.raceSeries = { games: 0, you: 0, them: 0 };
-    const swats = Sub.allows(S.sub, 'spanking');
-    return { ok: true, text: line(S, ask ? (sour ? 'race_askHouseSour' : 'race_askHouse') : 'race_yes', rng), ask, sour, plain: why, game: { seed: rng.int(1, 2 ** 30), mode, swats } };
+    return { ok: true, text: line(S, ask ? (sour ? 'race_askHouseSour' : 'race_askHouse') : 'race_yes', rng), ask, sour, plain: why, game: Object.assign({ seed: rng.int(1, 2 ** 30), mode }, raceTerms(S)) };
   });
 }
 // (the rules, chosen: house rules they'd rather not, and it's plain, said kindly; and it's not naughty)
@@ -960,6 +959,11 @@ function raceRules(S, rules, now) {
     if (R.rules === 'house') Memory.add(S.memory, now, 'houseRules', {}, 0.3);
     return { rules: R.rules, declined: why, text: line(S, key, rng) };
   });
+}
+// (what their terms allow in the forfeits: swats at all; bare; which implements)
+function raceTerms(S) {
+  const swats = Sub.allows(S.sub, 'spanking'), L = S.sub.limits;
+  return { swats, bare: swats && L.bare !== false, implements: swats ? (L.implements || []).filter(k => k !== 'hand' && Sub.allows(S.sub, 'spanking', k)) : [] };
 }
 function raceProgress(S, res) { if (S.race) { S.race.turns = res.turns; S.race.cheats = res.cheats; } }
 function raceEnd(S, res, now) {
@@ -1002,7 +1006,7 @@ function raceOver(S, res, t, rng, ev) {
   const Sr = S.raceSeries || (S.raceSeries = { games: 0, you: 0, them: 0 });
   Sr.rules = rules;
   if (fin && !ev) { Sr.games++; Sr[res.winner === 'you' ? 'you' : 'them']++; }
-  if (!ev && rules === 'house' && O && (O.swats > 0 || (O.you && O.you.length))) S.raceOwed = out.owed = { swats: O.swats || 0, you: (O.you || []).slice(), t, lost: Sr.you > Sr.them, mode };
+  if (!ev && rules === 'house' && O && (O.swats > 0 || (O.you && O.you.length))) S.raceOwed = out.owed = { swats: O.swats || 0, you: (O.you || []).slice(), bare: !!O.bare && O.swats > 0, implement: O.swats > 0 && O.implement || null, arm: !!O.arm && O.swats > 0, t, lost: Sr.you > Sr.them, mode };
   else S.raceOwed = null;
   // (another? Finished, with you here, and not tired, low, sulking or near bed, and not all night: they may ask, more if playful, more
   // still as a sore loser, or to settle it at one each; or you can)
@@ -1038,7 +1042,7 @@ function raceAgain(S, now, o) {
     const mode = gameMode(S, S.flags.raceForce, rng), rules = Sr.rules || 'plain', O = S.raceOwed;
     S.race = { since: now, mode, rules, asked: !!o.theyAsked, turns: 0, again: Sr.games };
     return { ok: true, text: o.theyAsked ? null : line(S, 'race_againYes', rng), rules,
-      game: { seed: rng.int(1, 2 ** 30), mode, swats: Sub.allows(S.sub, 'spanking'), rules, owed: O ? { swats: O.swats, you: O.you.slice() } : null, series: Object.assign({}, Sr) } };
+      game: Object.assign({ seed: rng.int(1, 2 ** 30), mode, rules, owed: O ? { swats: O.swats, you: O.you.slice(), bare: O.bare, implement: O.implement, arm: O.arm } : null, series: Object.assign({}, Sr) }, raceTerms(S)) };
   });
 }
 // (settling up: their swats, over your knee (the scene's set up here; World.raceSwatted takes it), or let off; yours, paid, or not)
@@ -1061,10 +1065,12 @@ function raceSettle(S, what, now) {
         const w = c01(0.2 + 0.6 * fondness(S) + 0.8 * (pl - 0.5) + 0.5 * (S.flags.playUrge || 0));
         if (rng.chance(w)) more = 1 + (O.swats > 2 && rng.chance(w * 0.5) ? 1 : 0);
       }
-      S.scene = { kind: 'forfeit', n: O.swats, t: now, implement: 'hand', attitude, more };
-      return Object.assign(out, { n: O.swats, attitude, more, profile: S.sub, rel: Object.assign({}, S.rel), marks: Object.assign({}, S.marks), implement: 'hand', lights: true });
+      // (how: bare, or with an implement their terms allow, over the arm of the sofa for the belt, or the paddle if it said so)
+      const impl = O.implement && Sub.allows(S.sub, 'spanking', O.implement) ? O.implement : 'hand', position = positionFor(impl, O.arm ? 'arm' : null), bare = !!O.bare;
+      S.scene = { kind: 'forfeit', n: O.swats, t: now, implement: impl, position, bare, attitude, more };
+      return Object.assign(out, { n: O.swats, attitude, more, profile: S.sub, rel: Object.assign({}, S.rel), marks: Object.assign({}, S.marks), implement: impl, position, bare, lights: true });
     }
-    if (what === 'letOff') { out.text = line(S, S.rel.desire >= WARM && (S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful) > 0.55 ? 'race_letOffAw' : 'race_letOff', rng); O.swats = 0; }
+    if (what === 'letOff') { out.text = line(S, S.rel.desire >= WARM && (S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful) > 0.55 ? 'race_letOffAw' : 'race_letOff', rng); Object.assign(O, { swats: 0, bare: false, implement: null, arm: false }); }
     else if (what === 'cuddle' || what === 'praise') {
       const i = O.you.indexOf(what); if (i < 0) return { ok: false }; O.you.splice(i, 1);
       if (what === 'cuddle') { applyNeeds(S, { attention: 0.06 }); applyRel(S, { comfort: 0.005 }); S.last.cuddle = now; out.text = line(S, 'race_cuddle', rng); }
@@ -1082,7 +1088,7 @@ function raceSettle(S, what, now) {
 function raceSwatted(S, res, now) {
   const sc = S.scene; if (!sc || sc.kind !== 'forfeit') return null;
   const F = res.forfeit || {};
-  S.scene = null; if (S.raceOwed) { S.raceOwed.swats = 0; if (F.called || !S.raceOwed.you.length) S.raceOwed = null; }
+  S.scene = null; if (S.raceOwed) { Object.assign(S.raceOwed, { swats: 0, bare: false, implement: null, arm: false }); if (F.called || !S.raceOwed.you.length) S.raceOwed = null; }
   const word = res.outcome === 'word';
   setMarks(S, res.marks, now);
   if (res.salve && marked(S)) salveOn(S, now, { during: true });
@@ -1102,7 +1108,7 @@ function raceSwatted(S, res, now) {
       out.more = x > 0; out.unnoticed = !x && F.forgot > 0 && F.missed > 0;
       out.text = line(S, out.more ? 'race_swatMore' : out.unnoticed ? 'race_swatUnnoticed' : 'race_swatAfter', rng);
     }
-    Memory.add(S.memory, now, 'forfeit', { n: sc.n, hits: res.hits, tooHard: out.tooHard, extra: F.extra || 0, attitude: F.attitude || 0, called: !!F.called }, 0.4);
+    Memory.add(S.memory, now, 'forfeit', { n: sc.n, hits: res.hits, tooHard: out.tooHard, extra: F.extra || 0, attitude: F.attitude || 0, called: !!F.called, implement: sc.implement !== 'hand' ? sc.implement : undefined, bare: sc.bare || undefined }, 0.4);
     return out;
   });
 }

@@ -46,7 +46,7 @@ function open(o) {
     let F = FF ? newF(FF) : null; const rounds = [];
     // (their lines: a forfeit's, or a correction's)
     const K = k => (PLAY ? 'race_' : 'count_') + k;
-    const c = Correction.create({ profile: o.profile, rel: o.rel, position: o.position || 'otk', implement: PLAY ? 'hand' : o.implement || 'hand', clothes: Object.assign({ top: 'down', bottoms: 'up', under: 'up' }, o.clothes),
+    const c = Correction.create({ profile: o.profile, rel: o.rel, position: o.position || 'otk', implement: o.implement || 'hand', clothes: Object.assign({ top: 'down', bottoms: 'up', under: 'up' }, o.clothes),
       marks: o.marks, rng: o.rng, voice: o.voice, coverWaits: true, covers: !PLAY, lights: !!o.lights, counted: !!o.counted, keep: PART ? PART.implement : null });
     const skirt = (o.look && o.look.bottomsStyle) === 'skirt';
     // ── The view ──
@@ -166,7 +166,7 @@ function open(o) {
     };
     const endB = btn('That’s enough', 'good wide', () => { c.end(); sync(); });
     // (a forfeit: one smack a tap, and their count; calling out a missed one; their attitude, once it's more than a grumble; and enough)
-    const countL = el('div', 'count'), smackB = btn(PLAY ? 'Smack' : 'Stroke', 'go big wide', () => { if (c.strike()) sync(); else if (PART && partDone && F && c.swing) F.next = true; });
+    const countL = el('div', 'count'), smackB = btn(PLAY && (o.implement || 'hand') === 'hand' ? 'Smack' : 'Stroke', 'go big wide', () => { if (c.strike()) sync(); else if (PART && partDone && F && c.swing) F.next = true; });
     const callB = btn(PART && PART.chef ? 'What do we say?' : 'Call out the count', 'big wide', () => callOut()), attB = btn('That’s attitude', 'big wide', () => callAttitude());
     if (PART && PART.chef) callB.title = '“Chef” with every count: a number without it doesn’t count, and it’s one more';
     // (the library: a count cried out, and Shh is one more)

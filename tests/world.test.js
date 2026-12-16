@@ -1039,7 +1039,7 @@ test('another game before settling up: they ask, or you do; what’s owed carrie
   assert.ok(o1.canAgain && S.raceOwed.swats === 3); assert.deepEqual([o1.series.games, o1.series.you, o1.series.them], [1, 1, 0]);
   // (you ask: the same rules, and the game starts owing what's owed)
   const a = World.raceAgain(S, t + 21 * World.MIN, {}); assert.ok(a.ok && a.text && S.race, a.reason); assert.equal(a.game.rules, 'house');
-  assert.deepEqual(a.game.owed, { swats: 3, you: ['cuddle'] }); assert.equal(a.game.series.games, 1);
+  assert.deepEqual(a.game.owed, { swats: 3, you: ['cuddle'], bare: false, implement: null, arm: false }); assert.equal(a.game.series.games, 1);
   const G = Race.create(a.game); assert.equal(G.owed.swats, 3, 'carried over'); assert.deepEqual(G.owed.you, ['cuddle']);
   const res = play(G); assert.ok(res.owed.swats >= 3);
   const o2 = World.raceEnd(S, res, t + 40 * World.MIN); assert.equal(S.raceOwed.swats, res.owed.swats, 'all of it, to settle once'); assert.equal(o2.series.games, 2);
@@ -1231,4 +1231,56 @@ test('done with lines or the corner: how they come out of it follows how they ar
   };
   const s = count(sour, 20);
   assert.ok((s.sour || 0) >= 10 && (s.quiet || 0) <= 2 && !s.cheeky, JSON.stringify(s));
+});
+
+test('the race board: forty-eight squares, a forfeit nearly one in three, and forfeits that say how it’s paid (bare, an implement, over the arm), two more, swaps and letting off', () => {
+  const Race = require('../js/race.js');
+  assert.equal(Race.N, 48);
+  // (clear of the shortcuts and slips, at either end)
+  const ends = new Set(Object.keys(Race.JUMPS).map(Number).concat(Object.values(Race.JUMPS)));
+  assert.ok(Race.FORFEIT_AT.length >= 14 && Race.FORFEIT_AT.every(n => n > 1 && n < Race.N && !ends.has(n)));
+  const play = (G, callIt) => { let k = 0; while (!G.over && k++ < 600) { const r = Race.roll(G); if (callIt && r && r.cheat) Race.accuse(G); } return G; };
+  const seen = new Set(), how = { bare: 0, impl: {}, arm: 0 };
+  for (let seed = 1; seed <= 60; seed++) {
+    const G = play(Race.create({ seed, mode: 'fair', rules: 'house', swats: true, bare: true, implements: ['spoon', 'belt'] }));
+    for (const f of G.forfeits) seen.add(f.who + ':' + f.kind);
+    if (G.owed.bare) how.bare++; if (G.owed.implement) how.impl[G.owed.implement] = (how.impl[G.owed.implement] || 0) + 1;
+    if (G.owed.implement === 'belt') assert.ok(G.owed.arm, 'the belt, over the arm'); if (G.owed.implement === 'spoon') assert.ok(!G.owed.arm);
+  }
+  for (const k of ['them:swats', 'them:extra', 'them:bare', 'them:implement', 'them:swap', 'them:miss', 'you:letOff', 'you:swap', 'you:cuddle']) assert.ok(seen.has(k), k);
+  assert.ok(how.bare && how.impl.spoon && how.impl.belt);
+  // (not in their terms: no bare, no implement; no spanking at all: none of it)
+  for (let seed = 1; seed <= 30; seed++) {
+    const P = play(Race.create({ seed, rules: 'house', swats: true, bare: false, implements: [] })); assert.ok(!P.owed.bare && !P.owed.implement);
+    const Q = play(Race.create({ seed, rules: 'house', swats: false, bare: true, implements: ['belt'] }));
+    assert.ok(!Q.owed.swats && !Q.owed.bare && !Q.owed.implement && !Q.forfeits.some(f => ['letOff', 'swats', 'extra'].includes(f.kind)));
+  }
+  // (settled: with the implement, over the arm, bare)
+  const S = make({}, 3); World.advance(S, T0 + 9 * HOUR, { present: true }); S.activity = { kind: 'idle', since: S.clock.t }; S.pending = [];
+  S.sub.limits.implements = ['hand', 'belt']; S.sub.limits.consequences = Array.from(new Set(S.sub.limits.consequences.concat(['spanking'])));
+  S.raceOwed = { swats: 4, you: [], bare: true, implement: 'belt', arm: true, t: S.clock.t, lost: false, mode: 'fair' };
+  const sc = World.raceSettle(S, 'swats', S.clock.t + World.MIN);
+  assert.ok(sc.ok); assert.equal(sc.implement, 'belt'); assert.equal(sc.position, 'arm'); assert.ok(sc.bare);
+  World.raceSwatted(S, { outcome: 'done', hits: 4, peak: 0.4, marks: { cheekR: 0.3 } }, S.clock.t + 3 * World.MIN); assert.equal(S.raceOwed, null);
+  // (no longer in their terms: the hand, after all)
+  S.sub.limits.implements = ['hand']; S.raceOwed = { swats: 2, you: [], bare: false, implement: 'belt', arm: true, t: S.clock.t, lost: false, mode: 'fair' };
+  const s2 = World.raceSettle(S, 'swats', S.clock.t + 10 * World.MIN); assert.equal(s2.implement, 'hand'); assert.equal(s2.position, 'otk');
+});
+
+test('the race: a miscount that drew a swap or a forfeit’s how, caught, is undone with it', () => {
+  const Race = require('../js/race.js');
+  let undone = 0;
+  for (let seed = 1; seed <= 2000 && undone < 3; seed++) {
+    const G = Race.create({ seed, mode: seed % 2 ? 'playful' : 'malicious', rules: 'house', swats: true, bare: true, implements: ['paddle'] });
+    let k = 0;
+    while (!G.over && k++ < 600) {
+      const before = JSON.stringify({ you: G.pos.you, owed: G.owed });
+      const r = Race.roll(G);
+      if (r && r.cheat && r.forfeit && ['swap', 'bare', 'implement', 'extra'].includes(r.forfeit.kind)) {
+        const a = Race.accuse(G); assert.ok(a.caught);
+        if (!a.forfeit) { assert.equal(JSON.stringify({ you: G.pos.you, owed: G.owed }), before, r.forfeit.kind); undone++; }
+      }
+    }
+  }
+  assert.ok(undone >= 1, 'found one to undo');
 });
