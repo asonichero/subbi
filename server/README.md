@@ -4,6 +4,8 @@ A Cloudflare Worker that pings a phone at the times the app gave it, and does no
 - the phone's push address;
 - the times to ping it.
 
+It runs at `https://subbi-push.subbi-app.workers.dev`, and the app's `js/notify.js` points there.
+
 Each minute a cron sends an empty push to every phone that has a time come due. The phone's service worker then shows what's due from its own store. Coming back to the app cancels the rest.
 
 | File | What it is |

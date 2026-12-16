@@ -10,12 +10,12 @@ crons = ["* * * * *"]
 [[d1_databases]]
 binding = "DB"
 database_name = "subbi-push"
-database_id = "fill-in-from-wrangler-d1-create"
+database_id = "6a6bb83b-0e96-4969-a13b-36706c511d04"
 
 [vars]
 # (the app's own origins: GitHub Pages, and the local server for trying it out)
 ALLOWED_ORIGINS = "https://asonichero.github.io,http://localhost:8124,http://127.0.0.1:8124"
 # (the public key from npm run keys; the private one is the secret VAPID_PRIVATE)
-VAPID_PUBLIC = ""
+VAPID_PUBLIC = "BKBr4ol6pn8_lwrS0evctN8EAJCD7hel0u969K34EdFpBJIHVKc6IhRJ291MVZ1I3_cugxjzo_aJJsK5CchuQgo"
 # (who's sending, for the push services: the app's address)
 VAPID_SUBJECT = "https://asonichero.github.io/subbi/"

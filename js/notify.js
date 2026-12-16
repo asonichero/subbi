@@ -20,7 +20,7 @@
 const World = root.World || (typeof require !== 'undefined' ? require('./world.js') : null);
 const MIN = 60000, HOUR = 60 * MIN;
 // (where the pings come from: the push server's address and its public key (server/README.md). Empty, and notifications aren't offered yet.)
-const PUSH = { url: '', key: '' };
+const PUSH = { url: 'https://subbi-push.subbi-app.workers.dev', key: 'BKBr4ol6pn8_lwrS0evctN8EAJCD7hel0u969K34EdFpBJIHVKc6IhRJ291MVZ1I3_cugxjzo_aJJsK5CchuQgo' };
 const HORIZON = 24 * HOUR, CHUNK = 30 * MIN, MISS = 0.3, MISS_LEFT = 3 * HOUR, TUCK_MINS = 45;
 // (the kinds, most pressing first: when there are more in a day than you want, the first ones stay)
 const KINDS = [
