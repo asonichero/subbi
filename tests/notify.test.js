@@ -3,6 +3,7 @@ const test = require('node:test'), assert = require('node:assert/strict');
 globalThis.window = globalThis;
 const World = require('../js/world.js'), Notify = require('../js/notify.js');
 const { HOUR, MIN } = World;
+require('../js/ui/pix.js'); const FACES = Object.keys(require('../js/ui/figure.js').EXPR);
 const T0 = Date.UTC(2026, 0, 5, 8, 0);
 const make = seed => World.create({ now: T0, tz: 0, seed, title: 'Sir', sub: { name: 'Robin', age: 27, pronouns: 'she', style: 'overt', word: 'Lantern', reasons: ['habits'] },
   rules: [{ type: 'bedtime', params: { time: '22:30' } }, { type: 'checkin' }, { type: 'treats' }, { type: 'tidy' }, { type: 'manners' }] });
@@ -32,6 +33,11 @@ test('notifications: the morning page, getting into bed and missing you, when th
     if (page) { paged++; assert.ok(ev.some(e => e.type === 'checkin' && e.t === page.at)); assert.match(page.body, /^Paged you: “.+”$/); }
     const tuck = items.find(x => x.kind === 'tuck');
     if (tuck) { tucked++; assert.ok(ev.some(e => e.type === 'bed' && e.t === tuck.at)); assert.ok(ev.some(e => e.type === 'untucked')); }
+    // (each with the face its conversation opens with: tucking in, soft; the page, as their mood is; missing you, as they'd greet you)
+    for (const x of items) assert.ok(FACES.includes(x.face), `${x.kind}: ${x.face}`);
+    if (tuck) assert.equal(tuck.face, 'soft');
+    if (page) assert.ok(['happy', 'neutral', 'sad'].includes(page.face), page.face);
+    const miss = items.find(x => x.kind === 'missing'); if (miss) assert.ok(['happy', 'sad', 'sulk'].includes(miss.face), miss.face);
   }
   assert.ok(paged >= 4 && tucked >= 3, `paged ${paged}, tucked ${tucked}`);
   // (missing you: not when they've company enough)

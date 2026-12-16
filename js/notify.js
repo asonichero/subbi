@@ -60,26 +60,58 @@ function words(kind, e, reveal) {
   return '';
 }
 // (the moments, from what happened in the copy, and S the copy after it all)
+// (the face for the picture: the one the conversation it leads to opens with, by how they are then, as js/ui/app.js has them)
+const AFTER_FACE = { word: 'sad', guarded: 'sad', unbroken: 'defiant', fond: 'tender', morning: 'soft', back: 'soft' };
+function greetFace(S) {
+  const sulk = S.flags.sulkUntil > S.clock.t || S.pending.some(p => p.kind === 'brat' && p.act === 'sulk');
+  return sulk ? 'sulk' : World.feeling(S) === 'guarded' ? 'sad' : 'happy';
+}
+// (aftercare opens as World.aftercareSteps has it; fondly, when that's the likelier)
+function afterFace(S, id) {
+  const p = S.pending.find(x => x.kind === 'aftercare' && (id == null || x.id === id)); if (!p) return 'teary';
+  if (p.outcome === 'word') return 'sad';
+  const mood = p.mood || (p.morning ? 'morning' : p.back ? 'back' : World.feeling(S) === 'guarded' ? 'guarded' : p.weight < 1.5 ? 'light' : S.rel.desire > 0.75 ? 'fond' : null);
+  return AFTER_FACE[mood] || 'teary';
+}
+function faceOf(e, S) {
+  switch (e.type) {
+    case 'checkin': { const m = World.status(S).mood; return m > 0.6 ? 'happy' : m < 0.35 ? 'sad' : 'neutral'; }
+    case 'request': { const p = S.pending.find(x => x.id === e.id) || {}; return p.what === 'scene' ? 'smug' : p.grounded ? 'wistful' : 'shy'; }
+    case 'untucked': return 'soft';
+    case 'talk': return 'concerned';
+    case 'fellIll': return 'sad';
+    case 'aftercareDue': return afterFace(S, e.aftercare);
+    case 'served': {
+      if (e.kind !== 'lines') return afterFace(S, e.aftercare);
+      const p = S.pending.filter(x => x.kind === 'lines').pop() || {};
+      return p.how === 'done' ? 'shy' : p.playful ? 'smug' : 'neutral';
+    }
+    case 'drawingDone': return e.proud ? 'happy' : 'shy';
+    case 'drawingBrought': return 'shy';
+    case 'home': return greetFace(S);
+  }
+  return 'happy';
+}
 function picks(evs, S) {
   const out = [];
   let bed = null;
   for (const e of evs) {
     switch (e.type) {
-      case 'checkin': { const m = S.inbox.find(x => x.t === e.t && x.kind === 'checkin'); out.push({ kind: 'checkin', at: e.t, msg: m && m.text }); break; }
-      case 'request': out.push({ kind: 'ask', at: e.t, what: e.what || 'treat' }); break;
+      case 'checkin': { const m = S.inbox.find(x => x.t === e.t && x.kind === 'checkin'); out.push({ kind: 'checkin', at: e.t, msg: m && m.text, face: e.face }); break; }
+      case 'request': out.push({ kind: 'ask', at: e.t, what: e.what || 'treat', face: e.face }); break;
       case 'bed': bed = e.t; break;
       // (left untucked: so there was a while to tuck them in, from when they got into bed)
-      case 'untucked': out.push({ kind: 'tuck', at: bed != null && e.t - bed <= (TUCK_MINS + 10) * MIN ? bed : e.t - TUCK_MINS * MIN }); bed = null; break;
-      case 'talk': out.push({ kind: 'talk', at: e.t }); break;
-      case 'fellIll': out.push({ kind: 'ill', at: e.t }); break;
-      case 'aftercareDue': out.push({ kind: 'aftercare', at: e.t }); break;
+      case 'untucked': out.push({ kind: 'tuck', at: bed != null && e.t - bed <= (TUCK_MINS + 10) * MIN ? bed : e.t - TUCK_MINS * MIN, face: e.face }); bed = null; break;
+      case 'talk': out.push({ kind: 'talk', at: e.t, face: e.face }); break;
+      case 'fellIll': out.push({ kind: 'ill', at: e.t, face: e.face }); break;
+      case 'aftercareDue': out.push({ kind: 'aftercare', at: e.t, face: e.face }); break;
       case 'served':
-        if (e.kind === 'lines' && e.lines) out.push({ kind: 'lines', at: e.t });
-        else if (e.kind === 'corner' && !e.play && e.aftercare) out.push({ kind: 'aftercare', at: e.t });
+        if (e.kind === 'lines' && e.lines) out.push({ kind: 'lines', at: e.t, face: e.face });
+        else if (e.kind === 'corner' && !e.play && e.aftercare) out.push({ kind: 'aftercare', at: e.t, face: e.face });
         break;
-      case 'drawingDone': if (e.proud || e.shown) out.push({ kind: 'drawing', at: e.t }); break;
-      case 'drawingBrought': out.push({ kind: 'drawing', at: e.t }); break;
-      case 'home': out.push({ kind: 'home', at: e.t }); break;
+      case 'drawingDone': if (e.proud || e.shown) out.push({ kind: 'drawing', at: e.t, face: e.face }); break;
+      case 'drawingBrought': out.push({ kind: 'drawing', at: e.t, face: e.face }); break;
+      case 'home': out.push({ kind: 'home', at: e.t, face: e.face }); break;
     }
   }
   return out;
@@ -98,15 +130,16 @@ function forecast(S0, now, set, o) {
   // (the copy, half an hour at a time, as if you'd gone: what happens, and how they are after each)
   for (let t = S.clock.t; t < end && S.bond.status !== 'ended';) {
     const t1 = Math.min(end, t + CHUNK), ev = World.advance(S, t1, { present: false });
+    for (const e of ev) e.face = faceOf(e, S);
     evs = evs.concat(ev);
     const a = S.activity.kind, nowLow = S.needs.attention < MISS, dropped = nowLow && !low;
-    if (!missed && nowLow && (dropped || t1 >= now + MISS_LEFT) && S.bond.status === 'together' && a !== 'asleep' && a !== 'out') { missed = true; found.push({ kind: 'missing', at: t1 }); }
+    if (!missed && nowLow && (dropped || t1 >= now + MISS_LEFT) && S.bond.status === 'together' && a !== 'asleep' && a !== 'out') { missed = true; found.push({ kind: 'missing', at: t1, face: greetFace(S) }); }
     low = nowLow;
     if (t1 <= t) break;
     t = t1;
   }
   found = found.concat(picks(evs, S));
-  return choose(found, now, end, s, tz).map((x, i) => ({ id: `${x.kind}-${x.at}-${i}`, at: x.at, kind: x.kind, title: S0.sub.name, body: fmt(words(x.kind, x, s.reveal)), tag: 'subbi-' + x.kind }));
+  return choose(found, now, end, s, tz).map((x, i) => ({ id: `${x.kind}-${x.at}-${i}`, at: x.at, kind: x.kind, face: x.face || 'happy', title: S0.sub.name, body: fmt(words(x.kind, x, s.reveal)), tag: 'subbi-' + x.kind }));
 }
 // (yours to choose: on or off, quiet hours, and the most a day)
 function choose(found, now, end, s, tz) {

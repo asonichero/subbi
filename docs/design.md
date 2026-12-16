@@ -645,6 +645,18 @@ Off until turned on, from Notifications in the menu's Settings. A ping on the ph
 - **Never while you're there**, asleep or out at work. Nothing while the app's open; a ping already showing is put away when you come back.
 - **Worked out on leaving.** The page copies the save and plays the next 24 hours forward, as away (`World.advance` with `present: false`; the same every time for the same save), and picks out what would want you (`js/notify.js`). Coming back calls it all off, and it's worked out again the next time you leave. What it says will happen, happens, unless you come back first.
 - **Quiet hours** (23:30 to 07:00 to start with): a serious talk or falling poorly waits till they end; anything else in them is let go. **At most six a day** (one to twelve), the most important kept. The same kind twice within half an hour is one.
+- **The picture** is your sub's face, head and shoulders, in the expression the conversation it leads to opens with, as they'll be then:
+  - the check-in page, by their mood;
+  - asking, shy (smug for a scene; wistful for the telly while grounded);
+  - getting into bed, soft;
+  - a serious talk, concerned;
+  - poorly, sad;
+  - aftercare, as it opens (fond, guarded, the morning after);
+  - lines, by how they've done them;
+  - missing you and home from work, as they'd greet you;
+  - a drawing, happy if proud, otherwise shy.
+
+  It's drawn on the phone as you leave and kept with the words. The app's own icon is generic: a pixel heart on the night plum, full bleed, so Android fills its circle with it. The status bar gets the heart's outline alone.
 - **On the lock screen**, discreetly: "Asking for something.", "Could do with you." for aftercare, "Has something for you to check." for lines. A switch shows what they're asking for, and says aftercare and lines plainly.
 - **What leaves the phone.** Only the times to ping it and the phone's push address, to Subbi's push server (`server/`, a Cloudflare Worker with a D1 table and a cron each minute, which keeps nothing else and forgets a time once it's sent). The server sends an empty push at each time; the words stay on the phone, kept for the service worker in IndexedDB (`js/notestore.js`), which shows the ones that are due. A ping always shows something, or the phone may stop letting them through: one early by the phone's clock shows the next to come. Leaving sends the times as a beacon; coming back sends a cancel.
 - **On an iPhone or iPad**, only once Subbi's been added to the Home Screen and opened from there (iOS 16.4 or later).

@@ -2867,12 +2867,30 @@ function pushRefresh() {
 }
 // (sent as a beacon: it goes even as the page is put away, and it's plain text, so there's nothing to ask first)
 const beacon = (path, body) => { try { return navigator.sendBeacon(Notify.PUSH.url.replace(/\/$/, '') + path, new Blob([JSON.stringify(body)], { type: 'text/plain' })); } catch (e) { return false; } };
-const TEST_NOTE = () => ({ id: 'test', at: testAt, kind: 'test', title: name(), body: pn('This is how {they}’ll reach you.'), tag: 'subbi-test' });
+// (the picture on one: their face as it'll be, on the night plum, crisp; drawn here, where their look is, and kept with the words)
+function faceIcon(expr) {
+  try {
+    // (head and shoulders: a 40-pixel square of the 48-pixel portrait, from just above the hair, five screen pixels to one)
+    const N = 40, X0 = 4, Y0 = 6, K = 5, P = Figure.portrait(S.sub.look, { body: S.sub.body, expr: expr || 'happy' }), small = el('canvas'), cv = el('canvas');
+    small.width = small.height = N; const sg = small.getContext('2d'), img = sg.createImageData(N, N), d = img.data;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const k = Math.min(1, Math.hypot(x - 19.5, y - 14) / 30), t = (y * N + x) * 4, f = ((y + Y0) * P.w + x + X0) * 4;
+      if (y + Y0 < P.h && x + X0 < P.w && P.data[f + 3] >= 128) { d[t] = P.data[f]; d[t + 1] = P.data[f + 1]; d[t + 2] = P.data[f + 2]; }
+      else { d[t] = 0x3a - 0x16 * k; d[t + 1] = 0x24 - 0x0c * k; d[t + 2] = 0x30 - 0x10 * k; }
+      d[t + 3] = 255;
+    }
+    sg.putImageData(img, 0, 0);
+    cv.width = cv.height = N * K; const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(small, 0, 0, N * K, N * K);
+    return cv.toDataURL('image/png');
+  } catch (e) { return 'icons/icon-192.png'; }
+}
+const TEST_NOTE = () => ({ id: 'test', at: testAt, kind: 'test', title: name(), body: pn('This is how {they}’ll reach you.'), tag: 'subbi-test', icon: faceIcon('happy') });
 // (leaving: the next day's, worked out from a copy; by the phone's own clock)
 function notifyLeave() {
   if (SANDBOX || TEST || !notifySet.on || !pushReady() || !pushEndpoint || !S) return;
   const skew = Clock.now() - Date.now();
   const items = (S.bond.status === 'together' ? Notify.forecast(S, Clock.now(), notifySet, { fmt: pn }) : []).map(x => Object.assign(x, { at: x.at - skew }));
+  const faces = {}; for (const x of items) x.icon = faces[x.face] || (faces[x.face] = faceIcon(x.face));
   if (testAt > Date.now()) items.push(TEST_NOTE());
   beacon('/schedule', { endpoint: pushEndpoint, times: Notify.times(items) });
   NoteStore.put(items).catch(() => {});
@@ -2897,7 +2915,7 @@ async function notifyPreview() {
   if (!canPush()) return toast('This browser can’t show notifications.');
   if (Notification.permission !== 'granted' && (await Notification.requestPermission()) !== 'granted') return toast('Notifications weren’t allowed.');
   const reg = await navigator.serviceWorker.ready;
-  reg.showNotification(name(), { body: pn('Getting into bed. Tuck {them} in?'), tag: 'subbi-test', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png' });
+  reg.showNotification(name(), { body: pn('Getting into bed. Tuck {them} in?'), tag: 'subbi-test', icon: faceIcon('soft'), badge: 'icons/badge-96.png' });
 }
 function notifySheet() {
   sheet('Notifications', (body, sh) => {
