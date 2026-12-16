@@ -391,6 +391,8 @@ const SUB = {
     race_owe: ['Do I have to?', 'Fair’s fair, I suppose.', 'Gently?', 'I know. I can count. Sometimes.'],
     race_letOff: ['Lucky me.', 'Phew.', 'I’ll take it.'],
     race_oweCorner: ['The corner. I drew it. I know.', 'Do I have to face the wall the whole time?', 'Can I at least have the nice corner?', 'Fair’s fair. Mostly.'],
+    race_oweCornerBare: ['Bare, in the corner? That card was meant for you.', '*goes pink* I know. I drew both.', 'You’re going to enjoy this far too much.'],
+    race_cornerGoBare: ['*pink to the ears* Going. Don’t watch me walk.', 'Bare. Hands on my head. Yes, {You}.', 'This is the worst card combination.'],
     race_cornerGo: ['Hands on my head. Yes, {You}.', '*shuffles over* Facing the wall. Happy?', 'Don’t laugh at me.', 'I’m going. I’m going.'],
     race_cornerOff: ['Really? You’re soft.', 'I’ll take that.', 'Best card I never had to pay.'],
     race_cornerDone: ['Can I come out? That was a forfeit and a half.', 'Done. Did I keep still?', '…Is that it? It felt like an hour.'],

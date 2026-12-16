@@ -1312,6 +1312,22 @@ test('the race: a corner card, five minutes after, as play: no aftercare, nothin
     World.raceSwatted(S, { outcome, hits: 2, peak: 0.3, marks: {} }, t + World.MIN);
     assert.equal(!!(S.raceOwed && S.raceOwed.corner === 5), kept, outcome);
   }
+  // (bare: drawn, it's for the corner too, after the swats or let off them; not if their terms rule a bare corner out)
+  for (const [settle, bareOk] of [['swats', true], ['letOff', true], ['swats', false]]) {
+    S.sub.limits.bare = bareOk ? undefined : false; S.scene = null; S.activity = { kind: 'idle', since: S.clock.t }; t = S.clock.t + World.MIN;
+    S.raceOwed = { swats: 2, you: [], bare: true, implement: null, arm: false, corner: 5, t, lost: false, mode: 'fair' };
+    if (settle === 'swats') { assert.ok(World.raceSettle(S, 'swats', t).ok); World.raceSwatted(S, { outcome: 'done', hits: 2, peak: 0.3, marks: {} }, t); }
+    else World.raceSettle(S, 'letOff', t);
+    assert.ok(S.raceOwed.bare && S.raceOwed.corner === 5, settle);
+    const g = World.raceSettle(S, 'corner', t); assert.ok(g.ok);
+    assert.equal(!!S.activity.bare, bareOk, settle + ' ' + bareOk); assert.equal(!!g.bare, bareOk);
+  }
+  S.sub.limits.bare = undefined;
+  // (with no swats in their terms, bare's in their deck for the corner)
+  let bareDrawn = 0;
+  for (let seed = 1; seed <= 40; seed++) { const G = play(Race.create({ seed, rules: 'house', swats: false, bare: true, corner: true })); if (G.forfeits.some(f => f.kind === 'bare')) bareDrawn++; assert.ok(!G.owed.swats); }
+  assert.ok(bareDrawn > 0);
+  assert.ok(!play(Race.create({ seed: 1, rules: 'house', swats: false, bare: true, corner: false })).forfeits.some(f => f.kind === 'bare'));
 });
 
 test('the race: a miscount that drew a swap or a forfeit’s how, caught, is undone with it', () => {

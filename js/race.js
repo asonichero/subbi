@@ -6,7 +6,7 @@
 // paid: bare, or with an implement their terms allow (the belt, and sometimes the paddle, over the arm of the sofa) (all of these only if
 // their terms allow a spanking; bare, only if they allow bare); a turn missed, nose to the wall, back three, asking properly for every roll
 // till the end, something nice said about you, swapping places with you, or five minutes in the corner, after, as play (if their terms allow
-// corner time; up to fifteen).
+// corner time; up to fifteen; bare, if bare was drawn). Bare is in their deck if their terms allow it and swats or corner time.
 // Yours: a cuddle, after, something you like about them, after, letting them off two of what they owe, a turn missed, back three, or
 // swapping places with them.
 //
@@ -48,7 +48,7 @@ const COUNT = ['', 'One swat', 'Two swats', 'Three swats', 'Four swats', 'Five s
 function deck(G, who) {
   if (who === 'you') return ['cuddle', 'praise', 'miss', 'back', 'swap'].concat(G.swats ? ['letOff'] : []);
   const corner = G.corner ? ['corner'] : [];
-  if (!G.swats) return ['miss', 'back', 'manners', 'nice', 'swap'].concat(corner);
+  if (!G.swats) return ['miss', 'back', 'manners', 'nice', 'swap'].concat(corner, G.bare ? ['bare'] : []);
   return ['swats', 'swats', 'swats', 'extra', 'miss', 'back', 'manners', 'nice', 'swap'].concat(G.bare ? ['bare'] : [], G.impls.length ? ['implement'] : [], corner);
 }
 
@@ -57,7 +57,7 @@ function create(o) {
   const r = Rng.create(o.seed || 1), mode = o.mode || 'fair', rules = o.rules === 'house' ? 'house' : 'plain';
   const G = {
     pos: { you: 0, them: 0 }, next: 'you', turns: 0, theirTurns: 0, mode, rules, swats: !!o.swats, over: false, winner: null,
-    bare: !!o.swats && !!o.bare, impls: o.swats ? (o.implements || []).filter(k => IMPL[k]) : [], corner: !!o.corner,
+    bare: (!!o.swats || !!o.corner) && !!o.bare, impls: o.swats ? (o.implements || []).filter(k => IMPL[k]) : [], corner: !!o.corner,
     miss: { you: false, them: false }, manners: false, decks: { you: [], them: [] }, forfeits: [],
     owed: { swats: (o.owed && o.owed.swats) || 0, you: ((o.owed && o.owed.you) || []).slice(), bare: !!(o.owed && o.owed.bare), implement: (o.owed && o.owed.implement) || null, arm: !!(o.owed && o.owed.arm), corner: (o.owed && o.owed.corner) || 0 },
     cheats: [], cheatsLeft: mode === 'playful' ? r.int(1, 2) : mode === 'malicious' ? 3 : 0, plan: mode === 'playful' ? r.int(2, 6) : 0, window: null, wrong: 0, rs: 0,

@@ -120,8 +120,8 @@ function open(o) {
       const O = G.owed, bits = [];
       const how = [O.bare ? 'bare' : null, O.implement ? 'with ' + Race.IMPL[O.implement] : null, O.arm ? 'over the arm' : null].filter(Boolean).join(', ');
       if (O.swats) bits.push(`${o.name} owes ${NUM[O.swats] || O.swats} swats${how ? ', ' + how : ''}`);
-      else if (how) bits.push(`anything ${o.name} owes: ${how}`);
-      if (O.corner) bits.push(`${O.swats ? 'then' : o.name + ' owes'} ${O.corner} minutes in the corner`);
+      else { const h = O.corner ? how.replace(/^bare(, )?/, '') : how; if (h) bits.push(`anything ${o.name} owes: ${h}`); }
+      if (O.corner) bits.push(`${O.swats ? 'then' : o.name + ' owes'} ${O.corner} minutes in the corner${O.bare ? (O.swats ? ', bare too' : ', bare') : ''}`);
       if (O.you.length) bits.push(`you owe ${O.you.map(k => (k === 'cuddle' ? 'a cuddle' : 'a compliment')).join(' and ')}`);
       owed.textContent = bits.length ? bits.join('; ') + '.' : '';
       const mine = G.next === 'you' && !busy && !closed && !G.over;

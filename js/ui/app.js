@@ -1430,14 +1430,15 @@ async function raceFlow(o) {
     }
     // (then the corner, as play: facing the wall, hands on their head; what you owe them waits till they're out)
     if (S.raceOwed && S.raceOwed.corner > 0) {
-      const mins = S.raceOwed.corner, words = CORNER_MINS[mins] || String(mins);
-      await D.line({ who: 'you', text: hadSwats ? `And ${words} minutes in the corner.` : `Settling up. That’s ${words} minutes in the corner you owe me.`, react: 'shy' });
-      await D.line({ who: 'sub', text: say('race_oweCorner'), expr: 'pout' }, 'choices');
+      // (bare, if the bare card was drawn and their terms allow a bare corner: they lower them once they get there)
+      const mins = S.raceOwed.corner, words = CORNER_MINS[mins] || String(mins), bare = !!S.raceOwed.bare && Sub.allows(S.sub, 'corner', 'bare');
+      await D.line({ who: 'you', text: hadSwats ? `And ${words} minutes in the corner${bare ? ', bare' : ''}.` : `Settling up. That’s ${words} minutes in the corner you owe me${bare ? ', bare' : ''}.`, react: 'shy' });
+      await D.line({ who: 'sub', text: say(bare ? 'race_oweCornerBare' : 'race_oweCorner'), expr: 'pout' }, 'choices');
       const c = await D.choose([{ label: 'The corner, then', v: 'corner' }, { label: 'I’ll let you off', v: 'cornerOff' }], null,
-        `${cap(words)} minutes facing the wall, hands on {their} head, as play: nothing on the list, and no aftercare needed. Tap {them} if {they} fidget{s}: a minute more.`);
+        `${cap(words)} minutes facing the wall, hands on {their} head${bare ? ', bare: {they} lower them once {theyre} there' : ''}, as play: nothing on the list, and no aftercare needed. Tap {them} if {they} fidget{s}: a minute more.`);
       const l = World.raceSettle(S, c.v, Clock.now()); save();
       if (c.v === 'corner' && l && l.ok) {
-        await D.line({ who: 'you', text: 'The corner, then. Hands on your head.', react: 'shy' });
+        await D.line({ who: 'you', text: l.bare ? 'The corner, then. Once you’re there, lower them. Hands on your head.' : 'The corner, then. Hands on your head.', react: 'shy' });
         if (l.text) await D.line({ who: 'sub', text: l.text, expr: 'pout' });
         if (S.raceOwed && S.raceOwed.you.length) toast('What you owe {them} is for once {theyre} out.', 2600);
         return;
