@@ -599,9 +599,32 @@ const SUB = {
     illGot_pause: ['That’s fair. Thank you. Really, thank you.', 'Okay. When I’m better, then. Thank you for this.', 'Deal. Thank you for letting it wait.'],
     illJoin_tv: ['Will you watch it with me? Just for a bit?', 'Stay and watch with me?', 'Watch something with me? Please?'],
     illJoin_book: ['Will you sit with me while I read? Just for a bit?', 'Stay with me a while?', 'Sit with me? I like it when you’re here.'],
+    // (you asked to join them: yes, and how long can you stay?)
+    illJoined_tv: ['Yes! Budge up. How long have we got?', 'Would you? Get in. How long can you stay?', 'Please. How long for?'],
+    illJoined_reading: ['I’d like that. How long can you stay?', 'Mm. Yes please. Stay a while?', 'Would you? How long have I got you for?'],
     // (poorly, and you've come to them: how they are, left to it, so-so, or well looked after)
     illOpen_sorry: ['I feel horrible. And nobody’s been near me for ages.', 'Everything aches. And I’m bored. And on my own.', '*sniffs* I’m dying. Slowly. All by myself.', 'Oh. You remembered I’m here.'],
     illOpen_grotty: ['Still grotty. A bit better for seeing you.', 'Bunged up and fed up. Hi.', 'My head’s full of cotton wool. Hello.', 'Meh. Better than this morning. I think.'],
+    // (the last stretch, on the mend: bored of the bed; and up, on the sofa with a blanket)
+    illOpen_restless: ['I’m so bored. I feel loads better. Can I get up? Just to the sofa?', 'I think I’m on the mend. I’m going stir crazy in here.', 'If I look at this ceiling much longer I’ll scream. I feel better, honest.'],
+    illOpen_up: ['Much better out here. Thank you.', 'Sofa. Blanket. This is the life.', 'Out of bed at last. Still a bit wobbly.'],
+    askIll_up: ['Can I get up for a bit? Just to the sofa. I’m going round the bend in here.', 'I feel heaps better. The sofa? With a blanket? Please?', 'Can I come and sit on the sofa? I’ll be good. I’ll keep the blanket on.'],
+    illUp_yes: ['Freedom! …Slowly. Freedom, slowly.', 'Thank you. Blanket, sofa, me.', 'Oh, thank you. I’ve missed the sofa.'],
+    illUp_offered: ['Really? Yes. Yes please.', 'Oh, yes. I’m sick of this bed.', 'Can I? Yes please.'],
+    illUp_no: ['Fine. More ceiling, then.', '*flops back* Okay. A bit longer.', 'Okay. But I’m asking again later.'],
+    illUp_notYet: ['I don’t think I could. Everything goes swimmy when I sit up.', 'Not yet. I’d only have to come back.', 'Maybe later. My legs feel like string.'],
+    // (a hot drink: asked for, and brought)
+    illWant_drink: ['Could I have a hot drink? Lemon and honey?', 'Something hot to drink? My throat’s like sandpaper.', 'A hot drink. With honey in. Please?'],
+    illDrink: ['Lemon and honey. Mm. Thank you.', '*wraps both hands round the mug* That’s lovely.', 'Warm. Thank you. I can almost taste it.'],
+    // (their forehead, felt: how hot they are)
+    illFelt_hot: ['Your hand’s so cool. That’s nice.', 'Am I hot? I feel shivery.', 'Leave it there. That’s lovely.'],
+    illFelt_warm: ['Am I still warm? I feel a bit better.', 'Mm. Leave your hand there a minute.', 'Warm? I thought I was cooling down.'],
+    illFelt_cooler: ['Cooler? I think I am.', 'See? Getting better.', 'I feel a bit more like me.'],
+    illFelt_nearly: ['Normal? I told you I was better.', 'See? Fine. Practically.', 'Can I get up, then?'],
+    // (some days on, better: remembered)
+    remember_nursed: ['I keep thinking about when I was ill. {Thing}. Thank you for that.', 'Do you know what I liked, when I had that cold? {Thing}. I never said.', 'You were so good to me when I was poorly. {Thing}, especially.'],
+    remember_nursedAll: ['I never said properly. Thank you for looking after me when I was ill.', 'When I had that cold… you were lovely. I wanted you to know.'],
+    remember_leftIll: ['When I was ill… I was on my own a lot. Next time, would you look in on me?', 'That cold was lonely. I’m not having a go. I just wanted you to know.'],
     illOpen_pampered: ['I could get used to being looked after like this.', 'Still poorly. But very well looked after.', 'If I have to be ill, this is the way to do it.', 'Hello, you. I’m being pampered.'],
     // (asked if they'd like the telly brought round, or a book: yes; grounded, reminding you; lying down for the cream)
     illOffer_yes: ['Would you? Yes please.', 'Oh, yes please.', 'Mm. Yes. Please.'],
@@ -620,6 +643,8 @@ const SUB = {
     // (something tidied for them, quietly, while they were poorly: noticed)
     noticed_tissues: ['You cleared my tissues. You didn’t have to do that.', 'Oh. The tissues have gone. Thank you.', 'Somebody’s been tidying round me. Thank you.'],
     noticed_mess: ['You tidied. While I was lying here. Thank you.', 'The room’s tidy. You did that for me?', 'You tidied up. You didn’t say a word. Thank you.'],
+    noticed_telly: ['Did you turn the telly off? I must have nodded off.', 'Oh. The telly’s off. I was asleep, wasn’t I? Thank you.'],
+    noticed_mug: ['You took my mug. I was going to do that. Eventually.', 'The mug’s gone. Thank you.'],
     noticed_dishes: ['You did the washing-up. Thank you.', 'The sink’s empty. That was you, wasn’t it? Thank you.'],
     // (talking it through, when they've been upset a while: nothing at first, guarded; what it is; thanks; a promise broken, later)
     through_nothing: ['…It’s nothing. I’m fine.', 'Nothing. Forget it.', '*shrugs* I’m fine. Really.', 'It doesn’t matter.'],
@@ -823,6 +848,17 @@ const YOU = {
   illCream_now: ['Of course. Roll over for me.', 'Course. Onto your front, then.'],
   illCream_soon: ['I will. Soon, I promise.', 'In a little while. I won’t forget.'],
   illSoup_now: ['Soup it is. Coming up.', 'I’ll heat some up.'],
+  illAsk_joinTv: ['Mind if I watch too?', 'Room for one more? I’ll watch with you.'],
+  illAsk_joinRead: ['Mind if I sit with you while you read?', 'Can I keep you company?'],
+  illAsk_feel: ['Let me feel your forehead.', 'Come here. Let me see how hot you are.'],
+  illFeel_hot: ['You’re burning up. A day or more of this yet, I’d say.', 'Still hot. Another day of it, at least.'],
+  illFeel_warm: ['Warm still. Tomorrow, maybe.', 'Still warm. Not long, but not yet.'],
+  illFeel_cooler: ['Cooler. You’re on the mend.', 'Much cooler. Hours, not days, I’d say.'],
+  illFeel_nearly: ['Hardly warm at all. Not long now.', 'Almost normal. Nearly there.'],
+  illAsk_up: ['Up to the sofa for a bit?', 'Fancy the sofa, with a blanket?'],
+  illUp_yes: ['Up you get, then. Slowly.', 'Go on. Sofa, blanket, and take it easy.'],
+  illUp_no: ['A bit longer in bed. Then we’ll see.', 'Not yet. Another few hours.'],
+  illDrink_make: ['Lemon and honey, coming up.', 'I’ll put the kettle on.'],
   illYou: ['I’m here.', 'I’m not going anywhere for a minute.'],
   // (talking it through: asking what's wrong; pressing, gently, when it's 'nothing'; sorry for what it is, and a promise for it; or, when
   // they can't say, thanks for telling you that much)

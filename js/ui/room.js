@@ -35,7 +35,7 @@
 //   A chore played (R.act 'makeBed', 'washUp', 'water', 'tidy') shows as it was till they've got there and done it: the mess, picked up a
 //   thing at a time. R.keep(thing, on?) holds one as it is before the world changes it ('bed' | 'dishes' | 'mess' | 'plant'; false lets it
 //   go, unplayed); R.fade() goes to black and back on a tidy room (tidying together).
-//   view: { activity ('poorly': a cold, in bed, awake; 'out': at work, out of the front door, and back in at it), sulking, marks, sore (marks, not eased by cream), mess, dishes, bed, plant, moved, evidence: [{ id, kind, found }],
+//   view: { activity ('poorly': a cold, in bed, awake, or up on the sofa (illUp); 'out': at work, out of the front door, and back in at it), sulking, marks, sore (marks, not eased by cream), mess, dishes, bed, plant, moved, illUp, tvOn (left on as they dozed off), mug (by the bed), evidence: [{ id, kind, found }],
 //           localMin, gone, scene, doing, doingAt, readingInBed, tuckWait (in bed, the lamp on, to be tucked in), ill, book: { slot, at },
 //           mood, low (their lowest need, if it's low), feeling (their feelings for you: 'warm', 'hurt' or 'guarded'),
 //           task (activity 'eating' or 'chore': { kind: 'eating', own, cooking (at the hob still), f, tv } | { kind: 'chore', what: 'dishes'|'tidy', n0, goal, f, done }:
@@ -369,6 +369,7 @@ const THINGS = { bed: [8, 28, 42, 104], plant: [166, 166, 189, 205], sink: [136,
   fridge: [170, 9, 189, 76] };
 const BEDSIDE_BOOK = [43, 44, 57, 57];
 // (the used tissues, a few an hour while they're poorly: by the bedside table, then on the floor round the bed; and the box)
+const MUG_AT = [51, 48];
 const TISSUE_AT = [[53, 79], [38, 106], [48, 84], [57, 89], [44, 108], [51, 97], [60, 108], [58, 100]], TISSUE_BOX = [44, 72, 52, 78];
 // (where their drawings go on the fridge: the top of the door, by the freezer's edge, low on the door)
 const FRIDGE_AT = [[175, 25], [180, 45], [174, 59]];
@@ -449,7 +450,9 @@ function create(cv) {
       return;
     }
     if (st.outside) { const D = SPOTS.door; st.outside = false; st.spot = 'door'; st.path = []; st.x = D.x; st.y = D.y + 2; st.dir = 'down'; st.wait = 1.5; }
-    if (V.activity === 'asleep' || V.activity === 'poorly') { if (st.act) endAct(); st.spot = 'bed'; st.path = []; st.x = 30; st.y = 118; st.errand = null; return; }
+    if (V.activity === 'asleep' || (V.activity === 'poorly' && !V.illUp)) { if (st.act) endAct(); st.spot = 'bed'; st.path = []; st.x = 30; st.y = 118; st.errand = null; return; }
+    // (poorly, on the mend, up: on the sofa, under a blanket, at the telly or a book or nothing)
+    if (V.activity === 'poorly') { if (st.act) endAct(); st.errand = null; return goTo('sofa'); }
     if (V.activity === 'corner') return goTo('corner');
     if (V.activity === 'lines') return goTo('table');
     // (a meal, the washing-up, tidying: played out by the clock, as long as it takes)
@@ -610,8 +613,9 @@ function create(cv) {
     // (now and then, how they feel shows)
     if (!st.emote && !st.path.length && !st.outside && Math.random() < dt / 9) {
       const V = st.view, coin = Math.random() < 0.5;
-      if (V.activity === 'poorly' && V.doing) emote(coin ? 'e_sick' : 'e_dots', 2, coin ? 'Poorly, in bed.' : V.doing === 'tv' ? 'Watching the telly from bed.' : 'Reading in bed, to pass the time.');
-      else if (V.activity === 'poorly') emote(coin ? 'e_sick' : 'e_cloud', 2, coin ? 'Poorly, in bed.' : 'Fed up of being ill.');
+      const where = V.illUp ? 'on the sofa' : 'in bed';
+      if (V.activity === 'poorly' && V.doing) emote(coin ? 'e_sick' : 'e_dots', 2, coin ? `Poorly, ${where}.` : V.doing === 'tv' ? (V.illUp ? 'Watching the telly under a blanket.' : 'Watching the telly from bed.') : `Reading ${where}, to pass the time.`);
+      else if (V.activity === 'poorly') emote(coin ? 'e_sick' : 'e_cloud', 2, coin ? `Poorly, ${where}.` : V.illUp ? 'On the mend, and glad to be up.' : 'Fed up of being ill.');
       else if (V.tuckWait) emote(coin ? 'e_dots' : 'e_heart', 1.8, 'In bed, waiting for you to say goodnight.');
       else if (V.sulking) emote('e_cloud', 2.2, 'Sulking: {they} want{s} you to notice.');
       else if (V.sore && st.pose === 'sit') emote('e_ouch', 1.2, 'Still sore from {their} spanking, sitting down. Some cream would ease it.');
@@ -677,7 +681,7 @@ function create(cv) {
     const V = st.view;
     const shown = st.errand ? st.errand.show : V.book, calling = !!(st.act && st.act.kind === 'call' && placed('phone')) && !V.scene && !V.gone;
     // (in bed, it's their bed as it is under them: made. A chore they're on their way to see to is drawn as it was, till they've done it.)
-    const Hd = st.hold, inBed = V.activity === 'asleep' || V.activity === 'poorly';
+    const Hd = st.hold, inBed = V.activity === 'asleep' || (V.activity === 'poorly' && !V.illUp);
     const bed = Hd.bed != null ? Hd.bed : inBed ? 'made' : V.bed || 'made', plant = Hd.plant != null ? Hd.plant : V.plant || 'fine';
     const messN = Hd.mess != null ? Hd.mess : messShown(V.mess), dishes = Hd.dishes != null ? Hd.dishes : V.dishes || 0;
     st.drawn = { bed: inBed ? (V.bed || 'made') : bed, plant, mess: messN, dishes };
@@ -702,6 +706,7 @@ function create(cv) {
     // what's lying about
     for (let i = 0; i < messN; i++) { if (st.picked.has(i)) continue; const [k, x, y] = MESS[i]; g.drawImage(bitCanvas(k), x, y); }
     // (poorly: the box of tissues by the bed, and the used ones, piling up till someone clears them)
+    if (V.mug) g.drawImage(bitCanvas('mug'), MUG_AT[0], MUG_AT[1]);
     if (V.ill || V.tissues) { if (V.ill) g.drawImage(bitCanvas('tissues'), 45, 73); for (let i = 0; i < Math.min(V.tissues || 0, TISSUE_AT.length); i++) g.drawImage(bitCanvas('tissue'), TISSUE_AT[i][0], TISSUE_AT[i][1]); }
     const ev = (V.evidence || []).filter(e => !e.found);
     const has = k => ev.some(e => e.kind === k);
@@ -714,7 +719,7 @@ function create(cv) {
       for (let i = 0; i < 4; i++) { const f = (st.t * 0.45 + i / 4) % 1; g.fillStyle = `rgba(255,255,255,${(0.95 * (1 - f)).toFixed(3)})`; g.fillRect(Math.round(161 + (i % 3) + Math.sin(st.t * 2 + i * 2)), Math.round(33 - f * 14), 1, 2); }
     }
     // (a blanket on the sofa's arm: drawn with the arm)
-    const onSofa = V.activity === 'upLate' && (!V.doing || (V.doing && DO_AT[V.doing] && DO_AT[V.doing](V.doingAt) === 'sofa'));
+    const onSofa = (V.activity === 'upLate' && (!V.doing || (V.doing && DO_AT[V.doing] && DO_AT[V.doing](V.doingAt) === 'sofa'))) || (V.activity === 'poorly' && V.illUp);
     const blanket = has('lateTelly') || onSofa;
     if (has('wrapper')) g.drawImage(bitCanvas('wrapper'), 32, 197);
     if (has('remote')) g.drawImage(bitCanvas('remote'), 20, 142);
@@ -736,7 +741,7 @@ function create(cv) {
     if (has('lateBook')) g.drawImage(bitCanvas('mug'), 110, 82);
     if (has('joystick')) g.drawImage(bitCanvas('joystick'), 175, 129);
     // (a book, open in their hands)
-    if (V.doing === 'reading' && V.book && !st.errand && !st.act && !V.sulking && (V.activity === 'idle' || V.activity === 'upLate')) {
+    if (V.doing === 'reading' && V.book && !st.errand && !st.act && !V.sulking && (V.activity === 'idle' || V.activity === 'upLate' || (V.activity === 'poorly' && V.illUp))) {
       const at = DO_AT.reading(V.doingAt), o = HOLD[at];
       if (o && placed(at)) g.drawImage(bitCanvas('open' + SHELF[V.book.slot][4]), Math.round(st.x + o[0] * st.hx) - 3, Math.round(st.y + o[1]));
     }
@@ -750,11 +755,11 @@ function create(cv) {
     if (phase < 0.5) for (const e of ev) { const at = EVIDENCE_AT[e.kind]; if (!at) continue; const I = Icons.canvas('e_sparkle'); g.globalAlpha = phase < 0.25 ? 1 : 0.5; g.drawImage(I, at[0] - 2, at[1] - 5); g.globalAlpha = 1; }
     // the emote over their head (and where it is, to be tapped)
     st.emoteBox = null; st.headBox = null;
-    const awakeInBed = V.activity === 'poorly' || !!V.tuckWait || !!V.readingInBed;
+    const awakeInBed = (V.activity === 'poorly' && !V.illUp) || !!V.tuckWait || !!V.readingInBed;
     if (!V.gone && !V.scene && !st.outside && ((st.spot !== 'bed' && V.activity !== 'asleep') || awakeInBed)) {
       // (out of sight in the bathroom: their thought comes out of the doorway; in bed, over the pillow)
       // (in bed, as they're drawn: by what they're doing, even before the room's caught up with where they are, as in the sandbox paused)
-      const away = st.x > BATH.x, bedded = st.spot === 'bed' || V.activity === 'poorly' || (V.activity === 'asleep' && !st.outside);
+      const away = st.x > BATH.x, bedded = st.spot === 'bed' || (V.activity === 'poorly' && !V.illUp) || (V.activity === 'asleep' && !st.outside);
       const ex = bedded ? 18 : away ? BATH.x - 12 : st.x - 5, ey = bedded ? 18 : away ? BATH.y0 - 24 : st.y - lift() - (st.pose === 'sit' ? 58 : st.pose === 'floor' ? 48 : 66);
       // (where a thought would be: tapped there just after one's gone, it can still be read)
       st.headBox = [Math.round(ex) - 1, Math.round(ey) - 2, 12, 12];
@@ -770,7 +775,7 @@ function create(cv) {
     const V = st.view; if (V.gone || V.scene || !st.look || st.outside) return;
     const eyes = st.blink > 0 ? 'closed' : 'open';
     // (in bed: asleep, the zeds over them; awake, reading, sat up with the book; poorly, sat up; waiting to be tucked in, lying awake)
-    if (V.activity === 'asleep' || V.activity === 'poorly') {
+    if (V.activity === 'asleep' || (V.activity === 'poorly' && !V.illUp)) {
       const up = V.readingInBed || V.activity === 'poorly', awake = up || V.tuckWait;
       if (up) { g.drawImage(fig('front', false, 'sit', 0, eyes, false), 0, 8, Avatar.W, 30, 11, 29, Avatar.W, 30); g.drawImage(coversSit, 0, -TOP); }
       else { const c = fig('front', false, 'stand', 0, awake ? eyes : 'closed', false); g.drawImage(c, Avatar.HEAD.x - 1, Avatar.HEAD.y, 20, 16, 15, 36, 20, 16); g.drawImage(coversLie, 0, -TOP); }
@@ -843,8 +848,8 @@ function create(cv) {
   const free = V => V.activity === 'idle' || V.activity === 'upLate';
   function tvOn() {
     const V = st.view;
-    if (V.tvBed) return V.activity === 'poorly' && V.doing === 'tv';
-    return placed('sofa') && ((V.doing === 'tv' && free(V)) || (V.activity === 'upLate' && !V.doing)) || (V.activity === 'poorly' && V.doing === 'tv') || !!(st.act && st.act.tv && placed(st.act.spot));
+    if (V.tvBed) return (V.activity === 'poorly' && V.doing === 'tv') || !!V.tvOn;
+    return placed('sofa') && ((V.doing === 'tv' && free(V)) || (V.activity === 'upLate' && !V.doing)) || (V.activity === 'poorly' && V.doing === 'tv') || !!V.tvOn || !!(st.act && st.act.tv && placed(st.act.spot));
   }
   function pcOn() { const V = st.view; return V.doing === 'games' && placed('desk') && free(V) || !!(st.act && st.act.pc && placed(st.act.spot)); }
   function darkScreen(S, col, glint) { g.fillStyle = col; g.fillRect(S.x, S.y, S.w, S.h); if (glint) { g.fillStyle = glint; g.fillRect(S.x + 1, S.y + 2, 1, 6); } }
@@ -913,7 +918,9 @@ function create(cv) {
       const at = EVIDENCE_AT[e.kind]; if (!at || THING_OF[e.kind]) continue;
       if (Math.abs(px - at[0] - 3) < 10 && Math.abs(py - at[1] - 3) < 10) return { kind: 'evidence', id: e.id };
     }
-    if ((st.spot === 'bed' || st.view.activity === 'poorly' || st.view.activity === 'asleep') && px > 8 && px < 44 && py > 36 && py < 96) return { kind: 'sub' };
+    if ((st.spot === 'bed' || (st.view.activity === 'poorly' && !st.view.illUp) || st.view.activity === 'asleep') && px > 8 && px < 44 && py > 36 && py < 96) return { kind: 'sub' };
+    // (a mug on the bedside table)
+    if (st.view.mug && Math.abs(px - MUG_AT[0] - 3) < 6 && Math.abs(py - MUG_AT[1] - 2) < 6) return { kind: 'thing', id: 'mug' };
     // (the telly, brought round to the foot of the bed)
     if (st.view.tvBed) { const [x0, y0, x1, y1] = TV_BED; if (px >= x0 && px < x1 && py >= y0 && py < y1) return { kind: 'thing', id: 'tv' }; }
     // (their seat or legs, while they stand with their back to you: a playful swat. Their head, their body or a thought is an ordinary tap;

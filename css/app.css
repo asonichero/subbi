@@ -100,7 +100,8 @@ label.field { display: block; margin-bottom: calc(var(--u) * 7); } label.field >
 body.focusing #roomcv { filter: brightness(0.55) saturate(0.8); transition: filter 1s; }
 #focus { position: absolute; left: calc(var(--u) * 4); right: calc(var(--u) * 4); bottom: calc(var(--u) * 4); z-index: 3; padding: calc(var(--u) * 3) calc(var(--u) * 5); display: flex; flex-direction: column; gap: calc(var(--u) * 3); }
 #focus .row { display: flex; align-items: center; gap: calc(var(--u) * 4); }
-#focus .lab { flex: 1; } #focus .left { color: var(--coralD); font-variant-numeric: tabular-nums; }
+#focus .lab { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #focus .left { flex: none; color: var(--coralD); font-variant-numeric: tabular-nums; }
+#focus .row.low { justify-content: flex-end; } #focus .row.low .meter { flex: 1; }
 #focus .btn.small { min-height: 0; padding: calc(var(--u) * 1) calc(var(--u) * 5); }
 #focus .meter { height: calc(var(--u) * 4); background: #d8c8b0; box-shadow: 0 0 0 var(--u) var(--ink); }
 #focus .meter i { display: block; height: 100%; width: 0; background: var(--coral); }

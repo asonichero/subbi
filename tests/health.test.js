@@ -144,20 +144,23 @@ test('tucked in, poorly: it counts as looking after them; and they stay in bed, 
 
 // (poorly: the telly brought round to the bed, and a book by it)
 const withBoth = S => { S.room.tv = 'bed'; S.room.book = { slot: 1, read: 0, of: 400, at: 'bedside' }; };
-test('poorly, in bed: a book or the telly from bed, to pass the time; grounded, only a book; it keeps them from being bored stiff', () => {
+test('poorly, in bed: a book or the telly from bed, to pass the time, dozing off now and then; grounded, only a book; it keeps them from being bored stiff', () => {
+  let dozed = 0;
   for (const seed of [1, 2, 3]) {
     const S = make(seed), t = T0 + 2 * HOUR; World.advance(S, t);
     World.force(S, 'ill', {}, t); World.force(S, 'needs', { fun: 0.6, fed: 0.9 }, t); withBoth(S);
     const seen = new Set(); let at = 0, n = 0;
     for (let k = 1; k <= 72; k++) {
-      World.advance(S, t + k * 10 * MIN); n++;
-      assert.equal(S.activity.kind, 'poorly', 'in bed all day');
+      World.advance(S, t + k * 10 * MIN);
+      if (S.activity.kind === 'asleep') { assert.ok(S.activity.nap, 'a doze, not the night'); dozed++; continue; }
+      n++; assert.equal(S.activity.kind, 'poorly', 'in bed all day');
       if (S.pastime) { at++; seen.add(S.pastime.what); assert.equal(S.pastime.at, 'inBed'); assert.ok(S.pastime.ill); }
     }
     assert.ok([...seen].every(w => ['reading', 'tv'].includes(w)) && seen.size, [...seen].join());
     assert.ok(at / n > 0.4, `at something ${Math.round(100 * at / n)}% of the day`);
     assert.ok(S.needs.fun > 0.3, `fun ${S.needs.fun.toFixed(2)} after twelve hours`);
   }
+  assert.ok(dozed > 0, 'they doze off in the day');
   // (grounded: only a book)
   const G = make(4), t = T0 + 2 * HOUR; World.advance(G, t); World.force(G, 'ill', {}, t); withBoth(G); G.flags.groundedUntil = t + 2 * DAY;
   const what = new Set(); for (let k = 1; k <= 72; k++) { World.advance(G, t + k * 10 * MIN); if (G.pastime) what.add(G.pastime.what); }
