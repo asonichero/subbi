@@ -1,0 +1,12 @@
+{
+  "name": "subbi-push",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Subbi's push server: pings a phone at the times its page gave it, on Cloudflare Workers with D1.",
+  "type": "module",
+  "scripts": {
+    "keys": "node scripts/keys.js",
+    "dev": "npx wrangler@4 dev --test-scheduled",
+    "deploy": "npx wrangler@4 deploy"
+  }
+}

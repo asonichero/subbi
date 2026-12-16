@@ -47,12 +47,12 @@ For trying things out there's a **sandbox** and a **correction test**. Neither i
 
 ```
 npm run serve         # then open http://localhost:8124 (?sandbox for the sandbox, ?sandbox&test for the correction test, ?dev=1 to skip real time)
-npm test              # every module, the art headless, a headless spanking, the world over weeks, and the balance
+npm test              # every module, the art headless, a headless spanking, the world over weeks, the balance, and the push server
 npm run sim           # the balance harness: npm run sim -- <policy> <days> <style> <seed>
 npm run sheet         # the art into .scratch/<what>.png to look at: npm run sheet -- avatars|scenes|portraits
 ```
 
-No build step and no runtime dependencies. Each file in `js/` works from a `<script>` tag and from `require` in Node, as Thorn's do. The service worker caches everything, so once opened it works offline; the save never leaves the device. With notifications on, the only thing sent is the times to ping the phone, to the push server in `server/`.
+No build step and no runtime dependencies. Each file in `js/` works from a `<script>` tag and from `require` in Node, as Thorn's do. The service worker caches everything, so once opened it works offline; the save never leaves the device. With notifications on, the only thing sent is the times to ping the phone, to the push server in `server/` (a Cloudflare Worker: see [`server/README.md`](server/README.md) for setting it up).
 
 ## The engine
 

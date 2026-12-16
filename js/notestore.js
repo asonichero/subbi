@@ -1,7 +1,8 @@
 // Subbi: the notifications to come, kept on this phone (IndexedDB), for the service worker to show when the push server pings. The page
 // writes them as you leave (js/notify.js works them out) and clears them when you're back; a ping carries nothing, so the service worker
 // shows what's due by the clock. Used by the page and by sw.js alike.
-//   NoteStore.put(items) (all of them, in place of any before) · NoteStore.clear() · NoteStore.due(now) → the ones due, taken out
+//   NoteStore.put(items) (all of them, in place of any before) · NoteStore.clear() · NoteStore.due(now) → the ones due, taken out ·
+//   NoteStore.next(until) → the first still to come, by then, taken out (for a ping that's come before its time by this phone's clock)
 (function (root) {
 'use strict';
 const DB = 'subbi-notify', STORE = 'items', EARLY = 30000;
@@ -32,6 +33,11 @@ const due = now => tx('readwrite', async st => {
   for (const x of xs) st.delete(x.id);
   return xs;
 });
-const api = { put, clear, due };
+const next = until => tx('readwrite', async st => {
+  const x = (await all(st)).filter(y => y.at <= until).sort((a, b) => a.at - b.at)[0];
+  if (x) st.delete(x.id);
+  return x ? [x] : [];
+});
+const api = { put, clear, due, next };
 root.NoteStore = api;
 })(typeof self !== 'undefined' ? self : globalThis);

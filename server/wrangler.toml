@@ -1,0 +1,21 @@
+# Subbi's push server. See server/README.md for setting it up.
+name = "subbi-push"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# (each minute: ping the phones with a time come due)
+[triggers]
+crons = ["* * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "subbi-push"
+database_id = "fill-in-from-wrangler-d1-create"
+
+[vars]
+# (the app's own origins: GitHub Pages, and the local server for trying it out)
+ALLOWED_ORIGINS = "https://asonichero.github.io,http://localhost:8124,http://127.0.0.1:8124"
+# (the public key from npm run keys; the private one is the secret VAPID_PRIVATE)
+VAPID_PUBLIC = ""
+# (who's sending, for the push services: the app's address)
+VAPID_SUBJECT = "https://asonichero.github.io/subbi/"
