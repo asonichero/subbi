@@ -1,9 +1,11 @@
 // Subbi: the race game, on the rug (js/race.js plays it). Their face along the top, where you both are, and what's owed; the board, forty-
 // eight squares, six rows of eight, winding up from the bottom left, the shortcuts (green arrows up) and slips (red arrows down), and under house rules the forfeit
-// squares (gold, starred); the die under it. Yours: Roll. Theirs, after a beat: the die, and their counter moves a square at a time
-// (asking first, if a forfeit's told them to: Go on lets them; forgotten, or not asked, a swat more). Miscounting shows: the die says one thing and the counter goes another; in
-// fun they count it out loud. Count!, till your next roll; home on their own move, it waits on you, Count! or Good game, as a miscount home
-// isn't home. A forfeit landed on: its card, held up a moment. Stop ends it where it is.
+// squares (gold, starred); the die under it. Yours: Roll. Theirs, after a beat: the die (a rattle), and their counter moves a square at a
+// time, a tap a square, so the taps are the count. Asking first, if a forfeit's told them to: Go on lets them; forgotten, or not asked,
+// they roll all the same, and Count! reads Didn't ask till your next roll: yours to notice and call. Miscounting shows: the die says one
+// thing and the counter goes another; in fun they count it out loud. Count!, till your next roll; home on their own move, it waits on
+// you, Count! or Good game, as a miscount home isn't home. A forfeit landed on: its card, held up a moment; so too what a slide, a
+// miscount caught, not asking and losing cost. Stop ends it where it is.
 //
 //   RaceView.open({ game, look, body, name, say(key) → line, progress(result) }) → Promise<result> (Race.result) · RaceView.stop() · RaceView.active
 (function (root) {
@@ -16,6 +18,9 @@ const btn = (label, cls, fn) => { const b = el('button', 'btn' + (cls ? ' ' + cl
 const INK = '#3a2228', Q = 14, COLS = 8, ROWS = 6, LEFT = 11, TOP = 2, W = LEFT + COLS * Q + 2, H = TOP + ROWS * Q + 2;
 const COLOUR = { you: '#3a6ad8', them: '#d84a4a' };
 const WORDS = ['', 'One', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+const STAKE_NAME = { 2: 'double', 3: 'treble' };
+// (so many swats, said: one swat, five swats)
+const swatsSaid = n => (n === 1 ? 'one swat' : `${NUM[n] || n} swats`), minsSaid = n => (n === 1 ? 'a minute' : `${NUM[n] || n} minutes`);
 const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
 
 // ── The board: square n (1–40), winding up from the bottom left; 0 is off it, by the first ──
@@ -77,7 +82,7 @@ let current = null;
 // (what you owe them: a cuddle, so long; kisses; a compliment)
 function youOwe(O) {
   const b = [];
-  if (O.cuddle > 0) b.push(`a cuddle, ${NUM[O.cuddle] || O.cuddle} minutes`);
+  if (O.cuddle > 0) b.push(`a cuddle, ${minsSaid(O.cuddle)}`);
   if (O.kisses > 0) b.push(O.kisses === 1 ? 'a kiss' : `${NUM[O.kisses] || O.kisses} kisses`);
   if (O.praise) b.push('a compliment');
   return b.length > 1 ? b.slice(0, -1).join(', ') + ' and ' + b[b.length - 1] : b[0] || '';
@@ -94,12 +99,13 @@ function open(o) {
     sndIcon();
     top.append(face, who, snd, btn('Stop', 'quiet', () => finish()));
     const said = el('div', 'said panel gone');
-    const table = el('div', 'table'), board = el('canvas', 'board'), under = el('div', 'under'), die = el('canvas', 'die'), rules = el('small', 'rules', (house ? 'House rules: land on a star, draw a forfeit.' : 'Plain rules.') + series(o));
+    const table = el('div', 'table'), board = el('canvas', 'board'), under = el('div', 'under'), die = el('canvas', 'die'), rules = el('small', 'rules', (house ? 'House rules: land on a star, draw a forfeit.' + (G.stake > 1 ? ` Stakes: ${STAKE_NAME[G.stake]}.` : '') : 'Plain rules.') + series(o));
     board.width = W; board.height = H; die.width = 13; die.height = 13; under.append(die, rules);
     const card = el('div', 'fcard panel hide');
     table.append(board, under, card);
-    const ctl = el('div', 'ctl'), rollB = btn('Roll', 'roll', () => yours()), countB = btn('Count!', 'cheat', () => accuse());
-    ctl.append(rollB, countB);
+    const ctl = el('div', 'ctl'), rollB = btn('Roll', 'roll', () => yours()), countB = btn('Count!', 'cheat', () => (G.unasked ? callAsk() : accuse()));
+    // (Roll makes no tap of its own: the taps are the squares moved)
+    rollB.dataset.quiet = '1'; ctl.append(rollB, countB);
     wrap.append(top, said, table, ctl);
     document.body.appendChild(wrap);
     // (centred on the screen: the top, what's said and the buttons hold their tallest, so the table stays put)
@@ -127,22 +133,25 @@ function open(o) {
       score.textContent = `You: ${V.pos.you} · ${o.name}: ${V.pos.them}`;
       const O = G.owed, bits = [];
       const how = [O.bare ? 'bare' : null, O.implement ? 'with ' + Race.IMPL[O.implement] : null, O.arm ? 'over the arm' : null].filter(Boolean).join(', ');
-      if (O.swats) bits.push(`${o.name} owes ${NUM[O.swats] || O.swats} swats${how ? ', ' + how : ''}`);
+      if (O.swats) bits.push(`${o.name} owes ${swatsSaid(O.swats)}${how ? ', ' + how : ''}`);
       else { const h = O.corner ? how.replace(/^bare(, )?/, '') : how; if (h) bits.push(`anything ${o.name} owes: ${h}`); }
-      if (O.corner) bits.push(`${O.swats ? 'then' : o.name + ' owes'} ${O.corner} minutes in the corner${O.bare ? (O.swats ? ', bare too' : ', bare') : ''}`);
+      if (O.corner) bits.push(`${O.swats ? 'then' : o.name + ' owes'} ${minsSaid(O.corner)} in the corner${O.bare ? (O.swats ? ', bare too' : ', bare') : ''}`);
       const yours = youOwe(O); if (yours) bits.push(`you owe ${yours}`);
       if (O.credit) bits.push(`${NUM[O.credit] || O.credit} swat${O.credit === 1 ? '' : 's'} let off, to come`);
       owed.textContent = bits.length ? bits.join('; ') + '.' : '';
       const mine = G.next === 'you' && !busy && !closed && !G.over;
       rollB.disabled = !(mine || waitGo || (homeWait && !busy)); rollB.textContent = homeWait ? 'Good game' : waitGo ? 'Go on' : 'Roll';
-      countB.disabled = !G.window || closed || busy;
+      // (not asked: Didn't ask, till your next roll; then, or after, Count!)
+      countB.textContent = G.unasked ? 'Didn’t ask' : 'Count!'; countB.disabled = !(G.unasked || G.window) || closed || busy;
       status.textContent = closed ? '' : homeWait ? `${o.name}’s home. Count it?` : G.over ? '' : waitGo ? `${o.name} asks to roll.` : mine ? 'Your roll.' : `${o.name}’s roll.`;
     }
     const sync = () => { render(); if (o.progress) o.progress(Race.result(G)); };
-    function showCard(f) {
-      card.innerHTML = ''; card.append(el('small', null, f.who === 'you' ? 'Forfeit, for you' : `Forfeit, for ${o.name}`), el('b', null, f.text));
+    function showCard(f, head) {
+      card.innerHTML = ''; card.append(el('small', null, (head || 'Forfeit') + (f.who === 'you' ? ', for you' : `, for ${o.name}`)), el('b', null, f.text));
       card.classList.remove('hide'); clearTimeout(cardT); cardT = setTimeout(() => card.classList.add('hide'), 2600);
     }
+    // (a cost outside the cards: a slide, a miscount caught, not asking, the loser's rows)
+    async function owing(p, ms) { if (!p || closed) return; showCard(p, 'Owed'); render(); await wait(ms || 1400); }
     // (a counter moved: a square at a time, counted out loud if it's a brazen miscount; then up or down an arrow)
     async function walk(who, from, steps, count) {
       const dir = steps < 0 ? -1 : 1;
@@ -161,8 +170,10 @@ function open(o) {
       V.fly = null; V.pos[who] = to; render();
     }
     async function rolling(n) {
+      // (the die's own sound, a rattle, not a tap: the taps are the squares moved)
+      play('dice');
       for (let i = 0; i < 7; i++) { V.face = 1 + ((n + i * 4) % 6); paintDie(die, V.face); await wait(70); if (closed) return; }
-      V.face = n; paintDie(die, n); play('tap');
+      V.face = n; paintDie(die, n);
     }
     // (what a move came to: up, down, a forfeit (its card), home)
     async function after(r) {
@@ -170,9 +181,14 @@ function open(o) {
       if (r.jump) {
         if (Date.now() > held) line(say(them ? (r.jump.up ? 'race_inUp' : 'race_inDown') : (r.jump.up ? 'race_inYouUp' : 'race_inYouDown')), them ? (r.jump.up ? 'happy' : 'pout') : (r.jump.up ? 'pout' : 'smug'));
         play(r.jump.up ? 'done' : 'caught'); await fly(r.who, r.jump.from, r.jump.to); if (closed) return;
+        if (r.jump.pays) await owing(r.jump.pays, 1600); if (closed) return;
       }
       if (r.forfeit) await forfeit(r.forfeit);
-      if (r.home) { line('Home!', them ? 'happy' : 'pout'); play('done'); }
+      if (r.home) {
+        line('Home!', them ? 'happy' : 'pout'); play('done');
+        // (the loser pays: a row short, one)
+        if (r.pays) { await wait(900); if (closed) return; showCard(r.pays, 'Owed'); render(); line(say(r.pays.who === 'them' ? 'race_inPays' : 'race_inYouPay'), r.pays.who === 'them' ? 'pout' : 'smug', 2200); await wait(2000); }
+      }
     }
     // (a forfeit: its card, what they say to it, and any move it makes: back three, or five, and where that lands, or places swapped)
     async function forfeit(f) {
@@ -206,16 +222,16 @@ function open(o) {
     // (theirs: asked first, if they've to ask properly; the die; the move, a miscount counted out loud if it's brazen)
     async function turn(asked) {
       if (closed || busy || G.next !== 'them' || G.over) return;
-      // (asking properly: they ask, and Go on lets them; or they forget, or won't, and it's a swat more, and they roll)
+      // (asking properly: they ask, and Go on lets them; or they forget, and just roll, or won't, and say so, and roll: Didn't ask is yours to call)
       if (G.manners && !asked && !G.miss.them) {
         const A = Race.ask(G);
         if (A && A.how === 'asks') { waitGo = true; line(say('race_inRollManners'), 'shy', 2400); render(); return; }
-        if (A) { busy = true; line(say(A.how === 'wont' ? 'race_inRollWont' : 'race_inRollForgot'), A.how === 'wont' ? 'defiant' : 'smug', 2000); play('brat'); render(); await wait(1500); busy = false; if (closed) return; }
+        if (A && A.how === 'wont') { busy = true; line(say('race_inRollWont'), 'defiant', 2000); render(); await wait(1200); busy = false; if (closed) return; }
       }
       busy = true; render();
       const r = Race.roll(G);
       if (r.skipped) { line(`${o.name} misses a turn.`, 'pout'); await wait(1000); busy = false; sync(); return next(); }
-      if (Math.random() < 0.25) line(say('race_inRoll'), 'happy', 1200);
+      if (Math.random() < 0.25 && !(G.unasked && G.unasked.how === 'wont')) line(say('race_inRoll'), 'happy', 1200);
       await rolling(r.roll); if (closed) return;
       await wait(250);
       await walk('them', r.from, r.steps, r.cheat && r.cheat.how === 'brazen'); if (closed) return;
@@ -236,7 +252,16 @@ function open(o) {
       await fly('them', V.pos.them, a.jump ? a.jump.from : a.to); if (closed) return;
       if (a.jump) { await wait(200); await fly('them', a.jump.from, a.jump.to); if (closed) return; }
       if (a.forfeit) await forfeit(a.forfeit);
+      if (a.pays) await owing(a.pays, 1800); if (closed) return;
       busy = false; sync(); next();
+    }
+    // (Didn't ask, called: a swat more; their move stands, open to Count! still)
+    function callAsk() {
+      if (closed || busy || !G.unasked) return;
+      const a = Race.callAsk(G); if (a.none) return; held = Date.now() + 1800;
+      play('caught'); line(say(a.how === 'wont' ? 'race_inCalledWont' : 'race_inCalledForgot'), a.how === 'wont' ? 'defiant' : 'shy', 2200);
+      if (a.pays) showCard(a.pays, 'Owed');
+      sync();
     }
     function next() {
       if (closed) return;
@@ -256,6 +281,6 @@ function open(o) {
     setFace('happy'); sync(); next();
   });
 }
-const api = { open, stop: () => (current ? (current.stop(), true) : false), get active() { return !!current; }, NUM, youOwe };
+const api = { open, stop: () => (current ? (current.stop(), true) : false), get active() { return !!current; }, NUM, youOwe, swatsSaid, minsSaid };
 root.RaceView = api;
 })(typeof window !== 'undefined' ? window : globalThis);

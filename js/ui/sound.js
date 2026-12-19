@@ -1,6 +1,6 @@
 // Subbi: sound. Little bleeps, the way a pocket pet makes them: square and triangle notes played as they're needed (WebAudio, no sound
 // files). A tap on a button; the pager; a rule caught; bratting; care and a meal; something found; waking; goodnight; poorly, and better;
-// a chore done. And in a correction, the smack itself: a burst of shaped noise and a low thump, its own for each implement, duller
+// a chore done; a die rolled. And in a correction, the smack itself: a burst of shaped noise and a low thump, its own for each implement, duller
 // through clothes, louder the harder it lands (no voices, ever). Off with the switch by the menu (or by their state, in a correction),
 // kept on the device. Browsers only start sound after a tap, so the first one unlocks it.
 //
@@ -15,6 +15,7 @@ try { enabled = root.localStorage ? root.localStorage.getItem(KEY) !== 'off' : t
 const hz = n => 440 * Math.pow(2, (n - 69) / 12);
 const SONGS = {
   tap: [[96, 0, 0.025, 'square', 0.25]],
+  dice: [[52, 0, 0.03, 'square', 0.35], [57, 0.06, 0.03, 'square', 0.3], [50, 0.13, 0.03, 'square', 0.35], [55, 0.21, 0.03, 'square', 0.3], [48, 0.32, 0.05, 'square', 0.4]],
   pager: [[88, 0, 0.07, 'square'], [88, 0.11, 0.07, 'square'], [88, 0.34, 0.07, 'square'], [88, 0.45, 0.07, 'square']],
   caught: [[76, 0, 0.11, 'square', 0.8], [69, 0.13, 0.24, 'square', 0.8]],
   brat: [[72, 0, 0.07, 'triangle'], [79, 0.08, 0.07, 'triangle'], [74, 0.16, 0.14, 'triangle']],

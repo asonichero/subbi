@@ -122,7 +122,8 @@ function boot() {
   applyPrefs(); addEventListener('resize', () => { fit(); });
   // (sound starts with a tap; and a button, pressed, bleeps)
   document.addEventListener('pointerdown', () => Sound.unlock(), true);
-  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('button')) Sound.play('tap'); }, true);
+  // (a tap on a button; not one marked quiet, as the race's Roll, whose taps are the squares moved)
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.dataset.quiet) Sound.play('tap'); }, true);
   keepFresh();
   if (DEV) devTools();
   document.body.classList.toggle('sandbox', SANDBOX);
@@ -934,10 +935,15 @@ async function tuckFlow() {
   } finally { D.close(); }
 }
 // An early night, kindly: worn out in the evening, you suggest they turn in. Glad of it; at something, the end of it first; sulking, they go,
-// but not with good grace. Then it's bed as any night, and yours to tuck them in.
-async function earlyNightFlow() {
+// but not with good grace. Then it's bed as any night, and yours to tuck them in. From a tap on the bed (o.ask), asked first: a tap's
+// easily a slip.
+async function earlyNightFlow(o) {
   const D = talker(); let r = null;
   try {
+    if (o && o.ask) {
+      const c = await D.choose([{ label: 'Suggest an early night', v: true }, { label: 'Leave it', v: false }], null, `${name()}’s worn out. Suggest an early night?`);
+      if (!c.v) return;
+    }
     await D.line({ who: 'you', text: Math.random() < 0.5 ? 'You’re worn out. How about an early night?' : 'You look shattered. Why don’t you get an early night?', react: 'soft' });
     r = World.earlyNight(S, Clock.now());
     if (!r.ok) { r = null; return toast(S.activity.kind === 'idle' ? `${name()} isn’t that tired.` : REFUSED[S.activity.kind] || 'Not now.'); }
@@ -1378,7 +1384,7 @@ async function raceFlow(o) {
     save(); refresh(); return;
   }
   room.act('play', null, PLAY_AT['a board game']); save(); refresh();
-  let D = talker(), rules = 'plain', correctNext = false, cuddleNext = false;
+  let D = talker(), rules = 'plain', stake = 1, correctNext = false, cuddleNext = false;
   try {
     await D.line({ who: 'sub', text: r.text, expr: r.sour ? 'pout' : r.ask ? 'smug' : 'happy' }, 'choices');
     const note = (r.game.swats ? 'House rules: forfeit squares. {Their} swats are paid after, over your knee, as play; {their} word stops it, as ever.' : 'House rules: forfeit squares. {Their} terms don’t include a spanking, so there are no swats among {them}.')
@@ -1388,9 +1394,17 @@ async function raceFlow(o) {
     const x = World.raceRules(S, c.v, Clock.now()); rules = x.rules; save();
     await D.line({ who: 'sub', text: x.text, expr: x.declined ? 'shy' : x.rules === 'house' ? 'smug' : r.ask ? 'pout' : 'happy' });
     if (x.declined) toast('{Theyd} rather keep it plain today. That isn’t naughty: it’s {them} telling you how {they} {is}.', 3600);
+    // (house rules: the stake, the swats and kisses cards once, twice or three times over)
+    if (x.rules === 'house' && (r.game.swats || r.game.kisses)) {
+      const what = [r.game.swats ? '{their} swats' : null, r.game.kisses ? 'your kisses' : null].filter(Boolean).join(' and ');
+      const k = await D.choose([{ label: 'As the die says', v: 1 }, { label: 'Double', v: 2 }, { label: 'Treble', v: 3 }], null, `The stake: ${what}, as the cards say, double or treble.`);
+      await D.line({ who: 'you', text: { 1: 'As the die says.', 2: 'Double stakes.', 3: 'Treble stakes.' }[k.v], react: 'happy' });
+      const st = World.raceStake(S, k.v, Clock.now()); stake = st.stake; save();
+      await D.line({ who: 'sub', text: st.text, expr: st.sour ? 'pout' : st.stake > 1 ? 'smug' : 'happy' });
+    }
   } finally { D.close(); }
   // (the game; then another, if one of you asks and the other's up for it: the same rules, and what's owed so far comes too, settled after the last)
-  let game = Object.assign({}, r.game, { rules }), out;
+  let game = Object.assign({}, r.game, { rules, stake }), out;
   for (;;) {
     const res = await RaceView.open({ game, look: S.sub.look, body: S.sub.body, name: name(), say: k => say(k), progress: x => { World.raceProgress(S, x); save(); } });
     out = World.raceEnd(S, res, Clock.now()); save(); refresh();
@@ -1452,8 +1466,8 @@ async function raceFlow(o) {
     // (then the corner, as play: facing the wall, hands on their head; what you owe them waits till they're out)
     if (S.raceOwed && S.raceOwed.corner > 0) {
       // (bare, if the bare card was drawn and their terms allow a bare corner: they lower them once they get there)
-      const mins = S.raceOwed.corner, words = CORNER_MINS[mins] || String(mins), bare = !!S.raceOwed.bare && Sub.allows(S.sub, 'corner', 'bare');
-      await D.line({ who: 'you', text: hadSwats ? `And ${words} minutes in the corner${bare ? ', bare' : ''}.` : `Settling up. That’s ${words} minutes in the corner you owe me${bare ? ', bare' : ''}.`, react: 'shy' });
+      const mins = S.raceOwed.corner, words = RaceView.minsSaid(mins), bare = !!S.raceOwed.bare && Sub.allows(S.sub, 'corner', 'bare');
+      await D.line({ who: 'you', text: hadSwats ? `And ${words} in the corner${bare ? ', bare' : ''}.` : `Settling up. That’s ${words} in the corner you owe me${bare ? ', bare' : ''}.`, react: 'shy' });
       await D.line({ who: 'sub', text: say(bare ? 'race_oweCornerBare' : 'race_oweCorner'), expr: 'pout' }, 'choices');
       const c = await D.choose([{ label: 'The corner, then', v: 'corner' }, { label: 'I’ll let you off', v: 'cornerOff' }], null,
         `${cap(words)} minutes facing the wall, hands on {their} head${bare ? ', bare: {they} lower them once {theyre} there' : ''}, as play: nothing on the list, and no aftercare needed. Tap {them} if {they} fidget{s}: a minute more.`);
@@ -1471,7 +1485,6 @@ async function raceFlow(o) {
     cuddleNext = await raceYours(D);
   } finally { D.close(); save(); refresh(); if (correctNext) setTimeout(correctSheet, 300); else if (cuddleNext) setTimeout(() => flow(() => cuddleScene({ owed: true })), 400); }
 }
-const CORNER_MINS = { 5: 'five', 10: 'ten', 15: 'fifteen' };
 // (what you owe them from a race: something you like about them; then a cuddle, so many minutes on your lap, and the kisses, in it. After
 // their corner time, if they had some. → true: the cuddle's to start, once this conversation's closed)
 async function raceYours(D) {
@@ -1501,7 +1514,7 @@ async function raceYoursFlow() {
 // (another game? They asked: yes, or no, settle up; or you ask, and they may not be up for it, which isn't naughty. What's owed so far comes too.)
 async function raceAgainChoice(D, out) {
   const O = World.raceOwed(S), owes = World.raceOwes(O);
-  const sofar = owes ? [O.swats ? `${name()} owes ${RaceView.NUM[O.swats] || O.swats} swats` : null, O.corner > 0 ? `${O.swats ? '' : name() + ' owes '}${CORNER_MINS[O.corner] || O.corner} minutes in the corner` : null, World.youOwe(O) ? `you owe ${RaceView.youOwe(O)}` : null].filter(Boolean).join('; ') : '';
+  const sofar = owes ? [O.swats ? `${name()} owes ${RaceView.swatsSaid(O.swats)}` : null, O.corner > 0 ? `${O.swats ? '' : name() + ' owes '}${RaceView.minsSaid(O.corner)} in the corner` : null, World.youOwe(O) ? `you owe ${RaceView.youOwe(O)}` : null].filter(Boolean).join('; ') : '';
   const note = owes ? `What’s owed carries over to the next game, and it’s all settled after the last. So far: ${sofar}.` : null;
   const stop = { label: owes ? (out.askAgain ? 'No, settle up' : 'Settle up') : (out.askAgain ? 'Not now' : 'That’s it for now'), v: 'stop' };
   const c = await D.choose(out.askAgain ? [{ label: 'Go on, then', v: 'again' }, stop] : [stop, { label: 'Another game?', v: 'again' }], null, note);
@@ -1689,7 +1702,7 @@ async function thingFlow(id) {
   if (id === 'tissues' || (S.ill && (id === 'mess' || id === 'sink'))) return quietTidy(id === 'sink' ? 'dishes' : id, known);
   if (id === 'bed' && S.activity.kind === 'upLate' && free()) return bedNow();
   // (worn out in the evening, and the bed's made: an early night, if you'd like)
-  if (id === 'bed' && !known && World.status(S).earlyNight && World.choreState(S).bed === 'made') return earlyNightFlow();
+  if (id === 'bed' && !known && World.status(S).earlyNight && World.choreState(S).bed === 'made') return earlyNightFlow({ ask: true });
   // (at a meal or a chore: it'll keep till they've done)
   if ((S.activity.kind === 'eating' || S.activity.kind === 'chore') && id !== 'plant') { if (!known) toast(taskSaid(), 3000); return; }
   const C = World.choreState(S);

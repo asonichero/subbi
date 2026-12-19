@@ -111,9 +111,9 @@ test('at bedtime, tucked in: likelier to own up, the more nights running; and wh
     if (World.confide(W, W.clock.t).owned.length) continue;
     toBed(W, T0 + 14 * HOUR); W.flags.tuckStreak = 7; World.tuckIn(W, W.clock.t + 5 * MIN);
     const c = World.confide(W, W.clock.t, { bedtime: true });
-    if (!c.owned.length) continue;
+    const o = c.owned.find(x => x.breach === b.id); if (!o) continue;
     earlier++; assert.equal(b.status, 'known'); assert.ok(!b.denied);
-    assert.ok(!W.breaches.some(x => x.rule === 'honesty')); assert.ok(/earlier|before|sleep on it/.test(c.owned[0].text), c.owned[0].text);
+    assert.ok(!W.breaches.some(x => x.rule === 'honesty')); assert.ok(/earlier|before|sleep on it/.test(o.text), o.text);
   }
   assert.ok(earlier, 'one owned up at bedtime to what they’d said nothing about');
 });

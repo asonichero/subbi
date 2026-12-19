@@ -20,7 +20,8 @@
 const NEEDS = ['fed', 'rest', 'clean', 'attention', 'structure', 'fun'];
 const LABELS = { fed: 'Fed', rest: 'Rested', clean: 'Clean', attention: 'Attention', structure: 'Structure', fun: 'Fun' };
 // Per hour, awake and asleep, before traits. Rest is negative asleep: it comes back. (Fed lasts about four or five hours above half; a
-// day awake leaves rest at about a third, and a night's sleep puts it back. Structure falls by about a quarter a day with nothing kept or
+// day awake leaves rest at about a third, and a night's sleep puts it back. Awake, the world sets rest's rate by their own day (ctx.restRate:
+// js/world.js's restRate), so the length of their day doesn't wear them out before it's over.) Structure falls by about a quarter a day with nothing kept or
 // enforced: a day of rules kept holds it steady.)
 const DRAIN = {
   fed: { awake: 0.11, asleep: 0.03, trait: 'appetite' },
@@ -42,7 +43,7 @@ const create = v => { const N = {}; for (const k of NEEDS) N[k] = v && v[k] != n
 function drain(N, p, hours, ctx) {
   const c = ctx || {}, tr = (p && p.traits) || {};
   for (const k of NEEDS) {
-    const D = DRAIN[k]; let r = c.asleep ? D.asleep : D.awake;
+    const D = DRAIN[k]; let r = c.asleep ? D.asleep : k === 'rest' && c.restRate != null ? c.restRate : D.awake;
     if (r > 0 && D.trait) r *= traitK(tr[D.trait]);
     if (!c.asleep && c.out && OUT[k] != null) r *= OUT[k];
     else if (!c.asleep && c.present && PRESENT[k] != null) r *= PRESENT[k];
@@ -63,7 +64,7 @@ const CARE = {
   talk: { label: 'Talk', gives: { attention: 0.18 }, tau: 0.5 },
   praise: { label: 'Praise', gives: { attention: 0.1, structure: 0.03 }, tau: 1.5 },
   cuddle: { label: 'Cuddle', gives: { attention: 0.25, rest: 0.02 }, tau: 0.4 },
-  play: { label: 'Play', gives: { fun: 0.35, attention: 0.1, rest: -0.04 }, tau: 1 },
+  play: { label: 'Play', gives: { fun: 0.35, attention: 0.1, rest: -0.02 }, tau: 1 },
   tidy: { label: 'Tidy up together', gives: { structure: 0.05, attention: 0.06 }, tau: 4 },
 };
 // (how much of it this gives, 0.2–1: the sooner after the last, the less)

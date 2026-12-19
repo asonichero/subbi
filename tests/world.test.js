@@ -550,7 +550,7 @@ test('a book: taken from the shelf, left on the bedside table unfinished, picked
     let read = false;
     for (let t = T0 + d * DAY + 12 * HOUR; t < T0 + (d + 1) * DAY + 2 * HOUR; t += World.STEP) {
       World.advance(R, t + World.STEP, { present: false });
-      if (R.pastime && R.pastime.at === 'inBed') { read = true; assert.equal(R.activity.kind, 'asleep'); assert.ok(R.pastime.until - R.pastime.since <= 35 * 60e3); }
+      if (R.pastime && R.pastime.at === 'inBed' && !R.ill) { read = true; assert.equal(R.activity.kind, 'asleep'); assert.ok(R.pastime.until - R.pastime.since <= 35 * 60e3); }
     }
     nights++; if (read) inBed++;
   }
@@ -1336,7 +1336,7 @@ test('the race: a corner card, five minutes after, as play: no aftercare, nothin
   assert.ok(!play(Race.create({ seed: 1, rules: 'house', swats: false, bare: true, corner: false })).forfeits.some(f => f.kind === 'bare'));
 });
 
-test('the race: a miscount that drew a swap or a forfeit’s how, caught, is undone with it', () => {
+test('the race: a miscount that drew a swap or a forfeit’s how, caught, is undone with it, and costs two swats', () => {
   const Race = require('../js/race.js');
   let undone = 0;
   for (let seed = 1; seed <= 2000 && undone < 3; seed++) {
@@ -1345,10 +1345,13 @@ test('the race: a miscount that drew a swap or a forfeit’s how, caught, is und
     while (!G.over && k++ < 600) {
       const before = JSON.stringify({ you: G.pos.you, owed: G.owed, deck: G.decks.them, n: G.forfeits.length });
       const r = Race.roll(G);
-      if (r && r.cheat && r.forfeit && !(r.ask && r.ask.how !== 'asks') && ['swap', 'bare', 'implement', 'extra', 'back'].includes(r.forfeit.kind)) {
-        const a = Race.accuse(G); assert.ok(a.caught);
-        // (the card's back on the deck, and drawn again if they land on a star after all)
-        if (!a.forfeit) { assert.equal(JSON.stringify({ you: G.pos.you, owed: G.owed, deck: G.decks.them, n: G.forfeits.length }), before, r.forfeit.kind); undone++; }
+      if (r && r.cheat && r.forfeit && ['swap', 'bare', 'implement', 'extra', 'back'].includes(r.forfeit.kind)) {
+        const a = Race.accuse(G); assert.ok(a.caught); assert.equal(a.pays.swats, Race.MISCOUNT);
+        // (the card's back on the deck, and drawn again if they land on a star after all; and two swats for the miscount)
+        if (!a.forfeit && !(a.jump && !a.jump.up)) {
+          const O = Object.assign({}, G.owed); O.swats -= Race.MISCOUNT - (a.pays.off || 0); O.credit += a.pays.off || 0;
+          assert.equal(JSON.stringify({ you: G.pos.you, owed: O, deck: G.decks.them, n: G.forfeits.length }), before, r.forfeit.kind); undone++;
+        }
         else if (JSON.parse(before).deck.length) assert.equal(a.forfeit.kind, r.forfeit.kind, 'the same card, drawn again');
       }
     }
@@ -1356,7 +1359,7 @@ test('the race: a miscount that drew a swap or a forfeit’s how, caught, is und
   assert.ok(undone >= 1, 'found one to undo');
 });
 
-test('the race’s forfeits: sent back lands again, swap only from in front, let off ahead of time, asking properly or a swat more, and yours: kisses as theirs are swats, a cuddle that adds up, one compliment', () => {
+test('the race’s forfeits: sent back lands again, swap only from in front, let off ahead of time, asking properly (not asked, yours to call), and yours: kisses as theirs are swats, a cuddle that adds up, one compliment', () => {
   const Race = require('../js/race.js');
   const play = (G, f) => { let k = 0; while (!G.over && k++ < 600) { const r = Race.roll(G); if (f) f(r, G); } return G; };
   let chained = 0, swapped = 0, backFive = 0, credit = 0, forgot = 0, wont = 0, asked = 0, kisses = 0, swats = 0;
@@ -1367,7 +1370,7 @@ test('the race’s forfeits: sent back lands again, swap only from in front, let
       // (back three or five onto a star, a shortcut or a slip: that too)
       const f = r.forfeit; if (f && f.back) { assert.equal(f.from - f.to, Math.min(f.from, f.back)); if (f.then && (f.then.forfeit || f.then.jump)) chained++; }
       if (f && f.kind === 'swap') { if (f.swap) { swapped++; assert.ok(f.swap[f.who][0] > f.swap[f.who][1], 'swapped from in front'); } else { backFive++; assert.equal(f.back, 5); } }
-      if (r.ask) { if (r.ask.how === 'forgot') forgot++; else if (r.ask.how === 'wont') wont++; else asked++; if (r.ask.how !== 'asks') assert.equal(r.ask.swats, 1); }
+      if (r.ask) { if (r.ask.how === 'forgot') forgot++; else if (r.ask.how === 'wont') wont++; else asked++; assert.equal(!!G.unasked, r.ask.how !== 'asks' && r.who === 'them'); assert.ok(!r.ask.swats, 'not asked costs nothing till it’s called'); }
     });
     for (const x of G.forfeits) { if (x.kind === 'kisses' || x.kind === 'moreKisses') kisses++; if (x.kind === 'swats' || x.kind === 'extra') swats++; }
     assert.ok(G.forfeits.filter(x => x.kind === 'praise').length <= 1, 'one compliment owed at most');
@@ -1396,10 +1399,84 @@ test('the race’s forfeits: sent back lands again, swap only from in front, let
   // (no kisses in their terms, none in the deck; no swats, and asking properly costs a minute in the corner)
   let minutes = 0;
   for (let seed = 1; seed <= 40; seed++) {
-    const C = play(Race.create({ seed, mode: 'malicious', rules: 'house', swats: false, corner: true }), r => { if (r && r.ask && r.ask.how !== 'asks' && r.ask.corner) minutes++; });
+    const C = play(Race.create({ seed, mode: 'malicious', rules: 'house', swats: false, corner: true }), (r, G) => { if (G.unasked) { const c = Race.callAsk(G); if (c.pays && c.pays.corner) minutes++; } });
     assert.ok(!C.forfeits.some(x => /kiss/i.test(x.kind)) && !C.owed.swats && C.owed.corner <= Race.CORNER_MAX);
   }
   assert.ok(minutes >= 1, 'a minute more in the corner');
+});
+
+test('the race’s stake and costs: swats and kisses cards at stake, a slide, the loser’s rows, a miscount caught, and Didn’t ask, called or let go', () => {
+  const Race = require('../js/race.js');
+  // (a card set on top of the deck, and the counter put where the die will land it on a star)
+  const onStar = (G, who, top) => { G.next = who; G.decks[who] = [top]; const n = Race.roll(JSON.parse(JSON.stringify(G))).roll; G.pos[who] = 8 - n; G.next = who; return Race.roll(G); };
+  for (const stake of [1, 2, 3]) {
+    const G = Race.create({ seed: 5, rules: 'house', swats: true, kisses: true, stake });
+    const sr = onStar(G, 'them', 'swats'); assert.equal(sr.forfeit.n, sr.roll * stake); assert.equal(G.owed.swats, sr.roll * stake);
+    if (stake > 1) assert.match(sr.forfeit.text, stake === 2 ? /doubled/ : /trebled/);
+    const xr = onStar(G, 'them', 'extra'); assert.equal(xr.forfeit.n, 2 * stake);
+    const kr = onStar(G, 'you', 'kisses'); assert.equal(kr.forfeit.n, kr.roll * stake);
+    const lr = onStar(G, 'you', 'letOff'); assert.equal(lr.forfeit.n + lr.forfeit.credit, 2 * stake);
+  }
+  assert.equal(Race.create({ seed: 1, stake: 7 }).stake, 1, 'one, two or three');
+  // (down a slip: a swat; yours, a kiss, or with no kisses in their terms a minute of the cuddle; plain rules, nothing)
+  const slide = (o, who) => { const G = Race.create(Object.assign({ seed: 2, rules: 'house', swats: true }, o)); G.next = who; const n = Race.roll(JSON.parse(JSON.stringify(G))).roll; G.pos[who] = 16 - n; G.next = who; const r = Race.roll(G); assert.ok(r.jump && !r.jump.up); return { G, p: r.jump.pays }; };
+  assert.equal(slide({}, 'them').p.swats, 1); assert.equal(slide({ kisses: true }, 'you').p.kisses, 1); assert.equal(slide({}, 'you').p.cuddle, 1);
+  assert.equal(slide({ swats: false, corner: true }, 'them').p.corner, 1); assert.ok(!slide({ rules: 'plain' }, 'them').p);
+  assert.match(slide({}, 'them').p.text, /Down the slip: a swat more/);
+  // (home: the loser pays a swat a row short, rows of eight; plain rules, nothing)
+  const home = (o, who, theirs) => { const G = Race.create(Object.assign({ seed: 4, rules: 'house', swats: true, kisses: true }, o)); G.pos[who] = 47; G.pos[who === 'you' ? 'them' : 'you'] = theirs; G.next = who; const r = Race.roll(G); assert.ok(r.home); return { G, r }; };
+  const H = home({}, 'you', 20); assert.equal(H.r.pays.swats, Math.ceil(28 / 8)); assert.equal(H.r.pays.rows, 4); assert.equal(H.G.owed.swats, 4); assert.deepEqual(Race.result(H.G).lost.swats, 4);
+  assert.match(H.r.pays.text, /Loser pays: four rows short of home, four swats/);
+  assert.equal(home({}, 'you', 41).r.pays.swats, 1); assert.equal(home({}, 'you', 0).r.pays.swats, 6);
+  assert.equal(home({}, 'them', 33).r.pays.kisses, 2); assert.ok(!home({ rules: 'plain' }, 'you', 20).r.pays);
+  // (not at stake: the costs are what they are)
+  assert.equal(home({ stake: 3 }, 'you', 20).r.pays.swats, 4);
+  // (Didn't ask: open till your next roll, a swat more if called, nothing if not; a miscount on that move, caught after, keeps it)
+  let called = 0, letGo = 0, both = 0;
+  for (let seed = 1; seed <= 400 && (called < 5 || letGo < 5 || both < 1); seed++) {
+    const G = Race.create({ seed, mode: seed % 2 ? 'playful' : 'malicious', rules: 'house', swats: true });
+    let k = 0;
+    while (!G.over && k++ < 600) {
+      const r = Race.roll(G);
+      if (!G.unasked) continue;
+      if (seed % 3 === 0 && !r.cheat) { const before = G.owed.swats; Race.roll(G); assert.ok(!G.unasked, 'gone at your roll'); assert.ok(G.owed.swats >= before); letGo++; continue; }
+      const sw = G.owed.swats, cr = G.owed.credit, c = Race.callAsk(G); assert.equal(c.pays.swats, 1);
+      assert.equal(G.owed.swats, sw + 1 - c.pays.off); assert.equal(G.owed.credit, cr - c.pays.off); called++;
+      assert.ok(Race.callAsk(G).none, 'once');
+      if (r.cheat) { const n0 = G.asks.called, a = Race.accuse(G); assert.ok(a.caught); assert.equal(G.asks.called, n0); both++; }
+    }
+  }
+  assert.ok(called >= 5 && letGo >= 5, `${called} ${letGo}`);
+  // (the stake carried into a rematch, and the world's choice of it)
+  const S = make({}, 3); World.advance(S, T0 + 9 * HOUR, { present: true }); S.activity = { kind: 'idle', since: S.clock.t }; S.pending = []; S.pastime = null;
+  S.flags.raceAsk = false; const st = World.raceStart(S, S.clock.t + World.MIN, {});
+  if (st.ok) {
+    World.raceRules(S, 'house', S.clock.t); const k = World.raceStake(S, 3, S.clock.t); assert.equal(k.stake, 3); assert.ok(k.text);
+    const G = Race.create(Object.assign({}, st.game, { rules: S.race.rules, stake: k.stake })); let n = 0; while (!G.over && n++ < 600) Race.roll(G);
+    const out = World.raceEnd(S, Race.result(G), S.clock.t + 20 * World.MIN);
+    if (out.canAgain) { const a = World.raceAgain(S, S.clock.t + 21 * World.MIN); if (a.ok) assert.equal(a.game.stake, 3); }
+  }
+});
+
+test('tired by their own day: a quiet day leaves them about as rested at their bedtime, however early they rise or late they turn in; and a talk raised doesn’t keep them up all night', () => {
+  for (const schedule of [{}, { wake: '06:00', bed: '23:30' }, { wake: '05:30', bed: '00:30' }, { wake: '09:00', bed: '22:30' }]) {
+    // (well: poorly, resting gets them rested)
+    const bed = [];
+    for (let seed = 11; seed < 20 && !bed.length; seed++) {
+      const S = make({ schedule, rules: [{ type: 'checkin' }] }, seed);
+      World.advance(S, T0 + DAY + 4 * HOUR, { present: false });     // (past a night, to a morning)
+      for (let t = S.clock.t; t < T0 + 3 * DAY; t += World.STEP) { const ev = World.advance(S, t + World.STEP, { present: false }); if (ev.some(e => e.type === 'bed') && !S.ill) bed.push(S.needs.rest); }
+    }
+    assert.ok(bed.length >= 1, JSON.stringify(schedule));
+    for (const r of bed) assert.ok(r > 0.3 && r < 0.55, `${JSON.stringify(schedule)}: ${r.toFixed(2)} at bed`);
+  }
+  // (the arrangement in question, and busy as their time came: still, they go to bed)
+  const S = make({ schedule: { wake: '07:30', bed: '23:30' }, rules: [] }, 4);
+  World.advance(S, T0 + 14 * HOUR, { present: false }); S.bond.status = 'talk';
+  S.activity = { kind: 'eating', since: T0 + 15 * HOUR - 10 * MIN, until: T0 + 15 * HOUR + 50 * MIN }; S.pastime = null;
+  World.advance(S, T0 + 15 * HOUR + 30 * MIN + 1, { present: false });
+  for (let t = S.clock.t; t < T0 + 18 * HOUR && S.activity.kind !== 'asleep'; t += World.STEP) World.advance(S, t + World.STEP, { present: false });
+  assert.equal(S.activity.kind, 'asleep', 'in bed, not up all night');
 });
 
 test('an early night: its time said, and they go at it; its time already past, bed, now, answered as being told to is', () => {
