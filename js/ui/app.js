@@ -1446,7 +1446,7 @@ async function raceFlow(o) {
           D.close();
           const sres = await Spank.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: sc.profile, rel: sc.rel, marks: sc.marks, implement: sc.implement,
             position: sc.position, clothes: sc.bare ? { bottoms: 'down', under: 'down' } : undefined, rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: forfeitVoice(sc.n, sc.attitude > 0, true), name: name(), word: S.sub.word, scale: roomK, lights: false,
-            forfeit: { n: sc.n, more: sc.more, attitude: sc.attitude, warmup: true, say: (k, f) => say(k, { fills: f }), owed: owedSaid(O, how) } });
+            forfeit: { n: sc.n, more: sc.more, attitude: sc.attitude, warmup: true, say: (k, f) => say(k, { fills: f }), owed: owedSaid(O, how), bare: !!sc.bare } });
           const sw = World.raceSwatted(S, sres, Clock.now()); save(); refresh();
           D = talker();
           if (sw && sw.word) { toast('{They} used {their} word. It stopped, as it always will. Nothing more is owed.', 4200); await D.line({ who: 'you', text: 'All right. It’s stopped. Come here.', react: 'soft' }); }

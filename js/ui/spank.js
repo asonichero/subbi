@@ -52,7 +52,11 @@ function open(o) {
     // (a warm-up first, for a forfeit or a counted scene: across your knee, with the hand, as it comes; then, once they're warm, the count,
     // when you say so (Now the six owed), and never of itself: up, if it's over the arm, the implement in your hand, and a stroke at a time,
     // their ache settled to leave room for the count, as a role play's part is)
-    const WARM = PLAY && !!o.forfeit.warmup, READY_HITS = 12, OWED = WARM ? { position: o.position || 'otk', implement: o.implement || 'hand' } : null;
+    // (owed: where, with what, and bare if it said so (forfeit.bare, or how they started))
+    const bareOwed = o.forfeit && (o.forfeit.bare != null ? !!o.forfeit.bare : !!(o.clothes && o.clothes.under === 'down'));
+    const WARM = PLAY && !!o.forfeit.warmup, READY_HITS = 12, OWED = WARM ? { position: o.position || 'otk', implement: o.implement || 'hand', clothes: bareOwed ? { bottoms: 'down', under: 'down' } : null } : null;
+    // (a race's forfeit settled: Settle what's owed, at once, as it was owed: no choosing)
+    const SETTLE = WARM && !!o.forfeit.owed;
     let FF = o.forfeit || o.counted || null, counting = !!FF && !WARM, warmHits = 0, switching = false;
     const newF = ff => ({ total: Math.max(1, ff.n | 0), counted: 0, extra: 0, forgot: 0, missed: 0, lost: 0, attitude: 0, called: false, done: false, pending: null, since: 9, q: [],
       attLeft: ff.attitude | 0, moreLeft: PLAY ? ff.more | 0 : 0, face: null, faceT: 0, loud: false, shh: 0 });
@@ -258,8 +262,8 @@ function open(o) {
     const SR = (MOVES && MOVES.strokes) || [4, 30, 12];
     const M = { n: SR[2] };
     let cntOpen = false;
-    const countB = PART || !(PLAY || MOVES) ? null : btn('Count them', 'wide', () => openCount());
-    if (countB) countB.title = pn(PLAY ? 'Once {theyre} warmed up: a stroke at a time, and {they} count{s} each one' : 'A stroke at a time, and {they} count{s} each one');
+    const countB = PART || !(PLAY || MOVES) ? null : SETTLE ? btn('Settle what’s owed', 'wide', () => goOwed()) : btn('Count them', 'wide', () => openCount());
+    if (countB) countB.title = pn(SETTLE ? 'Once {theyre} warmed up: as it was owed, and {they} count{s} each one' : PLAY ? 'Once {theyre} warmed up: a stroke at a time, and {they} count{s} each one' : 'A stroke at a time, and {they} count{s} each one');
     const cntBox = el('div', 'cover panel move hide');
     const countReady = () => !counting && !switching && c.st.phase === 'turn' && !c.st.ending && !c.st.word && !c.st.red && !c.covering && !c.st.act && (!WARM || warmHits >= READY_HITS) && (!c.lights || c.lights.color === 'green');
     function openCount() {
@@ -334,9 +338,14 @@ function open(o) {
     function goOwed() {
       if (!countReady()) return;
       if (c.st.cream || c.st.creamNext) c.cream(false);
-      c.run(false); c.set({ soothe: false });
-      // (up, and over the arm; or the implement in your hand; once that's done, the count)
-      if ((OWED.position !== c.st.position || OWED.implement !== c.st.implement) && c.move(OWED.position, OWED.implement, { counted: false })) { switching = true; sync(); return; }
+      c.run(false); c.set({ soothe: false }); cntOpen = false;
+      switching = true; owedStep(); sync();
+    }
+    // (bare, if it's owed bare; up, and over the arm, or the implement in your hand; once that's all done, the count)
+    function owedStep() {
+      const C = c.clothes, W = OWED.clothes;
+      if (W && (C.bottoms !== W.bottoms || C.under !== W.under) && c.dress(W)) return;
+      if ((OWED.position !== c.st.position || OWED.implement !== c.st.implement) && c.move(OWED.position, OWED.implement, { counted: false })) return;
       startOwed();
     }
     function startOwed() {
@@ -538,7 +547,7 @@ function open(o) {
       const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
       // (the card over the dark, before the role's part: held still till it's read)
       if (!result && !(PF && PF.stage === 'talk')) { c.update(dt); if (counting) forfeitStep(dt); }
-      if (switching && !c.st.act && !result) startOwed();
+      if (switching && !c.st.act && !result) { owedStep(); sync(); }
       if (want && !c.st.swing && !result) { goWant(); sync(); }
       if (countB && !counting && !switching && !cntOpen && countB.disabled === countReady()) sync();
       if (offerReady()) offerNow();
