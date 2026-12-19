@@ -54,7 +54,8 @@ const LOOK = { skin: SKIN[1], hair: HAIRS[2], hairStyle: 'long', eyes: EYES[0], 
 const lookOf = l => Object.assign({}, LOOK, l || {});
 // ═══ Their portrait ═══
 // Each expression: eyes, brows, mouth, and blush and tears on top. Thorn's correction faces (calm, wince, gritted, teary, crying, shy, pout,
-// defiant), the talks' (sad, concerned, wistful, soft, tender), and the room's (happy, neutral, sleepy, sulk, smug, surprised).
+// defiant), the talks' (sad, concerned, wistful, soft, tender), the room's (happy, neutral, sleepy, sulk, smug, surprised), and a cuddle's
+// (content: eyes closed, smiling; kiss: eyes closed, pink).
 const EXPR = {
   neutral: { eyes: 'open', brows: 'flat', mouth: 'flat' }, calm: { eyes: 'open', brows: 'flat', mouth: 'flat' },
   happy: { eyes: 'happy', brows: 'raised', mouth: 'grin' }, soft: { eyes: 'half', brows: 'flat', mouth: 'smile' },
@@ -66,24 +67,29 @@ const EXPR = {
   defiant: { eyes: 'narrow', brows: 'cross', mouth: 'smirk' }, smug: { eyes: 'narrow', brows: 'raised', mouth: 'smirk' },
   surprised: { eyes: 'wide', brows: 'raised', mouth: 'o' }, sleepy: { eyes: 'closed', brows: 'flat', mouth: 'small' },
   sulk: { eyes: 'side', brows: 'cross', mouth: 'pout' }, hurt: { eyes: 'teary', brows: 'worried', mouth: 'flat' },
+  content: { eyes: 'closed', brows: 'flat', mouth: 'smile' }, kiss: { eyes: 'closed', brows: 'worried', mouth: 'small', blush: 2 },
 };
 function portrait(look, o) {
   const L = lookOf(look), P = Pix.buffer(48, 48);
   paint(P, L, o);
   return { w: 48, h: 48, data: Pix.render(P, mats(L)) };
 }
-// (the portrait, drawn into a buffer: its own, or a bigger picture's, moved into place (js/ui/cuddle.js). eyes: just the eyes, as a blink)
+// (the portrait, drawn into a buffer: its own, or a bigger picture's, moved into place (js/ui/cuddle.js). eyes: just the eyes, as a blink;
+// bust: false, no neck and shoulders (the picture draws its own); head: [dx, dy], the head moved off its shoulders a little, leaning)
 function paint(P, L, o) {
   const opt = o || {}, m = opt.body === 'm', E = Object.assign({}, EXPR[opt.expr] || EXPR.neutral);
   if (opt.blush != null) E.blush = Math.max(E.blush || 0, opt.blush);
   if (opt.eyes) E.eyes = opt.eyes;
+  const B = P; if (opt.head) P = Pix.shift(P, opt.head[0], opt.head[1]);
   portraitHairBack(P, L, m);
   // shoulders and neck
-  const sh = m ? [[3, 48], [5, 41.5], [13, 38.2], [19.5, 37.6], [28.5, 37.6], [35, 38.2], [43, 41.5], [45, 48]] : [[7, 48], [9, 41.5], [15.5, 38.6], [20, 38], [28, 38], [32.5, 38.6], [39, 41.5], [41, 48]];
-  P.rect(m ? 18.5 : 19.5, 29, m ? 11 : 9, 11, ID.neck);
-  P.poly(sh, ID.top);
-  if (L.topStyle !== 'long') P.ellipse(24, 37.6, m ? 4.6 : 4.4, 2.8, ID.neck, { clip: [0, 37.2, 48, 48] });
-  else P.ellipse(24, 37.4, 3.6, 1.6, ID.neck, { clip: [0, 37.2, 48, 48] });
+  if (opt.bust !== false) {
+    const sh = m ? [[3, 48], [5, 41.5], [13, 38.2], [19.5, 37.6], [28.5, 37.6], [35, 38.2], [43, 41.5], [45, 48]] : [[7, 48], [9, 41.5], [15.5, 38.6], [20, 38], [28, 38], [32.5, 38.6], [39, 41.5], [41, 48]];
+    B.rect(m ? 18.5 : 19.5, 29, m ? 11 : 9, 11, ID.neck);
+    B.poly(sh, ID.top);
+    if (L.topStyle !== 'long') B.ellipse(24, 37.6, m ? 4.6 : 4.4, 2.8, ID.neck, { clip: [0, 37.2, 48, 48] });
+    else B.ellipse(24, 37.4, 3.6, 1.6, ID.neck, { clip: [0, 37.2, 48, 48] });
+  }
   // head
   P.ellipse(13.7, 24, 1.9, 2.8, ID.skin); P.ellipse(34.3, 24, 1.9, 2.8, ID.skin);
   P.ellipse(24, 21.5, m ? 10.6 : 10.1, 12, ID.skin, { clip: [0, 0, 48, 23] });

@@ -5,7 +5,7 @@
 // skin) it's outlined against it. Marks are a tint on skin, per pixel.
 //
 //   Pix.ramp(hex) → { o, d, b, l } (RGB arrays) · Pix.mulRamp(hex) (for skin) · Pix.mat(hex, opts) → a material · const P = Pix.buffer(w, h)
-//   P.rect · P.ellipse · P.capsule · P.poly · P.line · P.px (each: …, id, { over, empty })
+//   P.rect · P.ellipse · P.capsule · P.poly · P.line · P.px (each: …, id, { over, empty }) · Pix.shift(P, dx, dy) (the same, moved)
 //   Pix.render(P, mats, out?, opts?) → RGBA (Uint8ClampedArray) · Pix.canvas(w, h) · Pix.toCanvas(rgba, w, h, canvas?)
 //   Pix.art(rows, palette) → RGBA, for small hand-drawn things (icons) · Pix.hex(rgb) · Pix.rgb(hex) · Pix.mix(a, b, t)
 (function (root) {
@@ -133,6 +133,16 @@ function buffer(w, h) {
   return P;
 }
 
+// (a buffer's drawing moved by dx, dy: for drawing one picture into a bigger one, or part of it a little to the side)
+function shift(P, dx, dy) {
+  const c = o => (o && o.clip ? Object.assign({}, o, { clip: [o.clip[0] + dx, o.clip[1] + dy, o.clip[2] + dx, o.clip[3] + dy] }) : o);
+  return { w: P.w, h: P.h, get: (x, y) => P.get(x + dx, y + dy), tint: (x, y, a) => P.tint(x + dx, y + dy, a),
+    px: (x, y, id, o) => P.px(x + dx, y + dy, id, c(o)), rect: (x, y, w, h, id, o) => P.rect(x + dx, y + dy, w, h, id, c(o)),
+    ellipse: (x, y, rx, ry, id, o) => P.ellipse(x + dx, y + dy, rx, ry, id, c(o)),
+    capsule: (ax, ay, bx, by, ra, rb, id, o) => P.capsule(ax + dx, ay + dy, bx + dx, by + dy, ra, rb, id, c(o)),
+    poly: (pts, id, o) => P.poly(pts.map(([x, y]) => [x + dx, y + dy]), id, c(o)), line: (x0, y0, x1, y1, id, o) => P.line(x0 + dx, y0 + dy, x1 + dx, y1 + dy, id, c(o)) };
+}
+
 // ── Finishing: outline, shade, light, cast shadows, tint ──
 function render(P, mats, out, opts) {
   const { w, h, m, t } = P, o = opts || {}, img = out || new Uint8ClampedArray(w * h * 4);
@@ -180,7 +190,7 @@ function toCanvas(rgba, w, h, cv) {
   const g = c.getContext('2d'), id = g.createImageData(w, h); id.data.set(rgba); g.putImageData(id, 0, 0); return c;
 }
 
-const api = { rgb, hex, mix, ramp, mulRamp, mat, buffer, render, art, canvas, toCanvas, toHsl, fromHsl };
+const api = { rgb, hex, mix, ramp, mulRamp, mat, buffer, shift, render, art, canvas, toCanvas, toHsl, fromHsl };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Pix = api;
 })(typeof window !== 'undefined' ? window : globalThis);

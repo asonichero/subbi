@@ -1,5 +1,6 @@
 // Come and sit with me (js/world.js): a cuddle on your lap, for as long as you're there; kisses within their terms, on the lips only with
-// the trust for it; dozing off on you, and carried to bed; asking to get up; and nothing of their own taking them off it meanwhile.
+// the trust for it and once the cuddle's mood is far enough along; stroking, holding and kissing properly, going on till you stop; dozing
+// off on you, and carried to bed; asking to get up; and nothing of their own taking them off it meanwhile.
 const test = require('node:test'), assert = require('node:assert/strict');
 globalThis.window = globalThis;
 const World = require('../js/world.js'), Sub = require('../js/sub.js');
@@ -24,12 +25,43 @@ test('asked, they come; sour and wary, they may not; their terms say which kisse
   close(L); start(L, t); assert.equal(World.cuddleDo(L, 'cheek', t + 5000).reason, 'terms'); assert.ok(World.cuddleDo(L, 'forehead', t + 6000).ok);
 });
 
-test('a kiss on the lips waits for trust: till then they turn their cheek to it', () => {
+// (forehead, cheek, forehead…: n kisses, every gap ms; → the kiss that opened the lips, if one did)
+function kisses(S, t, n, gap) { let opened = null; for (let k = 0; k < n; k++) { const r = World.cuddleDo(S, k % 2 ? 'cheek' : 'forehead', t + (k + 1) * gap); if (r.opened && !opened) opened = Object.assign({ at: k }, r); } return opened; }
+test('a kiss on the lips: open once forehead and cheek have them settled and wanting more, and only with the trust for it; till then a cheek is turned to it', () => {
   const S = make(); const t = T0 + 3 * HOUR; Object.assign(S.rel, { comfort: 0.4 }); start(S, t);
-  const a = World.cuddleDo(S, 'lips', t + 10000); assert.equal(a.turned, true); assert.equal(a.kissed, 'cheek');
+  assert.equal(kisses(S, t, 14, 4000), null); assert.equal(S.cuddle.open.lips, false);
+  assert.ok(S.cuddle.mood.desire <= World.MOOD.shy, S.cuddle.mood.desire); assert.ok(S.cuddle.mood.comfort >= World.MOOD.lips, S.cuddle.mood.comfort);
+  const a = World.cuddleDo(S, 'lips', t + 70000); assert.equal(a.turned, true); assert.equal(a.kissed, 'cheek');
   const W = make(); close(W); start(W, t);
-  const b = World.cuddleDo(W, 'lips', t + 10000); assert.equal(b.kissed, 'lips'); assert.equal(b.first, true);
+  assert.equal(World.cuddleDo(W, 'lips', t + 2000).turned, true, 'not yet, at the start');
+  const o = kisses(W, t + 2000, 14, 4000); assert.ok(o && o.opened === 'lips' && o.at <= 10, JSON.stringify(o)); assert.ok(o.text);
+  const b = World.cuddleDo(W, 'lips', t + 70000); assert.equal(b.kissed, 'lips'); assert.equal(b.first, true);
   assert.notEqual(World.cuddleDo(W, 'lips', t + 90000).first, true);
+  // (too close together, they count for less)
+  const Q = make(); close(Q); start(Q, t); kisses(Q, t, 6, 1000); const P = make(); close(P); start(P, t); kisses(P, t, 6, 4000);
+  assert.ok(Q.cuddle.mood.comfort < P.cuddle.mood.comfort && Q.cuddle.mood.desire < P.cuddle.mood.desire, JSON.stringify([Q.cuddle.mood, P.cuddle.mood]));
+});
+
+test('stroking and holding go on till you stop, and settle them; all the way settled, kissing properly is open, till they come up for air', () => {
+  const W = make(5); close(W); const t = T0 + 3 * HOUR; Object.assign(W.needs, { rest: 0.95, fed: 0.95, fun: 0.9 }); start(W, t);
+  assert.equal(World.cuddleDo(W, 'deep', t + 1000).reason, 'notYet');
+  const h = World.cuddleDo(W, 'hair', t + 2000); assert.equal(h.on, true); assert.ok(W.cuddle.on.hair);
+  let { t: t1 } = sit(W, 2, t + 2000); assert.ok(W.cuddle.mood.comfort >= 0.4, W.cuddle.mood.comfort);
+  // (stopped: and it fades)
+  assert.equal(World.cuddleDo(W, 'hair', t1).on, false); const c0 = W.cuddle.mood.comfort; ({ t: t1 } = sit(W, 3, t1)); assert.ok(W.cuddle.mood.comfort < c0 - 0.05, `${W.cuddle.mood.comfort} < ${c0}`);
+  // (the lips opened with kisses, then held and stroked till they're settled all the way)
+  for (let k = 0; !W.cuddle.open.lips; k++) { assert.ok(k < 12, 'the lips opened'); World.cuddleDo(W, k % 2 ? 'cheek' : 'forehead', t1 += 4000); }
+  assert.equal(W.cuddle.open.deep, false);
+  World.cuddleDo(W, 'hair', t1); World.cuddleDo(W, 'hold', t1 + 500);
+  let open = null; for (let n = 0; n < 40 && !open; n++) { t1 += 20000; open = World.tick(W, t1).find(e => e.type === 'cuddleOpen'); }
+  assert.ok(open && open.what === 'deep' && open.text, JSON.stringify(open)); assert.equal(W.cuddle.open.deep, true);
+  const d = World.cuddleDo(W, 'deep', t1 + 1000); assert.equal(d.on, true); assert.equal(d.kissed, 'deep'); assert.equal(d.expr, 'kiss');
+  let air = null; for (let n = 0; n < 12 && !air; n++) { t1 += 20000; air = World.tick(W, t1).find(e => e.type === 'cuddleBreath'); }
+  assert.ok(air && air.text); assert.equal(W.cuddle.on.deep, 0); assert.equal(W.cuddle.kisses.deep, 1);
+  assert.ok(W.cuddle.on.hair && W.cuddle.on.hold, 'still stroking and holding');
+  // (wary of you, it all goes slower)
+  const G = make(5); close(G); Object.assign(G.rel, { resentment: 0.6, comfort: 0.2 }); World.tick(G, t); G.pastime = null; assert.ok(World.cuddleStart(G, t, { asked: true }).ok); kisses(G, t, 6, 4000);
+  assert.ok(G.cuddle.mood.comfort < 0.5 * W.cuddle.mood.comfort || G.cuddle.mood.comfort < 0.25, G.cuddle.mood.comfort);
 });
 
 test('it gives attention and some trust while you stay; closing the app ends it, at the time you went', () => {
@@ -61,7 +93,7 @@ test('tired, they doze off on you; late, carried to bed, it’s for the night an
   assert.ok(World.cuddleStart(S, eve).ok);
   let t = eve; while (S.cuddle && !S.cuddle.dozing && t < eve + 90 * MIN) { t += 20000; World.tick(S, t); }
   assert.ok(S.cuddle && S.cuddle.dozing, 'dozed off');
-  assert.equal(World.cuddleDo(S, 'hold', t + 1000).reason, 'dozing'); assert.ok(World.cuddleDo(S, 'hair', t + 2000).ok);
+  assert.equal(World.cuddleDo(S, 'cheek', t + 1000).reason, 'dozing'); assert.ok(World.cuddleDo(S, 'hair', t + 2000).ok); assert.equal(World.cuddleDo(S, 'hold', t + 2500).on, true);
   const r = World.cuddleEnd(S, t + 3000, 'carry');
   assert.equal(r.night, true); assert.equal(S.activity.kind, 'asleep'); assert.ok(!S.activity.nap); assert.equal(S.flags.tuck.done, true);
   const D = make(6); close(D); const day = T0 + 6 * HOUR; World.tick(D, day); D.pastime = null; D.needs.rest = 0.1;

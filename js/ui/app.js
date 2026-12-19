@@ -805,25 +805,29 @@ async function cuddleScene(o) {
   guideDone('care'); Sound.play('care');
   const m = World.localMin(Clock.now(), S.clock.tz), night = m < 6 * 60 || m >= 20 * 60;
   let lastT = performance.now();
+  // (the sandbox, paused: brought up to the real time before anything you do, so kisses a few seconds apart are)
+  const sbxCatchUp = () => { if (!SANDBOX) return; const t = performance.now(); SBX.t = Math.max(SBX.t, S.clock.t) + (t - lastT) * (SBX.speed || 1); lastT = t; };
   const res = await CuddleView.open({ look: S.sub.look, body: S.sub.body, kisses: S.sub.limits.kisses || Sub.KISSES, night, warm: World.feeling(S) === 'warm', ask, opening: r.text,
     owed: r.owed ? Object.assign({ kissed: 0 }, r.owed, { paid: false }) : null,
     voice: { you: k => you(k) },
-    act: what => { const x = World.cuddleDo(S, what, Clock.now()); save(); return x; },
+    act: what => { sbxCatchUp(); const x = World.cuddleDo(S, what, Clock.now()); save(); return x; },
     answer: yes => { const x = World.cuddleAnswer(S, yes, Clock.now()); save(); return x; },
     end: how => { const x = World.cuddleEnd(S, Clock.now(), how); save(); return x; },
     tick: () => {
-      // (the sandbox's clock runs on under it, at its speed, as it does in the room)
-      const t = performance.now(); if (SANDBOX && SBX.speed) SBX.t = Math.max(SBX.t, S.clock.t) + (t - lastT) * SBX.speed; lastT = t;
+      // (the sandbox's clock runs on under it, at its speed, as it does in the room; paused, at the real time: a cuddle is time spent)
+      const t = performance.now(); if (SANDBOX) SBX.t = Math.max(SBX.t, S.clock.t) + (t - lastT) * (SBX.speed || 1); lastT = t;
       const evs = World.tick(S, Clock.now()), mine = evs.filter(e => /^cuddle/.test(e.type)), rest = evs.filter(e => !/^cuddle/.test(e.type));
       if (rest.length) events(rest);
       if (Date.now() - lastSave > 10000) save();
       const C = S.cuddle;
+      const kissed = C ? C.kisses.forehead + C.kisses.cheek + C.kisses.lips + (C.kisses.deep || 0) : 0;
       return { events: mine, state: C ? { mins: C.mins, dozing: !!C.dozing, wants: C.wants && C.wants.why, warm: World.feeling(S) === 'warm',
-        owed: C.owed ? { mins: C.owed.mins, kisses: C.owed.kisses, kissed: C.kisses.forehead + C.kisses.cheek + C.kisses.lips, paid: !!C.owed.paid } : null } : null };
+        owed: C.owed ? { mins: C.owed.mins, kisses: C.owed.kisses, kissed, paid: !!C.owed.paid } : null,
+        mood: C.mood ? Object.assign({}, C.mood) : null, open: C.open ? Object.assign({}, C.open) : null, on: C.on ? { hair: !!C.on.hair, hold: !!C.on.hold, deep: !!C.on.deep } : null } : null };
     } });
   save(); refresh();
   if (!res) return;
-  const mins = res.mins || 0, kissed = res.kisses ? res.kisses.forehead + res.kisses.cheek + res.kisses.lips : 0;
+  const mins = res.mins || 0, kissed = res.kisses ? res.kisses.forehead + res.kisses.cheek + res.kisses.lips + (res.kisses.deep || 0) : 0;
   if (res.how === 'carry') toast(res.night ? `Carried to bed, and tucked in. ${cap(pr().they)}’ll sleep till morning.` : `Carried to bed for a nap.`, 3200);
   else if (res.how === 'work') toast(`Time for work. ${name()}’s off.`, 3000);
   else if (res.how === 'theyUp') toast(`${name()} had to get up.`, 2600);

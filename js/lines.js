@@ -206,7 +206,7 @@ const SUB = {
     ill_better: ['I feel human again.', 'I’m better. Thank you for looking after me.', 'Up and about. That was horrible.', 'I can breathe through my nose again!'],
     ill_betterAlone: ['I’m better. No thanks to anyone.', 'Over it. On my own, mostly.', 'I’m fine now. I could have done with some soup.'],
     // (tucked in, and the lamp off)
-    goodnight: ['Night, {you}.', 'Goodnight. Thank you for tucking me in.', 'Mm. Night night.', 'Sleep well, {you}.', '*snuggles down* Night.'],
+    goodnight: ['Night, {you}.', 'Goodnight. Thank you for tucking me in.', 'Mm. Night.', 'Sleep well, {you}.', '*snuggles down* Night.'],
     goodnight_ill: ['Night. Thanks for looking after me.', '*sniffs* Goodnight, {you}.', 'Maybe I’ll be better in the morning. Night.'],
     // (how's your day been: how it's felt; asked if there's anything to tell you, and there isn't, or they say there isn't; reminded to
     // make sure they do what's still to do)
@@ -472,7 +472,7 @@ const SUB = {
     suggest_agreed: ['Thank you.', 'Yay. Thanks.', 'Thanks for letting me.'],
     suggest_mood: ['I can’t face anything right now.', 'Not now. I’m just… not up to it.', 'Sorry. I don’t want to do anything.', 'I don’t feel like anything.'],
     suggest_mood_rest: ['I’m shattered. I can’t face anything.', 'Too tired. Sorry.', 'I can barely keep my eyes open.'],
-    suggest_mood_fed: ['I’m too hungry to settle to anything.', 'Can’t think about anything till I’ve eaten.', 'My tummy’s rumbling. Not now.'],
+    suggest_mood_fed: ['I’m too hungry to settle to anything.', 'Can’t think about anything till I’ve eaten.', 'My stomach’s rumbling. Not now.'],
     suggest_mood_clean: ['I feel grubby. I can’t settle.', 'I need a wash before I do anything.'],
     suggest_sit: ['I don’t want to do anything. Can we just sit?', 'Could I just sit with you instead?', 'Can I just be with you for a bit?'],
     suggest_pushed: ['I said no.', 'I already said. Please.', 'Still no.', 'You asked. I said no.'],
@@ -562,6 +562,12 @@ const SUB = {
     cuddle_lipsCool: ['…Mm.', '*a small smile, despite {themself}*'],
     cuddle_lipsFirst: ['*very still, then a smile* …Oh.', '…I’ve wanted you to do that.', '*pink to the ears* …Hi.'],
     cuddle_turnCheek: ['*turns {their} cheek to it, shy* …Not yet.', '*ducks, so it lands on {their} cheek* …Soon, maybe.', '*a shy smile, cheek offered instead*'],
+    cuddle_open_lips: ['*looks at your mouth, then back up* …Is that all I get?', '*tilts {their} face up to yours*', '…You keep missing.'],
+    cuddle_open_deep: ['Come here, you.', '*draws you down to {them}* Properly, this time.', '*smiles against your mouth* …More.'],
+    cuddle_deepFirst: ['*melts into it*', '…Oh. Hello.', '*a soft sound, and kisses you back*'],
+    cuddle_deep: ['*kisses you back*', 'Mm.', '*hums against your mouth*'],
+    cuddle_deepStop: ['*a dazed smile* …Hi.', 'Mm. Spoilsport.', '*rests {their} forehead on yours* …Wow.'],
+    cuddle_breath: ['*comes up for air, laughing* Breathe. I need to breathe.', '*pulls back, pink* …Wow. Hi.', '*tucks {their} head into your shoulder, grinning*'],
     cuddle_kissMany: ['*giggles* Okay, okay!', 'Hey! *laughing* I can’t breathe.', '*squirms, grinning* You’re ridiculous.'],
     // (their hair stroked; held close)
     cuddle_hair: ['*melts* Mmm.', 'Don’t stop.', '*eyes drift shut* …That’s nice.'],
@@ -570,21 +576,22 @@ const SUB = {
     cuddle_holdCool: ['…Okay.', '*relaxes, a little*'],
     // (asleep on you: their hair stroked, a kiss on the forehead; dropping off; waking on their own)
     cuddle_asleep_hair: ['*sighs in {their} sleep*', '*snuffles, and settles*'],
+    cuddle_asleep_hold: ['*nestles in, still asleep*', '*sighs, and sleeps on*'],
     cuddle_asleep_forehead: ['*a little smile, still asleep*', '*mumbles something, and sleeps on*'],
     cuddle_dozed: ['*breathing slows*', '*head heavy on your shoulder* …mm…', '*dozes off*'],
     cuddle_woke: ['*stirs* …Did I fall asleep?', 'Mm… how long was I out?', '*blinks up at you* …Hi.'],
     // (wanting to get up: hungry, restless, their bedtime; told a little longer; up anyway)
-    cuddle_wants_hungry: ['My tummy’s rumbling. Can I get something to eat?', '…I’m hungry. Can I get up?', 'Food? Please?'],
+    cuddle_wants_hungry: ['My stomach’s rumbling. Can I get something to eat?', '…I’m hungry. Can I get up?', 'Food? Please?'],
     cuddle_wants_restless: ['Can I get up now?', 'My leg’s gone to sleep. Can I move?', 'I’m getting fidgety. Can I get up?'],
     cuddle_wants_bed: ['It’s my bedtime…', 'I should go to bed.', '*yawns* …Is it bedtime?'],
-    cuddle_longer_hungry: ['…Okay. A little longer.', 'My tummy disagrees, but okay.'],
+    cuddle_longer_hungry: ['…Okay. A little longer.', 'My stomach disagrees, but okay.'],
     cuddle_longer_restless: ['Okay. *settles back*', 'Five more minutes. Then I’m moving.', '*wriggles, then settles* Okay.'],
     cuddle_longer_bed: ['Okay. A little longer. *yawns*', 'Mm. Five more minutes.'],
     cuddle_upAnyway: ['I really do need to get up. Sorry.', '*wriggles free* Sorry. I have to.'],
     // (up: to eat, restless, to bed; woken gently; carried to bed; told that's enough, warm or less so)
     cuddle_up_hungry: ['Thank you. *kisses your cheek* Food!', 'Back in a bit.'],
     cuddle_up_restless: ['Thanks. That was nice.', '*stretches* That was nice.'],
-    cuddle_up_bed: ['Night. Thank you for that.', '*yawns* Night night.'],
+    cuddle_up_bed: ['Night. Thank you for that.', '*yawns* Night. Sleep well.'],
     cuddle_woken: ['Mm… sorry, I nodded off.', '*yawns* …I was comfy.', 'Already?'],
     cuddle_carried: ['*mumbles* …thank you…', '*holds on, half asleep*', '*snuggles into the pillow*'],
     cuddle_end: ['Thank you. I needed that.', '*stretches* That was nice.', 'Again later?'],
