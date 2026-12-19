@@ -43,12 +43,12 @@ test('counted, each stroke is a full one: a dozen or so at Firm, bare, to the ed
   assert.ok(yes >= 6 && yes <= 18, `counted: ${yes} strokes`); assert.ok(no > yes * 1.5, `uncounted: ${no}`);
 });
 
-test('over the arm of the sofa: the belt always, the paddle if you’d rather; the hand across your knee', () => {
+test('over the arm of the sofa: the belt always, anything else if you’d rather; a correction starts with the hand across your knee', () => {
   assert.equal(give(make(), { implement: 'belt' }).scene.position, 'arm');
   assert.equal(give(make(), { implement: 'paddle', position: 'arm' }).scene.position, 'arm');
   assert.equal(give(make(), { implement: 'paddle' }).scene.position, 'otk');
   assert.equal(give(make(), { implement: 'hand', position: 'arm' }).scene.position, 'otk');
-  assert.ok(!Correction.WHERE.belt.includes('otk') && Correction.WHERE.paddle.includes('arm') && !Correction.WHERE.hand.includes('arm'));
+  assert.ok(!Correction.WHERE.belt.includes('otk') && Correction.WHERE.paddle.includes('arm') && Correction.WHERE.hand.includes('arm') && Correction.WHERE.spoon.includes('arm'));
   const g = give(make(), { implement: 'belt' }), c = Correction.create(Object.assign({}, g.scene, { rng: Rng.create(1), voice: Lines.voice({}) }));
   assert.equal(c.st.position, 'arm'); assert.equal(c.st.implement, 'belt');
 });

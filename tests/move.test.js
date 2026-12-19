@@ -23,8 +23,8 @@ test('across your knee, then over the arm for the paddle, counted: what’s buil
   strikes(c, 20); run(c, 1);
   const warm = c.distress(), marks = c.marks.cheekL + c.marks.cheekR;
   assert.ok(warm > 0.1, `warmed up: ${warm}`);
-  // (not where the paddle can't go, nor the hand over the arm)
-  assert.equal(c.move('arm', 'hand', { counted: false }), false);
+  // (not the belt across your knee)
+  assert.equal(c.move('otk', 'belt', { counted: false }), false);
   assert.ok(c.move('arm', 'paddle', { counted: true }));
   assert.equal(c.phase().key, 'moving'); assert.equal(c.strike(), false, 'nothing lands while they move');
   assert.equal(c.dress({ bottoms: 'up' }), false, 'nor do their clothes change partway over');

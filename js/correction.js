@@ -19,7 +19,7 @@
 //   const c = Correction.create({ profile, rel, position: 'otk' | 'arm' | 'table' | 'worktop', implement, clothes: { top, bottoms, under }, marks, rng, keep? (play: an implement they won't have gone off today: a role play's own),
 //     voice: { react(key) → line | null, you(key) → line | null }, coverWaits, covers (false: no hand back over their seat), lights (play: their colours) })
 //   c.run(on?) · c.strike() (one smack) · c.stop() (up they get, as it is) · c.checkIn() (play: "Colour?") · c.set({ pace, strength, side, area, soothe }) · c.cream(on) (lowering what's in the way first) · c.implement(k) · c.implements() · c.dress({ top, bottoms, under })
-//   · c.move(position, implement, { counted }) (up, and over the arm for the paddle or the belt, counted; or back across your knee) · c.counts() (what can be counted, within their terms)
+//   · c.move(position, implement, { counted }) (up, and over the arm of the sofa, or back across your knee) · c.count(on) (counted where they are, or not) · c.counts()
 //   · c.part(position, implement, n) (a role play's own part, behind a fade: in place at once, counted, slow, the bar settled to leave room for n)
 //   · c.handDown() · c.takeHand() · c.end() · c.callWord() · c.update(dt) · c.on(fn)
 //   events: 'say' { who: 'you' | 'sub', key, text } · 'hit' {…} · 'cover' · 'pin' · 'break' · 'word' · 'light' { color, why } · 'red' · 'end' (the result)
@@ -48,10 +48,9 @@ const SPOTS = ['cheekL', 'cheekR', 'sitspotL', 'sitspotR', 'thighsL', 'thighsR']
 // (Subbi's: across your knee, or over the arm of the sofa, each with a view of its own (js/ui/scene.js); Thorn's over the table and at the
 // worktop are kept, unseen)
 const POSITIONS = ['otk', 'arm', 'table', 'worktop'];
-// (which implements each position allows. Thorn has the paddle and the belt standing only, over the table or at the worktop. Here: the hand
-// and the wooden spoon across your knee; the hairbrush there, or over the arm of the sofa (a role play's desk); the paddle across your knee
-// or over the arm; the belt over the arm only, doubled over in your hand)
-const WHERE = { hand: ['otk', 'table', 'worktop'], hairbrush: POSITIONS, spoon: ['otk', 'table', 'worktop'], paddle: POSITIONS, belt: ['arm', 'table', 'worktop'] };
+// (which implements each position allows. Thorn has the paddle and the belt standing only, over the table or at the worktop. Here: anything
+// across your knee or over the arm of the sofa, but the belt, over the arm only, doubled over in your hand)
+const WHERE = { hand: POSITIONS, hairbrush: POSITIONS, spoon: POSITIONS, paddle: POSITIONS, belt: ['arm', 'table', 'worktop'] };
 // (after a hand back over the seat is dealt with, it can't come back until this many more smacks)
 const COVER_GAP = 12;
 // (Thorn: what each implement leaves where it lands, per smack at full strength: on the spot struck, on the same area's other side, on the
@@ -60,8 +59,8 @@ const COVER_GAP = 12;
 const MARKS = { hand: [0.032, 0, 0.005, 0], hairbrush: [0.05, 0, 0.006, 0], spoon: [0.044, 0, 0.005, 0], paddle: [0.04, 0.03, 0.012, 0.01], belt: [0.036, 0.036, 0.006, 0.006] };
 const BOTH = ['belt'];
 // (counted: one stroke a tap, each one counted aloud (js/ui/spank.js), so each a full, deliberate one: this much a quick smack's weight, in
-// what it hurts and what it leaves. Set so a dozen at Firm, bare, brings a sub of middling tolerance to the edge. The paddle and the belt are
-// always counted (COUNTS); the hairbrush and the wooden spoon only as a role play's part, a stroke at a time)
+// what it hurts and what it leaves. Set so a dozen at Firm, bare, brings a sub of middling tolerance to the edge. Nothing's counted of
+// itself: c.count(true), where they are, with whatever's in your hand (the hand's a smack, as ever); COUNTS, what a correction's moves offer)
 const COUNTED = { hairbrush: 2.4, spoon: 2.4, paddle: 2.4, belt: 3.8 }, COUNTS = ['paddle', 'belt'];
 // (what clothes take off the sting, as Thorn's session has it: trousers or a skirt over it, and underwear, which doesn't reach the thighs)
 const CUSHION = { bottoms: 0.4, under: 0.12 };
@@ -131,6 +130,11 @@ function create(opts) {
     st.act = { t: 0, dur: moving ? MOVE_TIME : 0.8, to: Object.assign({}, clothes), move: { position, implement: k, counted, from: st.position } };
     sayYou(moving ? 'move:' + position : k);
     emit('state'); return true;
+  }
+  // (counted where they are, with what's in your hand: each stroke a full one; or, the count done, back to as it comes)
+  function count(on) {
+    if (st.phase !== 'turn' || st.ending || st.word || st.red || st.act) return false;
+    st.running = false; st.counted = !!on && st.implement in COUNTED; emit('state'); return true;
   }
   // (a role play's own part, behind a fade to black (js/ui/spank.js): in place at once, its implement in hand, counted, at a slow pace. In
   // the dark, time's gone by: the sting's gone, and of the ache no more is left than leaves room for the count, a stroke at a time with a
@@ -465,7 +469,7 @@ function create(opts) {
   }
 
   return {
-    st, on: f => listeners.push(f), update, end, callWord, checkIn, implement: k => implement(k), dress, handDown, takeHand, move, part, counts,
+    st, on: f => listeners.push(f), update, end, callWord, checkIn, implement: k => implement(k), dress, handDown, takeHand, move, part, counts, count,
     get lights() { return LT ? { color: LT.color, why: LT.why, warm: LT.warm, off: LT.off } : null; },
     implements: () => Object.keys(WHERE).filter(allowed),
     run(on) { if (on == null) on = !st.running; if (on && (!canRun() || st.soothe || st.cream || st.creamNext)) return false; st.running = !!on; emit('state'); return true; },

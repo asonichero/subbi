@@ -240,10 +240,18 @@ body.still *, body.still *::before, body.still *::after { animation: none !impor
 #scene .cover.move small { margin-bottom: calc(var(--u) * 1); } #scene .cover.move .lab { color: var(--woodD); margin: calc(var(--u) * 2) 0 0; }
 #scene .cover.move .step .v { color: var(--red); } #scene .cover.move .btn.go { margin-top: calc(var(--u) * 3); }
 /* (an implement, picked: each with its picture, and how it's had) */
-#scene .cover.pick .btn.item { display: flex; align-items: center; gap: calc(var(--u) * 5); text-align: left; }
+#scene .cover.pick .btn.item { display: flex; align-items: center; justify-content: flex-start; gap: calc(var(--u) * 5); text-align: left; }
 #scene .cover.pick .btn.item img { width: calc(var(--u) * 12); image-rendering: pixelated; flex: none; }
 #scene .cover.pick .btn.item .grow { display: flex; flex-direction: column; }
 #scene .cover.pick .btn.item small { margin: 0; font-size: 0.85em; opacity: 0.8; }
+/* (what's in your hand: an icon each, and where, beside them) */
+#scene .tools { display: flex; gap: calc(var(--u) * 3); align-items: stretch; overflow: hidden; }
+#scene .tools .btn.tool { flex: none; padding: calc(var(--u) * 2) calc(var(--u) * 3); display: flex; align-items: center; justify-content: center; }
+#scene .tools .btn.tool img { width: calc(var(--u) * 10); image-rendering: pixelated; display: block; }
+#scene .tools .btn.tool.more { min-width: calc(var(--u) * 14); }
+#scene .tools .btn.tool.locked img { opacity: 0.35; filter: grayscale(1); }
+#scene .tools .btn.pos { flex: 1 0 auto; white-space: nowrap; }
+#scene .cover.pick .btn.item:disabled img { filter: grayscale(1); opacity: 0.4; }
 /* (a forfeit: the count, and the call on their attitude once it's offered) */
 #scene .count { color: var(--paper); text-align: center; font-size: 1.15em; }
 #scene .att { display: flex; flex-direction: column; gap: calc(var(--u) * 2); } #scene .att.hide { display: none; }

@@ -1363,10 +1363,10 @@ async function puzzleFlow(o) {
 // Sour, and they pay with attitude; call it, and it's a real correction: the Correct sheet, with it on the list.
 const RACE_FACE = { race_won: 'happy', race_gloat: 'smug', race_lost: 'happy', race_sore: 'pout', race_caughtMean: 'defiant', race_againWon: 'smug', race_againLost: 'pout', race_againDecider: 'smug' };
 const PRAISE_SAID = ['You’re clever, you know that?', 'I like the way you laugh.', 'You make the evenings better.'];
-function forfeitVoice(n, sour) {
+function forfeitVoice(n, sour, warm) {
   const ctx = World.ctx(S, { rng: uiRng }), base = Lines.voice(ctx), K = sour ? { start: 'race_swatStartSour', end: 'race_swatEndSour' } : { start: 'race_swatStart', end: 'race_swatEnd' };
   return { react: k => (K[k] ? Lines.say(K[k], ctx) : String(k).startsWith('light_') || ['word', 'soothe', 'salve_cool'].includes(k) ? base.react(k) : null),
-    you: k => (String(k).startsWith('place') ? `Forfeits are forfeits. ${cap(RaceView.NUM[n] || String(n))}, and count them.` : base.you(k)) };
+    you: k => (String(k).startsWith('place') ? (warm ? `A warm-up first. Then ${RaceView.NUM[n] || String(n)}, and you count them.` : `Forfeits are forfeits. ${cap(RaceView.NUM[n] || String(n))}, and count them.`) : base.you(k)) };
 }
 async function raceFlow(o) {
   const r = World.raceStart(S, Clock.now(), o || {});
@@ -1419,15 +1419,15 @@ async function raceFlow(o) {
       await D.line({ who: 'you', text: `Settling up. That’s ${words} swats you owe me${how ? ', ' + how : ''}.`, react: 'shy' });
       await D.line({ who: 'sub', text: say(impl !== 'hand' ? 'race_oweImpl' : O.bare ? 'race_oweBare' : 'race_owe'), expr: 'shy' }, 'choices');
       const c = await D.choose([{ label: arm ? 'Over the arm, then' : 'Over my knee, then', v: 'swats' }, { label: 'I’ll let you off', v: 'letOff' }], null,
-        `${cap(words)} swats, one at a time ${impl === 'hand' ? 'with the hand' : `with ${Sub.IMPL_NAME[impl]}`}${O.bare ? ', bare' : ''}${arm ? ', over the arm of the sofa' : ''}, and {they} count{s} them. As play: nothing on the list. {Their} word stops it, as ever.`);
+        `A warm-up across your knee first, as long as you like; then ${words} swats, one at a time ${impl === 'hand' ? 'with the hand' : `with ${Sub.IMPL_NAME[impl]}`}${O.bare ? ', bare' : ''}${arm ? ', over the arm of the sofa' : ''}, and {they} count{s} them. As play: nothing on the list. {Their} word stops it, as ever.`);
       if (c.v === 'letOff') { const l = World.raceSettle(S, 'letOff', Clock.now()); save(); await D.line({ who: 'you', text: 'Go on. I’ll let you off.', react: 'happy' }); if (l && l.text) await D.line({ who: 'sub', text: l.text, expr: 'smug' }); }
       else {
         const sc = World.raceSettle(S, 'swats', Clock.now()); save();
         if (sc && sc.ok) {
           D.close();
           const sres = await Spank.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: sc.profile, rel: sc.rel, marks: sc.marks, implement: sc.implement,
-            position: sc.position, clothes: sc.bare ? { bottoms: 'down', under: 'down' } : undefined, rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: forfeitVoice(sc.n, sc.attitude > 0), name: name(), word: S.sub.word, scale: roomK, lights: false,
-            forfeit: { n: sc.n, more: sc.more, attitude: sc.attitude, say: (k, f) => say(k, { fills: f }) } });
+            position: sc.position, clothes: sc.bare ? { bottoms: 'down', under: 'down' } : undefined, rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: forfeitVoice(sc.n, sc.attitude > 0, true), name: name(), word: S.sub.word, scale: roomK, lights: false,
+            forfeit: { n: sc.n, more: sc.more, attitude: sc.attitude, warmup: true, say: (k, f) => say(k, { fills: f }) } });
           const sw = World.raceSwatted(S, sres, Clock.now()); save(); refresh();
           D = talker();
           if (sw && sw.word) { toast('{They} used {their} word. It stopped, as it always will. Nothing more is owed.', 4200); await D.line({ who: 'you', text: 'All right. It’s stopped. Come here.', react: 'soft' }); }
@@ -2429,13 +2429,13 @@ async function sceneFlow(id, o) {
     if (r.counted) {
       await D.line({ who: 'sub', text: r.reply, expr: face }, 'choices');
       const c = await D.choose(r.counted.map(n => ({ label: COUNT_WORD[n] || String(n), v: n })).concat([{ label: 'Not now, after all', v: 0 }]), null,
-        `How many? One smack a tap, with the hand, and {they} count{s} them.${id === 'asked' ? ' {They} may want more than you say.' : ''} {They}’ll call yellow if something’s off; red, or {their} word, stops it.`);
+        `How many? A warm-up first, as long as you like; then one smack a tap, with the hand, and {they} count{s} them.${id === 'asked' ? ' {They} may want more than you say.' : ''} {They}’ll call yellow if something’s off; red, or {their} word, stops it.`);
       if (!c.v) { World.sceneSettle(S, 'stop', Clock.now()); save(); await D.line({ who: 'you', text: 'Actually, not now. Another time.', react: 'pout' }); return; }
       const g = World.sceneSettle(S, 'count', Clock.now(), { n: c.v }); save();
       D.close();
       res = await Spank.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: g.profile, rel: g.rel, marks: g.marks, implement: 'hand',
         rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: sceneVoice(sc, true, g.place), name: name(), word: S.sub.word, scale: roomK,
-        lights: true, forfeit: { n: g.n, more: g.more, attitude: g.attitude, label: title, say: (k, f) => say(k === 'race_called' ? 'scene_called' : k, { fills: f }) } });
+        lights: true, forfeit: { n: g.n, more: g.more, attitude: g.attitude, label: title, warmup: true, say: (k, f) => say(k === 'race_called' ? 'scene_called' : k, { fills: f }) } });
     } else {
       await D.line({ who: 'you', text: r.charge, react: face });
       // (the back-and-forth: theirs, then yours, and the count as it builds)
@@ -2570,8 +2570,6 @@ function correctSheet() {
         opts.appendChild(btn('Hand', !chosen && C.kind === k ? 'on' : '', e => { e.stopPropagation(); C.implement = 'hand'; C.kind = k; sh.redraw(); }));
         if (others.length) opts.appendChild(btn(chosen ? IMPL_LABEL[C.implement] : 'Implement…', chosen && C.kind === k ? 'on' : '', e => { e.stopPropagation(); implPicker(others, C.implement, i => { C.implement = i; C.kind = k; sh.redraw(); }); }));
       }
-      // (the paddle and the belt: counted, a stroke at a time, so how many)
-      if (k === 'spanking' && World.COUNTED_WITH.includes(C.implement)) step('Strokes', 'strokes', Discipline.DETAILS.spanking.strokes, 2, v => String(v));
       // (where: the paddle across your knee or over the arm of the sofa; the belt over the arm, always)
       if (k === 'spanking' && C.implement === 'paddle') for (const [v, l] of [['otk', 'Across my knee'], ['arm', 'Over the sofa arm']]) opts.appendChild(btn(l, C.position === v && C.kind === k ? 'on' : '', e => { e.stopPropagation(); C.position = v; C.kind = k; sh.redraw(); }));
       if (k === 'spanking' && C.implement === 'belt') opts.appendChild(el('span', 'small', 'Over the arm of the sofa.'));
@@ -2583,14 +2581,14 @@ function correctSheet() {
     const go = btn(C.kind ? `Give ${Discipline.LABELS[C.kind].toLowerCase().replace(/^an? /, m => m)}` : 'Choose a consequence', 'go big wide', () => { const k = C.kind, o = optsOf(), ids = [...sel]; sh.close(); flow(() => give(k, ids, o)); });
     go.disabled = !C.kind; body.appendChild(go);
   }, { centred: true });
-  function optsOf() { const k = C.kind; return k === 'lines' ? { count: C.count } : k === 'corner' ? { minutes: C.minutes, bare: C.bare && Sub.allows(S.sub, 'corner', 'bare') } : k === 'privileges' ? { hours: C.hours } : k === 'earlyBed' ? { hours: C.bedHours } : k === 'spanking' ? { implement: C.implement, position: World.positionFor(C.implement, C.position), strokes: World.COUNTED_WITH.includes(C.implement) ? C.strokes : undefined } : {}; }
+  function optsOf() { const k = C.kind; return k === 'lines' ? { count: C.count } : k === 'corner' ? { minutes: C.minutes, bare: C.bare && Sub.allows(S.sub, 'corner', 'bare') } : k === 'privileges' ? { hours: C.hours } : k === 'earlyBed' ? { hours: C.bedHours } : k === 'spanking' ? { implement: C.implement, position: World.positionFor(C.implement, C.position) } : {}; }
 }
 // (an implement, picked from a list over the sheet: each with its picture, and how it's had)
 function implPicker(list, cur, done) {
   sheet('An implement', (body, sh) => {
     for (const k of list) {
       const b = btn('', 'wide implpick' + (k === cur ? ' on' : ''), () => { sh.close(); done(k); }), t = el('span', 'grow');
-      t.append(el('b', null, IMPL_LABEL[k]), el('small', null, World.COUNTED_WITH.includes(k) ? 'Counted: a stroke at a time, and {they} count{s}' : 'Across your knee, as it comes'));
+      t.append(el('b', null, IMPL_LABEL[k]), el('small', null, k === 'belt' ? 'Over the arm of the sofa' : k === 'paddle' ? 'Across your knee, or over the arm of the sofa' : 'Across your knee'));
       b.append(img(k, 1), t); body.appendChild(b);
     }
   }, { centred: true });
@@ -2608,12 +2606,10 @@ async function give(kind, ids, opts) {
       // (what they remember of the last time, or the rule broken again; else a plea, or nothing much)
       await D.line({ who: 'sub', text: say('spankBefore', { rule: r.scene.rule, implement: r.scene.implement }) || say(S.rel.defiance > 0.5 ? 'plead' : 'first') || '…', expr: 'shy' });
       D.close();
-      // (the paddle and the belt: a stroke a tap, and {they} count{s} them)
-      const K = r.scene.counted;
       const res = await Spank.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: r.scene.profile, rel: r.scene.rel, marks: r.scene.marks, implement: r.scene.implement, position: r.scene.position,
         rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: Lines.voice(World.ctx(S, { rng: uiRng, rule: r.scene.rule })), name: name(), word: S.sub.word, scale: roomK,
-        counted: K ? { n: K.n, attitude: K.attitude, label: IMPL_LABEL[r.scene.implement], say: (k, f) => say(k, { fills: f }) } : null,
-        // (partway: the paddle or the belt, counted, over the arm; the count done, back across your knee)
+        // (with whatever's in your hand, as it comes; Count them, for a stroke at a time, as many as you say, and {they} count{s} them; over the
+        // sofa or over your lap, as you like, the belt over the sofa only)
         moves: { attitude: r.scene.attitude, say: (k, f) => say(k, { fills: f }), strokes: Discipline.DETAILS.spanking.strokes } });
       const out = World.spanked(S, res, Clock.now()); save(); refresh();
       if (res.outcome === 'word') toast(out.withdrawn ? `{They} used {their} word. It stopped, as it always will. ${cap(IMPL_NAME[out.withdrawn])} goes back to later, once there’s trust.` : `{They} used {their} word. It stopped, as it always will.`, 4200);

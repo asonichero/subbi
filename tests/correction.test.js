@@ -140,13 +140,13 @@ test('in play, their colours: yellow when it’s too fast, too hard or the imple
   const plain = scene({ clothes: { bottoms: 'down', under: 'down' } }); assert.equal(plain.c.lights, null); assert.equal(plain.c.checkIn(), false);
 });
 
-test('(Subbi) the wooden spoon: more than the hand, less than the hairbrush; across your knee, as it comes; counted only as a role play’s part', () => {
+test('(Subbi) the wooden spoon: more than the hand, less than the hairbrush; across your knee or over the arm, as it comes, or counted', () => {
   const one = k => { const p = Pain.createPain({ tolerance: 0.5, resilience: 0.5 }); p.hit({ implement: k, strength: 1, speed: 1 }); return p.level(); };
   assert.ok(one('spoon') > one('hand') && one('spoon') < one('hairbrush'), 'hand < spoon < hairbrush');
   assert.ok(Pain.PAIN.implement.spoon.sting > Pain.PAIN.implement.hairbrush.sting, 'and stingier');
   const p = profile({ limits: { consequences: Sub.CONSEQUENCES, implements: ['hairbrush', 'spoon', 'paddle', 'belt'] } });
   assert.deepEqual(scene({ profile: p }).c.implements(), ['hand', 'hairbrush', 'spoon', 'paddle'], 'across your knee');
-  assert.deepEqual(scene({ profile: p, position: 'arm' }).c.implements(), ['hairbrush', 'paddle', 'belt'], 'over the arm: the hairbrush (the boss’s desk), the paddle, the belt');
+  assert.deepEqual(scene({ profile: p, position: 'arm' }).c.implements(), ['hand', 'hairbrush', 'spoon', 'paddle', 'belt'], 'over the arm: anything, and the belt only there');
   const { c } = scene({ profile: p, clothes: { bottoms: 'down', under: 'down' } });
   assert.deepEqual(c.counts(), ['paddle', 'belt'], 'counted in a correction: the paddle and the belt, not the spoon');
   assert.ok(c.implement('spoon')); assert.equal(c.st.implement, 'spoon');
@@ -201,4 +201,13 @@ test('a role play’s own part, in play: the wait between strokes is yours to gi
   const quick = go(0), slow = go(2);
   assert.ok(!quick.L.includes('yellow:fast') && !slow.L.includes('yellow:fast'), quick.L.join(' ') + ' / ' + slow.L.join(' '));
   assert.ok(quick.d > slow.d, `quick ${quick.d.toFixed(2)}, slow ${slow.d.toFixed(2)}`);
+});
+
+test('(Subbi) counted where they are, with whatever’s in your hand: each stroke a full one, and back to as it comes', () => {
+  const p = profile({ limits: { consequences: Sub.CONSEQUENCES, implements: ['hairbrush', 'spoon', 'paddle', 'belt'] } });
+  const { c } = scene({ profile: p, clothes: { bottoms: 'down', under: 'down' } });
+  assert.ok(c.implement('paddle')); assert.equal(c.st.counted, false, 'nothing counted of itself');
+  assert.ok(c.count(true)); assert.equal(c.st.counted, true);
+  assert.ok(c.count(false)); assert.equal(c.st.counted, false);
+  assert.ok(c.implement('hand')); assert.ok(c.count(true)); assert.equal(c.st.counted, false, 'the hand: a smack, as ever');
 });
