@@ -2600,7 +2600,10 @@ async function give(kind, ids, opts) {
   const r = World.consequence(S, ids, kind, opts, Clock.now()); save();
   const D = talker();
   try {
-    await D.line({ who: 'you', text: you(kind === 'warning' ? 'warn' : 'give_' + kind + (kind === 'corner' && opts.bare ? 'Bare' : '')) || 'Come here.', react: kind === 'spanking' ? 'shy' : kind === 'warning' ? 'pout' : 'sad' });
+    // (an early night: when; or, its time come already, bed now, answered as being told to is)
+    const giveKey = kind === 'warning' ? 'warn' : 'give_' + kind + (kind === 'corner' && opts.bare ? 'Bare' : kind === 'earlyBed' && r.bedNow ? 'Now' : '');
+    await D.line({ who: 'you', text: you(giveKey, r.bedAt != null ? { fills: { bedAt: hhmm(r.bedAt) } } : null) || 'Come here.', react: kind === 'spanking' ? 'shy' : kind === 'warning' ? 'pout' : 'sad' });
+    if (r.bedNow) { await answer(D, 'sleep', r.bedNow); if (r.aftercareMorning && r.bedNow.did) toast(`Aftercare in the morning, when ${pr().they} wake${pr().s}.`, 3000); return; }
     if (r.refused) { await D.line({ who: 'sub', text: r.text, expr: 'defiant' }); toast('{They} refused. That’s a breach of its own.', 3200); return; }
     if (r.scene) {
       // (what they remember of the last time, or the rule broken again; else a plea, or nothing much)

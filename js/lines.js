@@ -865,7 +865,8 @@ const YOU = {
   give_lines: ['Lines. “I will keep to the rules.” Twenty of them, neatly.', 'Paper and pen. You’ll write it out until you mean it.'],
   give_corner: ['Corner. Nose to the wall, hands on your head.', 'Go and stand in the corner, hands on your head. I’ll tell you when.'],
   give_cornerBare: ['Into the corner. Once you’re there, lower them. Nose to the wall, hands on your head.', 'Corner. When you get there, bare, and hands on your head. Leave them down.'],
-  give_earlyBed: ['Early night for you. Bed, now.', 'You’re going to bed early tonight.'],
+  give_earlyBed: ['Early night for you. Bed at {bedAt}.', 'You’re going to bed early tonight: {bedAt}, and not a minute later.', 'An early night. In bed by {bedAt}.'],
+  give_earlyBedNow: ['Early night for you, and it’s already past it. Bed, now.', 'You’re going to bed early tonight. That’s now. Bed.'],
   give_privileges: ['The remote. Hand it over. You’ll get it back when I say.', 'No telly, no games, no treats. Until I say.'],
   give_spanking: ['Come here.', 'You know what happens now.', 'Right. Come here, {name}.'],
   // (after a spanking, before its aftercare)

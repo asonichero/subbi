@@ -1400,3 +1400,28 @@ test('the race’s forfeits: sent back lands again, swap only from in front, let
   }
   assert.ok(minutes >= 1, 'a minute more in the corner');
 });
+
+test('an early night: its time said, and they go at it; its time already past, bed, now, answered as being told to is', () => {
+  const mk = (t, hours, answer) => {
+    const S = make({ sub: { name: 'Robin', age: 27, pronouns: 'she', style: 'overt', word: 'Lantern', reasons: ['habits'], limits: { consequences: ['warning', 'earlyBed'] } } });
+    World.tick(S, t); S.activity = { kind: 'idle', since: t }; S.pastime = null; S.flags.bedSoon = null; S.needs.rest = 0.8; Object.assign(S.rel, { defiance: 0, resentment: 0 });
+    if (answer) S.flags.nextAnswer = answer;
+    return { S, r: World.consequence(S, [], 'earlyBed', { hours }, t) };
+  };
+  const at = m => T0 - 8 * HOUR + m * MIN;      // (the day's minute, Monday, tz 0)
+  // (an hour before 23:00, at 20:00: 22:00, to come. Said, and not to bed yet; to bed by then)
+  const A = mk(at(20 * 60), 1);
+  assert.equal(A.r.bedAt, 22 * 60); assert.ok(!A.r.bedNow); assert.notEqual(A.S.activity.kind, 'asleep');
+  assert.match(require('../js/lines.js').you('give_earlyBed', World.ctx(A.S, { fills: { bedAt: '22:00' } })), /22:00/);
+  World.tick(A.S, at(22 * 60 + 10)); assert.equal(A.S.activity.kind, 'asleep', 'in bed by its time');
+  // (two hours early, at 22:30: 21:00's gone. Bed, now: they go, or go in a few, or refuse to your face)
+  const B = mk(at(22 * 60 + 30), 2, 'does');
+  assert.equal(B.r.bedNow.answer, 'does'); assert.equal(B.S.activity.kind, 'asleep'); assert.ok(B.r.text);
+  const C = mk(at(22 * 60 + 30), 2, 'refuses');
+  assert.equal(C.r.bedNow.answer, 'refuses'); assert.notEqual(C.S.activity.kind, 'asleep');
+  assert.ok(C.S.pending.some(p => p.id === C.r.bedNow.brat && p.kind === 'brat'), 'refusing is bratting');
+  const D = mk(at(22 * 60 + 30), 2, 'later');
+  assert.equal(D.r.bedNow.answer, 'later'); assert.notEqual(D.S.activity.kind, 'asleep');
+  World.bedLater(D.S, false, at(22 * 60 + 31)); World.tick(D.S, at(22 * 60 + 36));
+  assert.equal(D.S.activity.kind, 'asleep', '"No. Now.", and they go');
+});

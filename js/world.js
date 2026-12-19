@@ -1893,6 +1893,7 @@ function bedLater(S, yes, now) {
   if (yes) { spoil(S, SPOIL.give.bedLater, now); return { ok: true }; }
   spoil(S, -SPOIL.hold.bed, now);
   const A = S.activity; if (A.until && A.until > now) { A.until = now; if (S.pastime) S.pastime.until = now; }
+  if (S.flags.bedSoon != null && S.flags.bedSoon > now) S.flags.bedSoon = now;
   return { ok: true, text: withRng(S, rng => line(S, 'tell_firm_sleep', rng)) };
 }
 function spoilFade(S, hours, t) { if (S.flags.spoil > 0) spoil(S, spoilt(S) * (Math.exp(-hours / SPOIL.fade) - 1), t); }
@@ -2531,6 +2532,34 @@ function earlyTurnIn(S, t, rng, ev) {
   const rule = ruleOfType(S, 'bedtime');
   if (rule) kept(S, rule, t, ev);
   goToSleep(S, t, rng); ev.push({ t, type: 'bed', early: true });
+}
+// ── An early night as a consequence, its time already come (o.hours early of their bedtime, this evening) ──
+function earlyDue(S, o, now) {
+  const bed = Rules.minutesOf(ruleOfType(S, 'bedtime') ? ruleOfType(S, 'bedtime').params.time : S.schedule.bed);
+  const e = eveMin(localMin(now, S.clock.tz));
+  return e >= eveMin(EARLY_FROM) && e >= eveMin((bed - 60 * (o.hours || 1) + 1440) % 1440);
+}
+// (bed, now: answered as being told to is (answerOf), by their mood and their manner. They go, or go with attitude (the manners rule, if
+// there is one); "five more minutes", and they go in a few, unless you say now (bedLater); or they refuse to your face, which is bratting,
+// and Rules.TOLD broken there and then. No half of it, and no deal. Its shape is a told chore's, for js/ui/app.js's answer)
+function toldBed(S, now, rng) {
+  let a = ANSWERS.includes(S.flags.nextAnswer) ? S.flags.nextAnswer : answerOf(S, rng, true);
+  S.flags.nextAnswer = null; if (a === 'half' || a === 'bargain' || a === 'deal') a = 'later';
+  const out = { ok: true, what: 'sleep', answer: a }, fills = { thing: THING.sleep, Thing: 'Bed', want: S.sub.prefs.pastime || 'a film' };
+  if (a === 'does' || a === 'attitude') {
+    doChore(S, 'sleep', false, rng); out.did = true; Memory.add(S.memory, now, 'didAsked', { what: 'sleep' }, 0.25);
+    applyNeeds(S, { structure: 0.02 }); spoil(S, -SPOIL.hold.told, now);
+    out.text = line(S, a === 'attitude' ? 'tell_attitude' : 'tell_does_sleep', rng, { fills });
+    if (a === 'attitude') { const m = ruleOfType(S, 'manners'); if (m) { const b = breach(S, rng, m, 'caught', now, { deliberate: true }); b.knownAt = now; out.breach = b.id; } }
+  } else if (a === 'later') {
+    S.flags.bedSoon = now + rng.int(5, 15) * MIN; out.until = S.flags.bedSoon;
+    out.text = line(S, 'tell_later_sleep', rng, { fills });
+  } else {
+    const b = breach(S, rng, Rules.TOLD, 'caught', now, { deliberate: true, what: 'sleep' }); b.knownAt = now;
+    const p = { id: uid(S, 'p'), kind: 'brat', act: 'deliberate', t: now, seen: now, breach: b.id, rule: Rules.TOLD.id, chore: 'sleep', text: line(S, 'tell_refuse_sleep', rng, { fills }) };
+    S.pending.push(p); Memory.add(S.memory, now, 'brat', { act: 'deliberate' }, 0.35); out.brat = p.id; out.text = p.text;
+  }
+  return out;
 }
 function earlyNight(S, now) {
   advance(S, now, { present: true });
@@ -3667,8 +3696,10 @@ function consequence(S, ids, kind, opts, now) {
   }
   return withRng(S, rng => {
     const w = Discipline.weight(kind, o), F = Discipline.fit(w, sev);
-    // (refused: the consequence isn't taken, and refusing it is a breach of its own)
-    if (rng.chance(Discipline.defyChance(S.rel, kind))) {
+    // (refused: the consequence isn't taken, and refusing it is a breach of its own. An early night already due is told as bed, now, and
+    // answered as that is, refusal and all (toldBed))
+    const due = kind === 'earlyBed' && earlyDue(S, o, now);
+    if (!due && rng.chance(Discipline.defyChance(S.rel, kind))) {
       const d = breach(S, rng, Rules.DEFIED, 'caught', now); d.knownAt = now;
       Memory.add(S.memory, now, 'refused', { kind }, 0.6);
       return { refused: true, breach: d.id, text: line(S, 'refuse', rng) };
@@ -3689,8 +3720,9 @@ function consequence(S, ids, kind, opts, now) {
         // (and its aftercare the morning after, when they wake)
         const bed = Rules.minutesOf(ruleOfType(S, 'bedtime') ? ruleOfType(S, 'bedtime').params.time : S.schedule.bed);
         S.flags.earlyBed = (bed - 60 * (o.hours || 1) + 1440) % 1440; S.flags.earlyBedDay = dayOf(now - 6 * HOUR, S.clock.tz);
-        S.flags.afterWake = (S.flags.afterWake || []).concat([after]); out.aftercareMorning = true;
-        const m = localMin(now, S.clock.tz); if (m >= S.flags.earlyBed && m > 18 * 60) goToSleep(S, now, rng);
+        S.flags.afterWake = (S.flags.afterWake || []).concat([after]); out.aftercareMorning = true; out.bedAt = S.flags.earlyBed;
+        // (its time come already: bed, now, as they'd answer being told to; else they go at its time)
+        if (due) { out.bedNow = toldBed(S, now, rng); out.text = out.bedNow.text; }
         break;
       }
       case 'corner': case 'lines': {
