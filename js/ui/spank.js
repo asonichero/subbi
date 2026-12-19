@@ -1,6 +1,7 @@
 // Subbi: the spanking, played: js/correction.js (Thorn's session, in 2D) with the close-up from above (js/ui/scene.js), their face beside it
 // (we can't see it from up here), what's said, and your controls: start and stop, soothe, the cream, the pace and how hard, which side, where, the hand
-// or an implement (a row of icons, as many as fit, and … for all of them; one agreed for later greyed), over the sofa or over your lap (the belt
+// or an implement (a row of icons, as many as fit, and … for all of them; one agreed for later greyed, till it's open: then picked, you ask
+// them first), over the sofa or over your lap (the belt
 // over the sofa only), their clothes, Count them, and ending it. A hand back over their seat waits for you: tell them to move it, or hold the
 // wrist. Their word stops everything at once, and nothing here can override it.
 //
@@ -26,6 +27,10 @@
 //   (clothes: how they start; dressed unless it says otherwise: the correction test's)
 //   (lights: play (a scene, a forfeit): their colours (js/correction.js), shown beside where it's got to, with Colour? to check in; a line of
 //   guidance under it, for warming up and building; yellow, with why, and what would put it right; red, and it stops, as their word does)
+//   (gate { open: [k], ask(k) → { you, text, yes }, offer?: { implement, on: [k], text }, take(k) }: implements open for them (js/world.js's
+//   gates), not theirs yet. Picked, you ask them first (ask: your line, their answer); yes, it's in your hand, not yet, it's greyed again.
+//   Their offer: once they're into it with the rung below (on) and taking it well, they say they could take it; take it up (take), and it's
+//   in your hand. The result has gate { asked: { k: yes }, offered, taken })
 (function (root) {
 'use strict';
 const { Correction, SceneView, Figure, Pix, Icons, Sub } = root;
@@ -140,8 +145,12 @@ function open(o) {
     // theirs, greyed. And where, beside them: over the sofa, or over your lap, whichever they're not. The belt's over the sofa only: picked
     // across your lap, up they get; back over your lap with it, it's the hand. A move asked for mid-swing goes once that one's landed.
     // Nothing's counted of itself: Count them, for that. A role play has its own, so none here ──
-    const LATER = o.profile.limits.later || [], locked = k => k !== 'hand' && !Sub.allows(o.profile, 'spanking', k);
-    const TOOLS = PART ? [] : Object.keys(IMPL).filter(k => !locked(k) || LATER.includes(k));
+    const LATER = o.profile.limits.later || [], GATE = o.gate || null, OPEN = new Set((GATE && GATE.open) || []), opened = new Set(), refused = new Set();
+    const allowed = k => k === 'hand' || Sub.allows(o.profile, 'spanking', k) || opened.has(k);
+    // (open for them, not theirs yet: picked, you ask first. Not yet, and it's greyed again)
+    const askable = k => !allowed(k) && OPEN.has(k) && !refused.has(k), locked = k => !allowed(k) && !askable(k);
+    const gateRes = { asked: {}, offered: null, taken: null };
+    const TOOLS = PART ? [] : Object.keys(IMPL).filter(k => allowed(k) || LATER.includes(k));
     const icon = k => { const i = el('img'); i.src = Icons.url(k === 'hand' ? 'spanking' : k, 1); i.alt = ''; return i; };
     const toolRow = PART ? null : el('div', 'tools'), toolB = {};
     for (const k of TOOLS) { const b = btn('', 'tool', () => tool(k)); b.append(icon(k)); b.title = pn(IMPL[k] + (locked(k) ? ': not yet' : '')); b.setAttribute('aria-label', b.title); toolB[k] = b; }
@@ -150,6 +159,7 @@ function open(o) {
     if (toolRow) toolRow.append(...TOOLS.map(k => toolB[k]), moreB, posB);
     let want = null, fitKey = '';
     function tool(k) {
+      if (askable(k) && !c.st.act) return openAsk(k);
       if (locked(k) || c.st.act) return;
       if (k !== c.st.implement) { if (k === 'belt' && c.st.position !== 'arm') { want = ['arm', 'belt']; goWant(); } else c.implement(k); }
       sync();
@@ -181,10 +191,43 @@ function open(o) {
       toolBox.append(el('b', null, 'What with'));
       for (const k of TOOLS) {
         const b = btn('', 'wide item' + (c.st.implement === k ? ' on' : ''), () => { toolsOpen = false; tool(k); }), t = el('span', 'grow');
-        t.append(el('span', null, IMPL[k]), el('small', null, locked(k) ? 'Not yet' : c.st.implement === k ? 'In your hand' : k === 'belt' && c.st.position !== 'arm' ? 'Over the sofa for it' : 'Into your hand'));
+        t.append(el('span', null, IMPL[k]), el('small', null, askable(k) ? 'New: ask {them} first' : locked(k) ? 'Not yet' : c.st.implement === k ? 'In your hand' : k === 'belt' && c.st.position !== 'arm' ? 'Over the sofa for it' : 'Into your hand'));
         b.append(icon(k), t); b.disabled = locked(k); toolBox.appendChild(b);
       }
       toolBox.appendChild(btn('Not now', 'big wide', () => { toolsOpen = false; sync(); }));
+    }
+    // ── New to them: asked first. And their offer, partway through: what's next up, once they're into it with the rung below it and
+    // taking it well ──
+    const askBox = el('div', 'cover panel move pick hide'); let askOpen = null, askWait = false;
+    const Cap = k => NAME[k][0].toUpperCase() + NAME[k].slice(1);
+    function openAsk(k) {
+      toolsOpen = false; c.run(false); askOpen = k; askBox.innerHTML = '';
+      askBox.append(el('b', null, `${IMPL[k]}: new to {them}`), el('small', null, 'You haven’t used it with {them} before. Ask first: yes, or not yet.'),
+        btn('Ask {them}', 'go big wide', () => ask(k)), btn('Not now', 'big wide', () => { askOpen = null; sync(); }));
+      sync();
+    }
+    function ask(k) {
+      askOpen = null; askWait = true; const r = GATE.ask(k) || {};
+      showSaid('you', r.you || `${Cap(k)}: are you all right with it?`); sync();
+      setTimeout(() => {
+        askWait = false; if (result) return;
+        gateRes.asked[k] = !!r.yes;
+        if (r.text) showSaid('sub', r.text);
+        if (r.yes) { opened.add(k); tool(k); } else refused.add(k);
+        drawTools(); sync();
+      }, 1500);
+    }
+    const OFFER = GATE && GATE.offer && !PART && !PLAY ? GATE.offer : null, offerAt = 10 + Math.floor((o.rng ? o.rng.next() : Math.random()) * 6);
+    const offerBox = el('div', 'cover panel move pick hide'); let offerHits = 0, offerState = null;
+    const offerReady = () => OFFER && !offerState && !result && !counting && offerHits >= offerAt && OFFER.on.includes(c.st.implement) && c.st.phase === 'turn' && !c.st.ending
+      && !c.st.word && !c.st.red && !c.covering && !c.st.act && !c.swing && ['composed', 'flinching', 'struggling'].includes(c.band());
+    function offerNow() {
+      offerState = 'open'; c.run(false); toolsOpen = false; cntOpen = false; const k = OFFER.implement;
+      showSaid('sub', OFFER.text); offerBox.innerHTML = '';
+      offerBox.append(el('b', null, `{They}’d take ${NAME[k]}`), el('small', null, '{Theyre} offering. Take it up, or not today: either way, it’s {their} yes.'),
+        btn(`${Cap(k)}, then`, 'go big wide', () => { offerState = 'done'; gateRes.offered = gateRes.taken = k; if (GATE.take) GATE.take(k); opened.add(k); showSaid('you', `${Cap(k)}, then.`); tool(k); drawTools(); sync(); }),
+        btn('Not today', 'big wide', () => { offerState = 'done'; gateRes.offered = k; showSaid('you', 'Not today. But thank you.'); sync(); }));
+      sync();
     }
     // (clothes: the bottoms and the underwear, as they are; the underwear can't come down with the bottoms still up. The top stays down: it
     // comes to just above their seat)
@@ -322,13 +365,14 @@ function open(o) {
     cover.append(el('b', null, 'A hand back over {their} seat.'), el('small', null, 'It waits for you.'),
       btn('Tell {them} to move it', 'go big wide', () => { c.handDown(); sync(); }), btn('Hold {their} wrist', 'big wide', () => { c.takeHand(); sync(); }));
     const word = el('div', 'word panel hide'); view.append(word);
-    const deck = el('div', 'deck'); deck.append(ctl, cover, cntBox, toolBox);
+    const deck = el('div', 'deck'); deck.append(ctl, cover, cntBox, toolBox, askBox, offerBox);
     wrap.append(view, deck); document.body.appendChild(wrap);
     // (centred on the screen: the controls hold their tallest, so the view stays put as a line or a panel comes and goes)
     const unsteady = SceneView.steady(ctl);
 
     // ── What's said ──
     let saidT = 0;
+    function showSaid(who, text) { said.textContent = pn(text); said.className = 'said panel' + (who === 'you' ? ' you' : ''); saidT = 2.6 + text.length / 40; }
     c.on((type, d) => {
       if (type === 'say') { said.textContent = pn(d.text); said.className = 'said panel' + (d.who === 'you' ? ' you' : ''); saidT = 2.6 + d.text.length / 40; }
       if (type === 'word') { word.innerHTML = ''; word.append(el('div', null, `“${o.word}.”`), el('small', null, 'Everything stops.')); word.classList.remove('hide'); }
@@ -338,6 +382,7 @@ function open(o) {
       if (type === 'hit' && root.Sound) root.Sound.impact(d.implement, { strength: d.strength, cushion: d.cushion });
       if (type === 'hit' && F) counted();
       if (type === 'hit' && WARM && !counting) warmHits++;
+      if (type === 'hit' && OFFER && OFFER.on.includes(d.implement)) offerHits++;
       if (type === 'state' || type === 'cover' || type === 'pin' || (type === 'hit' && d.hits === 1)) sync();
     });
     let result = null, raf = 0, last = performance.now(), faceKey = '', T = 0, lightsT = 0, shownAt = c.st.position, fadeIn = 0;
@@ -458,6 +503,11 @@ function open(o) {
       cntBox.classList.toggle('hide', !cntOpen);
       if (toolsOpen && (busy || c.covering || c.st.act)) toolsOpen = false;
       toolBox.classList.toggle('hide', !toolsOpen);
+      if (askOpen && (busy || c.covering || c.st.act)) askOpen = null;
+      askBox.classList.toggle('hide', !askOpen);
+      if (offerState === 'open' && (busy || c.covering)) offerState = 'done';
+      offerBox.classList.toggle('hide', offerState !== 'open');
+      if (askWait || offerState === 'open') for (const b of ctl.querySelectorAll('button')) b.disabled = true;
       cover.classList.toggle('hide', !c.covering);
     }
     function syncF() {
@@ -480,6 +530,7 @@ function open(o) {
       if (switching && !c.st.act && !result) startOwed();
       if (want && !c.st.swing && !result) { goWant(); sync(); }
       if (countB && !counting && !switching && !cntOpen && countB.disabled === countReady()) sync();
+      if (offerReady()) offerNow();
       if (counting && !result) syncF();
       if (o.lights && !result && (lightsT -= dt) <= 0) { lightsT = 0.25; syncLights(); }
       const D = c.distress(); fill.style.width = Math.min(100, D / MAX * 100) + '%'; const bt = BAND_SHORT[c.band()] || c.band(); if (bandLab.textContent !== bt) bandLab.textContent = bt;
@@ -504,6 +555,7 @@ function open(o) {
       const all = rounds.concat(F ? [F] : []), sum = k => all.reduce((a, x) => a + (x[k] || 0), 0);
       if (all.length && result) result.forfeit = { counted: sum('counted'), total: sum('total'), extra: sum('extra'), forgot: sum('forgot'), missed: sum('missed'), lost: sum('lost'), attitude: sum('attitude'), shh: sum('shh'), called: all.some(x => x.called) };
       if (result && PART) result.part = { done: partDone, n: PART.n, implement: PART.implement };
+      if (result && GATE) result.gate = gateRes;
       resolve(result);
     }
     sync(); raf = requestAnimationFrame(frame);

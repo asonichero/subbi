@@ -141,9 +141,17 @@ const SUB = {
     salve_again: ['More? …Okay. Thank you.', 'Mm. Still nice.'],
     askSalve: ['It still stings when I sit down. Would you put some cream on it?', 'Could you… put something on it? It’s still sore.', 'Can I have some cream on it? Sitting down’s no fun.', 'It still smarts, {you}. Would you see to it?'],
     askSalve_no: ['…Okay.', 'Okay. I’ll live.', 'Fine. Later, then.'],
-    // (the paddle or the belt, raised once there's trust: yes, or not yet)
+    // (the paddle or the belt, open, and asked the first time it's picked: yes, or not yet)
     trust_yes: ['…Yes. I trust you. All right.', 'I wondered when you’d ask. Yes.', '…Okay. Yes. If it’s you, yes.', 'Yes. I’m scared of it, a bit. But yes.'],
     trust_notYet: ['Not yet. Can we wait a bit longer?', 'I don’t think I’m ready. Ask me again?', '…Can I have a bit longer? I’m not saying never.'],
+    // (theirs: a bid as a correction starts, earned; the role's own, said out of character; partway through, an offer; and your answer heard)
+    gate_bid: ['I know what I did. …It’s {impl} for this, isn’t it?', 'You don’t have to go easy on me. I could take {impl}. I think I’ve earned it.',
+      '…Use {impl}. I mean it. This one deserves it.', 'I’m not going to argue. If it’s {impl}, I’m ready for it.'],
+    gate_bidRole: ['*out of it for a moment* It should be {impl} for this, really. I can take it now. If you want.', '*stepping out of it* You could use {impl}. I’m ready for it.',
+      '*quietly, out of character* It’s meant to be {impl}, isn’t it? Go on. I’d like it to be.'],
+    gate_bidYes: ['*a breath* …Okay. I did ask.', '…Okay. I’m ready.', '*a nod* All right.'],
+    gate_bidNo: ['Oh. …Okay. Thank you.', '*a breath out* Another time, then.', '…All right. It’s there, when you want it.'],
+    gate_offer: ['*between breaths* …I could take {impl}, you know. If you wanted.', '…You could use {impl}. I think I’m ready for it.', '*quietly* I could take more than this, you know. Even {impl}.'],
     care_praiseHollow: ['You said that already.', 'Mm. Thanks.'],
     care_cuddle: ['…mm. Stay.', 'This is nice.', 'Don’t let go yet.'],
     care_togetherMeal: ['…Thank you. I didn’t know how hungry I was.', 'Warm food, and you across the table. That’s exactly right.', '…This helps. Thank you, {you}.'],
@@ -206,7 +214,7 @@ const SUB = {
     ill_better: ['I feel human again.', 'I’m better. Thank you for looking after me.', 'Up and about. That was horrible.', 'I can breathe through my nose again!'],
     ill_betterAlone: ['I’m better. No thanks to anyone.', 'Over it. On my own, mostly.', 'I’m fine now. I could have done with some soup.'],
     // (tucked in, and the lamp off)
-    goodnight: ['Night, {you}.', 'Goodnight. Thank you for tucking me in.', 'Mm. Night.', 'Sleep well, {you}.', '*snuggles down* Night.'],
+    goodnight: ['Night, {you}.', 'Goodnight. Thank you for tucking me in.', 'Mm. Night night.', 'Sleep well, {you}.', '*snuggles down* Night.'],
     goodnight_ill: ['Night. Thanks for looking after me.', '*sniffs* Goodnight, {you}.', 'Maybe I’ll be better in the morning. Night.'],
     // (how's your day been: how it's felt; asked if there's anything to tell you, and there isn't, or they say there isn't; reminded to
     // make sure they do what's still to do)
@@ -472,7 +480,7 @@ const SUB = {
     suggest_agreed: ['Thank you.', 'Yay. Thanks.', 'Thanks for letting me.'],
     suggest_mood: ['I can’t face anything right now.', 'Not now. I’m just… not up to it.', 'Sorry. I don’t want to do anything.', 'I don’t feel like anything.'],
     suggest_mood_rest: ['I’m shattered. I can’t face anything.', 'Too tired. Sorry.', 'I can barely keep my eyes open.'],
-    suggest_mood_fed: ['I’m too hungry to settle to anything.', 'Can’t think about anything till I’ve eaten.', 'My stomach’s rumbling. Not now.'],
+    suggest_mood_fed: ['I’m too hungry to settle to anything.', 'Can’t think about anything till I’ve eaten.', 'My tummy’s rumbling. Not now.'],
     suggest_mood_clean: ['I feel grubby. I can’t settle.', 'I need a wash before I do anything.'],
     suggest_sit: ['I don’t want to do anything. Can we just sit?', 'Could I just sit with you instead?', 'Can I just be with you for a bit?'],
     suggest_pushed: ['I said no.', 'I already said. Please.', 'Still no.', 'You asked. I said no.'],
@@ -581,17 +589,17 @@ const SUB = {
     cuddle_dozed: ['*breathing slows*', '*head heavy on your shoulder* …mm…', '*dozes off*'],
     cuddle_woke: ['*stirs* …Did I fall asleep?', 'Mm… how long was I out?', '*blinks up at you* …Hi.'],
     // (wanting to get up: hungry, restless, their bedtime; told a little longer; up anyway)
-    cuddle_wants_hungry: ['My stomach’s rumbling. Can I get something to eat?', '…I’m hungry. Can I get up?', 'Food? Please?'],
+    cuddle_wants_hungry: ['My tummy’s rumbling. Can I get something to eat?', '…I’m hungry. Can I get up?', 'Food? Please?'],
     cuddle_wants_restless: ['Can I get up now?', 'My leg’s gone to sleep. Can I move?', 'I’m getting fidgety. Can I get up?'],
     cuddle_wants_bed: ['It’s my bedtime…', 'I should go to bed.', '*yawns* …Is it bedtime?'],
-    cuddle_longer_hungry: ['…Okay. A little longer.', 'My stomach disagrees, but okay.'],
+    cuddle_longer_hungry: ['…Okay. A little longer.', 'My tummy disagrees, but okay.'],
     cuddle_longer_restless: ['Okay. *settles back*', 'Five more minutes. Then I’m moving.', '*wriggles, then settles* Okay.'],
     cuddle_longer_bed: ['Okay. A little longer. *yawns*', 'Mm. Five more minutes.'],
     cuddle_upAnyway: ['I really do need to get up. Sorry.', '*wriggles free* Sorry. I have to.'],
     // (up: to eat, restless, to bed; woken gently; carried to bed; told that's enough, warm or less so)
     cuddle_up_hungry: ['Thank you. *kisses your cheek* Food!', 'Back in a bit.'],
     cuddle_up_restless: ['Thanks. That was nice.', '*stretches* That was nice.'],
-    cuddle_up_bed: ['Night. Thank you for that.', '*yawns* Night. Sleep well.'],
+    cuddle_up_bed: ['Night. Thank you for that.', '*yawns* Night night.'],
     cuddle_woken: ['Mm… sorry, I nodded off.', '*yawns* …I was comfy.', 'Already?'],
     cuddle_carried: ['*mumbles* …thank you…', '*holds on, half asleep*', '*snuggles into the pillow*'],
     cuddle_end: ['Thank you. I needed that.', '*stretches* That was nice.', 'Again later?'],
@@ -870,9 +878,9 @@ const YOU = {
   salve_no: ['Not now, {name}.', 'Later. Not now.'],
   salve_on: ['Hold still. This will be cold.', 'Stay there. This will help.', 'Easy. Let me see to it.'],
   check_done: ['There. Up you get.', 'All right. Up you get.', 'That’s you. Up.'],
-  // (raising the paddle or the belt, agreed for later, once there's trust; and after, whatever they said)
-  trust_ask: ['When we started, you said one day {impl} might be part of this. I think we might be there. What do you think?',
-    'Can we talk about {impl}? You agreed to it for later, once you trusted me. I think we’re there. But it’s your call.'],
+  // (the paddle or the belt, open, picked for the first time: asked first; and after, whatever they said)
+  trust_ask: ['Before I do: {impl}. We haven’t, before. Are you all right with it?', 'I’d like to use {impl}. It’s new. Yes, or not yet?',
+    'You agreed to {impl} for later. I think we might be there. What do you think?'],
   trust_thanks: ['Thank you. It doesn’t change how it ends: your word stops it, always.', 'Thank you for trusting me with that. Your word still stops everything.'],
   trust_fine: ['Of course. There’s no hurry. I’ll ask again another time.', 'That’s all right. Not yet is an answer.'],
   warn: ['That’s a warning, {name}. Don’t make me give you another.', 'I saw that. Consider yourself warned.', 'Once. That’s your warning.'],

@@ -564,7 +564,6 @@ function chips() {
 // (what they've brought you, what's come to light, and what's waiting on you: while they're up)
 function awakeChips(chip, asSheet) {
   if (S.bond.status === 'talk') chip('e_exclaim', `${name()} needs to talk to you`, seriousTalk, 'urgent');
-  const tr = World.status(S).trust; if (tr) chip('e_heart', `Talk to ${name()} about ${IMPL_NAME[tr]}`, () => trustFlow(tr));
   if (S.ill && S.bond.status === 'together') chip('e_sick', `${name()}’s poorly`, asSheet(poorlySheet));
   for (const p of S.pending) {
     if (p.kind === 'lines') chip('lines', 'Check {their} lines', () => linesFlow(p.id), 'hot');
@@ -2050,20 +2049,22 @@ async function plantRemind() {
     if (r.breach) toast('That’s the manners rule broken.', 3000);
   } finally { D.close(); }
 }
-// The paddle or the belt, agreed for later, now there's trust: raise it, or leave it a week. They say yes, or not yet; either is an answer.
+// The paddle or the belt, open for them (js/world.js's gates) and picked for the first time: you ask first. Yes, and it's theirs for good;
+// not yet, and it can be asked again in a week. In the Correct sheet, before it starts (askFirst); partway through, in the spanking itself.
 const IMPL_NAME = Sub.IMPL_NAME, IMPL_LABEL = Sub.IMPL_LABEL;
-async function trustFlow(k) {
+function askGate(k) { const yours = you('trust_ask', { fills: { impl: IMPL_NAME[k] } }), r = World.consent(S, k, Clock.now()); save(); return Object.assign({ you: yours }, r); }
+// (before a correction, picked in the sheet: asked; not yet, and you choose again from what's theirs)
+async function askFirst(k, cur) {
   const D = talker();
   try {
-    const o = await D.choose([{ label: `Ask about ${IMPL_NAME[k]}`, v: 'ask' }, { label: 'Leave it a week', v: 'off' }], null,
-      `${cap(IMPL_NAME[k])} was agreed for later, once there’s trust. ${cap(pr().they)} can say not yet.`);
-    if (o.v === 'off') { World.trust(S, k, Clock.now(), { putOff: true }); save(); refresh(); return; }
-    await D.line({ who: 'you', text: you('trust_ask', { fills: { impl: IMPL_NAME[k] } }), react: 'concerned' });
-    const r = World.trust(S, k, Clock.now()); save(); refresh();
-    if (!r.ok) { toast(REFUSED[r.reason] || 'Not now.'); return; }
+    const r = askGate(k);
+    await D.line({ who: 'you', text: r.you, react: 'concerned' });
+    if (!r.ok) { toast('Not now.'); return 'hand'; }
     await D.line({ who: 'sub', text: r.text, expr: r.yes ? 'shy' : 'concerned' });
-    await D.line({ who: 'you', text: you(r.yes ? 'trust_thanks' : 'trust_fine'), react: r.yes ? 'tender' : 'soft' });
-    toast(r.yes ? `${cap(IMPL_NAME[k])} is in your terms with ${name()} now.` : `Not yet. You can ask again in a week.`, 3200);
+    if (r.yes) { await D.line({ who: 'you', text: you('trust_thanks'), react: 'tender' }); toast(`${cap(IMPL_NAME[k])} is in your terms with ${name()} now.`, 3200); return k; }
+    await D.line({ who: 'you', text: you('trust_fine'), react: 'soft' }, 'choices');
+    const c = await D.choose(S.sub.limits.implements.map(i => ({ label: i === 'hand' ? 'My hand' : IMPL_LABEL[i], v: i })), null, 'Not yet. With what, then?');
+    return c.v;
   } finally { D.close(); }
 }
 async function requestFlow(id) {
@@ -2478,7 +2479,17 @@ async function sceneFlow(id, o) {
         if (x.d) toast(`${x.d > 0 ? '+' : '−'}${Math.abs(x.d)}: the count’s ${x.n}.`, 1800);
         n = x.n; b = x.next;
       }
-      const g = World.sceneSettle(S, 'spank', Clock.now()); save();
+      let g = World.sceneSettle(S, 'spank', Clock.now()); save();
+      // (its implement open for them, not theirs yet: they may say so, out of character, before it's given; it's their yes either way)
+      if (g.bid) {
+        const k = g.bid.implement;
+        await D.line({ who: 'sub', text: g.bid.text, expr: 'shy' }, 'choices');
+        const c = await D.choose([{ label: `${cap(IMPL_NAME[k])}, then`, v: true }, { label: 'Across my knee', v: false }], null, `Out of the scene for a moment: {theyre} asking for ${IMPL_NAME[k]}, as the role has it.`);
+        const a = World.bidAnswer(S, c.v, Clock.now()); save();
+        if (a && a.text) await D.line({ who: 'sub', text: a.text, expr: c.v ? 'shy' : 'happy' });
+        if (a && a.part) g = Object.assign({}, g, { part: a.part, you: a.you || g.you, text: a.reply || g.text });
+        toast(`${cap(IMPL_NAME[k])}: {they} asked for it. It’s in your terms with {them} now.`, 3400);
+      }
       await D.line({ who: 'you', text: g.you, react: face }); await D.line({ who: 'sub', text: g.text, expr: face });
       D.close();
       const P = Object.assign({}, g.part, { attitude: g.attitude, say: partSay(sc, g.address), label: g.part.implement === 'hand' ? 'Counted' : IMPL_LABEL[g.part.implement] });
@@ -2592,7 +2603,7 @@ function correctSheet() {
       if (k === 'earlyBed') step('Hours early', 'bedHours', Discipline.DETAILS.earlyBed.hours, 1, v => String(v));
       // (your hand, or an implement, picked from a list: what's in their terms)
       if (k === 'spanking') {
-        const others = S.sub.limits.implements.filter(i => i !== 'hand'), chosen = C.implement !== 'hand' && others.includes(C.implement);
+        const others = S.sub.limits.implements.filter(i => i !== 'hand').concat(World.gateOpen(S, Clock.now())), chosen = C.implement !== 'hand' && others.includes(C.implement);
         opts.appendChild(btn('Hand', !chosen && C.kind === k ? 'on' : '', e => { e.stopPropagation(); C.implement = 'hand'; C.kind = k; sh.redraw(); }));
         if (others.length) opts.appendChild(btn(chosen ? IMPL_LABEL[C.implement] : 'Implement…', chosen && C.kind === k ? 'on' : '', e => { e.stopPropagation(); implPicker(others, C.implement, i => { C.implement = i; C.kind = k; sh.redraw(); }); }));
       }
@@ -2614,7 +2625,8 @@ function implPicker(list, cur, done) {
   sheet('An implement', (body, sh) => {
     for (const k of list) {
       const b = btn('', 'wide implpick' + (k === cur ? ' on' : ''), () => { sh.close(); done(k); }), t = el('span', 'grow');
-      t.append(el('b', null, IMPL_LABEL[k]), el('small', null, k === 'belt' ? 'Over the arm of the sofa' : k === 'paddle' ? 'Across your knee, or over the arm of the sofa' : 'Across your knee'));
+      const how = k === 'belt' ? 'Over the arm of the sofa' : k === 'paddle' ? 'Across your knee, or over the arm of the sofa' : 'Across your knee';
+      t.append(el('b', null, IMPL_LABEL[k]), el('small', null, Sub.allows(S.sub, 'spanking', k) ? how : `New to {them}: you’ll ask first. ${how}`));
       b.append(img(k, 1), t); body.appendChild(b);
     }
   }, { centred: true });
@@ -2623,6 +2635,10 @@ async function give(kind, ids, opts) {
   if (S.ill) return toast('{Theyre} poorly. It’ll keep till {theyre} better.');
   if (S.activity.kind === 'asleep') return toast('{Theyre} asleep. It’ll keep till morning.');
   if (['corner', 'lines'].includes(S.activity.kind)) return toast('{Theyre} already dealing with one.');
+  // (new to them: asked first)
+  if (kind === 'spanking' && opts.implement && !Sub.allows(S.sub, 'spanking', opts.implement)) {
+    const k = await askFirst(opts.implement); opts = Object.assign({}, opts, { implement: k, position: World.positionFor(k, opts.position) });
+  }
   const r = World.consequence(S, ids, kind, opts, Clock.now()); save();
   const D = talker();
   try {
@@ -2632,16 +2648,33 @@ async function give(kind, ids, opts) {
     if (r.bedNow) { await answer(D, 'sleep', r.bedNow); if (r.aftercareMorning && r.bedNow.did) toast(`Aftercare in the morning, when ${pr().they} wake${pr().s}.`, 3000); return; }
     if (r.refused) { await D.line({ who: 'sub', text: r.text, expr: 'defiant' }); toast('{They} refused. That’s a breach of its own.', 3200); return; }
     if (r.scene) {
-      // (what they remember of the last time, or the rule broken again; else a plea, or nothing much)
-      await D.line({ who: 'sub', text: say('spankBefore', { rule: r.scene.rule, implement: r.scene.implement }) || say(S.rel.defiance > 0.5 ? 'plead' : 'first') || '…', expr: 'shy' });
+      let sc = r.scene;
+      // (their bid: something heavier, open for them, asked for. It's their yes, whatever you say; taken up, it's what it's given with.
+      // Else what they remember of the last time, or the rule broken again; else a plea, or nothing much)
+      if (sc.bid) {
+        const k = sc.bid.implement;
+        await D.line({ who: 'sub', text: sc.bid.text, expr: 'shy' }, 'choices');
+        const c = await D.choose([{ label: `${cap(IMPL_NAME[k])}, then`, v: true }, { label: 'Not today', v: false }], null, `{Theyre} asking for ${IMPL_NAME[k]}.`);
+        const a = World.bidAnswer(S, c.v, Clock.now()); save();
+        await D.line({ who: 'you', text: c.v ? `${cap(IMPL_NAME[k])}, then. Come here.` : `Not today. ${sc.implement === 'hand' ? 'My hand will do' : cap(IMPL_NAME[sc.implement]) + ' will do'}.`, react: 'shy' });
+        if (a && a.text) await D.line({ who: 'sub', text: a.text, expr: c.v ? 'shy' : 'happy' });
+        if (a && a.yes) sc = Object.assign({}, sc, { implement: a.implement, position: a.position });
+        if (Sub.allows(S.sub, 'spanking', k)) toast(`${cap(IMPL_NAME[k])}: {they} asked for it. It’s in your terms with {them} now.`, 3400);
+      } else await D.line({ who: 'sub', text: say('spankBefore', { rule: sc.rule, implement: sc.implement }) || say(S.rel.defiance > 0.5 ? 'plead' : 'first') || '…', expr: 'shy' });
       D.close();
-      const res = await Spank.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: r.scene.profile, rel: r.scene.rel, marks: r.scene.marks, implement: r.scene.implement, position: r.scene.position,
-        rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: Lines.voice(World.ctx(S, { rng: uiRng, rule: r.scene.rule })), name: name(), word: S.sub.word, scale: roomK,
+      const open = (sc.open || []).filter(k => !Sub.allows(S.sub, 'spanking', k));
+      const res = await Spank.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: sc.profile, rel: sc.rel, marks: sc.marks, implement: sc.implement, position: sc.position,
+        rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: Lines.voice(World.ctx(S, { rng: uiRng, rule: sc.rule })), name: name(), word: S.sub.word, scale: roomK,
         // (with whatever's in your hand, as it comes; Count them, for a stroke at a time, as many as you say, and {they} count{s} them; over the
         // sofa or over your lap, as you like, the belt over the sofa only)
-        moves: { attitude: r.scene.attitude, say: (k, f) => say(k, { fills: f }), strokes: Discipline.DETAILS.spanking.strokes } });
+        moves: { attitude: sc.attitude, say: (k, f) => say(k, { fills: f }), strokes: Discipline.DETAILS.spanking.strokes },
+        // (open for them, not theirs yet: asked first, picked partway; and their offer, if this one's taking them past one)
+        gate: open.length || sc.offer ? { open, offer: sc.offer && !Sub.allows(S.sub, 'spanking', sc.offer.implement) ? sc.offer : null, ask: k => askGate(k),
+          take: k => { World.consent(S, k, Clock.now(), { by: 'offer', force: true }); save(); } } : null });
       const out = World.spanked(S, res, Clock.now()); save(); refresh();
-      if (res.outcome === 'word') toast(out.withdrawn ? `{They} used {their} word. It stopped, as it always will. ${cap(IMPL_NAME[out.withdrawn])} goes back to later, once there’s trust.` : `{They} used {their} word. It stopped, as it always will.`, 4200);
+      const G = res.gate || {}, newly = G.taken || out.opened || Object.keys(G.asked || {}).find(k => G.asked[k]);
+      if (res.outcome === 'word') toast(`{They} used {their} word. It stopped, as it always will.`, 4200);
+      else if (newly) toast(`${cap(IMPL_NAME[newly])}: ${G.taken || out.opened ? '{they} offered it' : '{they} said yes'}. It’s in your terms with {them} now.`, 3400);
       else if (out.verdict === 'harsh') toast('That was harsh for what {theyd} done.', 3000);
       else if (res.salve) toast('Cream on as it ended: for a few hours, sitting down is easier, and {they} heal{s} faster, the marks and the tenderness both.', 3400);
       // (before aftercare, unless their word ended it: lines, corner time, privileges, bed, or end it there)
@@ -2704,17 +2737,17 @@ function themSheet() {
       el('span', null, 'What helps afterwards'), el('span', null, K.approach ? { reassure: 'Being reassured', explain: 'Hearing why it mattered', ask: 'Being asked how {they} {is}' }[K.approach] : 'Not yet'));
     body.appendChild(kn);
     // (what's ahead: the paddle and the belt, agreed for later, and where each stands)
-    const ahead = World.trustAhead(S, Clock.now());
+    const ahead = World.gates(S, Clock.now());
     if (ahead.length) {
       body.appendChild(el('div', 'group', 'What’s ahead'));
       const l = el('div', 'list');
       for (const a of ahead) {
         const r = el('div', 'li'), t = el('div', 'grow'); t.appendChild(el('div', null, cap(IMPL_NAME[a.implement])));
         if (a.have) t.appendChild(el('small', null, a.since ? `In your terms since ${Memory.ago(Clock.now() - a.since)}.` : 'In your terms.'));
-        else if (a.ready) t.appendChild(el('small', null, `Agreed for later. There’s trust enough now: talk to ${pr().them} about it.`));
+        else if (a.ready) t.appendChild(el('small', null, `Agreed for later, and ${pr().theyre} ready for it. Pick it in a correction, and ask ${pr().them} first; or ${pr().they} may ask.`));
         else {
-          const need = a.steps.filter(x => !x.ok).map(x => AHEAD[x.what](x)), when = a.waiting ? 'Not yet: ask again in a while. ' : '';
-          t.appendChild(el('small', null, `Agreed for later, once there’s trust. ${when}Still to come: ${andList(need)}.`));
+          const need = a.steps.filter(x => !x.ok).map(x => AHEAD[x.what](x)), when = a.waiting ? 'Not yet, ' + pr().they + ' said: ask again in a while. ' : '';
+          t.appendChild(el('small', null, `Agreed for later. ${when}Still to come: ${andList(need)}.`));
         }
         r.append(img(a.have || a.ready ? 'e_heart' : 'e_dots'), t); l.appendChild(r);
       }
@@ -2731,10 +2764,9 @@ function themSheet() {
 // (what's still to come before the paddle or the belt: each step, said plainly)
 const NUMW = n => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen'][n] || String(n);
 const soFar = (n, one, many) => (n ? ` (${NUMW(n)} ${n === 1 ? one : many} so far)` : '');
-const AHEAD = { together: x => `${x.need === 14 ? 'a fortnight' : x.need === 28 ? 'four weeks' : NUMW(x.need) + ' days'} together${soFar(x.have, 'day', 'days')}`,
-  seen: x => `${NUMW(x.need)} spankings seen through${x.have ? ` (${NUMW(x.have)} so far)` : ''}`,
+const AHEAD = { taken: x => `${NUMW(x.need)} times taken well with ${x.of.map(k => IMPL_NAME[k]).join(' or ')}${x.have ? ` (${NUMW(x.have)} so far)` : ''}`,
   trust: () => 'more trust in you', warm: () => `${pr().their} feelings for you warm, and no grudge`,
-  calm: () => `a fortnight without ${pr().their} word, or anything unfair or too harsh`, after: x => `a fortnight with ${IMPL_NAME[x.of]} first${soFar(x.have, 'day', 'days')}` };
+  calm: () => `a fortnight without ${pr().their} word, red, or anything unfair or too harsh`, after: x => `${IMPL_NAME[x.of]} first` };
 // Changing who they are: the creator again, all on one page (js/ui/creator.js); their terms stay as agreed.
 function change(at) {
   Creator.open($('#app'), {
@@ -2766,7 +2798,7 @@ function diary(e) {
     spanking: `A spanking${e.d.implement && e.d.implement !== 'hand' ? ' with ' + IMPL_NAME[e.d.implement] : ''}: ${e.d.hits} smacks${e.d.outcome === 'word' ? ', stopped by {their} word' : ''}.`,
     marksCheck: e.d.how === 'does' || e.d.how === 'attitude' ? `You looked at {their} marks${e.d.how === 'attitude' ? ', to some grumbling' : ''}.` : null,
     salve: e.d.during ? 'Cream on {their} marks, as the spanking ended.' : e.d.asked ? 'Cream on {their} marks: {they} asked.' : 'Cream on {their} marks.',
-    trusted: `${cap(IMPL_NAME[e.d.implement] || 'It')}: {they} said yes.`, notYet: `${cap(IMPL_NAME[e.d.implement] || 'It')}: not yet, {they} said.`,
+    trusted: `${cap(IMPL_NAME[e.d.implement] || 'It')}: {they} ${e.d.by === 'bid' ? 'asked for it' : e.d.by === 'offer' ? 'offered it' : 'said yes'}.`, notYet: `${cap(IMPL_NAME[e.d.implement] || 'It')}: not yet, {they} said.`,
     withdrawn: `${cap(IMPL_NAME[e.d.implement] || 'It')} went back to later: {they} used {their} word with it.`, aftercare: 'Aftercare.', word: '{They} used {their} word.',
     together: e.d.action === 'meal' ? 'You ate together, after.' : 'You sat together, after.', book: `Finished ${e.d.title}.`,
     followUp: { lines: 'Lines, after a spanking.', corner: 'Corner time, after a spanking.', privileges: 'Privileges lost, after a spanking.', bed: 'Sent to bed, after a spanking.' }[e.d.kind],
@@ -3165,10 +3197,19 @@ function sandboxSheet() {
     body.appendChild(el('p', 'small', 'Told to do a chore, or sent to bed, next time {they}:'));
     body.appendChild(segOf([['', 'As {they} would'], ['does', 'Do it'], ['attitude', 'Attitude'], ['later', 'Say later'], ['half', 'Do half'], ['bargain', 'Bargain'], ['refuses', 'Refuse']],
       k => (S.flags.nextAnswer || '') === k, k => { force('answer', { next: k || null }); sh.redraw(); }));
-    // (the paddle or the belt, ready to talk about now: agreed for later first, if it wasn't)
-    body.appendChild(el('div', 'group', 'Trust'));
+    // (the paddle or the belt: open now, agreed for later first if it wasn't; or nearly, so the next correction with the rung below it is
+    // the one that takes them past it, for their offer partway through)
+    body.appendChild(el('div', 'group', 'Implements'));
     if (!S.sub.limits.consequences.includes('spanking')) body.appendChild(el('p', 'small', 'A spanking isn’t in {their} terms.'));
-    else { const tk = ['paddle', 'belt'].filter(k => !S.sub.limits.implements.includes(k)); if (tk.length) body.appendChild(segOf(tk.map(k => [k, `Ready: ${IMPL_NAME[k]}`]), () => false, k => { sh.close(); force('trust', { implement: k }); })); else body.appendChild(el('p', 'small', 'The paddle and the belt are both in {their} terms.')); }
+    else {
+      const tk = ['paddle', 'belt'].filter(k => !S.sub.limits.implements.includes(k));
+      if (!tk.length) body.appendChild(el('p', 'small', 'The paddle and the belt are both in {their} terms.'));
+      else body.appendChild(segOf(tk.flatMap(k => [[k, `Open: ${IMPL_NAME[k]}`], [k + ':near', `Nearly: ${IMPL_NAME[k]}`]]), () => false, v => {
+        const [k, near] = v.split(':'); sh.close();
+        try { World.force(S, 'gate', { implement: k, near: !!near }, Clock.now()); } catch (e) { return toast(e.message); }
+        save(); refresh(); toast(near ? `One more taken well with what’s below ${IMPL_NAME[k]}, and it opens.` : `${cap(IMPL_NAME[k])}: open for {them} now.`, 3000);
+      }));
+    }
     // (a clean slate between you: the bad memories, and what they left)
     body.appendChild(el('div', 'group', 'Memories'));
     body.appendChild(segOf([['scrub', 'Scrub bad memories']], () => false, () => { sh.close(); const e = force('scrub').find(x => x.type === 'scrubbed'); if (!e) return;

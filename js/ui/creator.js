@@ -224,7 +224,8 @@ function open(root_, o) {
     }
     if (L.consequences.includes('spanking')) {
       p.appendChild(el('h2', null, 'A spanking, with')).style.marginTop = 'calc(var(--u) * 8)';
-      // (the paddle and the belt: agreed for later, once there's trust, when it comes they're asked; or, once they've said yes, in the terms now)
+      // (the paddle and the belt: agreed for later, opening from what they've taken and how they are (js/world.js's gates); or, once they've
+      // said yes, in the terms now)
       L.later = L.later || [];
       for (const k of Sub.IMPLEMENTS) {
         const later = k === 'paddle' || k === 'belt', fixed = k === 'hand', now = L.implements.includes(k), on = now || L.later.includes(k), row = el('div', 'li'), c = check(on || fixed, fixed);
@@ -235,10 +236,10 @@ function open(root_, o) {
           else L.implements = L.implements.concat(k);
           draw();
         };
-        const label = { hand: 'Your hand', hairbrush: 'A hairbrush', spoon: 'A wooden spoon', paddle: 'A paddle', belt: 'A belt' }[k] + (later ? (now ? ' ({they} said yes, once there was trust)' : ' (later, once there’s trust)') : '');
+        const label = { hand: 'Your hand', hairbrush: 'A hairbrush', spoon: 'A wooden spoon', paddle: 'A paddle', belt: 'A belt' }[k] + (later ? (now ? ' ({they} said yes)' : ' (later, once {theyre} ready for it)') : '');
         row.append(c, el('span', 'grow', label)); p.appendChild(row);
       }
-      p.appendChild(el('small', null, 'Agreed for later, the paddle and the belt come into it only once there’s trust between you, and only if {they} say{s} yes when you ask. If {they} use{s} {their} word with one, it goes back to later.'));
+      p.appendChild(el('small', null, 'Agreed for later, the paddle and the belt come into it once {theyre} ready for them, and only with {their} yes.'));
     }
     // (kisses, in a cuddle: which they're happy to have)
     p.appendChild(el('h2', null, 'Kisses, in a cuddle')).style.marginTop = 'calc(var(--u) * 8)';

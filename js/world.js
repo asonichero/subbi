@@ -1151,7 +1151,7 @@ function raceSwatted(S, res, now) {
       out.more = x > 0; out.unnoticed = !x && F.forgot > 0 && F.missed > 0;
       out.text = line(S, out.more ? 'race_swatMore' : out.unnoticed ? 'race_swatUnnoticed' : 'race_swatAfter', rng);
     }
-    Memory.add(S.memory, now, 'forfeit', { n: sc.n, hits: res.hits, tooHard: out.tooHard, extra: F.extra || 0, attitude: F.attitude || 0, called: !!F.called, implement: sc.implement !== 'hand' ? sc.implement : undefined, bare: sc.bare || undefined }, 0.4);
+    noteTaken(S, Memory.add(S.memory, now, 'forfeit', { n: sc.n, hits: res.hits, tooHard: out.tooHard, extra: F.extra || 0, attitude: F.attitude || 0, called: !!F.called, implement: sc.implement !== 'hand' ? sc.implement : undefined, bare: sc.bare || undefined }, 0.4));
     return out;
   });
 }
@@ -1345,7 +1345,11 @@ function sceneSettle(S, how, now, o) {
   }
   if (how === 'spank') {
     const part = rolePart(S, sc); sc.part = part;
-    return Object.assign(base, { ok: true, part, attitude: sc.attitude, address: roleAddress(S, sc.id), you: sceneSay(S, sc, part.fallback ? 'reckonHand' : 'reckon'), text: sceneSay(S, sc, 'reckonReply') });
+    // (its implement not theirs yet, but open: the role calls for it, and they may say so, out of character, before it's given)
+    const k = SCENES[sc.id].part.implement, bid = part.fallback && gateOpen(S, now).includes(k) && sc.attitude < 2 && withRng(S, rng => rng.chance(c01(0.5 + 0.4 * fondness(S) - sourness(S))))
+      ? { implement: k, text: withRng(S, rng => line(S, 'gate_bidRole', rng, { fills: { impl: IMPL[k] } })) } : null;
+    if (bid) sc.bid = k;
+    return Object.assign(base, { ok: true, part, bid, attitude: sc.attitude, address: roleAddress(S, sc.id), you: sceneSay(S, sc, part.fallback ? 'reckonHand' : 'reckon'), text: sceneSay(S, sc, 'reckonReply') });
   }
   S.scene = null;
   if (how === 'attitude') return withRng(S, rng => sceneCalled(S, sc, now, rng));
@@ -1390,8 +1394,8 @@ function sceneDone(S, res, now) {
     out.you = sceneOutSay(S, 'you');
     out.text = out.tooHard ? sceneOutSay(S, 'tooHard') : out.sour ? sceneOutSay(S, 'sour') : out.more ? sceneOutSay(S, 'more') : out.unnoticed ? sceneOutSay(S, 'unnoticed')
       : out.heeded && out.yellows ? sceneOutSay(S, 'heeded') : out.fav && rng.chance(0.6) ? sceneOutSay(S, 'fav') : out.real ? sceneOutSay(S, 'real') : sceneSay(S, sc, 'after');
-    Memory.add(S.memory, now, 'scene', { id: sc.id, hits: res.hits, peak: res.peak, red: out.red, yellows: out.yellows, extra: x, attitude: F.attitude || 0,
-      n: sc.n || undefined, implement: res.part && res.part.done && res.part.implement !== 'hand' ? res.part.implement : undefined, fav: fav || undefined }, 0.4);
+    noteTaken(S, Memory.add(S.memory, now, 'scene', { id: sc.id, hits: res.hits, peak: res.peak, red: out.red, yellows: out.yellows, extra: x, attitude: F.attitude || 0,
+      n: sc.n || undefined, implement: res.part && res.part.done && res.part.implement !== 'hand' ? res.part.implement : undefined, fav: fav || undefined }, 0.4));
     return out;
   });
 }
@@ -3795,7 +3799,11 @@ function consequence(S, ids, kind, opts, now) {
     const counted = COUNTED_WITH.includes(impl) ? { n: Math.round(clamp(o.strokes || R[2], R[0], R[1])), attitude } : null;
     const position = positionFor(impl, o.position);
     S.scene = { kind, ids: bs.map(b => b.id), sev, rule: mainRule ? mainRule.id : null, t: now, implement: impl, position, counted };
-    return { scene: { profile: S.sub, rel: Object.assign({}, S.rel), marks: Object.assign({}, S.marks), implement: impl, position, rule: mainRule, counted, attitude } };
+    // (open for them: their bid for it, as it starts; or, this one taking them past one, their offer partway through. And what you could
+    // pick partway, asking first)
+    const { bid, offer } = withRng(S, rng => { const b = bidFor(S, impl, sev, rng); return { bid: b, offer: b ? null : offerFor(S, impl, now, rng) }; });
+    if (bid) S.scene.bid = bid.implement;
+    return { scene: { profile: S.sub, rel: Object.assign({}, S.rel), marks: Object.assign({}, S.marks), implement: impl, position, rule: mainRule, counted, attitude, bid, offer, open: gateOpen(S, now) } };
   }
   return withRng(S, rng => {
     const w = Discipline.weight(kind, o), F = Discipline.fit(w, sev);
@@ -4059,59 +4067,103 @@ function firstTest(S, now) {
     return [{ t: now, type: 'breach', rule: rule.id, how: 'caught', breach: b.id, first: true, text: line(S, 'firstTest_' + rule.type, rng) || line(S, 'firstTest', rng) }];
   });
 }
-// ── Trust, earned: the paddle and the belt ──
-// Agreed in their terms for later (Sub.LATER: S.sub.limits.later), each comes into them only once there's trust enough, and only when they
-// say yes. It's ready to talk about after a while together and spankings seen through; with their trust in you (comfort) high enough,
-// their feelings for you warm and no resentment to speak of; and after a fortnight without their word, or anything unfair or too harsh. The
-// belt, if the paddle was agreed too, comes a fortnight after the paddle at the soonest. Ready, you raise it (World.trust): they say yes,
-// or not yet, and it can be raised again in a week; or you put it off for a week. Their word used with it takes it back to later, and it
-// isn't raised again for a fortnight. trustAhead(S) gives where each stands, for what's ahead in About them.
-const TRUST = { paddle: { days: 14, seen: 3, comfort: 0.6 }, belt: { days: 28, seen: 6, comfort: 0.7, after: 'paddle' } };
-const TRUST_CALM = 14 * DAY, TRUST_AGAIN = 7 * DAY, TRUST_WITHDRAWN = 14 * DAY, TRUST_GAP = 14 * DAY;
-function trustSteps(S, k, t) {
-  const T = TRUST[k], M = S.memory, L = S.sub.limits, F = S.flags.trust || {}, days = dayOf(t, S.clock.tz) - dayOf(S.created, S.clock.tz);
-  const seen = Math.max(0, (M.counts.spanking || 0) - (M.counts.word || 0));
-  const calm = !['word', 'unfair', 'harsh'].some(type => Memory.since(M, type, t) < TRUST_CALM);
-  const steps = [{ what: 'together', need: T.days, have: Math.max(0, days), ok: days >= T.days }, { what: 'seen', need: T.seen, have: seen, ok: seen >= T.seen },
-    { what: 'trust', ok: S.rel.comfort >= T.comfort }, { what: 'warm', ok: feeling(S) === 'warm' && S.rel.resentment < 0.2 }, { what: 'calm', ok: calm }];
-  if (T.after && ((L.later || []).includes(T.after) || L.implements.includes(T.after))) {
-    const since = L.implements.includes(T.after) ? (F[T.after] ? t - F[T.after] : Infinity) : -1;
-    steps.push({ what: 'after', of: T.after, ok: since >= TRUST_GAP, have: since >= 0 && isFinite(since) ? Math.floor(since / DAY) : null, need: TRUST_GAP / DAY });
-  }
-  return steps;
+// ── Implements, opening: the paddle and the belt ──
+// Agreed in their terms for later (Sub.LATER: S.sub.limits.later), each opens from them alone: what they've taken, and how they are. A
+// ladder: the paddle opens once they've taken the rung below it (the hairbrush or the spoon) well GATE_TIMES times, the belt once they've
+// taken the paddle well as often; with a rung missing from their terms, as many again for each (the belt straight from the hairbrush is
+// eight), and one still for later below it waits for that one first. Taken well: a correction that was fair or light, a scene or a
+// forfeit, seen through without their word or red (S.flags.took, counted as they happen; an older save's, from what they remember). With
+// that, their trust in you (comfort) high enough, their feelings warm and no grudge to speak of, and a fortnight without their word, red,
+// or anything unfair or too harsh.
+// Past it, either of you can raise it. They may bid for it as a correction starts (bidFor), because they've earned it, or because the role
+// calls for it (sceneSettle); or partway through the one that takes them past it, they offer it (offerFor, js/ui/spank.js). Their bid or
+// their offer is their yes, whatever you say to it. Otherwise it's yours to pick, and the first time, you ask them (consent): yes, or not
+// yet, and it can be asked again in a week. Once yes, it's in their terms, and it's never asked again: their word with it stops everything,
+// as ever, and that's all. gates(S) gives where each stands, for what's ahead in About them.
+const GATE = { paddle: { comfort: 0.6 }, belt: { comfort: 0.75 } }, TIER = { hand: 0, spoon: 1, hairbrush: 1, paddle: 2, belt: 3 };
+const GATE_TIMES = 4, GATE_CALM = 14 * DAY, GATE_AGAIN = 7 * DAY;
+// (a memory of impact, taken well: what it was taken with; or nothing)
+function tookWell(e) {
+  const d = e.d || {};
+  if (e.type === 'spanking') return d.outcome !== 'word' && d.outcome !== 'red' && (d.verdict === 'fair' || d.verdict === 'lenient') ? d.implement || 'hand' : null;
+  if (e.type === 'scene') return !d.word && !d.red && !d.called && d.hits ? d.implement || 'hand' : null;
+  if (e.type === 'forfeit') return !d.tooHard && !d.called && d.hits ? d.implement || 'hand' : null;
+  return null;
 }
-function trustAhead(S, t) {
+// (how often each has been taken well: counted from what they remember the first time it's needed, then as it happens)
+function tookOf(S) {
+  if (S.flags.took) return S.flags.took;
+  const T = {}; for (const e of S.memory.log) { const k = tookWell(e); if (k) T[k] = (T[k] || 0) + 1; }
+  return (S.flags.took = T);
+}
+function noteTaken(S, ev) { if (!S.flags.took) { tookOf(S); return; } const k = tookWell(ev); if (k) S.flags.took[k] = (S.flags.took[k] || 0) + 1; }
+function gateSteps(S, k, t) {
+  const L = S.sub.limits, T = tookOf(S), tier = TIER[k];
+  const agreed = [...new Set(['hand'].concat(L.implements))].filter(j => TIER[j] != null && TIER[j] < tier), h = Math.max(...agreed.map(j => TIER[j]));
+  const on = agreed.filter(j => TIER[j] === h), need = GATE_TIMES * (tier - h), have = on.reduce((n, j) => n + (T[j] || 0), 0);
+  const calm = !['word', 'red', 'unfair', 'harsh'].some(type => Memory.since(S.memory, type, t) < GATE_CALM);
+  const steps = [{ what: 'taken', of: on, need, have: Math.min(have, need), ok: have >= need }];
+  const first = (L.later || []).find(j => GATE[j] && TIER[j] < tier);
+  if (first) steps.push({ what: 'after', of: first, ok: false });
+  return steps.concat([{ what: 'trust', ok: S.rel.comfort >= GATE[k].comfort }, { what: 'warm', ok: feeling(S) === 'warm' && S.rel.resentment < 0.2 }, { what: 'calm', ok: calm }]);
+}
+function gates(S, t) {
   t = t == null ? S.clock.t : t;
   const L = S.sub.limits, A = S.flags.trustAsked || {}, F = S.flags.trust || {};
-  const ahead = (L.later || []).filter(k => TRUST[k]).map(k => {
-    const steps = trustSteps(S, k, t), wait = !!A[k] && t - A[k] < (A[k + 'Why'] === 'word' ? TRUST_WITHDRAWN : TRUST_AGAIN);
-    return { implement: k, steps, waiting: wait, ready: S.flags.trustForce === k || (!wait && steps.every(x => x.ok)) };
+  const ahead = (L.later || []).filter(k => GATE[k]).map(k => {
+    const steps = gateSteps(S, k, t), waiting = !!A[k] && t - A[k] < GATE_AGAIN;
+    return { implement: k, steps, waiting, ready: S.flags.gateForce === k || (!waiting && steps.every(x => x.ok)) };
   });
-  return ahead.concat(L.implements.filter(k => TRUST[k]).map(k => ({ implement: k, have: true, since: F[k] || null })));
+  return ahead.concat(L.implements.filter(k => GATE[k]).map(k => ({ implement: k, have: true, since: F[k] || null })));
 }
-const trustReady = S => (S.bond.status === 'together' && !asleep(S) && !isOut(S) && !busy(S) && !S.scene ? (trustAhead(S).find(x => x.ready) || {}).implement || null : null);
-function trust(S, k, now, o) {
-  advance(S, now, { present: true });
-  if (S.bond.status !== 'together') return { ok: false, reason: 'gone' };
-  if (isOut(S)) return { ok: false, reason: 'out' };
-  if (asleep(S)) return { ok: false, reason: 'asleep' };
-  if (busy(S)) return { ok: false, reason: S.activity.kind };
-  const A = trustAhead(S, now).find(x => x.implement === k && !x.have);
-  if (!A || !A.ready) return { ok: false, reason: 'notReady' };
-  const asked = S.flags.trustAsked || (S.flags.trustAsked = {}), fills = { impl: IMPL[k] };
-  S.flags.trustForce = null;
-  if (o && o.putOff) { asked[k] = now; delete asked[k + 'Why']; return { ok: true, putOff: true }; }
+// (open, and theirs to say yes to: the ones you could pick now, asking first)
+const gateOpen = (S, t) => (S.sub.limits.consequences.includes('spanking') ? gates(S, t).filter(x => x.ready).map(x => x.implement) : []);
+// Yes, or not yet. Asked by you, the first time you pick it; or theirs, a bid or an offer (by), which is a yes. A yes puts it in their terms
+// for good. (force: their offer, taken up partway through the spanking that took them past it, before it's been counted)
+function consent(S, k, now, o) {
+  o = o || {};
+  const L = S.sub.limits;
+  if (L.implements.includes(k)) return { ok: true, yes: true, implement: k, already: true };
+  if (!GATE[k] || !(L.later || []).includes(k) || (!o.force && !gateOpen(S, now).includes(k))) return { ok: false, reason: 'notReady' };
+  const fills = { impl: IMPL[k] }, theirs = o.by === 'bid' || o.by === 'offer', asked = S.flags.trustAsked || (S.flags.trustAsked = {});
+  S.flags.gateForce = null;
   return withRng(S, rng => {
-    const T = TRUST[k], R = S.rel;
-    const yes = rng.chance(Math.max(0.15, Math.min(0.95, 0.55 + 2 * (R.comfort - T.comfort) + 0.25 * R.submission - R.resentment - 0.3 * R.defiance)));
+    const R = S.rel, yes = theirs || rng.chance(Math.max(0.15, Math.min(0.95, 0.65 + 2 * (R.comfort - GATE[k].comfort) + 0.25 * R.submission - R.resentment - 0.3 * R.defiance)));
     if (yes) {
-      S.sub.limits.later = S.sub.limits.later.filter(x => x !== k); S.sub.limits.implements.push(k);
+      L.later = L.later.filter(x => x !== k); L.implements.push(k);
       (S.flags.trust || (S.flags.trust = {}))[k] = now; delete asked[k]; delete asked[k + 'Why'];
-      applyRel(S, { comfort: 0.02, submission: 0.02 }); Memory.add(S.memory, now, 'trusted', { implement: k }, 0.9);
-      return { ok: true, yes: true, implement: k, text: line(S, 'trust_yes', rng, { fills }) };
+      applyRel(S, { comfort: 0.02, submission: 0.02 }); Memory.add(S.memory, now, 'trusted', { implement: k, by: o.by || 'you' }, 0.9);
+      return { ok: true, yes: true, implement: k, text: theirs ? null : line(S, 'trust_yes', rng, { fills }) };
     }
     asked[k] = now; asked[k + 'Why'] = 'notYet'; Memory.add(S.memory, now, 'notYet', { implement: k }, 0.5);
     return { ok: true, yes: false, implement: k, text: line(S, 'trust_notYet', rng, { fills }) };
+  });
+}
+// (as a correction starts: open, heavier than what's in your hand, and the next rung up, they may ask for it: more readily the more they
+// mind you and the more serious it was, less the sourer or more defiant they are)
+function bidFor(S, impl, sev, rng) {
+  const k = gateOpen(S).filter(j => TIER[j] > TIER[impl]).sort((a, b) => TIER[a] - TIER[b])[0];
+  if (!k || !rng.chance(c01(0.2 + 0.35 * S.rel.submission + 0.25 * Math.min(1, sev / 2) - 0.4 * S.rel.defiance - sourness(S)))) return null;
+  return { implement: k, text: line(S, 'gate_bid', rng, { fills: { impl: IMPL[k] } }) };
+}
+// (partway through: this one, taken well, would take them past one, everything else there already; with what's in your hand the rung
+// below it. Then they may offer it, once they're into it and taking it well (js/ui/spank.js's gate.offer))
+function offerFor(S, impl, now, rng) {
+  const A = gates(S, now).find(x => !x.have && !x.ready && !x.waiting && x.steps.every(y => y.ok || (y.what === 'taken' && y.have === y.need - 1 && y.of.includes(impl))));
+  if (!A || !rng.chance(c01(0.4 + 0.4 * S.rel.submission - 0.4 * S.rel.defiance - sourness(S)))) return null;
+  return { implement: A.implement, on: A.steps[0].of, text: line(S, 'gate_offer', rng, { fills: { impl: IMPL[A.implement] } }) };
+}
+// (their bid, answered: it's their yes either way; taken up, it's what the spanking's given with: a role play's part, or a correction)
+function bidAnswer(S, yes, now) {
+  const sc = S.scene; if (!sc || !sc.bid) return null;
+  const k = sc.bid; sc.bid = null;
+  consent(S, k, now, { by: 'bid' });
+  return withRng(S, rng => {
+    const out = { ok: true, implement: k, yes: !!yes, text: line(S, yes ? 'gate_bidYes' : 'gate_bidNo', rng, { fills: { impl: IMPL[k] } }) };
+    if (!yes || !Sub.allows(S.sub, 'spanking', k)) return Object.assign(out, { yes: false });
+    if (sc.kind === 'play') { sc.part = out.part = rolePart(S, sc); out.you = sceneSay(S, sc, 'reckon'); out.reply = sceneSay(S, sc, 'reckonReply'); return out; }
+    sc.implement = k; sc.position = out.position = positionFor(k, sc.position);
+    return out;
   });
 }
 // (a spanking's done: js/correction.js's result)
@@ -4129,27 +4181,20 @@ function spanked(S, result, now) {
   if (!word) { const E = Discipline.effects(F.verdict, sc.sev, F.diff); applyNeeds(S, E.needs); applyRel(S, E.rel); }
   settle(S, bs, now, F.verdict, 'spanking', w);
   if (word) Memory.add(S.memory, now, 'word', {}, 0.9);
-  // (their word, with the paddle or the belt in your hand (moved to partway, or from the start): it goes back to later, and isn't raised
-  // again for a fortnight)
-  let withdrawn = null;
-  const inHand = result.implement || sc.implement;
-  if (word && TRUST[inHand] && S.sub.limits.implements.includes(inHand)) {
-    const k = withdrawn = inHand, L = S.sub.limits;
-    L.implements = L.implements.filter(x => x !== k); L.later = (L.later || []).concat(k);
-    if (S.flags.trust) S.flags.trust[k] = null;
-    const asked = S.flags.trustAsked || (S.flags.trustAsked = {}); asked[k] = now; asked[k + 'Why'] = 'word';
-    Memory.add(S.memory, now, 'withdrawn', { implement: k }, 0.8);
-  }
   if (F.verdict === 'unwarranted') Memory.add(S.memory, now, 'unfair', Object.assign({ kind: 'spanking' }, took(S, was)), 0.9);
   if (F.verdict === 'harsh') Memory.add(S.memory, now, 'harsh', Object.assign({ kind: 'spanking' }, took(S, was)), 0.7);
   const C = result.forfeit ? { counted: result.forfeit.counted, total: result.forfeit.total, extra: result.forfeit.extra, attitude: result.forfeit.attitude } : undefined;
   // (what it'll be remembered for: the heaviest thing it was given with)
   const used = (result.implements || []).concat(sc.implement || 'hand'), heaviest = used.reduce((a, k) => ((Discipline.IMPL[k] || 0) > (Discipline.IMPL[a] || 0) ? k : a), sc.implement || 'hand');
-  Memory.add(S.memory, now, 'spanking', { verdict: F.verdict, hits: result.hits, peak: result.peak, outcome: result.outcome, implement: heaviest, counted: C, moved: (result.moves || []).length || undefined }, 0.7);
+  noteTaken(S, Memory.add(S.memory, now, 'spanking', { verdict: F.verdict, hits: result.hits, peak: result.peak, outcome: result.outcome, implement: heaviest, counted: C, moved: (result.moves || []).length || undefined }, 0.7));
+  // (their offer, partway through: taken up, it's theirs already (js/ui/spank.js asked World.consent); let go by, it's their yes all the same,
+  // once this one's taken them past it)
+  const offered = result.gate && result.gate.offered;
+  if (offered && !word && !S.sub.limits.implements.includes(offered)) consent(S, offered, now, { by: 'offer' });
   const after = { id: uid(S, 'p'), kind: 'aftercare', t: now, consequence: 'spanking', weight: w, rule: sc.rule, outcome: result.outcome, compliance: result.compliance || 0,
     mood: word ? null : result.defiance.to > 0.35 ? 'unbroken' : null };
   S.pending.push(after);
-  return { verdict: F.verdict, diff: F.diff, weight: r3(w), severity: r3(sc.sev), aftercare: after.id, withdrawn };
+  return { verdict: F.verdict, diff: F.diff, weight: r3(w), severity: r3(sc.sev), aftercare: after.id, opened: offered && S.sub.limits.implements.includes(offered) ? offered : null };
 }
 // After a spanking, before its aftercare: lines or corner time (aftercare when they're done), privileges lost, straight to bed if it's within
 // two hours of their bedtime (aftercare in the morning), or end it there. Only what their terms allow, and nothing more after their word.
@@ -4424,7 +4469,7 @@ function termsSteps(S) { const r = lineRng(S); try { return Lines.terms(ctx(S, {
 
 // ── The sandbox (js/ui/app.js, ?sandbox): make something happen now, whatever the odds, the way it would have happened ──
 //   World.force(S, what, opts, now) → events. what: 'breach' { type, how: 'caught' | 'evidence' | 'confess' | 'hidden', deliberate }
-//   · 'trust' { implement: 'paddle' | 'belt' } (ready to talk about now)
+//   · 'gate' { implement: 'paddle' | 'belt', near } (open now; or near: their offer partway through the next one taken well)
 //   · 'brat' { act: 'sass' | 'deliberate' | 'mischief' | 'sulk', present } · 'request' { what: 'treat' | 'salve' } · 'talk' { reason } · 'sleep' · 'wake'
 //   · 'upLate' { what: 'tv' | 'games' | 'reading' (or what they'd choose) } · 'sneak' { what: 'tv' | 'games', present } (grounded, taken back)
 //   · 'out' { on: false, or hours, present } (off out, as if to work; or home)
@@ -4564,18 +4609,26 @@ function force(S, what, opts, now) {
         else throw new Error('{Theyre} not free.');
         break;
       case 'answer': S.flags.nextAnswer = ANSWERS.includes(o.next) ? o.next : null; break;
-      // (the paddle or the belt, ready to talk about now: agreed for later first, if it wasn't)
-      case 'trust': {
-        const k = o.implement, L = S.sub.limits; if (!TRUST[k]) throw new Error('No such implement: ' + k);
+      // (the paddle or the belt, open now: agreed for later first, if it wasn't. Or near: one more taken well with the rung below it, and
+      // their trust and feelings where they need to be, for their offer partway through)
+      case 'gate': {
+        const k = o.implement, L = S.sub.limits; if (!GATE[k]) throw new Error('No such implement: ' + k);
         if (!L.consequences.includes('spanking')) throw new Error('A spanking isn’t in {their} terms.');
         if (L.implements.includes(k)) throw new Error('That’s already in {their} terms.');
         if (!(L.later || []).includes(k)) L.later = (L.later || []).concat(k);
-        S.flags.trustForce = k; break;
+        if (!o.near) { S.flags.gateForce = k; break; }
+        S.flags.gateForce = null; if (S.flags.trustAsked) delete S.flags.trustAsked[k];
+        const st = gateSteps(S, k, t), tk = st[0], T = tookOf(S);
+        if (st.some(x => x.what === 'after')) throw new Error('The one below it first.');
+        T[tk.of[tk.of.length - 1]] = (T[tk.of[tk.of.length - 1]] || 0) + Math.max(0, tk.need - 1 - tk.have);
+        applyRel(S, { comfort: Math.max(0, GATE[k].comfort + 0.02 - S.rel.comfort), resentment: -Math.max(0, S.rel.resentment - 0.1) });
+        if (feeling(S) !== 'warm') applyRel(S, { desire: Math.max(0, 0.7 - S.rel.desire) });
+        break;
       }
       // (a cold now, as if they'd woken with it; or over it)
       // (the sandbox's clean slate, for when something's gone wrong between you that you didn't mean: the bad memories forgotten (SCRUB), and
       // what they left: no grudge, their feelings back where they began if they'd fallen, any sulk over, and a serious talk called off, with
-      // no probation after it. Their terms stay as they are, a withdrawn implement included: the trust controls are for that.)
+      // no probation after it. Their terms stay as they are.)
       case 'scrub': {
         const M = S.memory, gone = M.log.filter(e => SCRUB.includes(e.type));
         M.log = M.log.filter(e => !SCRUB.includes(e.type));
@@ -4661,11 +4714,11 @@ function status(S) {
     pastime: S.pastime ? { what: S.pastime.what, at: S.pastime.at, until: S.pastime.until } : null, task: task(S),
     book: S.room.book ? { slot: S.room.book.slot, at: S.room.book.at, title: BOOKS[S.room.book.slot], read: S.room.book.read / S.room.book.of } : null,
     ill: !!S.ill, tuck: !!(S.flags.tuck && !S.flags.tuck.done && asleep(S) && S.clock.t <= S.flags.tuck.until),
-    wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, trust: trustReady(S), dayTalk: canDayTalk(S, S.clock.t), earlyNight: canEarlyNight(S, S.clock.t), bedSoon: S.flags.bedSoon || null, feeling: feeling(S) };
+    wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, dayTalk: canDayTalk(S, S.clock.t), earlyNight: canEarlyNight(S, S.clock.t), bedSoon: S.flags.bedSoon || null, feeling: feeling(S) };
 }
 
 const api = { unground, groundServed, BACK_HALF, ASK_BACK_AGAIN, ASK_CUDDLE_AT, ASK_CUDDLE_AGAIN, illDrink, illFeel, illUp, onTheMend, illHas, MEND_HOURS, DRINK_GAP, DRINK_MINS, clearUp, TISSUE_RATE, TISSUE_MAX, illTalk, illWant, illMood, creamSoon, ILL_WANT_GAP, CREAM_SOON, illCuddleStart, illCuddleEnd, ILL_CUDDLE, canTalkThrough, talkThrough, RESENT, MEND_RATE, MEND_TO, KEPT_WORD, canOwnUp, ownUp, OWN_WITHIN, canCheckIn, checkIn, standBy, canChoose, letChoose, strictWeek, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, cuddleStart, cuddleDo, cuddleAnswer, cuddleEnd, KISS, CUDDLE, MOOD, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceStake, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, raceOwed, youOwe, raceOwes, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
-  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_FADE, TENDER_MIN, tenderFor, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
+  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, consent, gates, gateOpen, bidAnswer, GATE, TIER, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_FADE, TENDER_MIN, tenderFor, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,5 +1,5 @@
 // Moved partway (js/correction.js, js/world.js): up off your knee and over the arm of the sofa for the paddle or the belt, counted, with what's
-// built kept; and, the count done, back across your knee to finish with the hand. Their word with the paddle in your hand sends the paddle back.
+// built kept; and, the count done, back across your knee to finish with the hand. Their word with the paddle in your hand stops it, and that's all.
 const test = require('node:test'), assert = require('node:assert/strict');
 globalThis.window = globalThis;
 const World = require('../js/world.js'), Correction = require('../js/correction.js'), Lines = require('../js/lines.js'), Rng = require('../js/rng.js');
@@ -54,12 +54,12 @@ test('the paddle, counted where they are; not what their terms leave out', () =>
   assert.deepEqual(d.counts(), []); assert.equal(d.move('arm', 'belt', { counted: true }), false);
 });
 
-test('their word with the paddle in your hand: it’s the paddle that goes back to later, not the hand it started with', () => {
+test('their word with the paddle in your hand: everything stops, and the paddle stays in their terms (once yes, never asked again)', () => {
   const S = make(), g = give(S, { implement: 'hand' }), c = open(g);
   strikes(c, 4); run(c, 0.5);
   assert.ok(c.move('arm', 'paddle', { counted: true })); run(c, Correction.MOVE_TIME + 0.2);
   strikes(c, 2); c.callWord(); run(c, 3);
   const R = c.result; assert.equal(R.outcome, 'word'); assert.equal(R.implement, 'paddle');
   const out = World.spanked(S, R, S.clock.t);
-  assert.equal(out.withdrawn, 'paddle'); assert.ok(!S.sub.limits.implements.includes('paddle') && S.sub.limits.implements.includes('belt'));
+  assert.equal(out.opened, null); assert.ok(S.sub.limits.implements.includes('paddle') && S.sub.limits.implements.includes('belt'));
 });
