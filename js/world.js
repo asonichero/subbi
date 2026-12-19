@@ -1714,12 +1714,12 @@ function illCuddleEnd(S, now, how, at) {
 // Asked, they come, unless they're sour or their feelings for you have worn thin: then they may not want to. Sulking, it reaches them, as a
 // cuddle does. While they're with you nothing of their own takes them off: no pastime, no chore, no nap, no bratting. It gives attention,
 // most at first; a little fun and rest; and some trust, up to so much a time. Stroking their hair and holding them close go on till you
-// stop (C.on), and settle them as they do. Kisses, if their terms allow (Sub.KISSES): the forehead, the cheek, and in time the lips. The
-// cuddle has a mood of its own (C.mood, MOOD): how settled they are, and how much they want more of you. Forehead and cheek kisses raise
-// both, and a kiss on the lips is open once both are far enough along (C.open.lips), only with the trust for it (warm, trusting, fond, no
-// resentment): till then wanting more stops short of it, and a kiss on the lips lands on a cheek turned to it, shy. All the way settled,
-// or wanting more all the way, and kissing properly is open too (C.open.deep): like stroking and holding it goes on till you stop, or till
-// they come up for air. Kisses too close together, or the same one over and over, count for less, and a flurry of them is a joke; and
+// stop (C.on), and settle them as they do. Kisses, if their terms allow (Sub.KISSES): the forehead, the cheek and the lips, a peck on the
+// lips any time, unless they're hurt with you (feelings not warm, or a grudge): then it lands on a cheek turned to it. The cuddle has a mood
+// of its own (C.mood, MOOD): how settled they are, and how much they want more of you. Kisses raise both; once both are far enough along,
+// with the trust for it (warm, trusting, fond, no resentment), they want more (C.open.lips); without it, wanting more stops short. All the
+// way settled, or wanting more all the way, and kissing properly is open too (C.open.deep): like stroking and holding it goes on till you
+// stop, or till they come up for air. Kisses too close together, or the same one over and over, count for less, and a flurry of them is a joke; and
 // the mood fades with nothing keeping it up.
 // Tired, or late, they may doze off on you: then you can let them sleep, wake them gently, or carry them to bed (a nap by day; for the
 // night, tucked in). From their side: hungry, restless after a good while, or their bedtime come, they ask to get up. Let them, or ask for a
@@ -1900,8 +1900,8 @@ function cuddleDo(S, what, now) {
     // (a kiss while kissing properly: that's stopped, for this)
     if (O.deep) O.deep = 0;
     let w = what;
-    // (on the lips before it's open: they turn their cheek to it)
-    if (w === 'lips' && !C.open.lips) { w = 'cheek'; out.turned = true; }
+    // (on the lips, hurt with you: they turn their cheek to it)
+    if (w === 'lips' && (feeling(S) !== 'warm' || S.rel.resentment >= 0.2)) { w = 'cheek'; out.turned = true; }
     const flurry = C.recent.filter(t => now - t < MOOD.flurry).length >= 2 && C.lastKiss && now - C.lastKiss < MOOD.flurry;
     const D = KISS[w]; applyNeeds(S, { attention: D.attention * k }); applyRel(S, { comfort: (D.comfort || 0) * k, desire: (D.desire || 0) * k });
     // (the mood: less for one too soon after the last, or the same as the last)

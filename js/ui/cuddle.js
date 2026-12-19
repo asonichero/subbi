@@ -170,7 +170,7 @@ function open(o) {
       if (st.wants) return rows([[['Off you go', 'go', () => answer(true)], ['A little longer', '', () => answer(false)]]]);
       if (st.dozing) return rows([[toggle('hair'), toggle('hold')], ...(kisses.includes('forehead') ? [[['Kiss {their} forehead', '', () => act('forehead')]]] : []),
         [['Carry {them} to bed', 'go', () => end('carry')], ['Wake {them} gently', '', () => end('wake')]]]);
-      const K = kisses.filter(k => k !== 'lips' || st.open.lips).map(k => [KL[k], '', () => act(k)]);
+      const K = kisses.map(k => [KL[k], '', () => act(k)]);
       return rows([[toggle('hair'), toggle('hold')], ...(K.length ? ['A kiss', K] : []), ...(st.open.deep && lipsToo ? [[toggle('deep')]] : []), [['That’s enough for now', '', () => end('you')]]]);
     }
     function react(r) {

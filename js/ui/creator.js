@@ -249,7 +249,7 @@ function open(root_, o) {
       c.onclick = () => { L.kisses = L.kisses.includes(k) ? L.kisses.filter(x => x !== k) : Sub.KISSES.filter(x => x === k || L.kisses.includes(x)); draw(); };
       row.append(c, el('span', 'grow', { forehead: 'On the forehead', cheek: 'On the cheek', lips: 'On the lips' }[k])); p.appendChild(row);
     }
-    p.appendChild(el('small', null, 'On the lips waits for trust too: till there’s enough between you, {they}’ll turn {their} cheek to it.'));
+    p.appendChild(el('small', null, 'On the lips, unless {theyre} hurt with you: then {they}’ll turn {their} cheek to it.'));
     p.appendChild(el('h2', null, '{Their} word')).style.marginTop = 'calc(var(--u) * 8)';
     const w = el('input'); w.type = 'text'; w.maxLength = 24; w.value = C.word; w.placeholder = 'e.g. Lantern'; w.oninput = () => { C.word = w.value; };
     p.appendChild(field('{Their} safeword', w));

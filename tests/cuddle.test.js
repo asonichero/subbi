@@ -27,13 +27,16 @@ test('asked, they come; sour and wary, they may not; their terms say which kisse
 
 // (forehead, cheek, forehead…: n kisses, every gap ms; → the kiss that opened the lips, if one did)
 function kisses(S, t, n, gap) { let opened = null; for (let k = 0; k < n; k++) { const r = World.cuddleDo(S, k % 2 ? 'cheek' : 'forehead', t + (k + 1) * gap); if (r.opened && !opened) opened = Object.assign({ at: k }, r); } return opened; }
-test('a kiss on the lips: open once forehead and cheek have them settled and wanting more, and only with the trust for it; till then a cheek is turned to it', () => {
+test('a peck on the lips any time, unless they’re hurt with you; wanting more, once settled and with the trust for it', () => {
   const S = make(); const t = T0 + 3 * HOUR; Object.assign(S.rel, { comfort: 0.4 }); start(S, t);
-  assert.equal(kisses(S, t, 14, 4000), null); assert.equal(S.cuddle.open.lips, false);
+  // (a peck from the start, even before there's the trust for more)
+  const p0 = World.cuddleDo(S, 'lips', t + 2000); assert.equal(p0.kissed, 'lips'); assert.ok(!p0.turned); assert.equal(p0.first, true);
+  assert.equal(kisses(S, t + 2000, 14, 4000), null); assert.equal(S.cuddle.open.lips, false);
   assert.ok(S.cuddle.mood.desire <= World.MOOD.shy, S.cuddle.mood.desire); assert.ok(S.cuddle.mood.comfort >= World.MOOD.lips, S.cuddle.mood.comfort);
-  const a = World.cuddleDo(S, 'lips', t + 70000); assert.equal(a.turned, true); assert.equal(a.kissed, 'cheek');
+  // (hurt with you: a cheek turned to it)
+  const H = make(); start(H, t); H.rel.resentment = 0.3;
+  const a = World.cuddleDo(H, 'lips', t + 2000); assert.equal(a.turned, true); assert.equal(a.kissed, 'cheek');
   const W = make(); close(W); start(W, t);
-  assert.equal(World.cuddleDo(W, 'lips', t + 2000).turned, true, 'not yet, at the start');
   const o = kisses(W, t + 2000, 14, 4000); assert.ok(o && o.opened === 'lips' && o.at <= 10, JSON.stringify(o)); assert.ok(o.text);
   const b = World.cuddleDo(W, 'lips', t + 70000); assert.equal(b.kissed, 'lips'); assert.equal(b.first, true);
   assert.notEqual(World.cuddleDo(W, 'lips', t + 90000).first, true);
