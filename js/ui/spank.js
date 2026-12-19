@@ -7,13 +7,13 @@
 //
 //   Spank.open({ look, body, profile, rel, marks, implement, position? ('otk', or 'arm': over the arm of the sofa), clothes?, rng, voice, name, word, forfeit?, counted? })
 //   → Promise<result> (js/correction.js's result)
-//   (forfeit { n, more, attitude, say(key, fills) → line, label?, warmup? }: a forfeit from the race game, or a counted scene (label: its name),
+//   (forfeit { n, more, attitude, say(key, fills) → line, label?, warmup?, owed? }: a forfeit from the race game, or a counted scene (label: its name),
 //   as play: one smack a tap, and they count each one aloud. More than the die said, and they may "forget" one (more: how many times); it only
 //   sticks if you call it out, and then that one doesn't count, and it's one more. Sour, and they count with attitude, or mutter instead of
 //   counting (attitude: how many times); after two, you can call that, and stop: it's a real correction now. The result has forfeit { counted,
 //   total, extra, forgot, missed, attitude, called }. warmup: a warm-up first, across your knee with the hand and the full controls; once
 //   they're warm (a dozen smacks), Count them, when you like: up, and over the arm, or the implement in your hand, as the forfeit said, and the
-//   count; never of itself. Without it, the count from the start)
+//   count; never of itself. Without it, the count from the start. owed: what's owed, in words, kept at the top of the controls all through)
 //   (counted { n, attitude, say, label }: a real correction counted from the start, the same way: a stroke a tap, and their count, but with how
 //   hard, where, which side and their clothes still yours, and a hand back still to deal with. No "forgetting" for more: a count goes missing
 //   when it's too much to keep track of, or with attitude, when they're sour. The result has forfeit, as above. The correction test's)
@@ -80,6 +80,8 @@ function open(o) {
     const V = SceneView.create(cv, { look: o.look, body: o.body, hideMarks: !!o.hideMarks, still: !!o.still });
     // ── The controls ──
     const ctl = el('div', 'ctl');
+    // (a forfeit settled: what's owed, kept in sight all through it)
+    const owedL = o.forfeit && o.forfeit.owed ? el('div', 'owed', o.forfeit.owed) : null;
     const dist = el('div', 'dist'), bar = el('div', 'bar'), fill = el('i'), bandLab = el('span', null, '');
     const MAX = c.harshAt * 1.05;
     for (const at of [0.3, 0.6, 0.9, 1]) { const b = el('b'); b.style.left = (at / MAX * 100) + '%'; bar.appendChild(b); }
@@ -213,14 +215,14 @@ function open(o) {
         askWait = false; if (result) return;
         gateRes.asked[k] = !!r.yes;
         if (r.text) showSaid('sub', r.text);
-        if (r.yes) { opened.add(k); tool(k); } else refused.add(k);
+        if (r.yes) { opened.add(k); setTimeout(() => { if (!result) { tool(k); sync(); } }, 1600); } else refused.add(k);
         drawTools(); sync();
       }, 1500);
     }
     const OFFER = GATE && GATE.offer && !PART && !PLAY ? GATE.offer : null, offerAt = 10 + Math.floor((o.rng ? o.rng.next() : Math.random()) * 6);
     const offerBox = el('div', 'cover panel move pick hide'); let offerHits = 0, offerState = null;
     const offerReady = () => OFFER && !offerState && !result && !counting && offerHits >= offerAt && OFFER.on.includes(c.st.implement) && c.st.phase === 'turn' && !c.st.ending
-      && !c.st.word && !c.st.red && !c.covering && !c.st.act && !c.swing && ['composed', 'flinching', 'struggling'].includes(c.band());
+      && !c.st.word && !c.st.red && !c.covering && !c.st.act && ['composed', 'flinching', 'struggling'].includes(c.band());
     function offerNow() {
       offerState = 'open'; c.run(false); toolsOpen = false; cntOpen = false; const k = OFFER.implement;
       showSaid('sub', OFFER.text); offerBox.innerHTML = '';
@@ -353,9 +355,10 @@ function open(o) {
       ctl.innerHTML = '';
       smackB.textContent = c.st.implement === 'hand' && !(OWED && OWED.implement !== 'hand' && counting) ? 'Smack' : 'Stroke';
       if (counting && !PLAY) ctl.append(...[dist, bandRow, guide, yel, countL, strokeRow, shhB, hard.box, areaS, c.st.implement === 'belt' || (c.st.act && c.st.act.move && c.st.act.move.implement === 'belt') ? null : sideS, clothes, PART ? afterBox : null, endB].filter(Boolean));
-      else if (counting) ctl.append(dist, bandRow, guide, yel, countL, smackB, callB, attBox, endB);
-      // (How hard was lent to the count: back beside the pace. Count them just above That's enough; a forfeit's clothes are as the cards said)
-      else { two2.append(pace.box, hard.box); ctl.append(...[dist, bandRow, guide, yel, two, two2, areaS, sideS, toolRow, partDone ? null : partB, PLAY ? null : clothes, countB, endB].filter(Boolean)); }
+      else if (counting) ctl.append(...[owedL, dist, bandRow, guide, yel, countL, smackB, callB, attBox, clothes, endB].filter(Boolean));
+      // (How hard was lent to the count: back beside the pace. Count them just above That's enough. Their clothes are yours in all of it: a
+      // forfeit's start as the cards said, and a scene's as they came)
+      else { two2.append(pace.box, hard.box); ctl.append(...[owedL, dist, bandRow, guide, yel, two, two2, areaS, sideS, toolRow, partDone ? null : partB, clothes, countB, endB].filter(Boolean)); }
       if (!o.lights) { guide.remove(); yel.remove(); }
     }
     layout();
@@ -481,7 +484,12 @@ function open(o) {
         cntBox.classList.add('hide'); toolBox.classList.add('hide');
         return;
       }
-      if (counting) return syncF();
+      if (counting) {
+        drawClothes();
+        const off = c.st.phase !== 'turn' || !!c.st.ending || c.st.word || c.st.red || F.done || F.called || !!c.st.act;
+        for (const b of cl.querySelectorAll('button')) b.disabled = b.disabled || off;
+        return syncF();
+      }
       runB.textContent = c.st.running ? 'Stop' : 'Spank'; runB.classList.toggle('on', c.st.running);
       sootheB.classList.toggle('on', !!c.st.soothe); creamB.classList.toggle('on', !!(c.st.cream || c.st.creamNext));
       const busy = c.st.phase !== 'turn' || !!c.st.ending || c.st.word || c.st.red;
@@ -492,7 +500,10 @@ function open(o) {
       if (busy || (c.st.act && c.st.act.move)) for (const b of ctl.querySelectorAll('button')) b.disabled = true;
       if (toolRow) {
         const off = busy || c.covering || !!c.st.act;
-        for (const k of TOOLS) { toolB[k].classList.toggle('on', c.st.implement === k); toolB[k].classList.toggle('locked', locked(k)); toolB[k].disabled = off || locked(k); }
+        for (const k of TOOLS) {
+          toolB[k].classList.toggle('on', c.st.implement === k); toolB[k].classList.toggle('locked', locked(k)); toolB[k].disabled = off || locked(k);
+          const tt = pn(IMPL[k] + (askable(k) ? ': new, ask first' : locked(k) ? ': not yet' : '')); if (toolB[k].title !== tt) { toolB[k].title = tt; toolB[k].setAttribute('aria-label', tt); }
+        }
         posB.textContent = c.st.position === 'arm' ? 'Over your lap' : 'Over the sofa'; posB.disabled = moreB.disabled = off;
         fitTools();
       }

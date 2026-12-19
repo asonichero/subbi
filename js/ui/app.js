@@ -1446,7 +1446,7 @@ async function raceFlow(o) {
           D.close();
           const sres = await Spank.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: sc.profile, rel: sc.rel, marks: sc.marks, implement: sc.implement,
             position: sc.position, clothes: sc.bare ? { bottoms: 'down', under: 'down' } : undefined, rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: forfeitVoice(sc.n, sc.attitude > 0, true), name: name(), word: S.sub.word, scale: roomK, lights: false,
-            forfeit: { n: sc.n, more: sc.more, attitude: sc.attitude, warmup: true, say: (k, f) => say(k, { fills: f }) } });
+            forfeit: { n: sc.n, more: sc.more, attitude: sc.attitude, warmup: true, say: (k, f) => say(k, { fills: f }), owed: owedSaid(O, how) } });
           const sw = World.raceSwatted(S, sres, Clock.now()); save(); refresh();
           D = talker();
           if (sw && sw.word) { toast('{They} used {their} word. It stopped, as it always will. Nothing more is owed.', 4200); await D.line({ who: 'you', text: 'All right. It’s stopped. Come here.', react: 'soft' }); }
@@ -1647,6 +1647,12 @@ async function answerBrat(D, p, note) {
 const KEPT = { bedtime: () => 'in bed on time', checkin: () => 'checked in on time', treats: () => 'asked before a treat', tidy: () => 'kept the room tidy', bed: () => 'made the bed',
   telly: () => 'kept the telly off at dinner', chores: () => 'kept on top of the washing-up', shower: () => `had ${pr().their} shower` };
 const andList = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
+// (a race's forfeits, settled: what's owed, both ways, for the top of the spanking's controls)
+function owedSaid(O, how) {
+  const hers = [O.swats > 0 ? `${RaceView.swatsSaid(O.swats)}${how ? ', ' + how : ''}` : null, O.corner > 0 ? `then ${RaceView.minsSaid(O.corner)} in the corner` : null].filter(Boolean);
+  const yours = [O.cuddle > 0 ? `a cuddle, ${RaceView.minsSaid(O.cuddle)}` : null, O.kisses > 0 ? (O.kisses === 1 ? 'a kiss' : `${RaceView.NUM[O.kisses] || O.kisses} kisses`) : null, O.praise ? 'something nice said' : null].filter(Boolean);
+  return pn(`Owed: ${hers.join('; ')}.` + (yours.length ? ` You owe {them} ${andList(yours)}.` : ''));
+}
 // (evidence in the room, of something they've not owned up to, that you've not noticed yet)
 const unfound = () => S.evidence.some(x => !x.gone && !x.found && RoomView.EVIDENCE_AT[x.kind] && (S.breaches.find(b => b.id === x.breach) || {}).status === 'unknown');
 // What a chore's left behind is found as you look at it (proof settles it). Then a word with them, if they're up and about: the bed made

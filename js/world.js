@@ -4102,9 +4102,9 @@ function gateSteps(S, k, t) {
   const agreed = [...new Set(['hand'].concat(L.implements))].filter(j => TIER[j] != null && TIER[j] < tier), h = Math.max(...agreed.map(j => TIER[j]));
   const on = agreed.filter(j => TIER[j] === h), need = GATE_TIMES * (tier - h), have = on.reduce((n, j) => n + (T[j] || 0), 0);
   const calm = !['word', 'red', 'unfair', 'harsh'].some(type => Memory.since(S.memory, type, t) < GATE_CALM);
-  const steps = [{ what: 'taken', of: on, need, have: Math.min(have, need), ok: have >= need }];
+  // (one for later below it: that one first, and how many it'll take is counted from there)
   const first = (L.later || []).find(j => GATE[j] && TIER[j] < tier);
-  if (first) steps.push({ what: 'after', of: first, ok: false });
+  const steps = first ? [{ what: 'after', of: first, ok: false }] : [{ what: 'taken', of: on, need, have: Math.min(have, need), ok: have >= need }];
   return steps.concat([{ what: 'trust', ok: S.rel.comfort >= GATE[k].comfort }, { what: 'warm', ok: feeling(S) === 'warm' && S.rel.resentment < 0.2 }, { what: 'calm', ok: calm }]);
 }
 function gates(S, t) {

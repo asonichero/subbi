@@ -259,6 +259,7 @@ body.still *, body.still *::before, body.still *::after { animation: none !impor
 #scene .cover.pick .btn.item:disabled img { filter: grayscale(1); opacity: 0.4; }
 /* (a forfeit: the count, and the call on their attitude once it's offered) */
 #scene .count { color: var(--paper); text-align: center; font-size: 1.15em; }
+#scene .owed { color: var(--paper); text-align: center; font-size: 0.9em; opacity: 0.85; line-height: 1.3; }
 #scene .att { display: flex; flex-direction: column; gap: calc(var(--u) * 2); } #scene .att.hide { display: none; }
 #scene .att .btn { background: var(--red); color: #fff8ee; } #scene .att small { color: #c8a8a0; text-align: center; }
 #scene .after { display: flex; flex-direction: column; gap: calc(var(--u) * 2); } #scene .after small { color: #c8a8a0; text-align: center; }
