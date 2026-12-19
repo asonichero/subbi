@@ -292,7 +292,7 @@ const BOOK_MINS = [180, 420], PASTIME_RATE = 1.2, PASTIME_GAP = 15 * MIN;
 const IN_BED = ['reading', 'tv'], ILL_PASTIME_RATE = 3;     // (poorly, what they can do from bed, and how soon they take it up)
 function pastRng(S, fn) { const r = Rng.create(1); r.state = S.pastRng || (S.seed ^ 0x2545f491); try { return fn(r); } finally { S.pastRng = r.state; } }
 const NAUGHTY = 0.8, COMPLIANCE_FADE = 0.1;
-const FEND = 0.3, FENDED = 0.35, NAP = 0.25, NAP_MINS = [45, 75], WASH_FROM = 17 * 60;
+const FEND = 0.3, FENDED = 0.35, NAP = 0.35, NAP_MINS = [45, 75], WASH_FROM = 17 * 60;
 const sneaks = (S, rng) => { const P = pressure(S); return P > NAUGHTY && rng.chance(Math.min(0.7, 1.5 * (P - NAUGHTY) + 0.5 * S.rel.defiance)); };
 // (what they'd choose, and how likely each: with their privileges, or without; or, sneaking, only what's been taken away)
 function pastimeOptions(S, privileges, only) {
@@ -1927,7 +1927,8 @@ function goToSleep(S, t, rng) {
 // (dropping off, worn out: by day, two or three hours on the bed, like a nap; in the evening, for the night)
 function doze(S, t, rng) {
   const m = localMin(t, S.clock.tz), bed = intendedBed(S, t), bedM = bed < 6 * 60 ? bed + 1440 : bed;
-  if (m >= 6 * 60 && m <= bedM - 180) { stopPastime(S, t); S.activity = { kind: 'asleep', since: t, wakeAt: t + rng.int(120, 200) * MIN, nap: true, doze: true }; }
+  // (by day, it's the day's nap: no other after it)
+  if (m >= 6 * 60 && m <= bedM - 180) { stopPastime(S, t); S.activity = { kind: 'asleep', since: t, wakeAt: t + rng.int(120, 200) * MIN, nap: true, doze: true }; S.flags.napDay = dayOf(t, S.clock.tz); }
   else { goToSleep(S, t, rng); S.flags.tuck = null; }
 }
 // (their usual time up, after the night they're in: from then, you can wake them)
