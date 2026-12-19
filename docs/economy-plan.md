@@ -8,7 +8,7 @@ One household budget, shared. Money comes in from work, on payday. It never come
 What it isn't:
 - **Paid for nothing she does.** No coins for a spanking given, a rule kept, an order obeyed or a game won. Discipline isn't a way to earn, and doing as she's told isn't a wage.
 - **No fines.** Money is never taken as a punishment. The one exception to consider is stopping her spending for a while, as a lost privilege (see "Rules for spending").
-- **Never a way round her consent.** An implement bought still waits on her limits and on her agreeing to it. A gift never clears resentment; talking it through does that, as now.
+- **Never a way round her consent.** An implement bought still waits until she's ready for it and has said yes to it (see "Implements: when they open"). A gift never clears resentment; talking it through does that, as now.
 
 ## Money coming in
 - **Payday.** Once a week, the household's income arrives: a set amount, yours.
@@ -28,7 +28,8 @@ Suggested, for weekly income of 100 (yours) and 60 (hers, a full week):
 | A haircut / a new colour | 15 / 25 |
 | A top / bottoms / shoes | 15 / 18 / 25 |
 | A role-play set (both of you) / yours alone | 60 / 35 |
-| The paddle / the belt | 30 / 25 |
+| Evening wear, each | 40 |
+| The paddle (if it moves to the shop) / later implements | 30 / 25–40 |
 | Gifts | 5–50 |
 
 A typical week, both working: two takeaways (30), cream (8), a gift (15) and her own spending (20) come to 73 of 160. That leaves about 90 to save toward a set or a new look: one every week or two. The simulation should check that an ordinary week leaves something over, so it's about choosing, not hardship.
@@ -36,6 +37,7 @@ A typical week, both working: two takeaways (30), cream (8), a gift (15) and her
 ## Food from the budget
 Meals from the fridge stay free. The extras cost:
 - **Going out to eat, together.** Evenings only. You both go out the front door, and the room's empty for about an hour and a half, longer than cooking and eating at home. Nothing happens at home while you're out, as at work.
+  - **A date night:** dressed up, in evening wear, if you have it (below). It counts for more, and she remembers it.
   - It gives more than a meal in: fed, a lot of attention, fun. It costs rest (a late one).
   - She picks the place if you let her, and her favourite food pleases her most.
   - It's a privilege: not while she's grounded, poorly or sulking.
@@ -61,7 +63,7 @@ For her, and where both of you dress for it, a set:
 | In the kitchen | head chef's whites and hat | commis whites and a cap |
 | A speeding ticket | an officer's uniform and cap | her own clothes (she's the driver) |
 | Overdue books | the librarian's cardigan and glasses | her own clothes |
-| Cheating at cards | the pit boss's waistcoat, bow tie and sleeve garters | her own clothes |
+| A night at the casino (cheating at cards) | evening wear | evening wear |
 
 - **Her half.** She's changed into it for the role play, drawn in it from the opening to the end, and back in her own clothes after.
 - **Your half.** You're drawn in one place today: your sleeve and hand in the spanking view, a plain blue-grey sleeve. Your outfit would show there:
@@ -69,11 +71,13 @@ For her, and where both of you dress for it, a set:
   - the whites, white;
   - the uniform, navy with a cuff stripe;
   - the cardigan, a knit;
-  - the pit boss, a white shirtsleeve and a garter.
+  - evening wear, a black dinner-suit sleeve with a white cuff, or bare-armed with an evening dress.
   
   It would also show in what's said ("You straighten your tie."). Whether to draw you anywhere else is a decision below.
 - **What it does.** Mostly immersion. A small touch: dressed for it, she gets into the part more readily (more in-character lines, and less chance of breaking character to play), the more so for her favourite role.
 - **Bought once,** and kept. She may wish for her favourite role's outfit, which is a gift waiting to be given.
+- **Evening wear.** A dinner suit or an evening dress, one each, bought separately. It's what the casino calls for, and it's what you both wear on a date night.
+  - Hers follows her look. Yours depends on you, and the app doesn't know yet whether you're a man or a woman: it's a question for the setup, and a decision below.
 
 ## Gifts
 - **Bought and given.** What she likes is found out over time, as her favourite foods are now: her pastimes, her favourite colour, books.
@@ -93,12 +97,29 @@ For her, and where both of you dress for it, a set:
 - **The first day free.** For the first day after you make her, every change is free, so you can settle her look without paying for it.
 - **Her say.** She has a taste of her own. She may love or mind a change you choose, and she may ask for a haircut herself, which is a spend like any other.
 
-## Implements, bought
-- **Already in the house:** the hairbrush and the wooden spoon.
-- **Agreed, then bought:** the paddle and the belt, once she's agreed to them (the trust milestones as now). Then you buy one, and it's in the drawer.
-- **Not the other way round.** Buying one before it's been agreed isn't offered: a new paddle in the drawer before it's talked about would unsettle her.
-- **Later implements** (a leather strap, a slipper, a bath brush) come the same way: in her terms, agreed, then bought.
-- **Existing saves** keep any they've already agreed to.
+## Implements: when they open
+This replaces the trust milestones. Whether an implement can be used depends only on her: her stats, and the corrections and implements she's already had.
+- **A ladder.** Each implement has a threshold: how well she's taken the ones below it, and how she's doing.
+  - "Taken well" means taken without going to red or using her safeword, and without it leaving her hurt or resentful.
+  - The paddle opens once she's taken the hairbrush or spoon well a few times, with trust high enough. The belt opens once she's taken the paddle well. Later implements sit above.
+  - Her terms still decide what's ever allowed.
+- **Owned.** To start with you have the hairbrush, the spoon and the belt. The paddle too, for now; it could move to the shop once there is one. Anything else is bought.
+- **Opening.** Once she's past an implement's threshold, either of you can raise it.
+  - **She bids for it** at the start of a correction: because she's earned it ("I think this one's the paddle, isn't it?"), or because the role calls for it.
+  - **She offers mid-scene.** If she reaches the threshold during a scene or correction, she suggests she could take something more.
+  - **Neither:** if she hasn't asked and the threshold is passed, it becomes selectable. The first time you pick it, you ask her whether she consents, and she answers.
+  - **Asked once.** After she's said yes, that conversation never comes up again.
+- **Existing saves** keep any implements she's already agreed to.
+
+## Deliveries, opened together
+- **Next day.** Anything bought arrives the following morning, as a parcel by the door. Food is the exception: a takeaway is within the hour, and going out is now.
+- **Opened together.** Tap the parcel and you open it with her, so she sees what's come.
+  - **Clothes or a new look:** she loves it or minds it, by her taste.
+  - **An outfit:** excited, more so for her favourite role.
+  - **A gift for her:** given there and then, and it lands as gifts do.
+  - **An implement:** her reaction depends on whether she's ready for it.
+    - Past its threshold, she's nervous but knowing ("…That's for me, isn't it.").
+    - Short of it, she's uneasy ("That's not for now. Right?"), and a little warier of you. It goes in the drawer and can't be used until she's ready.
 
 ## Her spending, and the rules for it
 - **She spends from the budget herself, in character:** treats, a takeaway when she's alone and hungry, a book, clothes, a gift for you.
@@ -120,7 +141,7 @@ For her, and where both of you dress for it, a set:
   - the balance and the next payday;
   - the week's statement, who spent what, a day behind;
   - the shop: Food, Her look, Role play, Gifts, Supplies, Implements.
-- **Delivery.** Things ordered come to the door: a takeaway within the hour, the rest the next morning.
+- **Delivery.** A takeaway comes within the hour; everything else the next morning, to be opened together.
 - **The sandbox** sets the balance, brings payday now, and can give her an urge to spend.
 
 ## Decisions to make first
@@ -129,15 +150,20 @@ For her, and where both of you dress for it, a set:
 3. **Her spending:** from the start, or only once you've set an allowance?
 4. **Drawing you:** keep you to the sleeve and the lines, or add a simple figure of you, for going out and the role plays?
 5. **Cream:** next morning only, or a dearer "nip to the chemist" now?
-6. **The paddle and belt:** bought after she agrees, as above?
-7. **Change {name}:** the first day free, then paid; skin, eyes and body always free?
+6. **Change {name}:** the first day free, then paid; skin, eyes and body always free?
+7. **You:** add a question to the setup (a man or a woman, at least) so your evening wear and role outfits fit? Later, not now.
+8. **Implement thresholds:** how many times taken well, and how much trust, for each step? I'd start at four times for the paddle (trust 0.6) and four with the paddle for the belt (trust 0.75), and tune by playing.
+
+Decided: implements open from her own history, not a set of milestones; anything bought arrives the next morning and is opened together; the casino and date nights call for evening wear.
 
 ## Order to build
+0. Implements opening from her history: this doesn't need the shop, and could come first.
 1. The budget: income, payday, balance, statement and the sheet (engine and tests first).
 2. Cream as a supply.
 3. Takeaways and going out to eat.
 4. Her look paid for, and the wardrobe.
 5. Her own spending, the spending rules, and catching it.
 6. Gifts, both ways.
-7. Role-play outfits (the most art).
-8. Implements bought.
+7. Deliveries opened together.
+8. Role-play outfits and evening wear (the most art), and date nights.
+9. Implements in the shop.
