@@ -1,7 +1,7 @@
 // Subbi: the race game, on the rug (js/race.js plays it). Their face along the top, where you both are, and what's owed; the board, forty-
 // eight squares, six rows of eight, winding up from the bottom left, the shortcuts (green arrows up) and slips (red arrows down), and under house rules the forfeit
 // squares (gold, starred); the die under it. Yours: Roll. Theirs, after a beat: the die, and their counter moves a square at a time
-// (asking first, if a forfeit's told them to: Go on lets them). Miscounting shows: the die says one thing and the counter goes another; in
+// (asking first, if a forfeit's told them to: Go on lets them; forgotten, or not asked, a swat more). Miscounting shows: the die says one thing and the counter goes another; in
 // fun they count it out loud. Count!, till your next roll; home on their own move, it waits on you, Count! or Good game, as a miscount home
 // isn't home. A forfeit landed on: its card, held up a moment. Stop ends it where it is.
 //
@@ -16,7 +16,7 @@ const btn = (label, cls, fn) => { const b = el('button', 'btn' + (cls ? ' ' + cl
 const INK = '#3a2228', Q = 14, COLS = 8, ROWS = 6, LEFT = 11, TOP = 2, W = LEFT + COLS * Q + 2, H = TOP + ROWS * Q + 2;
 const COLOUR = { you: '#3a6ad8', them: '#d84a4a' };
 const WORDS = ['', 'One', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
-const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
 
 // ── The board: square n (1–40), winding up from the bottom left; 0 is off it, by the first ──
 function at(n) {
@@ -74,6 +74,14 @@ function paintDie(cv, n) {
 
 let current = null;
 // (a rematch: which game, and how it stands)
+// (what you owe them: a cuddle, so long; kisses; a compliment)
+function youOwe(O) {
+  const b = [];
+  if (O.cuddle > 0) b.push(`a cuddle, ${NUM[O.cuddle] || O.cuddle} minutes`);
+  if (O.kisses > 0) b.push(O.kisses === 1 ? 'a kiss' : `${NUM[O.kisses] || O.kisses} kisses`);
+  if (O.praise) b.push('a compliment');
+  return b.length > 1 ? b.slice(0, -1).join(', ') + ' and ' + b[b.length - 1] : b[0] || '';
+}
 const series = o => { const R = o.game && o.game.series; return R && R.games ? ` Game ${R.games + 1}: you ${R.you}, ${o.name} ${R.them}.` : ''; };
 function open(o) {
   return new Promise(resolve => {
@@ -122,7 +130,8 @@ function open(o) {
       if (O.swats) bits.push(`${o.name} owes ${NUM[O.swats] || O.swats} swats${how ? ', ' + how : ''}`);
       else { const h = O.corner ? how.replace(/^bare(, )?/, '') : how; if (h) bits.push(`anything ${o.name} owes: ${h}`); }
       if (O.corner) bits.push(`${O.swats ? 'then' : o.name + ' owes'} ${O.corner} minutes in the corner${O.bare ? (O.swats ? ', bare too' : ', bare') : ''}`);
-      if (O.you.length) bits.push(`you owe ${O.you.map(k => (k === 'cuddle' ? 'a cuddle' : 'a compliment')).join(' and ')}`);
+      const yours = youOwe(O); if (yours) bits.push(`you owe ${yours}`);
+      if (O.credit) bits.push(`${NUM[O.credit] || O.credit} swat${O.credit === 1 ? '' : 's'} let off, to come`);
       owed.textContent = bits.length ? bits.join('; ') + '.' : '';
       const mine = G.next === 'you' && !busy && !closed && !G.over;
       rollB.disabled = !(mine || waitGo || (homeWait && !busy)); rollB.textContent = homeWait ? 'Good game' : waitGo ? 'Go on' : 'Roll';
@@ -165,16 +174,21 @@ function open(o) {
       if (r.forfeit) await forfeit(r.forfeit);
       if (r.home) { line('Home!', them ? 'happy' : 'pout'); play('done'); }
     }
+    // (a forfeit: its card, what they say to it, and any move it makes: back three, or five, and where that lands, or places swapped)
     async function forfeit(f) {
       showCard(f); play('brat'); render();
-      const k = f.who === 'you' ? { swap: 'race_inSwapYou', letOff: 'race_inLetOff' }[f.kind] || 'race_inYouForfeit'
-        : { swats: 'race_inSwats', extra: 'race_inExtra', bare: 'race_inBare', implement: 'race_inImplement', corner: 'race_inCorner', swap: 'race_inSwap', miss: 'race_inMiss', back: 'race_inBack', manners: 'race_inManners', nice: 'race_inNice' }[f.kind];
+      const five = f.back === 5, mine = f.who === 'you';
+      const k = mine ? (f.swap ? 'race_inSwapYou' : five ? 'race_inYouBackFive' : { letOff: 'race_inLetOff', kisses: 'race_inKisses', moreKisses: 'race_inKisses' }[f.kind] || 'race_inYouForfeit')
+        : f.swap ? 'race_inSwap' : five ? 'race_inBackFive'
+        : { swats: 'race_inSwats', extra: 'race_inExtra', bare: 'race_inBare', implement: 'race_inImplement', corner: 'race_inCorner', miss: 'race_inMiss', back: 'race_inBack', manners: 'race_inManners' }[f.kind];
       await wait(600); if (closed) return;
-      line(say(k), f.who === 'you' ? (f.kind === 'letOff' ? 'happy' : 'smug') : f.kind === 'nice' ? 'shy' : ['swats', 'extra', 'bare', 'implement'].includes(f.kind) ? 'shy' : f.kind === 'swap' ? 'smug' : 'pout', 2200);
-      if (f.kind === 'back') { await wait(500); V.pos[f.who] = f.from; await walk(f.who, f.from, f.to - f.from, false); }
+      line(say(k), mine ? (['letOff', 'kisses', 'moreKisses', 'cuddle', 'praise'].includes(f.kind) || f.swap ? 'happy' : 'smug') : ['swats', 'extra', 'bare', 'implement'].includes(f.kind) ? 'shy' : 'pout', 2200);
+      if (f.back) { await wait(500); V.pos[f.who] = f.from; await walk(f.who, f.from, f.to - f.from, false); if (closed) return; }
       // (places swapped: both counters cross the board)
-      if (f.kind === 'swap' && f.swap.you[0] !== f.swap.you[1]) { await wait(400); V.pos.you = f.swap.you[0]; V.pos.them = f.swap.them[0]; await fly('you', f.swap.you[0], f.swap.you[1]); if (closed) return; await fly('them', f.swap.them[0], f.swap.them[1]); }
-      await wait(1300);
+      if (f.swap && f.swap.you[0] !== f.swap.you[1]) { await wait(400); V.pos.you = f.swap.you[0]; V.pos.them = f.swap.them[0]; await fly('you', f.swap.you[0], f.swap.you[1]); if (closed) return; await fly('them', f.swap.them[0], f.swap.them[1]); }
+      await wait(1300); if (closed) return;
+      // (sent back onto a shortcut, a slip or another star: that too)
+      if (f.then) await after(Object.assign({ who: f.who }, f.then));
     }
     async function yours() {
       if (closed) return;
@@ -192,7 +206,12 @@ function open(o) {
     // (theirs: asked first, if they've to ask properly; the die; the move, a miscount counted out loud if it's brazen)
     async function turn(asked) {
       if (closed || busy || G.next !== 'them' || G.over) return;
-      if (G.manners && !asked && !G.miss.them) { waitGo = true; line(say('race_inRollManners'), 'shy', 2400); render(); return; }
+      // (asking properly: they ask, and Go on lets them; or they forget, or won't, and it's a swat more, and they roll)
+      if (G.manners && !asked && !G.miss.them) {
+        const A = Race.ask(G);
+        if (A && A.how === 'asks') { waitGo = true; line(say('race_inRollManners'), 'shy', 2400); render(); return; }
+        if (A) { busy = true; line(say(A.how === 'wont' ? 'race_inRollWont' : 'race_inRollForgot'), A.how === 'wont' ? 'defiant' : 'smug', 2000); play('brat'); render(); await wait(1500); busy = false; if (closed) return; }
+      }
       busy = true; render();
       const r = Race.roll(G);
       if (r.skipped) { line(`${o.name} misses a turn.`, 'pout'); await wait(1000); busy = false; sync(); return next(); }
@@ -237,6 +256,6 @@ function open(o) {
     setFace('happy'); sync(); next();
   });
 }
-const api = { open, stop: () => (current ? (current.stop(), true) : false), get active() { return !!current; }, NUM };
+const api = { open, stop: () => (current ? (current.stop(), true) : false), get active() { return !!current; }, NUM, youOwe };
 root.RaceView = api;
 })(typeof window !== 'undefined' ? window : globalThis);

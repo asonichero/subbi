@@ -329,10 +329,14 @@ const SUB = {
     race_inBare: ['Bare? …Oh, you’re enjoying this.', '*goes pink* That’s a mean card.', 'Who put that card in?'],
     race_inImplement: ['Not that. Anything but that.', '*gulps* Right. Noted.', 'I’m going to win this, then.'],
     race_inCorner: ['The corner? I’ll be good. Ish.', 'Nose to the wall later, then. Noted.', 'I’m not even sorry.', 'You’re going to watch me, aren’t you.'],
-    race_inSwap: ['Ha! Thank you very much.', 'I’ll take that.', 'Sorry, not sorry.'],
-    race_inSwapYou: ['Hey! Give me back my square.', 'That’s daylight robbery.', 'No fair. Well. Fair. But no.'],
+    race_inSwap: ['Hey! That was my square.', 'No. No no no. I was winning.', 'That’s daylight robbery.'],
+    race_inSwapYou: ['Ha! Thank you very much.', 'I’ll take that.', 'Sorry, not sorry.'],
+    race_inBackFive: ['Five? That’s half a row.', 'Back five. Brilliant.', 'This board really hates me.'],
+    race_inYouBackFive: ['Bye-bye, five squares.', 'Back you go. Shame.', 'Ha! Five. Count them.'],
+    race_inRollForgot: ['Oops. Forgot to ask.', '*rolls* …Oh. I didn’t ask, did I.', '*already rolling* …Please? Too late?'],
+    race_inRollWont: ['I’m not asking.', 'My turn. I’m taking it.', 'Ask nicely? No.'],
+    race_inKisses: ['Ooh. I’ll be counting those.', '*grins* Pay up later.', 'Write that down. All of them.'],
     race_inLetOff: ['Ooh. Read it again, slowly.', 'Best card in the deck.', 'I knew I liked this game.'],
-    race_inNice: ['You’re kind to me. Even when you win.', 'You’ve got a nice laugh.', 'I like playing with you. Don’t let it go to your head.'],
     race_won: ['Home first!', 'I win! Again!', 'Good game. I won it, but good game.'],
     race_gloat: ['Bow down.', 'Winner. Say it.', 'Too easy.'],
     race_lost: ['Good game.', 'Next time.', 'You were luckier. That’s all.'],
@@ -438,7 +442,8 @@ const SUB = {
     race_swatUnnoticed: ['You didn’t notice, did you?', 'I missed one, you know. You weren’t listening.', 'Hmph. You let me off one.'],
     race_swatSour: ['Fine.', 'Can I go now?', 'Whatever. Paid.'],
     race_swatTooHard: ['That was a lot, for a forfeit.', 'Ow. That wasn’t a game any more.', 'That was more than a forfeit.'],
-    race_cuddle: ['Pay up, then.', 'Mm. Best forfeit.', 'I win twice.'],
+    race_cuddlePaid: ['That’s what you owed me. …You don’t have to let go, though.', 'Paid in full. *doesn’t move*', 'All square. I’m staying put, though.'],
+    race_cuddleShort: ['That wasn’t all of it.', 'You still owe me. I was counting.', '*gets up slowly* Short-changed.'],
     race_praised: ['Stop it.', 'Oh. Thank you.', '*hides a smile*', 'Say it again.'],
     race_youSkip: ['You owe me. I’m keeping count.', 'Welsher.', 'I’ll remember that.'],
     // (in fun, and you said later: what they say to it; tapped later, what they say then; and if later never came)
@@ -539,6 +544,7 @@ const SUB = {
     cuddle_startCool: ['…Okay.', '*sits, a little stiffly* Okay.', 'For a bit.'],
     cuddle_startAsked: ['*climbs straight into your lap* Thank you.', 'Mm. That’s better.', '*burrows in* I needed this.'],
     cuddle_startWhined: ['Knew you would. *settles in*', 'Mm. Good. *wriggles in*', 'See? Easy.'],
+    cuddle_startOwed: ['*climbs onto your lap* Pay up, then.', '*settles in* I’ll be counting, you know.', 'Mm. Best forfeit. I win twice.'],
     cuddle_startSulk: ['…Fine. *climbs into your lap anyway*', '*comes, slowly* …I’m still cross. *leans in*', '…Only because you asked.'],
     // (kisses: the forehead, the cheek, the lips; the first on the lips; turned to the cheek, not yet; a flurry)
     cuddle_forehead: ['*eyes close* Mm.', '*a small, happy sigh*', '…I like it when you do that.'],
@@ -812,6 +818,7 @@ const YOU = {
   cuddle_ask: ['Come and sit with me.', 'Come here, {name}. Sit with me.', 'Come here. On my lap.'],
   // (asked for one: yes; not now; and a whine, said no to)
   cuddle_yes: ['Come here, then.', 'Of course. Come here.', 'Come on, then. On my lap.'],
+  cuddle_owed: ['Come here, then. I owe you.', 'Pay-up time. Come here.', 'Come on, then. On my lap: a debt’s a debt.'],
   cuddle_no: ['Not just now, {name}. Later.', 'In a bit. Not now.'],
   cuddle_noWhine: ['You’ve had plenty of cuddles today.', 'Not for whining, no.'],
   // (grounded: their privileges back early; asked, and not yet; whined for, and no)

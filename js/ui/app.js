@@ -443,7 +443,7 @@ function events(evs) {
           if (!e.text) break;
           bubble(e.text, e.mood === 'cheeky' ? 'smug' : e.mood === 'sour' ? 'pout' : 'shy'); room.emote(e.mood === 'sour' ? 'e_dots' : 'e_sparkle', 1.8, 'Out of the corner: forfeit paid.');
           toast(`Out of the corner: that forfeit’s paid.${e.corner.calls ? ` You called ${pr().them} on it ${e.corner.calls === 1 ? 'once' : e.corner.calls === 2 ? 'twice' : (NUM_WORD[e.corner.calls] || e.corner.calls) + ' times'}.` : ''}`, 2800);
-          if (S.raceOwed && S.raceOwed.you.length) setTimeout(() => flow(raceYoursFlow), 2200);
+          if (World.youOwe(World.raceOwed(S))) setTimeout(() => flow(raceYoursFlow), 2200);
           break;
         }
         bubble(e.text, SERVED[e.mood] ? SERVED[e.mood][0] : 'sad'); room.emote(...(SERVED[e.mood] || SERVED.quiet).slice(1));
@@ -797,12 +797,13 @@ function marksCaption(R) {
 const CUDDLE_REFUSED = { busy: 'Not now: {theyre} busy with you already.', aftercare: 'Aftercare first.', already: '{Theyre} already on your lap.' };
 async function cuddleScene(o) {
   if (atWork()) return;
-  const asked = !!(o && o.asked), ask = you(asked ? 'cuddle_yes' : 'cuddle_ask'), r = World.cuddleStart(S, Clock.now(), { asked, whine: !!(o && o.whine) }); save(); refresh();
+  const owed = !!(o && o.owed), asked = !!(o && o.asked), ask = you(owed ? 'cuddle_owed' : asked ? 'cuddle_yes' : 'cuddle_ask'), r = World.cuddleStart(S, Clock.now(), { asked, whine: !!(o && o.whine), owed }); save(); refresh();
   if (!r.ok) { if (r.text) { toast(`“${ask}”`, 1800); setTimeout(() => bubble(r.text, 'neutral'), 900); } else toast(CUDDLE_REFUSED[r.reason] || REFUSED[r.reason] || 'Not now.'); return; }
   guideDone('care'); Sound.play('care');
   const m = World.localMin(Clock.now(), S.clock.tz), night = m < 6 * 60 || m >= 20 * 60;
   let lastT = performance.now();
   const res = await CuddleView.open({ look: S.sub.look, body: S.sub.body, kisses: S.sub.limits.kisses || Sub.KISSES, night, warm: World.feeling(S) === 'warm', ask, opening: r.text,
+    owed: r.owed ? Object.assign({ kissed: 0 }, r.owed, { paid: false }) : null,
     voice: { you: k => you(k) },
     act: what => { const x = World.cuddleDo(S, what, Clock.now()); save(); return x; },
     answer: yes => { const x = World.cuddleAnswer(S, yes, Clock.now()); save(); return x; },
@@ -814,7 +815,8 @@ async function cuddleScene(o) {
       if (rest.length) events(rest);
       if (Date.now() - lastSave > 10000) save();
       const C = S.cuddle;
-      return { events: mine, state: C ? { mins: C.mins, dozing: !!C.dozing, wants: C.wants && C.wants.why, warm: World.feeling(S) === 'warm' } : null };
+      return { events: mine, state: C ? { mins: C.mins, dozing: !!C.dozing, wants: C.wants && C.wants.why, warm: World.feeling(S) === 'warm',
+        owed: C.owed ? { mins: C.owed.mins, kisses: C.owed.kisses, kissed: C.kisses.forehead + C.kisses.cheek + C.kisses.lips, paid: !!C.owed.paid } : null } : null };
     } });
   save(); refresh();
   if (!res) return;
@@ -822,7 +824,8 @@ async function cuddleScene(o) {
   if (res.how === 'carry') toast(res.night ? `Carried to bed, and tucked in. ${cap(pr().they)}’ll sleep till morning.` : `Carried to bed for a nap.`, 3200);
   else if (res.how === 'work') toast(`Time for work. ${name()}’s off.`, 3000);
   else if (res.how === 'theyUp') toast(`${name()} had to get up.`, 2600);
-  else if (mins >= 1) toast(`${mins} minute${mins === 1 ? '' : 's'} on your lap${kissed ? `, and ${kissed === 1 ? 'a kiss' : kissed + ' kisses'}` : ''}.`, 2800);
+  else if (res.short) toast('Not all of what you owed {them}: {they} noticed.', 2800);
+  else if (mins >= 1) toast(`${mins} minute${mins === 1 ? '' : 's'} on your lap${kissed ? `, and ${kissed === 1 ? 'a kiss' : kissed + ' kisses'}` : ''}${res.owed ? ': the forfeit’s paid' : ''}.`, 2800);
 }
 const cuddleFlow = () => flow(cuddleScene);
 const careCuddle = () => (S.ill ? illCuddle() : cuddleFlow());
@@ -1373,7 +1376,7 @@ async function raceFlow(o) {
     save(); refresh(); return;
   }
   room.act('play', null, PLAY_AT['a board game']); save(); refresh();
-  let D = talker(), rules = 'plain', correctNext = false;
+  let D = talker(), rules = 'plain', correctNext = false, cuddleNext = false;
   try {
     await D.line({ who: 'sub', text: r.text, expr: r.sour ? 'pout' : r.ask ? 'smug' : 'happy' }, 'choices');
     const note = (r.game.swats ? 'House rules: forfeit squares. {Their} swats are paid after, over your knee, as play; {their} word stops it, as ever.' : 'House rules: forfeit squares. {Their} terms don’t include a spanking, so there are no swats among {them}.')
@@ -1406,7 +1409,7 @@ async function raceFlow(o) {
     D.close(); game = next.game; room.act('play', null, PLAY_AT['a board game']); save(); refresh();
   }
   try {
-    const O = S.raceOwed; if (!O) return;
+    const O = World.raceOwed(S); if (!O) return;
     const hadSwats = O.swats > 0;
     // (settling up: theirs first)
     if (O.swats > 0) {
@@ -1456,42 +1459,47 @@ async function raceFlow(o) {
       if (c.v === 'corner' && l && l.ok) {
         await D.line({ who: 'you', text: l.bare ? 'The corner, then. Once you’re there, lower them. Hands on your head.' : 'The corner, then. Hands on your head.', react: 'shy' });
         if (l.text) await D.line({ who: 'sub', text: l.text, expr: 'pout' });
-        if (S.raceOwed && S.raceOwed.you.length) toast('What you owe {them} is for once {theyre} out.', 2600);
+        if (World.youOwe(S.raceOwed)) toast('What you owe {them} is for once {theyre} out.', 2600);
         return;
       }
       await D.line({ who: 'you', text: 'Go on. I’ll let you off the corner.', react: 'happy' });
       if (l && l.text) await D.line({ who: 'sub', text: l.text, expr: 'smug' });
     }
-    // (then yours: a cuddle, or something you like about them)
-    await raceYours(D);
-  } finally { D.close(); save(); refresh(); if (correctNext) setTimeout(correctSheet, 300); }
+    // (then yours: something you like about them, and the cuddle, last)
+    cuddleNext = await raceYours(D);
+  } finally { D.close(); save(); refresh(); if (correctNext) setTimeout(correctSheet, 300); else if (cuddleNext) setTimeout(() => flow(() => cuddleScene({ owed: true })), 400); }
 }
 const CORNER_MINS = { 5: 'five', 10: 'ten', 15: 'fifteen' };
-// (what you owe them from a race: a cuddle, or something you like about them; after their corner time, if they had some)
+// (what you owe them from a race: something you like about them; then a cuddle, so many minutes on your lap, and the kisses, in it. After
+// their corner time, if they had some. → true: the cuddle's to start, once this conversation's closed)
 async function raceYours(D) {
-  for (const k of (S.raceOwed ? S.raceOwed.you.slice() : [])) {
-    if (k === 'cuddle') {
-      await D.line({ who: 'sub', text: 'And you owe me a cuddle.', expr: 'happy' }, 'choices');
-      const c = await D.choose([{ label: 'Pay up: a cuddle', v: 'cuddle' }, { label: 'Not now', v: 'skip' }]);
-      const l = World.raceSettle(S, c.v, Clock.now()); save(); if (c.v === 'cuddle') room.act('cuddle'); if (l && l.text) await D.line({ who: 'sub', text: l.text, expr: c.v === 'skip' ? 'pout' : 'tender' });
-    } else {
-      await D.line({ who: 'sub', text: 'And you owe me something you like about me.', expr: 'shy' }, 'choices');
-      const c = await D.choose(PRAISE_SAID.map(t => ({ label: t, v: t })).concat([{ label: 'Not now', v: 'skip' }]));
-      if (c.v !== 'skip') await D.line({ who: 'you', text: c.v, react: 'shy' });
-      const l = World.raceSettle(S, c.v === 'skip' ? 'skip' : 'praise', Clock.now()); save(); if (l && l.text) await D.line({ who: 'sub', text: l.text, expr: c.v === 'skip' ? 'pout' : 'shy' });
-    }
-    if (!S.raceOwed) break;
+  let O = World.raceOwed(S); if (!O) return false;
+  if (O.praise) {
+    await D.line({ who: 'sub', text: 'And you owe me something you like about me.', expr: 'shy' }, 'choices');
+    const c = await D.choose(PRAISE_SAID.map(t => ({ label: t, v: t })).concat([{ label: 'Not now', v: 'skip' }]));
+    if (c.v !== 'skip') await D.line({ who: 'you', text: c.v, react: 'shy' });
+    const l = World.raceSettle(S, c.v === 'skip' ? 'praiseSkip' : 'praise', Clock.now()); save(); if (l && l.text) await D.line({ who: 'sub', text: l.text, expr: c.v === 'skip' ? 'pout' : 'shy' });
   }
+  O = World.raceOwed(S);
+  if (!O || !(O.cuddle > 0 || O.kisses > 0)) return false;
+  const what = [O.cuddle > 0 ? `${RaceView.NUM[O.cuddle] || O.cuddle} minutes on your lap` : null, O.kisses > 0 ? (O.kisses === 1 ? 'a kiss' : `${RaceView.NUM[O.kisses] || O.kisses} kisses`) : null].filter(Boolean).join(', and ');
+  await D.line({ who: 'sub', text: O.cuddle > 0 ? `And you owe me a cuddle: ${what}.` : `And you owe me ${what}.`, expr: 'happy' }, 'choices');
+  const c = await D.choose([{ label: 'Pay up: come here', v: 'cuddle' }, { label: 'Not now', v: 'skip' }], null,
+    `On your lap on the sofa${O.cuddle > 0 ? `, ${RaceView.NUM[O.cuddle] || O.cuddle} minutes at least` : ''}${O.kisses > 0 ? `, and ${O.kisses === 1 ? 'a kiss' : (RaceView.NUM[O.kisses] || O.kisses) + ' kisses'}: wherever {their} terms allow` : ''}. {They}’ll be counting.`);
+  if (c.v === 'cuddle') return true;
+  const l = World.raceSettle(S, 'cuddleSkip', Clock.now()); save(); if (l && l.text) await D.line({ who: 'sub', text: l.text, expr: 'pout' });
+  return false;
 }
 async function raceYoursFlow() {
-  if (!S.raceOwed || !S.raceOwed.you.length || S.scene || S.activity.kind !== 'idle') return;
-  const D = talker();
-  try { await raceYours(D); } finally { D.close(); save(); refresh(); }
+  if (!World.youOwe(World.raceOwed(S)) || S.scene || S.activity.kind !== 'idle') return;
+  const D = talker(); let cuddle = false;
+  try { cuddle = await raceYours(D); } finally { D.close(); save(); refresh(); }
+  if (cuddle) await cuddleScene({ owed: true });
 }
 // (another game? They asked: yes, or no, settle up; or you ask, and they may not be up for it, which isn't naughty. What's owed so far comes too.)
 async function raceAgainChoice(D, out) {
-  const O = S.raceOwed, owes = !!(O && (O.swats > 0 || O.corner > 0 || O.you.length));
-  const sofar = owes ? [O.swats ? `${name()} owes ${RaceView.NUM[O.swats] || O.swats} swats` : null, O.corner > 0 ? `${O.swats ? '' : name() + ' owes '}${CORNER_MINS[O.corner] || O.corner} minutes in the corner` : null, O.you.length ? `you owe ${O.you.map(k => (k === 'cuddle' ? 'a cuddle' : 'a compliment')).join(' and ')}` : null].filter(Boolean).join('; ') : '';
+  const O = World.raceOwed(S), owes = World.raceOwes(O);
+  const sofar = owes ? [O.swats ? `${name()} owes ${RaceView.NUM[O.swats] || O.swats} swats` : null, O.corner > 0 ? `${O.swats ? '' : name() + ' owes '}${CORNER_MINS[O.corner] || O.corner} minutes in the corner` : null, World.youOwe(O) ? `you owe ${RaceView.youOwe(O)}` : null].filter(Boolean).join('; ') : '';
   const note = owes ? `What’s owed carries over to the next game, and it’s all settled after the last. So far: ${sofar}.` : null;
   const stop = { label: owes ? (out.askAgain ? 'No, settle up' : 'Settle up') : (out.askAgain ? 'Not now' : 'That’s it for now'), v: 'stop' };
   const c = await D.choose(out.askAgain ? [{ label: 'Go on, then', v: 'again' }, stop] : [stop, { label: 'Another game?', v: 'again' }], null, note);

@@ -963,8 +963,18 @@ function raceRules(S, rules, now) {
 // (what their terms allow in the forfeits: swats at all; bare, for the swats or the corner; which implements; corner time)
 function raceTerms(S) {
   const swats = Sub.allows(S.sub, 'spanking'), corner = Sub.allows(S.sub, 'corner'), L = S.sub.limits;
-  return { swats, bare: (swats || corner) && L.bare !== false, implements: swats ? (L.implements || []).filter(k => k !== 'hand' && Sub.allows(S.sub, 'spanking', k)) : [], corner };
+  return { swats, bare: (swats || corner) && L.bare !== false, implements: swats ? (L.implements || []).filter(k => k !== 'hand' && Sub.allows(S.sub, 'spanking', k)) : [], corner,
+    kisses: Sub.KISSES.some(k => Sub.allows(S.sub, 'kiss', k)) };
 }
+// (what you owe them from a race: a cuddle, so many minutes on your lap; kisses in it; a compliment. An older save's list of them, read as
+// it would be now: a cuddle five minutes, a compliment once)
+function raceOwed(S) {
+  const O = S.raceOwed;
+  if (O && Array.isArray(O.you)) { O.cuddle = (O.cuddle || 0) + 5 * O.you.filter(k => k === 'cuddle').length; O.praise = !!O.praise || O.you.includes('praise'); O.kisses = O.kisses || 0; delete O.you; }
+  return O || null;
+}
+const youOwe = O => !!O && (O.cuddle > 0 || O.kisses > 0 || !!O.praise);
+const raceOwes = O => !!O && (O.swats > 0 || O.corner > 0 || youOwe(O));
 function raceProgress(S, res) { if (S.race) { S.race.turns = res.turns; S.race.cheats = res.cheats; } }
 function raceEnd(S, res, now) {
   if (!S.race) return null;
@@ -1006,7 +1016,10 @@ function raceOver(S, res, t, rng, ev) {
   const Sr = S.raceSeries || (S.raceSeries = { games: 0, you: 0, them: 0 });
   Sr.rules = rules;
   if (fin && !ev) { Sr.games++; Sr[res.winner === 'you' ? 'you' : 'them']++; }
-  if (!ev && rules === 'house' && O && (O.swats > 0 || O.corner > 0 || (O.you && O.you.length))) S.raceOwed = out.owed = { swats: O.swats || 0, you: (O.you || []).slice(), bare: !!O.bare && (O.swats > 0 || O.corner > 0), implement: O.swats > 0 && O.implement || null, arm: !!O.arm && O.swats > 0, corner: O.corner || 0, t, lost: Sr.you > Sr.them, mode };
+  // (swats let off ahead of time, and none drawn since: kept for the next game of the run, if there is one)
+  if (!ev && rules === 'house') Sr.credit = (O && O.credit) || 0;
+  if (!ev && rules === 'house' && raceOwes(O)) S.raceOwed = out.owed = { swats: O.swats || 0, bare: !!O.bare && (O.swats > 0 || O.corner > 0), implement: O.swats > 0 && O.implement || null, arm: !!O.arm && O.swats > 0, corner: O.corner || 0,
+    cuddle: O.cuddle || 0, kisses: O.kisses || 0, praise: !!O.praise, t, lost: Sr.you > Sr.them, mode };
   else S.raceOwed = null;
   // (another? Finished, with you here, and not tired, low, sulking or near bed, and not all night: they may ask, more if playful, more
   // still as a sore loser, or to settle it at one each; or you can)
@@ -1039,16 +1052,17 @@ function raceAgain(S, now, o) {
     if (o.no) { applyNeeds(S, { attention: -0.01 }); return { ok: false, reason: 'no', text: line(S, 'race_againDeclined', rng) }; }
     const why = againNo(S, now);
     if (why) return { ok: false, reason: why, text: line(S, 'race_againNo_' + why, rng) };
-    const mode = gameMode(S, S.flags.raceForce, rng), rules = Sr.rules || 'plain', O = S.raceOwed;
+    const mode = gameMode(S, S.flags.raceForce, rng), rules = Sr.rules || 'plain', O = raceOwed(S);
     S.race = { since: now, mode, rules, asked: !!o.theyAsked, turns: 0, again: Sr.games };
     return { ok: true, text: o.theyAsked ? null : line(S, 'race_againYes', rng), rules,
-      game: Object.assign({ seed: rng.int(1, 2 ** 30), mode, rules, owed: O ? { swats: O.swats, you: O.you.slice(), bare: O.bare, implement: O.implement, arm: O.arm, corner: O.corner || 0 } : null, series: Object.assign({}, Sr) }, raceTerms(S)) };
+      game: Object.assign({ seed: rng.int(1, 2 ** 30), mode, rules, owed: O || Sr.credit ? { swats: O ? O.swats : 0, bare: !!O && O.bare, implement: O ? O.implement : null, arm: !!O && O.arm, corner: (O && O.corner) || 0,
+        cuddle: (O && O.cuddle) || 0, kisses: (O && O.kisses) || 0, praise: !!O && !!O.praise, credit: Sr.credit || 0 } : null, series: Object.assign({}, Sr) }, raceTerms(S)) };
   });
 }
 // (settling up: their swats, over your knee (the scene's set up here; World.raceSwatted takes it), or let off; then their time in the corner,
 // as play (World.raceCorner's), or let off; yours, paid, or not)
 function raceSettle(S, what, now) {
-  const O = S.raceOwed; if (!O) return null;
+  const O = raceOwed(S); if (!O) return null;
   advance(S, Math.max(S.clock.t, now), { present: true });
   return withRng(S, rng => {
     const out = { ok: true, what, text: null };
@@ -1082,12 +1096,13 @@ function raceSettle(S, what, now) {
     }
     else if (what === 'letOff') { out.text = line(S, S.rel.desire >= WARM && (S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful) > 0.55 ? 'race_letOffAw' : 'race_letOff', rng); Object.assign(O, { swats: 0, bare: O.corner > 0 && O.bare, implement: null, arm: false }); }
     else if (what === 'cornerOff') { O.corner = 0; O.bare = false; out.text = line(S, 'race_cornerOff', rng); }
-    else if (what === 'cuddle' || what === 'praise') {
-      const i = O.you.indexOf(what); if (i < 0) return { ok: false }; O.you.splice(i, 1);
-      if (what === 'cuddle') { applyNeeds(S, { attention: 0.06 }); applyRel(S, { comfort: 0.005 }); S.last.cuddle = now; out.text = line(S, 'race_cuddle', rng); }
-      else { applyNeeds(S, { attention: 0.05, fun: 0.02 }); applyRel(S, { desire: 0.01 }); out.text = line(S, 'race_praised', rng); }
-    } else if (what === 'skip') { applyNeeds(S, { attention: -0.01 }); out.text = line(S, 'race_youSkip', rng); O.you = []; }
-    if (!(O.swats > 0) && !(O.corner > 0) && !O.you.length) S.raceOwed = null;
+    // (yours: the compliment, said; the cuddle's World.cuddleStart's, with { owed: true }; or not now, and they mind a little)
+    else if (what === 'praise') { if (!O.praise) return { ok: false }; O.praise = false; applyNeeds(S, { attention: 0.05, fun: 0.02 }); applyRel(S, { desire: 0.01 }); out.text = line(S, 'race_praised', rng); }
+    else if (what === 'skip' || what === 'praiseSkip' || what === 'cuddleSkip') {
+      if (what !== 'cuddleSkip') O.praise = false; if (what !== 'praiseSkip') { O.cuddle = 0; O.kisses = 0; }
+      applyNeeds(S, { attention: -0.01 }); out.text = line(S, 'race_youSkip', rng);
+    }
+    if (!raceOwes(O)) S.raceOwed = null;
     return out;
   });
 }
@@ -1105,7 +1120,7 @@ function raceSwatted(S, res, now) {
   if (S.raceOwed) {
     if (word || res.outcome === 'red') S.raceOwed.corner = 0;
     Object.assign(S.raceOwed, { swats: 0, bare: S.raceOwed.corner > 0 && S.raceOwed.bare, implement: null, arm: false });
-    if (F.called || (!S.raceOwed.you.length && !(S.raceOwed.corner > 0))) S.raceOwed = null;
+    if (F.called || !raceOwes(S.raceOwed)) S.raceOwed = null;
   }
   setMarks(S, res.marks, now);
   if (res.salve && marked(S)) salveOn(S, now, { during: true });
@@ -1711,8 +1726,9 @@ function cuddleStart(S, now, o) {
   if (S.activity.kind !== 'idle') return { ok: false, reason: S.activity.kind };
   if (S.scene || S.focus || S.snap || S.puzzle || S.race) return { ok: false, reason: 'busy' };
   if (S.pending.some(p => p.kind === 'aftercare')) return { ok: false, reason: 'aftercare' };
-  // (they'd asked for one: it's that, however you came to it)
-  const ask = S.pending.find(p => p.kind === 'request' && p.what === 'cuddle'), asked = !!(o && o.asked) || !!ask, whined = ask ? !!ask.whine : !!(o && o.whine);
+  // (they'd asked for one: it's that, however you came to it. Owed from a race: so many minutes on your lap, and kisses, and they won't say no)
+  const ask = S.pending.find(p => p.kind === 'request' && p.what === 'cuddle'), whined = ask ? !!ask.whine : !!(o && o.whine);
+  const R = o && o.owed ? raceOwed(S) : null, owed = R && (R.cuddle > 0 || R.kisses > 0) ? { mins: R.cuddle || 0, kisses: R.kisses || 0, paid: 0 } : null, asked = !!(o && o.asked) || !!ask || !!owed;
   if (ask) cuddleAsked(S, ask);
   return withRng(S, rng => {
     const sulk = sulking(S), f = feeling(S);
@@ -1723,13 +1739,23 @@ function cuddleStart(S, now, o) {
     // (what a cuddle gives, as one does; a sulk reached; and just after aftercare, sitting with you)
     const since = S.last.cuddle != null ? (now - S.last.cuddle) / HOUR : Infinity;
     applyNeeds(S, Needs.CARE.cuddle.gives, Needs.effect('cuddle', since)); S.last.cuddle = now;
-    let key = asked ? (whined ? 'cuddle_startWhined' : 'cuddle_startAsked') : 'cuddle_start' + (f === 'warm' ? '' : 'Cool');
+    let key = owed ? 'cuddle_startOwed' : asked ? (whined ? 'cuddle_startWhined' : 'cuddle_startAsked') : 'cuddle_start' + (f === 'warm' ? '' : 'Cool');
+    if (owed) { R.cuddle = 0; R.kisses = 0; if (!raceOwes(R)) S.raceOwed = null; }
     if (sulk) { const s = S.pending.find(p => p.kind === 'brat' && p.act === 'sulk'); if (s) resolveBrat(S, s, 'attention', now); S.flags.sulkUntil = 0; key = 'cuddle_startSulk'; }
     const tg = S.flags.together;
     if (tg && now <= tg.until && tg.left.includes('cuddle')) { applyNeeds(S, Discipline.TOGETHER.cuddle); tg.left = tg.left.filter(x => x !== 'cuddle'); key = 'care_togetherCuddle'; Memory.add(S.memory, now, 'together', { action: 'cuddle' }, 0.3); }
-    S.cuddle = { since: now, mins: 0, dozing: null, wants: null, longer: 0, quietUntil: 0, kisses: { forehead: 0, cheek: 0, lips: 0 }, recent: [], comfort: 0, hairAt: null, from: (o && o.from) || (asked ? 'asked' : 'care') };
-    return { ok: true, text: line(S, key, rng), sulk, together: key === 'care_togetherCuddle' };
+    S.cuddle = { since: now, mins: 0, dozing: null, wants: null, longer: 0, quietUntil: 0, kisses: { forehead: 0, cheek: 0, lips: 0 }, recent: [], comfort: 0, hairAt: null, from: owed ? 'race' : (o && o.from) || (asked ? 'asked' : 'care') };
+    if (owed) S.cuddle.owed = owed;
+    return { ok: true, text: line(S, key, rng), sulk, together: key === 'care_togetherCuddle', owed };
   });
+}
+// (owed from a race, and now paid: the minutes sat, the kisses given)
+const kissed = C => C.kisses.forehead + C.kisses.cheek + C.kisses.lips;
+function cuddlePaid(S, C, t, rng) {
+  const P = C.owed; if (!P || P.paid || C.mins < P.mins - 1e-6 || kissed(C) < P.kisses) return null;
+  P.paid = t; applyNeeds(S, { attention: 0.03 }); applyRel(S, { comfort: 0.004 });
+  Memory.add(S.memory, t, 'raceCuddle', { mins: P.mins, kisses: P.kisses }, 0.3);
+  return line(S, 'race_cuddlePaid', rng);
 }
 // (a minute or so on your lap: what it gives; dozing off, or waking; wanting to get up)
 function cuddleStep(S, t0, t1, present, rng, ev) {
@@ -1744,6 +1770,7 @@ function cuddleStep(S, t0, t1, present, rng, ev) {
   C.acc = Math.min((C.acc || 0) + 0.0015 * dt * k, Math.max(0, CUDDLE.comfortMax - C.comfort));
   if (C.acc >= 0.001) { const d = Math.floor(C.acc * 1000) / 1000; applyRel(S, { comfort: d }); C.comfort += d; C.acc -= d; }
   const r = cuddleRng(S, C, Math.floor(t1 / STEP) + Math.round(C.mins));
+  if (C.owed && !C.owed.paid && !C.dozing) { const said = cuddlePaid(S, C, t1, r); if (said) { ev.push({ t: t1, type: 'cuddlePaid', text: said }); return; } }
   if (C.dozing) {
     if (S.needs.rest >= CUDDLE.wakeRest || t1 - C.dozing > CUDDLE.dozeMax * MIN) { C.dozing = null; ev.push({ t: t1, type: 'cuddleWoke', text: line(S, 'cuddle_woke', r) }); }
     return;
@@ -1758,7 +1785,7 @@ function cuddleStep(S, t0, t1, present, rng, ev) {
   // (wanting to get up: hungry; restless after a good while, the more playful and the less needy; their bedtime come)
   const T = S.sub.traits, why = S.needs.fed < FEND - 0.05 ? 'hungry'
     : crossed(localMin(t0, S.clock.tz), localMin(t1, S.clock.tz), intendedBed(S, t1)) ? 'bed'
-    : C.mins > CUDDLE.restless && r.chance(1 - Math.exp(-(0.01 + 0.02 * (1 - S.needs.fun) + 0.02 * T.playful - 0.01 * T.needy) * dt)) ? 'restless' : null;
+    : C.mins > CUDDLE.restless && !(C.owed && !C.owed.paid) && r.chance(1 - Math.exp(-(0.01 + 0.02 * (1 - S.needs.fun) + 0.02 * T.playful - 0.01 * T.needy) * dt)) ? 'restless' : null;
   if (why) { C.wants = { why, t: t1 }; ev.push({ t: t1, type: 'cuddleWants', why, text: line(S, 'cuddle_wants_' + why, r) }); }
 }
 // (a kiss, or their hair stroked, or held close)
@@ -1789,6 +1816,8 @@ function cuddleDo(S, what, now) {
       out.expr = many ? 'happy' : out.turned ? 'shy' : w === 'lips' ? 'tender' : w === 'cheek' ? 'shy' : 'soft';
       if (cool && !out.turned && !many) out.expr = 'soft';
       out.blush = w === 'lips' ? 2 : w === 'cheek' || out.turned ? 1 : 0;
+      // (the last kiss owed, the time sat too: it's paid)
+      const paid = C.owed && !C.owed.paid ? cuddlePaid(S, C, now, rng) : null; if (paid) { out.paid = true; out.text = paid; out.expr = 'happy'; }
     } else if (what === 'hair') {
       applyNeeds(S, { rest: 0.008 * k }); applyRel(S, { comfort: 0.002 * k }); C.hairAt = now; C.recent.push(now);
       out.text = line(S, 'cuddle_hair' + (cool ? 'Cool' : ''), rng); out.expr = S.needs.rest < 0.4 ? 'sleepy' : 'soft';
@@ -1822,6 +1851,8 @@ function cuddleEnd(S, now, how) {
 function endCuddle(S, t, how, rng, ev) {
   const C = S.cuddle; if (!C) return null; S.cuddle = null;
   const mins = Math.round(C.mins), dozing = !!C.dozing, out = { ok: true, how, mins, kisses: Object.assign({}, C.kisses), dozed: dozing };
+  // (owed, and not all of it given: up before the time, or short of kisses. They mind, a little)
+  if (C.owed) { out.owed = Object.assign({}, C.owed); if (!C.owed.paid) { out.short = true; applyNeeds(S, { attention: -0.01 }); } }
   S.last.cuddle = t;
   Memory.add(S.memory, t, 'cuddle', { mins, kisses: C.kisses.forehead + C.kisses.cheek + C.kisses.lips, how }, 0.3);
   if (how === 'carry' && dozing) {
@@ -1831,7 +1862,7 @@ function endCuddle(S, t, how, rng, ev) {
     out.text = line(S, 'cuddle_carried', rng);
   } else if (how === 'up' || how === 'theyUp') out.text = line(S, 'cuddle_up_' + ((C.wants && C.wants.why) || 'restless'), rng);
   else if (how === 'wake' || (how === 'you' && dozing)) out.text = line(S, 'cuddle_woken', rng);
-  else if (how === 'you') out.text = line(S, 'cuddle_end' + (feeling(S) === 'warm' ? '' : 'Cool'), rng);
+  else if (how === 'you') out.text = line(S, out.short ? 'race_cuddleShort' : 'cuddle_end' + (feeling(S) === 'warm' ? '' : 'Cool'), rng);
   if (ev) ev.push(Object.assign({ t, type: 'cuddleEnded' }, out));
   return out;
 }
@@ -4489,7 +4520,7 @@ function status(S) {
     wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, trust: trustReady(S), dayTalk: canDayTalk(S, S.clock.t), earlyNight: canEarlyNight(S, S.clock.t), bedSoon: S.flags.bedSoon || null, feeling: feeling(S) };
 }
 
-const api = { unground, groundServed, BACK_HALF, ASK_BACK_AGAIN, ASK_CUDDLE_AT, ASK_CUDDLE_AGAIN, illDrink, illFeel, illUp, onTheMend, illHas, MEND_HOURS, DRINK_GAP, DRINK_MINS, clearUp, TISSUE_RATE, TISSUE_MAX, illTalk, illWant, illMood, creamSoon, ILL_WANT_GAP, CREAM_SOON, illCuddleStart, illCuddleEnd, ILL_CUDDLE, canTalkThrough, talkThrough, RESENT, MEND_RATE, MEND_TO, KEPT_WORD, canOwnUp, ownUp, OWN_WITHIN, canCheckIn, checkIn, standBy, canChoose, letChoose, strictWeek, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, cuddleStart, cuddleDo, cuddleAnswer, cuddleEnd, KISS, CUDDLE, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+const api = { unground, groundServed, BACK_HALF, ASK_BACK_AGAIN, ASK_CUDDLE_AT, ASK_CUDDLE_AGAIN, illDrink, illFeel, illUp, onTheMend, illHas, MEND_HOURS, DRINK_GAP, DRINK_MINS, clearUp, TISSUE_RATE, TISSUE_MAX, illTalk, illWant, illMood, creamSoon, ILL_WANT_GAP, CREAM_SOON, illCuddleStart, illCuddleEnd, ILL_CUDDLE, canTalkThrough, talkThrough, RESENT, MEND_RATE, MEND_TO, KEPT_WORD, canOwnUp, ownUp, OWN_WITHIN, canCheckIn, checkIn, standBy, canChoose, letChoose, strictWeek, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, cuddleStart, cuddleDo, cuddleAnswer, cuddleEnd, KISS, CUDDLE, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, raceOwed, youOwe, raceOwes, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, trust, trustAhead, TRUST, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_FADE, TENDER_MIN, tenderFor, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;

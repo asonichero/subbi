@@ -1000,15 +1000,19 @@ test('the race game with you: plain or house rules, asked for or kept plain; for
   World.raceEnd(H, { finished: false, turns: 2, cheats: [] }, t + 21 * World.MIN);
   // (their word, in a forfeit: it stopped; and a day of plain)
   const W = ready(3, 'fair'), wr = World.raceStart(W, t, { joined: true }); World.raceRules(W, 'house', t);
-  W.race.rules = 'house'; World.raceEnd(W, { finished: true, winner: 'you', mode: 'fair', rules: 'house', cheats: [], owed: { swats: 3, you: ['cuddle'] }, turns: 20 }, t + 3 * World.MIN);
+  W.race.rules = 'house'; World.raceEnd(W, { finished: true, winner: 'you', mode: 'fair', rules: 'house', cheats: [], owed: { swats: 3, cuddle: 5 }, turns: 20 }, t + 3 * World.MIN);
   assert.ok(World.raceSettle(W, 'swats', t + 4 * World.MIN).ok);
   const ww = World.raceSwatted(W, { outcome: 'word', hits: 1, peak: 0.2, marks: {} }, t + 5 * World.MIN); assert.ok(ww.word && !W.scene);
-  assert.ok(W.raceOwed && W.raceOwed.you.length, 'your cuddle’s still owed');
-  const cu = World.raceSettle(W, 'cuddle', t + 6 * World.MIN); assert.ok(cu.ok && cu.text && !W.raceOwed);
+  assert.ok(W.raceOwed && W.raceOwed.cuddle === 5, 'your cuddle’s still owed');
+  // (paid on your lap: five minutes, and it's paid; nothing more owed)
+  W.activity = { kind: 'idle', since: W.clock.t }; W.pastime = null;
+  const cu = World.cuddleStart(W, t + 6 * World.MIN, { owed: true }); assert.ok(cu.ok && cu.text && cu.owed && cu.owed.mins === 5 && !W.raceOwed && W.cuddle.from === 'race');
+  const paid = World.advance(W, t + 12 * World.MIN, { present: true }).find(e => e.type === 'cuddlePaid'); assert.ok(paid && paid.text && W.cuddle.owed.paid);
+  const ce = World.cuddleEnd(W, t + 13 * World.MIN); assert.ok(ce.ok && !ce.short && ce.owed);
   assert.equal(World.raceStart(W, t + 30 * World.MIN, { joined: true }).plain, 'word'); World.raceEnd(W, { finished: false, turns: 0, cheats: [] }, t + 31 * World.MIN);
   // (let off: nothing given; and swats aren't on offer where their terms don't allow a spanking)
   const L = ready(4, 'fair'); World.raceStart(L, t, { joined: true }); World.raceRules(L, 'house', t);
-  World.raceEnd(L, { finished: true, winner: 'them', mode: 'fair', rules: 'house', cheats: [], owed: { swats: 5, you: [] }, turns: 20 }, t + 3 * World.MIN);
+  World.raceEnd(L, { finished: true, winner: 'them', mode: 'fair', rules: 'house', cheats: [], owed: { swats: 5 }, turns: 20 }, t + 3 * World.MIN);
   const lo = World.raceSettle(L, 'letOff', t + 4 * World.MIN); assert.ok(lo.text && !L.raceOwed && !L.marks.cheek);
   const N = ready(5, 'fair'); N.sub.limits.consequences = N.sub.limits.consequences.filter(k => k !== 'spanking');
   const nr = World.raceStart(N, t, { joined: true }); assert.equal(nr.game.swats, false);
@@ -1035,12 +1039,12 @@ test('another game before settling up: they ask, or you do; what’s owed carrie
   const ready = seed => { const S = make({}, seed); Object.assign(S.rel, WARMREL); World.advance(S, t, { present: true }); S.activity = { kind: 'idle', since: t }; S.pastime = null; S.pending = []; S.flags.sulkUntil = 0; for (const k in S.needs) S.needs[k] = 0.8; World.force(S, 'race', { mode: 'fair' }); return S; };
   const play = G => { let k = 0; while (!G.over && k++ < 400) Race.roll(G); return Race.result(G); };
   const S = ready(1), r = World.raceStart(S, t, { joined: true }); World.raceRules(S, 'house', t);
-  const o1 = World.raceEnd(S, { finished: true, winner: 'you', mode: 'fair', rules: 'house', cheats: [], owed: { swats: 3, you: ['cuddle'] }, turns: 20 }, t + 20 * World.MIN);
+  const o1 = World.raceEnd(S, { finished: true, winner: 'you', mode: 'fair', rules: 'house', cheats: [], owed: { swats: 3, cuddle: 5 }, turns: 20 }, t + 20 * World.MIN);
   assert.ok(o1.canAgain && S.raceOwed.swats === 3); assert.deepEqual([o1.series.games, o1.series.you, o1.series.them], [1, 1, 0]);
   // (you ask: the same rules, and the game starts owing what's owed)
   const a = World.raceAgain(S, t + 21 * World.MIN, {}); assert.ok(a.ok && a.text && S.race, a.reason); assert.equal(a.game.rules, 'house');
-  assert.deepEqual(a.game.owed, { swats: 3, you: ['cuddle'], bare: false, implement: null, arm: false, corner: 0 }); assert.equal(a.game.series.games, 1);
-  const G = Race.create(a.game); assert.equal(G.owed.swats, 3, 'carried over'); assert.deepEqual(G.owed.you, ['cuddle']);
+  assert.deepEqual(a.game.owed, { swats: 3, bare: false, implement: null, arm: false, corner: 0, cuddle: 5, kisses: 0, praise: false, credit: 0 }); assert.equal(a.game.series.games, 1);
+  const G = Race.create(a.game); assert.equal(G.owed.swats, 3, 'carried over'); assert.equal(G.owed.cuddle, 5);
   const res = play(G); assert.ok(res.owed.swats >= 3);
   const o2 = World.raceEnd(S, res, t + 40 * World.MIN); assert.equal(S.raceOwed.swats, res.owed.swats, 'all of it, to settle once'); assert.equal(o2.series.games, 2);
   const sc = World.raceSettle(S, 'swats', t + 41 * World.MIN); assert.equal(sc.n, res.owed.swats);
@@ -1049,16 +1053,16 @@ test('another game before settling up: they ask, or you do; what’s owed carrie
   let asked = 0;
   for (let seed = 10; seed < 40; seed++) {
     const P = ready(seed); P.sub.traits.playful = 0.8; World.raceStart(P, t, { joined: true }); World.raceRules(P, 'plain', t);
-    const po = World.raceEnd(P, { finished: true, winner: seed % 2 ? 'you' : 'them', mode: 'fair', rules: 'plain', cheats: [], owed: { swats: 0, you: [] }, turns: 20 }, t + 20 * World.MIN);
+    const po = World.raceEnd(P, { finished: true, winner: seed % 2 ? 'you' : 'them', mode: 'fair', rules: 'plain', cheats: [], owed: { swats: 0 }, turns: 20 }, t + 20 * World.MIN);
     if (po.askAgain) { asked++; assert.ok(po.lines.some(l => /^race_again/.test(l.key))); if (asked === 1) { const f = P.needs.attention, n = World.raceAgain(P, t + 21 * World.MIN, { no: true }); assert.ok(!n.ok && n.text && !P.race); assert.ok(P.needs.attention < f); } }
   }
   assert.ok(asked >= 3 && asked < 30, 'sometimes: ' + asked);
   // (tired, or near bed: not another, and that isn't naughty; and not more than five)
   const T = ready(2); World.raceStart(T, t, { joined: true }); World.raceRules(T, 'plain', t);
-  T.needs.rest = 0.2; const to = World.raceEnd(T, { finished: true, winner: 'you', mode: 'fair', rules: 'plain', cheats: [], owed: { swats: 0, you: [] }, turns: 20 }, t + 20 * World.MIN);
+  T.needs.rest = 0.2; const to = World.raceEnd(T, { finished: true, winner: 'you', mode: 'fair', rules: 'plain', cheats: [], owed: { swats: 0 }, turns: 20 }, t + 20 * World.MIN);
   assert.ok(!to.canAgain); const nb = T.breaches.length, tn = World.raceAgain(T, t + 21 * World.MIN, {}); assert.equal(tn.reason, 'tired'); assert.ok(tn.text); assert.equal(T.breaches.length, nb, 'not naughty');
   const F = ready(3); World.raceStart(F, t, { joined: true }); World.raceRules(F, 'plain', t);
-  let fo; for (let i = 0; i < 5; i++) { if (i) assert.ok(World.raceAgain(F, t + (20 * i + 1) * World.MIN, {}).ok, 'game ' + (i + 1)); fo = World.raceEnd(F, { finished: true, winner: 'them', mode: 'fair', rules: 'plain', cheats: [], owed: { swats: 0, you: [] }, turns: 20 }, t + 20 * (i + 1) * World.MIN); }
+  let fo; for (let i = 0; i < 5; i++) { if (i) assert.ok(World.raceAgain(F, t + (20 * i + 1) * World.MIN, {}).ok, 'game ' + (i + 1)); fo = World.raceEnd(F, { finished: true, winner: 'them', mode: 'fair', rules: 'plain', cheats: [], owed: { swats: 0 }, turns: 20 }, t + 20 * (i + 1) * World.MIN); }
   assert.ok(!fo.canAgain, 'five’s enough'); assert.equal(World.raceAgain(F, t + 120 * World.MIN, {}).reason, 'enough');
 });
 
@@ -1075,7 +1079,7 @@ test('forfeit swats: as many as the die said; how they take it (playful, wanting
   const owed = (seed, rel, needs, o) => {
     const S = make({}, seed); Object.assign(S.rel, rel); World.advance(S, t, { present: true }); S.activity = { kind: 'idle', since: t }; S.pastime = null; S.pending = []; S.flags.sulkUntil = 0;
     for (const k in S.needs) S.needs[k] = needs; World.force(S, 'race', { mode: (o && o.mode) || 'fair' }); World.raceStart(S, t, { joined: true }); S.race.rules = 'house';
-    World.raceEnd(S, { finished: true, winner: (o && o.winner) || 'them', mode: (o && o.mode) || 'fair', rules: 'house', cheats: [], owed: { swats: 4, you: ['cuddle'] }, turns: 20 }, t + 3 * World.MIN);
+    World.raceEnd(S, { finished: true, winner: (o && o.winner) || 'them', mode: (o && o.mode) || 'fair', rules: 'house', cheats: [], owed: { swats: 4, cuddle: 5 }, turns: 20 }, t + 3 * World.MIN);
     return S;
   };
   // (warm, fond and playful: some want more, and "forget" a count; none of them sour)
@@ -1247,7 +1251,8 @@ test('the race board: forty-eight squares, a forfeit nearly one in three, and fo
     if (G.owed.bare) how.bare++; if (G.owed.implement) how.impl[G.owed.implement] = (how.impl[G.owed.implement] || 0) + 1;
     if (G.owed.implement === 'belt') assert.ok(G.owed.arm, 'the belt, over the arm'); if (G.owed.implement === 'spoon') assert.ok(!G.owed.arm);
   }
-  for (const k of ['them:swats', 'them:extra', 'them:bare', 'them:implement', 'them:swap', 'them:miss', 'you:letOff', 'you:swap', 'you:cuddle']) assert.ok(seen.has(k), k);
+  for (const k of ['them:swats', 'them:extra', 'them:bare', 'them:implement', 'them:swap', 'them:miss', 'them:manners', 'you:letOff', 'you:swap', 'you:cuddle', 'you:praise']) assert.ok(seen.has(k), k);
+  assert.ok(!seen.has('them:nice') && !seen.has('you:kisses'), 'nothing nice to say; no kisses where their terms have none');
   assert.ok(how.bare && how.impl.spoon && how.impl.belt);
   // (not in their terms: no bare, no implement; no spanking at all: none of it)
   for (let seed = 1; seed <= 30; seed++) {
@@ -1258,12 +1263,12 @@ test('the race board: forty-eight squares, a forfeit nearly one in three, and fo
   // (settled: with the implement, over the arm, bare)
   const S = make({}, 3); World.advance(S, T0 + 9 * HOUR, { present: true }); S.activity = { kind: 'idle', since: S.clock.t }; S.pending = [];
   S.sub.limits.implements = ['hand', 'belt']; S.sub.limits.consequences = Array.from(new Set(S.sub.limits.consequences.concat(['spanking'])));
-  S.raceOwed = { swats: 4, you: [], bare: true, implement: 'belt', arm: true, t: S.clock.t, lost: false, mode: 'fair' };
+  S.raceOwed = { swats: 4, bare: true, implement: 'belt', arm: true, t: S.clock.t, lost: false, mode: 'fair' };
   const sc = World.raceSettle(S, 'swats', S.clock.t + World.MIN);
   assert.ok(sc.ok); assert.equal(sc.implement, 'belt'); assert.equal(sc.position, 'arm'); assert.ok(sc.bare);
   World.raceSwatted(S, { outcome: 'done', hits: 4, peak: 0.4, marks: { cheekR: 0.3 } }, S.clock.t + 3 * World.MIN); assert.equal(S.raceOwed, null);
   // (no longer in their terms: the hand, after all)
-  S.sub.limits.implements = ['hand']; S.raceOwed = { swats: 2, you: [], bare: false, implement: 'belt', arm: true, t: S.clock.t, lost: false, mode: 'fair' };
+  S.sub.limits.implements = ['hand']; S.raceOwed = { swats: 2, bare: false, implement: 'belt', arm: true, t: S.clock.t, lost: false, mode: 'fair' };
   const s2 = World.raceSettle(S, 'swats', S.clock.t + 10 * World.MIN); assert.equal(s2.implement, 'hand'); assert.equal(s2.position, 'otk');
 });
 
@@ -1273,21 +1278,21 @@ test('the race: a corner card, five minutes after, as play: no aftercare, nothin
   let drawn = 0, plain = 0;
   for (let seed = 1; seed <= 60; seed++) {
     const G = play(Race.create({ seed, mode: 'fair', rules: 'house', swats: seed % 2 === 0, corner: true }));
-    if (G.forfeits.some(f => f.kind === 'corner')) { drawn++; assert.ok(G.owed.corner > 0 && G.owed.corner <= Race.CORNER_MAX && G.owed.corner % Race.CORNER_MINS === 0); if (seed % 2) plain++; }
+    if (G.forfeits.some(f => f.kind === 'corner')) { drawn++; assert.ok(G.owed.corner >= Race.CORNER_MINS && G.owed.corner <= Race.CORNER_MAX); if (seed % 2) plain++; }
     assert.equal(Race.result(G).owed.corner, G.owed.corner);
     const N = play(Race.create({ seed, mode: 'fair', rules: 'house', swats: true, corner: false })); assert.ok(!N.forfeits.some(f => f.kind === 'corner') && !N.owed.corner);
   }
   assert.ok(drawn >= 10 && plain >= 3, 'drawn, with swats in their terms or not');
   // (carried into a rematch)
-  assert.equal(Race.create({ seed: 1, rules: 'house', corner: true, owed: { swats: 0, you: [], corner: 10 } }).owed.corner, 10);
+  assert.equal(Race.create({ seed: 1, rules: 'house', corner: true, owed: { swats: 0, corner: 10 } }).owed.corner, 10);
   const S = make({}, 3); World.advance(S, T0 + 9 * HOUR, { present: true }); S.activity = { kind: 'idle', since: S.clock.t }; S.pending = []; S.pastime = null;
   S.sub.limits.consequences = Array.from(new Set(S.sub.limits.consequences.concat(['spanking', 'corner'])));
   // (settled: the corner, then what you owe them once they're out)
   let t = S.clock.t + World.MIN;
-  S.raceOwed = { swats: 0, you: ['cuddle'], bare: false, implement: null, arm: false, corner: 5, t, lost: false, mode: 'fair' };
+  S.raceOwed = { swats: 0, cuddle: 5, bare: false, implement: null, arm: false, corner: 5, t, lost: false, mode: 'fair' };
   const c = World.raceSettle(S, 'corner', t);
   assert.ok(c.ok); assert.equal(S.activity.kind, 'corner'); assert.ok(S.activity.play); assert.equal(S.activity.until - t, 5 * World.MIN);
-  assert.ok(S.raceOwed && S.raceOwed.corner === 0 && S.raceOwed.you.length === 1);
+  assert.ok(S.raceOwed && S.raceOwed.corner === 0 && S.raceOwed.cuddle === 5);
   // (called on fidgeting: a minute more, not two)
   let called = null;
   for (let x = t + 15000; x < S.activity.until && !called; x += 1000) if (World.cornerAct(S, x)) { const r = World.cornerCall(S, x); if (r.ok) called = r; }
@@ -1296,18 +1301,18 @@ test('the race: a corner card, five minutes after, as play: no aftercare, nothin
   const ev = World.advance(S, S.activity.until + World.MIN, { present: true }), e = ev.find(x => x.type === 'served');
   assert.ok(e && e.play && e.kind === 'corner' && !e.aftercare && !e.breach && e.text);
   assert.notEqual(S.activity.kind, 'corner'); assert.ok(!S.pending.some(p => p.kind === 'aftercare')); assert.equal(S.breaches.length, breaches);
-  assert.ok(S.raceOwed && S.raceOwed.you[0] === 'cuddle');
+  assert.ok(S.raceOwed && S.raceOwed.cuddle === 5);
   // (you go, and it ends there: no slipping off on the list)
-  S.activity = { kind: 'idle', since: S.clock.t }; t = S.clock.t + World.MIN; S.raceOwed = { swats: 0, you: [], bare: false, implement: null, arm: false, corner: 10, t, lost: false, mode: 'fair' };
+  S.activity = { kind: 'idle', since: S.clock.t }; t = S.clock.t + World.MIN; S.raceOwed = { swats: 0, bare: false, implement: null, arm: false, corner: 10, t, lost: false, mode: 'fair' };
   assert.ok(World.raceSettle(S, 'corner', t).ok); assert.equal(S.raceOwed, null);
   const ev2 = World.advance(S, t + 30 * World.MIN, { present: false });
   assert.notEqual(S.activity.kind, 'corner'); assert.ok(!ev2.some(x => x.type === 'cornerLeft')); assert.ok(!S.breaches.slice(breaches).some(b => b.rule === 'defied'), 'not refusing a consequence');
   // (let off; and their word, or red, in the swats takes the corner with it; the swats done, it's still owed)
   S.activity = { kind: 'idle', since: S.clock.t }; t = S.clock.t + World.MIN;
-  S.raceOwed = { swats: 0, you: [], bare: false, implement: null, arm: false, corner: 5, t, lost: false, mode: 'fair' };
+  S.raceOwed = { swats: 0, bare: false, implement: null, arm: false, corner: 5, t, lost: false, mode: 'fair' };
   assert.ok(World.raceSettle(S, 'cornerOff', t).ok); assert.equal(S.raceOwed, null);
   for (const [outcome, kept] of [['word', false], ['red', false], ['done', true]]) {
-    S.scene = null; S.raceOwed = { swats: 2, you: [], bare: false, implement: null, arm: false, corner: 5, t, lost: false, mode: 'fair' };
+    S.scene = null; S.raceOwed = { swats: 2, bare: false, implement: null, arm: false, corner: 5, t, lost: false, mode: 'fair' };
     assert.ok(World.raceSettle(S, 'swats', t).ok);
     World.raceSwatted(S, { outcome, hits: 2, peak: 0.3, marks: {} }, t + World.MIN);
     assert.equal(!!(S.raceOwed && S.raceOwed.corner === 5), kept, outcome);
@@ -1315,7 +1320,7 @@ test('the race: a corner card, five minutes after, as play: no aftercare, nothin
   // (bare: drawn, it's for the corner too, after the swats or let off them; not if their terms rule a bare corner out)
   for (const [settle, bareOk] of [['swats', true], ['letOff', true], ['swats', false]]) {
     S.sub.limits.bare = bareOk ? undefined : false; S.scene = null; S.activity = { kind: 'idle', since: S.clock.t }; t = S.clock.t + World.MIN;
-    S.raceOwed = { swats: 2, you: [], bare: true, implement: null, arm: false, corner: 5, t, lost: false, mode: 'fair' };
+    S.raceOwed = { swats: 2, bare: true, implement: null, arm: false, corner: 5, t, lost: false, mode: 'fair' };
     if (settle === 'swats') { assert.ok(World.raceSettle(S, 'swats', t).ok); World.raceSwatted(S, { outcome: 'done', hits: 2, peak: 0.3, marks: {} }, t); }
     else World.raceSettle(S, 'letOff', t);
     assert.ok(S.raceOwed.bare && S.raceOwed.corner === 5, settle);
@@ -1337,13 +1342,61 @@ test('the race: a miscount that drew a swap or a forfeit’s how, caught, is und
     const G = Race.create({ seed, mode: seed % 2 ? 'playful' : 'malicious', rules: 'house', swats: true, bare: true, implements: ['paddle'] });
     let k = 0;
     while (!G.over && k++ < 600) {
-      const before = JSON.stringify({ you: G.pos.you, owed: G.owed });
+      const before = JSON.stringify({ you: G.pos.you, owed: G.owed, deck: G.decks.them, n: G.forfeits.length });
       const r = Race.roll(G);
-      if (r && r.cheat && r.forfeit && ['swap', 'bare', 'implement', 'extra'].includes(r.forfeit.kind)) {
+      if (r && r.cheat && r.forfeit && !(r.ask && r.ask.how !== 'asks') && ['swap', 'bare', 'implement', 'extra', 'back'].includes(r.forfeit.kind)) {
         const a = Race.accuse(G); assert.ok(a.caught);
-        if (!a.forfeit) { assert.equal(JSON.stringify({ you: G.pos.you, owed: G.owed }), before, r.forfeit.kind); undone++; }
+        // (the card's back on the deck, and drawn again if they land on a star after all)
+        if (!a.forfeit) { assert.equal(JSON.stringify({ you: G.pos.you, owed: G.owed, deck: G.decks.them, n: G.forfeits.length }), before, r.forfeit.kind); undone++; }
+        else if (JSON.parse(before).deck.length) assert.equal(a.forfeit.kind, r.forfeit.kind, 'the same card, drawn again');
       }
     }
   }
   assert.ok(undone >= 1, 'found one to undo');
+});
+
+test('the race’s forfeits: sent back lands again, swap only from in front, let off ahead of time, asking properly or a swat more, and yours: kisses as theirs are swats, a cuddle that adds up, one compliment', () => {
+  const Race = require('../js/race.js');
+  const play = (G, f) => { let k = 0; while (!G.over && k++ < 600) { const r = Race.roll(G); if (f) f(r, G); } return G; };
+  let chained = 0, swapped = 0, backFive = 0, credit = 0, forgot = 0, wont = 0, asked = 0, kisses = 0, swats = 0;
+  for (let seed = 1; seed <= 300; seed++) {
+    const mode = ['fair', 'playful', 'malicious'][seed % 3];
+    const G = play(Race.create({ seed, mode, rules: 'house', swats: true, kisses: true, corner: true }), (r, G) => {
+      if (!r || r.skipped) return;
+      // (back three or five onto a star, a shortcut or a slip: that too)
+      const f = r.forfeit; if (f && f.back) { assert.equal(f.from - f.to, Math.min(f.from, f.back)); if (f.then && (f.then.forfeit || f.then.jump)) chained++; }
+      if (f && f.kind === 'swap') { if (f.swap) { swapped++; assert.ok(f.swap[f.who][0] > f.swap[f.who][1], 'swapped from in front'); } else { backFive++; assert.equal(f.back, 5); } }
+      if (r.ask) { if (r.ask.how === 'forgot') forgot++; else if (r.ask.how === 'wont') wont++; else asked++; if (r.ask.how !== 'asks') assert.equal(r.ask.swats, 1); }
+    });
+    for (const x of G.forfeits) { if (x.kind === 'kisses' || x.kind === 'moreKisses') kisses++; if (x.kind === 'swats' || x.kind === 'extra') swats++; }
+    assert.ok(G.forfeits.filter(x => x.kind === 'praise').length <= 1, 'one compliment owed at most');
+    assert.ok(G.owed.cuddle % Race.CUDDLE_MINS === 0);
+    if (G.forfeits.some(x => x.kind === 'letOff')) credit++;
+    assert.ok(!G.forfeits.some(x => x.kind === 'nice'));
+  }
+  assert.ok(chained >= 5 && swapped >= 5 && backFive >= 5, `${chained} ${swapped} ${backFive}`);
+  assert.ok(forgot >= 5 && wont >= 5 && asked > forgot + wont, `${asked} ${forgot} ${wont}`);
+  assert.ok(Math.abs(kisses - swats) < 0.15 * swats, `kisses ${kisses}, swats ${swats}: as often as each other`);
+  // (a card set on top of the deck, and the counter put where the die will land it on a star)
+  const onStar = (G, who, top) => { G.next = who; G.decks[who] = [top]; const n = Race.roll(JSON.parse(JSON.stringify(G))).roll; G.pos[who] = 8 - n; G.next = who; return Race.roll(G); };
+  // (let off two with nothing owed yet: off the next swats drawn)
+  const L = Race.create({ seed: 1, rules: 'house', swats: true });
+  const lr = onStar(L, 'you', 'letOff'); assert.equal(lr.forfeit.credit, 2); assert.equal(L.owed.credit, 2);
+  const sr = onStar(L, 'them', 'swats'); assert.equal(sr.forfeit.off, Math.min(2, sr.forfeit.n)); assert.equal(L.owed.swats, sr.forfeit.n - sr.forfeit.off); assert.equal(L.owed.credit, 2 - sr.forfeit.off);
+  // (a cuddle carried over, and another drawn: ten minutes; kisses, as many as the die said)
+  const K = Race.create({ seed: 3, rules: 'house', swats: true, kisses: true, owed: { cuddle: 5 } });
+  const cr = onStar(K, 'you', 'cuddle'); assert.equal(K.owed.cuddle, 10); assert.ok(/10 in all/.test(cr.forfeit.text));
+  const kr = onStar(K, 'you', 'kisses'); assert.equal(K.owed.kisses, kr.roll);
+  // (a compliment already owed, from the game before: not in the deck again)
+  const P = Race.create({ seed: 2, rules: 'house', swats: true, owed: { praise: true } });
+  play(P); assert.ok(!P.forfeits.some(x => x.kind === 'praise') && P.owed.praise);
+  // (an older save's list: a cuddle, five minutes; a compliment)
+  assert.deepEqual(Race.owedFrom({ swats: 2, you: ['cuddle', 'praise'] }), { swats: 2, credit: 0, bare: false, implement: null, arm: false, corner: 0, cuddle: 5, kisses: 0, praise: true });
+  // (no kisses in their terms, none in the deck; no swats, and asking properly costs a minute in the corner)
+  let minutes = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const C = play(Race.create({ seed, mode: 'malicious', rules: 'house', swats: false, corner: true }), r => { if (r && r.ask && r.ask.how !== 'asks' && r.ask.corner) minutes++; });
+    assert.ok(!C.forfeits.some(x => /kiss/i.test(x.kind)) && !C.owed.swats && C.owed.corner <= Race.CORNER_MAX);
+  }
+  assert.ok(minutes >= 1, 'a minute more in the corner');
 });

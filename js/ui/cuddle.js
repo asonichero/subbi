@@ -5,8 +5,11 @@
 // enough for now. Asking to get up, they say so, and it's yours to let them or keep them a little longer; asleep on you, let them sleep,
 // carry them to bed, or wake them gently. It runs as long as you're there: the world ticks under it (o.tick), and leaving the app ends it.
 //
-//   CuddleView.open({ look, body, kisses, night, warm, ask, opening, voice: { you(key) → text }, act(what) → result, answer(yes) → result,
-//     end(how) → result, tick() → { events, state: { mins, dozing, wants, warm } | null } }) → Promise<result>   · CuddleView.active
+// Owed from a race (o.owed): how much of it's given shows under the picture ("3 of 10 min · 2 of 5 kisses"), till it's paid.
+//
+//   CuddleView.open({ look, body, kisses, night, warm, ask, opening, owed?: { mins, kisses, kissed, paid }, voice: { you(key) → text },
+//     act(what) → result, answer(yes) → result, end(how) → result, tick() → { events, state: { mins, dozing, wants, warm, owed } | null } })
+//     → Promise<result>   · CuddleView.active
 (function (root) {
 'use strict';
 const { Figure, Pix } = root;
@@ -77,7 +80,7 @@ function open(o) {
   return new Promise(resolve => {
     active = true;
     const V0 = o.voice || {}, kisses = o.kisses || ['forehead', 'cheek', 'lips'];
-    const st = { warm: o.warm !== false, mins: 0, dozing: false, wants: null, busy: false, react: null, reactT: 0, blinkT: 2 + Math.random() * 3, blink: 0, saidT: 0, ended: null };
+    const st = { warm: o.warm !== false, mins: 0, dozing: false, wants: null, busy: false, react: null, reactT: 0, blinkT: 2 + Math.random() * 3, blink: 0, saidT: 0, ended: null, owed: o.owed || null };
     const wrap = el('div'); wrap.id = 'scene'; wrap.classList.add('cuddleview');
     const view = el('div', 'view'), cv = el('canvas', 'main'), phase = el('div', 'phase panel'), said = el('div', 'said panel gone');
     cv.width = W; cv.height = H; view.append(cv, phase, said);
@@ -123,6 +126,9 @@ function open(o) {
       if (st.busy || st.ended) return;
       const r = o.act(what); if (!r) return;
       if (!r.ok) { if (r.reason === 'gone') return finish(null); return; }
+      // (a kiss owed, given; the last of it, and it's paid)
+      if (st.owed && (r.kissed || (st.dozing && what === 'forehead'))) st.owed.kissed++;
+      if (st.owed && r.paid) st.owed.paid = true;
       react(r);
     }
     async function answer(yes) {
@@ -148,10 +154,11 @@ function open(o) {
         if (e.type === 'cuddleDozed') { st.dozing = true; st.wants = null; say('sub', e.text); controls(); }
         else if (e.type === 'cuddleWoke') { st.dozing = false; say('sub', e.text); controls(); }
         else if (e.type === 'cuddleWants') { st.wants = e.why; say('sub', e.text, 6); controls(); }
+        else if (e.type === 'cuddlePaid') { if (st.owed) st.owed.paid = true; say('sub', e.text); st.react = { expr: 'happy', blush: 1 }; st.reactT = 2.4; }
         else if (e.type === 'cuddleEnded') { st.ended = e; if (e.text) say('sub', e.text); setTimeout(() => finish(e), 1600); controls(); }
       }
       if (!x.state && !st.ended) { st.ended = { ok: false, how: 'gone' }; finish(st.ended); return; }
-      if (x.state) { st.mins = x.state.mins; st.warm = x.state.warm; }
+      if (x.state) { st.mins = x.state.mins; st.warm = x.state.warm; if (x.state.owed) st.owed = x.state.owed; }
     }
     // ── Each frame ──
     let raf = 0, last = performance.now();
@@ -169,8 +176,14 @@ function open(o) {
         const f = fx[i]; f.t += dt; if (f.t > f.life) { fx.splice(i, 1); continue; } if (f.t < 0) continue;
         g.globalAlpha = Math.min(1, 2.5 * (1 - f.t / f.life)); g.drawImage(f.img, Math.round(f.x + (f.drift || 0) * 4 * f.t), Math.round(f.y - 6 * f.t)); g.globalAlpha = 1;
       }
-      phase.textContent = pn(st.dozing ? 'Asleep on you' : `On your lap${st.mins >= 1 ? ' · ' + Math.round(st.mins) + ' min' : ''}`);
+      phase.textContent = pn(st.dozing ? 'Asleep on you' : `On your lap${owedSaid() || (st.mins >= 1 ? ' · ' + Math.round(st.mins) + ' min' : '')}`);
       raf = requestAnimationFrame(frame);
+    }
+    // (owed from a race: how much of it's given, till it's paid)
+    function owedSaid() {
+      const P = st.owed; if (!P) return '';
+      if (P.paid) return ` · ${Math.round(st.mins)} min · paid`;
+      return (P.mins ? ` · ${Math.min(P.mins, Math.floor(st.mins))} of ${P.mins} min` : '') + (P.kisses ? ` · ${Math.min(P.kisses, P.kissed)} of ${P.kisses} kiss${P.kisses === 1 ? '' : 'es'}` : '');
     }
     let done = false;
     function finish(r) { if (done) return; done = true; active = false; cancelAnimationFrame(raf); wrap.remove(); resolve(r || st.ended || { ok: false }); }
