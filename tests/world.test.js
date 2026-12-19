@@ -1302,11 +1302,12 @@ test('the race: a corner card, five minutes after, as play: no aftercare, nothin
   assert.ok(e && e.play && e.kind === 'corner' && !e.aftercare && !e.breach && e.text);
   assert.notEqual(S.activity.kind, 'corner'); assert.ok(!S.pending.some(p => p.kind === 'aftercare')); assert.equal(S.breaches.length, breaches);
   assert.ok(S.raceOwed && S.raceOwed.cuddle === 5);
-  // (you go, and it ends there: no slipping off on the list)
+  // (you go, and it runs its time as any corner does: up, and they're out of it)
   S.activity = { kind: 'idle', since: S.clock.t }; t = S.clock.t + World.MIN; S.raceOwed = { swats: 0, bare: false, implement: null, arm: false, corner: 10, t, lost: false, mode: 'fair' };
   assert.ok(World.raceSettle(S, 'corner', t).ok); assert.equal(S.raceOwed, null);
+  World.advance(S, t + 5 * World.MIN, { present: false }); assert.equal(S.activity.kind, 'corner', 'still in it, or meant to be, while you’re gone');
   const ev2 = World.advance(S, t + 30 * World.MIN, { present: false });
-  assert.notEqual(S.activity.kind, 'corner'); assert.ok(!ev2.some(x => x.type === 'cornerLeft')); assert.ok(!S.breaches.slice(breaches).some(b => b.rule === 'defied'), 'not refusing a consequence');
+  assert.notEqual(S.activity.kind, 'corner'); assert.ok(ev2.some(x => x.type === 'served' && x.play)); assert.ok(!ev2.some(x => x.type === 'cornerLeft'));
   // (let off; and their word, or red, in the swats takes the corner with it; the swats done, it's still owed)
   S.activity = { kind: 'idle', since: S.clock.t }; t = S.clock.t + World.MIN;
   S.raceOwed = { swats: 0, bare: false, implement: null, arm: false, corner: 5, t, lost: false, mode: 'fair' };

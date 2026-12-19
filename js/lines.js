@@ -29,7 +29,7 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const DID = {
   bedtime: 'I stayed up', checkin: 'I didn’t check in', treats: 'I took a treat without asking', tidy: 'I left the room in a state',
   manners: 'I spoke to you like that', telly: 'I had the telly on at a meal', chores: 'I didn’t do the {chore}', shower: 'I skipped my shower',
-  honesty: 'I lied to you', defied: 'I walked out of my consequence', bed: 'I didn’t make my bed', told: 'I didn’t do what you asked',
+  honesty: 'I lied to you', defied: 'I walked out of my consequence', defiedCorner: 'I came out of the corner before my time was up', bed: 'I didn’t make my bed', told: 'I didn’t do what you asked',
   grounded: 'I had the telly or a game on while I was grounded', playfair: 'I didn’t play fair',
 };
 const did = (rule, ctx) => (rule ? fill(DID[rule.type] || 'I broke a rule', Object.assign({}, ctx, { rule: null, fills: Object.assign({}, rule.params || {}, ctx && ctx.fills) })) : null);

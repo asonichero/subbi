@@ -2339,12 +2339,14 @@ function bratAct(S, kind, t, present, rng, ev, playful) {
   ev.push({ t, type: 'brat', act: act.act, id: act.id, text: act.text, playful: !!playful });
   return act;
 }
+// (what they own up to, in their words: the rule, or out of the corner early, for that one)
+const saidOf = (S, b) => { const r = ruleById(S, b.rule); return r && b.rule === 'defied' && b.what === 'corner' ? Object.assign({}, r, { type: 'defiedCorner' }) : r; };
 function confessions(S, hours, t, rng, ev) {
   const R = S.rel, p = S.sub, guilt = p.reasons.includes('guilt');
   const c = clamp(0.15 + 0.5 * R.comfort + (guilt ? 0.3 : 0) + 0.2 * p.meters.mindfulness - 0.4 * R.resentment - 0.3 * p.resist.covert - 0.2 * R.defiance, 0, 1);
   for (const b of S.breaches.filter(x => x.status === 'unknown' && !x.denied)) {
     if (!rng.chance(1 - Math.exp(-0.6 * c * hours))) continue;
-    const rule = ruleById(S, b.rule); b.status = 'known'; b.how = 'confessed'; b.knownAt = t; b.asks = guilt && rng.chance(0.5);
+    const rule = saidOf(S, b); b.status = 'known'; b.how = 'confessed'; b.knownAt = t; b.asks = guilt && rng.chance(0.5);
     const ev_ = S.evidence.find(e => e.breach === b.id); if (ev_) ev_.gone = true;
     Memory.add(S.memory, t, 'confessed', { rule: b.rule }, 0.55);
     ev.push({ t, type: 'confess', breach: b.id, text: line(S, b.asks ? 'askCorrection' : 'confess', rng, { rule }) });
@@ -2674,7 +2676,7 @@ function confide(S, now, o) {
       S.evidence = S.evidence.filter(e => e.breach !== b.id); b.evidence = null;
       Memory.add(S.memory, now, 'ownedAsked', { rule: b.rule }, 0.5);
       const older = dayOf(b.t, S.clock.tz) < dayOf(now, S.clock.tz);
-      owned.push({ breach: b.id, rule: b.rule, text: line(S, before ? 'confess_earlier' : older ? 'confess_yesterday' : 'confess', rng, { rule: ruleById(S, b.rule) }) });
+      owned.push({ breach: b.id, rule: b.rule, text: line(S, before ? 'confess_earlier' : older ? 'confess_yesterday' : 'confess', rng, { rule: saidOf(S, b) }) });
     }
     if (owned.length) applyRel(S, { comfort: Math.min(0.02, 0.01 * owned.length) });
     return { ok: true, owned, text: owned.length ? null : line(S, bedtime ? 'night_nothing' : 'day_nothing', rng) };
@@ -3893,31 +3895,40 @@ function cornerCall(S, now) {
     return { ok: true, act: x.act, relaxed: !!x.relaxed, added: Math.round(more / MIN), until: A.until, sour, text: line(S, 'corner_called_' + (sour ? 'sour' : x.relaxed && x.act === 'sat' ? 'sat' : x.act), rng) };
   });
 }
+// (you away, a corner as play or not: they stay in it, or slip out of it, by how they are (linesRisk). Slipped out, it's on the list, but only
+// if you find out: back before their time's up, you find them out of it (caughtOut); after, it looks served, and it's theirs to own up to
+// when asked (the tuck-in, "anything to tell me"), or not)
 function cornerStep(S, t0, t1, present, rng, ev) {
   const A = S.activity, dt = Math.max(0, Math.min(t1, A.until) - Math.max(t0, A.since)) / MIN;
-  if (A.play && !present) return finishPlayCorner(S, Math.min(t1, A.until), rng, ev, false);
+  if (present && A.slipped && t0 < A.until) return caughtOut(S, t0, rng, ev);
   if (present) {
     A.watched = (A.watched || 0) + dt;
     // (back in sight, relaxed: they may hear you first; else it's there to see, till they notice you)
     if (A.relaxed && !A.seenAt) { if (cornerRng(S, A, -1 - Math.floor(t0 / STEP)).chance(0.25 + 0.5 * S.sub.resist.covert)) A.relaxed = null; else A.seenAt = t0; }
     else if (A.relaxed && t1 > A.seenAt + CORNER.seen) { A.relaxed = null; A.missed = (A.missed || 0) + 1; }
     if (!A.relaxed) A.seenAt = null;
-  } else if (t1 < A.until) {
+  } else if (t1 < A.until && !A.slipped) {
     A.seenAt = null;
     const r = cornerRng(S, A, 100000 + Math.floor(t1 / STEP)), risk = cornerRestless(S, A, t1);
-    if (r.chance(CORNER.leave * linesRisk(S, A).overt * dt / 10)) return leaveCorner(S, t1, r, ev);
+    if (r.chance(CORNER.leave * linesRisk(S, A).overt * dt / 10)) return slipOut(S, t1, r);
     if (!A.relaxed && r.chance(c01(0.2 + 1.5 * risk) * dt / 5)) A.relaxed = r.chance(c01(0.15 + 1.2 * Math.max(0, 0.5 - S.needs.rest))) ? 'sat' : 'hands';
   }
   if (t1 >= A.until) finishConsequence(S, t1, rng, ev, present);
 }
-// (out of the corner while you weren't looking: refusing a consequence, on the list; after a spanking, its aftercare still stands)
-function leaveCorner(S, t, rng, ev) {
-  const A = S.activity, left = Math.max(1, Math.round((A.until - t) / MIN));
+// (out of the corner while you weren't looking: refusing a consequence, out of sight, so not yet known)
+function slipOut(S, t, rng) {
+  const A = S.activity; A.slipped = t; A.relaxed = null; A.seenAt = null;
+  const d = breach(S, rng, Rules.DEFIED, 'hidden', t, { what: 'corner', left: Math.max(1, Math.round((A.until - t) / MIN)) });
+  A.slipBreach = d.id; applyRel(S, { defiance: 0.01 });
+}
+// (back before their time's up, and they're not in it: refusing a consequence, on the list; after a spanking, its aftercare still stands)
+function caughtOut(S, t, rng, ev) {
+  const A = S.activity, d = S.breaches.find(b => b.id === A.slipBreach), left = Math.max(1, Math.round((A.until - t) / MIN));
   S.activity = { kind: 'idle', since: t };
-  const d = breach(S, rng, Rules.DEFIED, 'caught', t); d.knownAt = t;
-  applyRel(S, { defiance: 0.01 }); Memory.add(S.memory, t, 'refused', { kind: 'corner' }, 0.6);
+  if (d && d.status === 'unknown') { d.how = 'caught'; d.status = 'known'; d.knownAt = t; }
+  Memory.add(S.memory, t, 'refused', { kind: 'corner' }, 0.6);
   if (A.follow) S.pending.push(A.after);
-  ev.push({ t, type: 'cornerLeft', left, breach: d.id, text: line(S, 'corner_left', rng) });
+  ev.push({ t, type: 'cornerLeft', left, play: !!A.play, breach: d && d.id, text: line(S, 'corner_left', rng) });
 }
 // (their time up, in the corner or at their lines, how they are as they come out of it. After a spanking that reached them, sorry; one that
 // didn't (unbroken), and sour's likelier. Real attitude comes of resentment, defiance well up, a mood gone flat, and a spanking just had takes

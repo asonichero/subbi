@@ -7,21 +7,23 @@
 //   · talk: a serious talk, the one thing that can end it
 //   · ill: woken with a cold, staying in bed
 //   · aftercare: come due while you're away (privileges back, the morning after an early night, corner time over)
+//   · corner: corner time over, as play (a forfeit's), with no aftercare to it
 //   · lines: done, and an hour to check them before they're taken as they are
 //   · missing: their attention running low, home and up, before it turns to sulking: when it drops past the mark, or, left low already,
 //     three hours after you go; once each time you go
 //   · drawing, home: a drawing to show you; home from work (off unless you turn them on)
 // Then your quiet hours (a serious talk and a cold wait till they're over; the rest, against the clock, are let go), and the most a day,
-// the more pressing first. Each is { id, at, kind, title, body, tag }: the words stay on the phone (js/notestore.js), and the server only
+// the more pressing first. Each is queued a minute early (LEAD): the server looks once a minute, and the phone takes a moment more, so it
+// comes about on time rather than up to a minute or two late. Each is { id, at, kind, title, body, tag }: the words stay on the phone (js/notestore.js), and the server only
 // hears when to ping it (server/). In the sandbox, never.
-//   Notify.forecast(S, now, settings, { fmt }) → [items] · Notify.settings(saved) → settings · Notify.KINDS · Notify.PUSH
+//   Notify.forecast(S, now, settings, { fmt }) → [items] · Notify.settings(saved) → settings · Notify.KINDS · Notify.PUSH · Notify.LEAD
 (function (root) {
 'use strict';
 const World = root.World || (typeof require !== 'undefined' ? require('./world.js') : null);
 const MIN = 60000, HOUR = 60 * MIN;
 // (where the pings come from: the push server's address and its public key (server/README.md). Empty, and notifications aren't offered yet.)
 const PUSH = { url: 'https://subbi-push.subbi-app.workers.dev', key: 'BKBr4ol6pn8_lwrS0evctN8EAJCD7hel0u969K34EdFpBJIHVKc6IhRJ291MVZ1I3_cugxjzo_aJJsK5CchuQgo' };
-const HORIZON = 24 * HOUR, CHUNK = 30 * MIN, MISS = 0.3, MISS_LEFT = 3 * HOUR, TUCK_MINS = 45;
+const HORIZON = 24 * HOUR, CHUNK = 30 * MIN, MISS = 0.3, MISS_LEFT = 3 * HOUR, TUCK_MINS = 45, LEAD = MIN;
 // (the kinds, most pressing first: when there are more in a day than you want, the first ones stay)
 const KINDS = [
   { k: 'talk', label: 'A serious talk', on: true, waits: true },
@@ -30,6 +32,7 @@ const KINDS = [
   { k: 'tuck', label: 'Getting into bed', on: true },
   { k: 'ask', label: 'Asking for something', on: true },
   { k: 'aftercare', label: 'Aftercare due', on: true },
+  { k: 'corner', label: 'Corner time over', on: true },
   { k: 'lines', label: 'Lines to check', on: true },
   { k: 'missing', label: 'Missing you', on: true },
   { k: 'drawing', label: 'A drawing to show you', on: false },
@@ -52,6 +55,7 @@ function words(kind, e, reveal) {
     case 'talk': return 'Needs to talk to you.';
     case 'ill': return 'Woke up with a cold, and is staying in bed.';
     case 'aftercare': return reveal ? 'Time for aftercare.' : 'Could do with you.';
+    case 'corner': return reveal ? 'Corner time’s over.' : 'Done, and waiting for you.';
     case 'lines': return reveal ? 'Finished {their} lines. Check them within the hour.' : 'Has something for you to check.';
     case 'missing': return 'Misses you.';
     case 'drawing': return 'Has a drawing to show you.';
@@ -82,6 +86,7 @@ function faceOf(e, S) {
     case 'fellIll': return 'sad';
     case 'aftercareDue': return afterFace(S, e.aftercare);
     case 'served': {
+      if (e.kind === 'corner' && e.play) return e.mood === 'sour' ? 'sulk' : e.mood === 'cheeky' ? 'smug' : 'shy';
       if (e.kind !== 'lines') return afterFace(S, e.aftercare);
       const p = S.pending.filter(x => x.kind === 'lines').pop() || {};
       return p.how === 'done' ? 'shy' : p.playful ? 'smug' : 'neutral';
@@ -108,6 +113,7 @@ function picks(evs, S) {
       case 'served':
         if (e.kind === 'lines' && e.lines) out.push({ kind: 'lines', at: e.t, face: e.face });
         else if (e.kind === 'corner' && !e.play && e.aftercare) out.push({ kind: 'aftercare', at: e.t, face: e.face });
+        else if (e.kind === 'corner' && e.play) out.push({ kind: 'corner', at: e.t, face: e.face });
         break;
       case 'drawingDone': if (e.proud || e.shown) out.push({ kind: 'drawing', at: e.t, face: e.face }); break;
       case 'drawingBrought': out.push({ kind: 'drawing', at: e.t, face: e.face }); break;
@@ -148,7 +154,7 @@ function choose(found, now, end, s, tz) {
     if (!s.kinds[x.kind] || !(x.at > now) || x.at > end) continue;
     let at = x.at;
     if (inQuiet(s.quiet, World.localMin(at, tz))) { if (!KINDS[RANK[x.kind]].waits) continue; at = quietEnd(at, s.quiet, tz); }
-    items.push(Object.assign({}, x, { at }));
+    items.push(Object.assign({}, x, { at: Math.max(now + 1000, at - LEAD) }));
   }
   // (one of a kind at a time: the same kind again within the half hour is the same news)
   items.sort((a, b) => a.at - b.at);
@@ -162,6 +168,6 @@ function choose(found, now, end, s, tz) {
 // (the times to send: each to the minute, once)
 const times = items => Array.from(new Set(items.map(x => Math.ceil(x.at / MIN) * MIN))).sort((a, b) => a - b);
 
-const api = { PUSH, KINDS, HORIZON, MISS, settings, forecast, choose, times, inQuiet, words };
+const api = { PUSH, KINDS, HORIZON, MISS, LEAD, settings, forecast, choose, times, inQuiet, words };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Notify = api;
 })(typeof window !== 'undefined' ? window : globalThis);

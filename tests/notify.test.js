@@ -30,9 +30,9 @@ test('notifications: the morning page, getting into bed and missing you, when th
     // (what really happens, left alone, is what was forecast)
     const R = JSON.parse(JSON.stringify(S)), ev = World.advance(R, now + Notify.HORIZON, { present: false });
     const page = items.find(x => x.kind === 'checkin');
-    if (page) { paged++; assert.ok(ev.some(e => e.type === 'checkin' && e.t === page.at)); assert.match(page.body, /^Paged you: “.+”$/); }
+    if (page) { paged++; assert.ok(ev.some(e => e.type === 'checkin' && e.t - Notify.LEAD === page.at), 'a minute early'); assert.match(page.body, /^Paged you: “.+”$/); }
     const tuck = items.find(x => x.kind === 'tuck');
-    if (tuck) { tucked++; assert.ok(ev.some(e => e.type === 'bed' && e.t === tuck.at)); assert.ok(ev.some(e => e.type === 'untucked')); }
+    if (tuck) { tucked++; assert.ok(ev.some(e => e.type === 'bed' && e.t - Notify.LEAD === tuck.at)); assert.ok(ev.some(e => e.type === 'untucked')); }
     // (each with the face its conversation opens with: tucking in, soft; the page, as their mood is; missing you, as they'd greet you)
     for (const x of items) assert.ok(FACES.includes(x.face), `${x.kind}: ${x.face}`);
     if (tuck) assert.equal(tuck.face, 'soft');
@@ -56,7 +56,7 @@ test('notifications: your settings: the kinds, quiet hours (a talk or a cold wai
   const out = Notify.choose(found, at(8), at(8) + 24 * HOUR, s, 0);
   // (drawing off by default; the tuck in quiet hours, let go; the talk, moved to seven; the second ask within the half hour, the same news)
   assert.ok(!out.some(x => x.kind === 'drawing' || x.kind === 'tuck'));
-  const talk = out.find(x => x.kind === 'talk'); assert.equal(talk.at, at(31));
+  const talk = out.find(x => x.kind === 'talk'); assert.equal(talk.at, at(31) - Notify.LEAD, 'seven, queued a minute early');
   assert.equal(out.filter(x => x.kind === 'ask').length, 1);
   // (three a day: all of that day's, in time order; the talk's on the next day. Two: the more pressing kept, the check-in and the ask over missing you)
   assert.deepEqual(out.map(x => x.kind), ['checkin', 'missing', 'ask', 'talk']);
@@ -76,4 +76,14 @@ test('notifications: what’s said on a lock screen: plain unless you’ve said 
   for (const K of Notify.KINDS) assert.ok(Notify.words(K.k, {}, false), K.k);
   // (the times sent: to the minute, once each)
   assert.deepEqual(Notify.times([{ at: 90000 }, { at: 110000 }, { at: 30000 }]), [60000, 120000]);
+});
+
+test('notifications: corner time over, as play, a minute early, so you can leave them to it', () => {
+  const S = make(4); World.advance(S, T0 + 10 * HOUR, { present: true });
+  S.activity = { kind: 'idle', since: S.clock.t }; S.pending = [];
+  const t = S.clock.t; S.raceOwed = { swats: 0, bare: false, implement: null, arm: false, corner: 10, t, lost: false, mode: 'fair' };
+  assert.ok(World.raceSettle(S, 'corner', t).ok); const until = S.activity.until;
+  const c = Notify.forecast(S, t, ON).find(x => x.kind === 'corner');
+  assert.ok(c, 'corner time over'); assert.equal(c.at, until - Notify.LEAD); assert.ok(FACES.includes(c.face));
+  assert.match(c.body, /waiting for you/);
 });

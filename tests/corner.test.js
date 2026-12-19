@@ -66,18 +66,28 @@ test('unwatched, a restless sub relaxes; back in sight, either they’ve straigh
   assert.ok(relaxed >= 6, `relaxed ${relaxed}`); assert.ok(caught >= 1, `caught ${caught}`);
 });
 
-test('out of the corner while you weren’t looking: refusing a consequence; a calm sub doesn’t, and watched, no one does', () => {
-  let left = 0, calmLeft = 0, watchedLeft = 0;
+test('out of the corner while you weren’t looking: refusing a consequence, found if you’re back before their time’s up, else theirs to own up to; a calm sub doesn’t, and watched, no one does', () => {
+  let slipped = 0, found = 0, calm = 0, watched = 0;
+  const slips = S => S.breaches.filter(b => b.rule === 'defied' && b.what === 'corner');
   for (let seed = 1; seed <= 30; seed++) {
+    // (away till after: it looks served, and the slip's on the list but not known)
     const S = make(seed); sour(S); const A = corner(S, { minutes: 30 });
-    const ev = World.advance(S, A.until + MIN, { present: false }), e = ev.find(x => x.type === 'cornerLeft');
-    if (e) { left++; assert.ok(e.left >= 1 && e.text); assert.ok(S.breaches.some(b => b.id === e.breach && b.status === 'known')); }
-    const C = make(seed); Object.assign(C.rel, { resentment: 0, defiance: 0.1, compliance: 0.8, submission: 0.7 }); const B = corner(C, { minutes: 30 });
-    if (World.advance(C, B.until + MIN, { present: false }).some(x => x.type === 'cornerLeft')) calmLeft++;
-    const W = make(seed); sour(W); const D = corner(W, { minutes: 30 });
-    for (let t = D.since; t <= D.until + MIN; t += 30000) if (World.tick(W, t).some(x => x.type === 'cornerLeft')) watchedLeft++;
+    const ev = World.advance(S, A.until + MIN, { present: false });
+    assert.ok(!ev.some(x => x.type === 'cornerLeft')); assert.ok(ev.some(x => x.type === 'served' && x.kind === 'corner'), 'their time up, as ever');
+    if (slips(S).length) { slipped++; assert.ok(slips(S).every(b => b.status === 'unknown' && b.left >= 1)); }
+    // (back with five minutes to go: if they slipped out, you find them out of it)
+    const F = make(seed); sour(F); const B = corner(F, { minutes: 30 });
+    World.advance(F, B.until - 5 * MIN, { present: false });
+    const out = F.activity.slipped, ev2 = World.tick(F, B.until - 5 * MIN + 1000), e = ev2.find(x => x.type === 'cornerLeft');
+    if (out) { found++; assert.ok(e && e.left >= 1 && e.text); assert.ok(F.breaches.some(b => b.id === e.breach && b.status === 'known')); assert.notEqual(F.activity.kind, 'corner'); }
+    else assert.ok(!e && F.activity.kind === 'corner');
+    const C = make(seed); Object.assign(C.rel, { resentment: 0, defiance: 0.1, compliance: 0.8, submission: 0.7 }); const D = corner(C, { minutes: 30 });
+    World.advance(C, D.until + MIN, { present: false }); if (slips(C).length) calm++;
+    const W = make(seed); sour(W); const E = corner(W, { minutes: 30 });
+    for (let t = E.since; t <= E.until + MIN; t += 30000) if (World.tick(W, t).some(x => x.type === 'cornerLeft')) watched++;
+    if (slips(W).length) watched++;
   }
-  assert.ok(left >= 2, `left ${left}`); assert.ok(calmLeft <= 1, `calm left ${calmLeft}`); assert.equal(watchedLeft, 0);
+  assert.ok(slipped >= 2, `slipped ${slipped}`); assert.ok(found >= 1, `found ${found}`); assert.ok(calm <= 1, `calm ${calm}`); assert.equal(watched, 0);
 });
 
 test('seen through: served, with how often you called them on it', () => {

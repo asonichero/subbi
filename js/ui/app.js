@@ -336,6 +336,7 @@ function loop(now) {
   const dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now;
   room.update(dt, view()); room.draw();
   if (S.focus || S.illCuddle || $('#focus')) focusBar();
+  cornerAwake();
   { const T = room.told(); if (T) showTip(T, 3600); }
   const live = !modal && !S.clock.away && document.visibilityState === 'visible';
   // (the sandbox's clock, running: on by the frame, the world caught up to it at each tick)
@@ -454,9 +455,10 @@ function events(evs) {
       case 'linesQuit': Sound.play('caught'); room.emote('e_anger', 2.4, 'Gave up on {their} lines.');
         if (e.present) bubble(e.text, 'defiant');
         toast(`${e.present ? '' : 'While you weren’t looking, '}${name()} gave up on {their} lines at ${e.written} of ${e.count}. Refusing a consequence is on the list.`, 3600); break;
-      case 'cornerLeft':
+      // (back before their time's up, and they're not in the corner: found out)
+      case 'cornerLeft': Sound.play('caught'); room.emote('e_anger', 2.4, 'Out of the corner.');
         if (e.text) bubble(e.text, 'defiant');
-        toast(`While you weren’t looking, ${name()} left the corner with ${e.left} minute${e.left === 1 ? '' : 's'} to go. Refusing a consequence is on the list.`, 3600); break;
+        toast(`You’re back, and ${name()}’s out of the corner with ${e.left} minute${e.left === 1 ? '' : 's'} still to go. Refusing a consequence is on the list.`, 3600); break;
       case 'talk': Sound.play('caught'); bubble(e.text, 'concerned'); room.emote('e_exclaim', 2.4, '{They} need{s} a serious talk with you.'); break;
       // (the chores, done on their own, or as asked; the plant gone; a deal you didn't keep)
       case 'madeBed': room.act('makeBed'); break;
@@ -1858,13 +1860,20 @@ async function howLong(D, what, joined, leave, ask) {
 // (the room dims and the bar fills; the screen's kept on where the browser allows it (it lets go whenever the app's left, so it's asked for
 // again on return); away for more than a moment ends it, at the time you went; the end's a chime, their thanks, and maybe five more minutes)
 const FOCUS_GRACE = 10e3;
-let lock = null, hiddenAt = 0;
+let lock = null, lockAsk = false, lockFail = 0, cornerLock = false, hiddenAt = 0;
 async function wakeLock(on) {
   try {
     if (!on) { if (lock) { const l = lock; lock = null; await l.release(); } return; }
-    if (lock || !('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
-    lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; });
-  } catch (e) { lock = null; }
+    if (lock || lockAsk || Date.now() - lockFail < 30e3 || !('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+    lockAsk = true;
+    try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } finally { lockAsk = false; }
+  } catch (e) { lock = null; lockFail = Date.now(); }
+}
+// (corner time: the screen kept on, as time together keeps it, so you can watch them at it; let go once it's over. Leave, and it's theirs to
+// keep to or not (js/world.js's cornerStep))
+function cornerAwake() {
+  if (S.activity.kind === 'corner') { cornerLock = true; if (!lock) wakeLock(true); }
+  else if (cornerLock) { cornerLock = false; if (!S.focus && !S.illCuddle) wakeLock(false); }
 }
 const WITH = { tv: 'Watching the telly together', games: 'Playing a game together', reading: 'With {them} while {they} read{s}', drawing: 'With {them} while {they} draw{s}' };
 // (poorly, cuddled up in bed: the same bar, counting up, and "I need to get on" to end it kindly)
@@ -1872,7 +1881,7 @@ function focusBar() {
   const F = S && S.focus, Cd = S && S.illCuddle, stage = $('#stage'), kind = F ? 'focus' : 'cuddle';
   let bar = $('#focus');
   document.body.classList.toggle('focusing', !!(F || Cd));
-  if (!F && !Cd) { if (bar) bar.remove(); if (lock) wakeLock(false); return; }
+  if (!F && !Cd) { if (bar) bar.remove(); if (lock && !cornerLock) wakeLock(false); return; }
   if (bar && bar.dataset.kind !== kind) { bar.remove(); bar = null; }
   if (!bar && stage) {
     bar = el('div', 'panel'); bar.id = 'focus'; bar.dataset.kind = kind;
