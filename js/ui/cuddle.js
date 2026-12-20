@@ -8,10 +8,13 @@
 // them to bed, or wake them gently. It runs as long as you're there: the world ticks under it (o.tick), and leaving the app ends it.
 //
 // Owed from a race (o.owed): how much of it's given shows under the picture ("3 of 10 min · 2 of 5 kisses"), till it's paid.
+// They give back, too: kissed back, a nuzzle into your neck, a kiss stolen (the pose leans in, or turns up to you, for a moment). Lean in
+// and stop just short (Stop just short), and see what that gets you. Talk, there on your lap: praise them, or ask about their day (o.talk
+// gives what's said, in turn). In front of the telly (o.tv), its light flickers over the two of you (steady, with less movement: o.still).
 //
-//   CuddleView.open({ look, body, kisses, night, warm, ask, opening, owed?: { mins, kisses, kissed, paid }, voice: { you(key) → text },
-//     act(what) → result, answer(yes) → result, end(how) → result,
-//     tick() → { events, state: { mins, dozing, wants, warm, owed, mood: { comfort, desire }, open: { lips, deep }, on: { hair, hold, deep } } | null } })
+//   CuddleView.open({ look, body, kisses, night, warm, ask, opening, tv?, still?, owed?: { mins, kisses, kissed, paid }, voice: { you(key) → text },
+//     act(what) → result, talk(what) → { seq: [{ who, text, expr, blush }], done?(), gone? }, answer(yes) → result, end(how) → result,
+//     tick() → { events, state: { mins, dozing, wants, warm, owed, tv, mood: { comfort, desire }, open: { lips, deep }, on: { hair, hold, deep } } | null } })
 //     → Promise<result>   · CuddleView.active
 (function (root) {
 'use strict';
@@ -52,7 +55,7 @@ function mats(L, night) {
 // heavy; kissing, turned up to you.
 const DX = 18, DY = -3;
 function poseOf(f) {
-  const lean = f.kiss ? [-1, -2] : f.droop || f.hold ? [-4, 2] : [-2, 1];
+  const lean = f.kiss ? [-1, -2] : f.droop || f.hold || f.nuzzle ? [-4, 2] : [-2, 1];
   return { bx: DX + (f.hold || f.kiss ? -1 : 0), lean };
 }
 // The wall and a picture on it (dimmer by night), the sofa's back. You: your neck going up out of the picture, the line of your jaw just
@@ -127,7 +130,8 @@ function open(o) {
     active = true;
     const V0 = o.voice || {}, kisses = o.kisses || ['forehead', 'cheek', 'lips'];
     const st = { warm: o.warm !== false, mins: 0, dozing: false, wants: null, busy: false, react: null, reactT: 0, blinkT: 2 + Math.random() * 3, blink: 0, saidT: 0, ended: null, owed: o.owed || null,
-      on: { hair: false, hold: false, deep: false }, mood: { comfort: 0, desire: 0 }, open: { lips: false, deep: false }, peckT: 0, clock: 0 };
+      on: { hair: false, hold: false, deep: false }, mood: { comfort: 0, desire: 0 }, open: { lips: false, deep: false }, peckT: 0, nuzzleT: 0, clock: 0,
+      tv: !!o.tv, flickT: 0, flickA: 0.1, flickC: [150, 180, 255] };
     const lipsToo = kisses.includes('lips');
     const wrap = el('div'); wrap.id = 'scene'; wrap.classList.add('cuddleview');
     const view = el('div', 'view'), cv = el('canvas', 'main'), phase = el('div', 'phase panel'), said = el('div', 'said panel gone');
@@ -143,10 +147,10 @@ function open(o) {
     let picKey = '';
     // (the pose: held close, their hair stroked (to and fro), kissing (or a peck, for a moment), asleep)
     function face() {
-      const R = st.react && st.reactT > 0 ? st.react : null, kiss = !st.dozing && (st.on.deep || st.peckT > 0), held = st.on.hold || st.on.hair;
-      const expr = st.dozing ? 'sleepy' : kiss ? 'kiss' : R ? R.expr : st.wants ? (st.wants === 'hungry' ? 'pout' : 'concerned') : held && st.warm ? 'content' : st.warm ? 'soft' : 'neutral';
-      const f = { expr, blush: kiss ? 2 : R ? R.blush || 0 : 0, eyes: !st.dozing && !kiss && expr !== 'content' && st.blink > 0 ? 'closed' : null, droop: st.dozing,
-        hold: st.on.hold, hair: st.on.hair, kiss, stroke: st.on.hair ? Math.floor(st.clock / 0.32) % 4 : 0 };
+      const R = st.react && st.reactT > 0 ? st.react : null, kiss = !st.dozing && (st.on.deep || st.peckT > 0), held = st.on.hold || st.on.hair, nuzzle = !kiss && !st.dozing && st.nuzzleT > 0;
+      const expr = st.dozing ? 'sleepy' : kiss ? 'kiss' : nuzzle ? 'content' : R ? R.expr : st.wants ? (st.wants === 'hungry' ? 'pout' : 'concerned') : held && st.warm ? 'content' : st.warm ? 'soft' : 'neutral';
+      const f = { expr, blush: kiss ? 2 : R ? R.blush || 0 : nuzzle ? 1 : 0, eyes: !st.dozing && !kiss && expr !== 'content' && st.blink > 0 ? 'closed' : null, droop: st.dozing,
+        hold: st.on.hold, hair: st.on.hair, kiss, nuzzle, stroke: st.on.hair ? Math.floor(st.clock / 0.32) % 4 : 0 };
       const key = JSON.stringify(f); if (key === picKey) return; picKey = key;
       Pix.toCanvas(picture(o, f), W, H, base);
     }
@@ -171,29 +175,51 @@ function open(o) {
       if (st.dozing) return rows([[toggle('hair'), toggle('hold')], ...(kisses.includes('forehead') ? [[['Kiss {their} forehead', '', () => act('forehead')]]] : []),
         [['Carry {them} to bed', 'go', () => end('carry')], ['Wake {them} gently', '', () => end('wake')]]]);
       const K = kisses.map(k => [KL[k], '', () => act(k)]);
-      return rows([[toggle('hair'), toggle('hold')], ...(K.length ? ['A kiss', K] : []), ...(st.open.deep && lipsToo ? [[toggle('deep')]] : []), [['That’s enough for now', '', () => end('you')]]]);
+      // (kissing properly, once it's open; and leaning in, stopping just short)
+      const more = lipsToo ? [...(st.open.deep ? [toggle('deep')] : []), ['Stop just short', '', () => act('tease')]] : [];
+      const T = o.talk ? ['Talk', [['Praise {them}', '', () => talk('praise')], ['How was your day?', '', () => talk('day')]]] : [];
+      return rows([[toggle('hair'), toggle('hold')], ...(K.length ? ['A kiss', K] : []), ...(more.length ? [more] : []), ...T, [['That’s enough for now', '', () => end('you')]]]);
     }
     function react(r) {
       if (!r) return;
       if (r.text) say('sub', r.text);
       st.react = { expr: r.expr || 'soft', blush: r.blush || 0 }; st.reactT = 2.4;
-      if (r.kissed === 'lips') st.peckT = 0.9;
+      if (r.kissed === 'lips') st.peckT = r.stolen ? 1.4 : 0.9;
+      // (given back: a kiss, lingering, or a nuzzle into your neck)
+      if (r.back === 'nuzzle') st.nuzzleT = 1.6; else if (r.back) st.peckT = Math.max(st.peckT, 1.3);
       if (r.kissed) { const [x, y] = kissAt(r.kissed, { hold: st.on.hold, kiss: r.kissed === 'lips' || r.kissed === 'deep', droop: st.dozing }); for (let k = 0; k < (r.kissed === 'lips' || r.kissed === 'deep' ? 3 : 1); k++) fx.push({ img: heart, x: x - 2 + (k - 1) * 4 * (k ? 1 : 0), y: y - 3, t: -k * 0.25, life: 1.4 }); }
     }
     function act(what) {
       if (st.busy || st.ended) return;
       const r = o.act(what); if (!r) return;
       if (!r.ok) { if (r.reason === 'gone') return finish(null); return; }
-      // (a kiss owed, given; the last of it, and it's paid)
-      if (st.owed && (r.kissed || (st.dozing && what === 'forehead'))) st.owed.kissed++;
+      // (a kiss owed, given; the last of it, and it's paid. One they stole isn't yours)
+      if (st.owed && !r.stolen && (r.kissed || (st.dozing && what === 'forehead'))) st.owed.kissed++;
       if (st.owed && r.paid) st.owed.paid = true;
       // (on or off; and what a kiss has opened: the lips, or kissing properly)
       if (r.on != null) st.on[what] = r.on;
       if (r.opened) st.open[r.opened] = true;
       // (a kiss while kissing properly: that's stopped, for this)
-      const stopped = st.on.deep && KL[what] != null; if (stopped) st.on.deep = false;
+      const stopped = st.on.deep && (KL[what] != null || what === 'tease'); if (stopped) st.on.deep = false;
       react(r);
       if (r.on != null || r.opened || stopped) controls();
+    }
+    // (talk, there on your lap: what's said, in turn; then back to the cuddle)
+    async function talk(what) {
+      if (st.busy || st.ended || !o.talk) return; st.busy = true; rows([]);
+      const r = o.talk(what);
+      if (!r || r.gone) { st.busy = false; return finish(null); }
+      if (st.on.deep) st.on.deep = false;
+      for (const x of r.seq || []) {
+        if (done) return;
+        if (!x || !x.text) continue;
+        const secs = Math.max(1.5, 0.7 + x.text.length / 22);
+        say(x.who === 'you' ? 'you' : 'sub', x.text, secs + 0.4);
+        if (x.who !== 'you') { st.react = { expr: x.expr || 'soft', blush: x.blush || 0 }; st.reactT = secs + 0.4; }
+        await wait(secs * 1000);
+      }
+      if (r.done) r.done();
+      st.busy = false; if (!st.ended) controls();
     }
     async function answer(yes) {
       if (st.busy) return; st.busy = true; rows([]);
@@ -221,11 +247,14 @@ function open(o) {
         else if (e.type === 'cuddlePaid') { if (st.owed) st.owed.paid = true; say('sub', e.text); st.react = { expr: 'happy', blush: 1 }; st.reactT = 2.4; }
         else if (e.type === 'cuddleOpen') { st.open[e.what] = true; say('sub', e.text); st.react = { expr: 'tender', blush: 1 }; st.reactT = 2.6; controls(); }
         else if (e.type === 'cuddleBreath') { st.on.deep = false; say('sub', e.text); st.react = { expr: 'happy', blush: 2 }; st.reactT = 2.6; controls(); }
+        // (unasked: a kiss stolen, or a nuzzle)
+        else if (e.type === 'cuddleSteal') { say('sub', e.text); st.peckT = 1.4; st.react = { expr: 'smug', blush: 2 }; st.reactT = 2.8; const [hx, hy] = kissAt('lips', { kiss: true, hold: st.on.hold }); for (let k = 0; k < 3; k++) fx.push({ img: heart, x: hx - 2 + (k - 1) * 4, y: hy - 4, t: -0.15 * k, life: 1.4 }); }
+        else if (e.type === 'cuddleNuzzle') { say('sub', e.text); st.nuzzleT = 1.8; st.react = { expr: 'content', blush: 1 }; st.reactT = 2.4; }
         else if (e.type === 'cuddleEnded') { st.ended = e; if (e.text) say('sub', e.text); setTimeout(() => finish(e), 1600); controls(); }
       }
       if (!x.state && !st.ended) { st.ended = { ok: false, how: 'gone' }; finish(st.ended); return; }
       if (x.state) {
-        const X = x.state; st.mins = X.mins; st.warm = X.warm; if (X.owed) st.owed = X.owed;
+        const X = x.state; st.mins = X.mins; st.warm = X.warm; if (X.owed) st.owed = X.owed; if (X.tv != null) st.tv = !!X.tv;
         if (X.mood) st.mood = X.mood;
         let redo = false;
         if (X.open) for (const k in X.open) if (!!X.open[k] !== st.open[k]) { st.open[k] = !!X.open[k]; redo = true; }
@@ -238,7 +267,7 @@ function open(o) {
     function frame(now) {
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       if (now > tickAt && !st.busy && !st.ended) { tickAt = now + TICK; tick(); }
-      if (st.reactT > 0) st.reactT -= dt; if (st.peckT > 0) st.peckT -= dt; st.clock += dt;
+      if (st.reactT > 0) st.reactT -= dt; if (st.peckT > 0) st.peckT -= dt; if (st.nuzzleT > 0) st.nuzzleT -= dt; st.clock += dt;
       if (st.blink > 0) st.blink -= dt; else if ((st.blinkT -= dt) <= 0) { st.blink = 0.14; st.blinkT = 2.5 + Math.random() * 4; }
       if (st.saidT > 0) { st.saidT -= dt; if (st.saidT <= 0) said.classList.add('gone'); }
       face();
@@ -247,11 +276,18 @@ function open(o) {
       if (st.dozing && !fx.some(f => f.img === zed && f.t < 0.9)) fx.push({ img: zed, x: DX + 30, y: DY + 8, t: 0, life: 2.2, drift: 1 });
       // (kissing properly: a heart now and then)
       if (st.on.deep && !st.dozing && !fx.some(f => f.img === heart && f.t < 1)) { const [x, y] = kissAt('deep', { kiss: true, hold: st.on.hold }); fx.push({ img: heart, x: x - 2 + Math.round(Math.random() * 4 - 2), y: y - 4, t: 0, life: 1.6 }); }
+      // (the telly's light, flickering over the two of you: brighter and dimmer, bluer and warmer, as the picture changes; steady, with less movement)
+      if (st.tv) {
+        if (!o.still && (st.flickT -= dt) <= 0) { st.flickT = 0.08 + Math.random() * 0.4; st.flickA = 0.09 + Math.random() * 0.17; st.flickC = Math.random() < 0.75 ? [150, 180, 255] : [255, 220, 170]; }
+        const [r0, g0, b0] = st.flickC, a = o.still ? 0.14 : st.flickA, G = g.createLinearGradient(0, 0, W, 0);
+        G.addColorStop(0, `rgba(${r0},${g0},${b0},${(a * 0.55).toFixed(3)})`); G.addColorStop(1, `rgba(${r0},${g0},${b0},${a.toFixed(3)})`);
+        g.fillStyle = G; g.fillRect(0, 0, W, H);
+      }
       for (let i = fx.length - 1; i >= 0; i--) {
         const f = fx[i]; f.t += dt; if (f.t > f.life) { fx.splice(i, 1); continue; } if (f.t < 0) continue;
         g.globalAlpha = Math.min(1, 2.5 * (1 - f.t / f.life)); g.drawImage(f.img, Math.round(f.x + (f.drift || 0) * 4 * f.t), Math.round(f.y - 6 * f.t)); g.globalAlpha = 1;
       }
-      phaseT.textContent = pn(st.dozing ? 'Asleep on you' : st.on.deep ? 'Kissing' : `On your lap${owedSaid() || (st.mins >= 1 ? ' · ' + Math.round(st.mins) + ' min' : '')}`);
+      phaseT.textContent = pn(st.dozing ? 'Asleep on you' : st.on.deep ? 'Kissing' : `On your lap${st.tv ? ', the telly on' : ''}${owedSaid() || (st.mins >= 1 ? ' · ' + Math.round(st.mins) + ' min' : '')}`);
       comfortM.style.width = Math.round(100 * st.mood.comfort) + '%'; if (desireM) desireM.style.width = Math.round(100 * st.mood.desire) + '%';
       raf = requestAnimationFrame(frame);
     }

@@ -796,31 +796,38 @@ function marksCaption(R) {
 }
 // Come and sit with me (js/ui/cuddle.js): on your lap on the sofa, for as long as you're there or till you end it. Cuddle, on the Care sheet,
 // asks; poorly, in bed, it's a cuddle where they are (careCuddle). They may not want to (sour, or wary of you). The world goes on ticking under it, the sandbox's clock too.
+// Watching the telly together, Cuddle up on the timer's bar has them on your lap for it (o.tv): the timer runs on, and up again, it's back
+// to the telly with it; the time up meanwhile, its ending's seen to once they're off your lap. Talk on your lap: praise, or their day
+// (anything owned up to is on the list, as when asked across the room).
 const CUDDLE_REFUSED = { busy: 'Not now: {theyre} busy with you already.', aftercare: 'Aftercare first.', already: '{Theyre} already on your lap.' };
 async function cuddleScene(o) {
   if (atWork()) return;
-  const owed = !!(o && o.owed), asked = !!(o && o.asked), ask = you(owed ? 'cuddle_owed' : asked ? 'cuddle_yes' : 'cuddle_ask'), r = World.cuddleStart(S, Clock.now(), { asked, whine: !!(o && o.whine), owed }); save(); refresh();
+  const owed = !!(o && o.owed), asked = !!(o && o.asked), tv = !!(o && o.tv), ask = you(owed ? 'cuddle_owed' : asked ? 'cuddle_yes' : tv ? 'cuddle_askTv' : 'cuddle_ask'), r = World.cuddleStart(S, Clock.now(), { asked, whine: !!(o && o.whine), owed, tv }); save(); refresh();
   if (!r.ok) { if (r.text) { toast(`“${ask}”`, 1800); setTimeout(() => bubble(r.text, 'neutral'), 900); } else toast(CUDDLE_REFUSED[r.reason] || REFUSED[r.reason] || 'Not now.'); return; }
   guideDone('care'); Sound.play('care');
   const m = World.localMin(Clock.now(), S.clock.tz), night = m < 6 * 60 || m >= 20 * 60;
-  let lastT = performance.now();
+  let lastT = performance.now(), focusOver = null;
   // (the sandbox, paused: brought up to the real time before anything you do, so kisses a few seconds apart are)
   const sbxCatchUp = () => { if (!SANDBOX) return; const t = performance.now(); SBX.t = Math.max(SBX.t, S.clock.t) + (t - lastT) * (SBX.speed || 1); lastT = t; };
   const res = await CuddleView.open({ look: S.sub.look, body: S.sub.body, kisses: S.sub.limits.kisses || Sub.KISSES, night, warm: World.feeling(S) === 'warm', ask, opening: r.text,
-    owed: r.owed ? Object.assign({ kissed: 0 }, r.owed, { paid: false }) : null,
+    owed: r.owed ? Object.assign({ kissed: 0 }, r.owed, { paid: false }) : null, tv: !!r.tv, still: !!prefs.still,
     voice: { you: k => you(k) },
     act: what => { sbxCatchUp(); const x = World.cuddleDo(S, what, Clock.now()); save(); return x; },
+    talk: what => { sbxCatchUp(); const x = lapTalk(what); save(); return x; },
     answer: yes => { const x = World.cuddleAnswer(S, yes, Clock.now()); save(); return x; },
     end: how => { const x = World.cuddleEnd(S, Clock.now(), how); save(); return x; },
     tick: () => {
       // (the sandbox's clock runs on under it, at its speed, as it does in the room; paused, at the real time: a cuddle is time spent)
       const t = performance.now(); if (SANDBOX) SBX.t = Math.max(SBX.t, S.clock.t) + (t - lastT) * (SBX.speed || 1); lastT = t;
       const evs = World.tick(S, Clock.now()), mine = evs.filter(e => /^cuddle/.test(e.type)), rest = evs.filter(e => !/^cuddle/.test(e.type));
-      if (rest.length) events(rest);
+      // (the telly's time up while they're on your lap: seen to once they're off it)
+      const fo = rest.find(e => e.type === 'focus' && e.how === 'done'); if (fo) focusOver = fo;
+      const others = rest.filter(e => e !== fo);
+      if (others.length) events(others);
       if (Date.now() - lastSave > 10000) save();
       const C = S.cuddle;
       const kissed = C ? C.kisses.forehead + C.kisses.cheek + C.kisses.lips + (C.kisses.deep || 0) : 0;
-      return { events: mine, state: C ? { mins: C.mins, dozing: !!C.dozing, wants: C.wants && C.wants.why, warm: World.feeling(S) === 'warm',
+      return { events: mine, state: C ? { mins: C.mins, dozing: !!C.dozing, wants: C.wants && C.wants.why, warm: World.feeling(S) === 'warm', tv: !!C.tv,
         owed: C.owed ? { mins: C.owed.mins, kisses: C.owed.kisses, kissed, paid: !!C.owed.paid } : null,
         mood: C.mood ? Object.assign({}, C.mood) : null, open: C.open ? Object.assign({}, C.open) : null, on: C.on ? { hair: !!C.on.hair, hold: !!C.on.hold, deep: !!C.on.deep } : null } : null };
     } });
@@ -831,7 +838,26 @@ async function cuddleScene(o) {
   else if (res.how === 'work') toast(`Time for work. ${name()}’s off.`, 3000);
   else if (res.how === 'theyUp') toast(`${name()} had to get up.`, 2600);
   else if (res.short) toast('Not all of what you owed {them}: {they} noticed.', 2800);
+  else if (res.tv && S.focus) toast(pn(`${mins >= 1 ? `${mins} minute${mins === 1 ? '' : 's'} on your lap. ` : ''}Back to the telly, the two of you.`), 2800);
   else if (mins >= 1) toast(`${mins} minute${mins === 1 ? '' : 's'} on your lap${kissed ? `, and ${kissed === 1 ? 'a kiss' : kissed + ' kisses'}` : ''}${res.owed ? ': the forfeit’s paid' : ''}.`, 2800);
+  if (focusOver) { await new Promise(r2 => setTimeout(r2, 600)); await focusDone(focusOver); }
+}
+// (talk, on your lap: praise; or their day, and anything they need to tell you, more easily said there. What's said, in turn, for the
+// cuddle to show; owned up, a note after)
+function lapTalk(what) {
+  const x = World.cuddleTalk(S, what, Clock.now());
+  if (!x.ok && x.reason === 'gone') return { gone: true };
+  if (what === 'praise') return { seq: [{ who: 'you', text: you('cuddle_praise') }, x.text && { who: 'sub', text: x.text, expr: x.expr || 'happy', blush: 1 }].filter(Boolean) };
+  const seq = [{ who: 'you', text: you('cuddle_day') }];
+  if (!x.ok) { if (x.text) seq.push({ who: 'sub', text: x.text, expr: 'soft' }); return { seq }; }
+  const mood = World.status(S).mood, expr = mood > 0.6 ? 'happy' : mood < 0.35 ? 'sad' : 'soft';
+  seq.push({ who: 'sub', text: `${x.opener} ${x.done[0]}`, expr });
+  for (const t of x.done.slice(1)) seq.push({ who: 'sub', text: t, expr });
+  seq.push({ who: 'you', text: you('cuddle_tell') });
+  if (x.owned.length) { for (const y of x.owned) seq.push({ who: 'sub', text: y.text, expr: 'shy', blush: 1 }); seq.push({ who: 'you', text: you('cuddle_thanks') }); }
+  else if (x.nothing) seq.push({ who: 'sub', text: x.nothing, expr: 'soft' });
+  for (const t of x.todoText || []) seq.push({ who: 'sub', text: t, expr: 'neutral' });
+  return { seq, done: x.owned.length ? () => toast(`${x.owned.length === 1 ? 'Owned up' : `Owned up to ${x.owned.length} things`} on your lap: on the list to answer for, and it counts in ${pr().their} favour.`, 3600) : null };
 }
 const cuddleFlow = () => flow(cuddleScene);
 const careCuddle = () => (S.ill ? illCuddle() : cuddleFlow());
@@ -1911,6 +1937,8 @@ function focusBar() {
     const top = el('div', 'row'), lab = el('span', 'lab'), left = el('span', 'left'), low = el('div', 'row low'), stop = btn(F ? 'Stop' : 'I need to get on', 'small', () => (F ? focusStop() : cuddleGetOn()));
     top.append(lab, left);
     if (F) { const meter = el('div', 'meter'); meter.appendChild(el('i')); low.appendChild(meter); }
+    // (watching the telly together: on your lap for it)
+    if (F) { const up = btn('Cuddle up', 'small cuddleup', () => { if (World.tvTogether(S) && World.canCuddle(S)) flow(() => cuddleScene({ tv: true })); }); up.title = pn('Have {them} on your lap for it: the timer runs on'); low.appendChild(up); }
     low.appendChild(stop); bar.append(top, low);
     stage.appendChild(bar);
   }
@@ -1918,6 +1946,7 @@ function focusBar() {
   if (!F) { const secs = Math.max(0, Math.floor((Clock.now() - Cd.since) / 1000)); $('.lab', bar).textContent = pn('Cuddled up with {them}'); $('.left', bar).textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`; return; }
   const now = Clock.now(), f = Math.max(0, Math.min(1, (now - F.since) / (F.until - F.since))), rem = Math.max(0, Math.ceil((F.until - now) / 1000));
   $('.lab', bar).textContent = F.extra ? 'Five more minutes' : pn(WITH[F.what] || 'Together');
+  const up = $('.cuddleup', bar); if (up) up.classList.toggle('hide', !(World.tvTogether(S) && World.canCuddle(S)));
   $('.left', bar).textContent = `${Math.floor(rem / 60)}:${String(rem % 60).padStart(2, '0')}`;
   $('.meter i', bar).style.width = (f * 100).toFixed(1) + '%';
 }

@@ -1721,12 +1721,21 @@ function illCuddleEnd(S, now, how, at) {
 // way settled, or wanting more all the way, and kissing properly is open too (C.open.deep): like stroking and holding it goes on till you
 // stop, or till they come up for air. Kisses too close together, or the same one over and over, count for less, and a flurry of them is a joke; and
 // the mood fades with nothing keeping it up.
+// They're not only on the receiving end. Warm with you, a kiss may be given back (on the cheek, the lips, lingering) or answered with a
+// nuzzle into your neck; and now and then, unasked, they nuzzle in, settled enough, or, wanting more, steal a kiss (C.stolen: theirs, not
+// yours, so not owed). Lean in and stop just short (tease): wanting more, they pout ("Tease."), and want more still; wanting it enough,
+// they close the gap themselves; not wanting anything much, they laugh at you; hurt with you, they look away. Talk, there on your lap:
+// praise (as Care's, a little more for being close), or "How was your day?", their day told, and anything they need to tell you likelier
+// to come out than it would be across the room (cuddleTalk).
+// Watching the telly together (the focus timer), you can have them on your lap for it (o.tv): their pastime carries on, the timer with it,
+// and up again, they're back to watching; they're slower to get restless with something on.
 // Tired, or late, they may doze off on you: then you can let them sleep, wake them gently, or carry them to bed (a nap by day; for the
 // night, tucked in). From their side: hungry, restless after a good while, or their bedtime come, they ask to get up. Let them, or ask for a
 // little longer (once more, and they'll stay; hungry, not twice). Their bedtime's deadline, passed on your lap, isn't theirs to answer for.
 // Leaving the app ends it, at the time you went; and work, when it's time to go. Each minute's doing is worked out on its own generator.
 //   S.cuddle: { since, mins, dozing, wants: { why, t } | null, longer, quietUntil, kisses: { forehead, cheek, lips, deep }, recent: [t], comfort, hairAt,
-//     on: { hair, hold, deep } (since when, or 0), mood: { comfort, desire }, open: { lips, deep }, lastKiss, lastWhere, breathAt }
+//     on: { hair, hold, deep } (since when, or 0), mood: { comfort, desire }, open: { lips, deep }, lastKiss, lastWhere, breathAt,
+//     tv?, stolen, gestureAt, teaseAt }
 const KISS = { forehead: { comfort: 0.004, attention: 0.02 }, cheek: { attention: 0.025, desire: 0.003 }, lips: { attention: 0.03, desire: 0.006, comfort: 0.003 } };
 const CUDDLE = { comfortMax: 0.03, desireMax: 0.02, quiet: 10 * MIN, restless: 30, dozeAfter: 5, wakeRest: 0.95, dozeMax: 90 };
 // (the cuddle's mood: what a kiss gives it; a minute of stroking, holding, or kissing properly; what it fades by in a minute with nothing
@@ -1736,7 +1745,11 @@ const CUDDLE = { comfortMax: 0.03, desireMax: 0.02, quiet: 10 * MIN, restless: 3
 const MOOD = { kiss: { forehead: { comfort: 0.1, desire: 0.04 }, cheek: { comfort: 0.05, desire: 0.08 }, lips: { comfort: 0.04, desire: 0.12 } },
   hair: { comfort: 0.25 }, hold: { comfort: 0.2, desire: 0.04 }, deep: { comfort: 0.05, desire: 0.3 },
   fade: { comfort: 0.04, desire: 0.1 }, still: 30 * 1000, lips: 0.4, shy: 0.35, quick: 3000, flurry: 6000, breath: [90, 180],
-  feel: { warm: 1, hurt: 0.6, guarded: 0.35 } };
+  feel: { warm: 1, hurt: 0.6, guarded: 0.35 },
+  // (kissed back or nuzzled; a kiss stolen, a nuzzle unasked, and how long between their doing so; teased: how much more they want, and
+  // how much less settled; how much wanting more they need to pout, to close the gap; a second tease within a minute counts for less)
+  back: { kiss: { desire: 0.04 }, nuzzle: { comfort: 0.05 } }, steal: { desire: 0.06, comfort: 0.02 }, nuzzle: { comfort: 0.04 }, gap: [45, 110], stealAt: 0.7, nuzzleAt: 0.5,
+  tease: { desire: 0.1, comfort: -0.03 }, teasePout: 0.25, teaseSteal: 0.6, teaseAgain: MIN };
 const cuddleRng = (S, C, n) => Rng.create(((S.seed >>> 0) ^ Math.imul(((Math.floor(C.since / 1000) >>> 0) + Math.imul(n, 104729)) >>> 0, 2246822519)) >>> 0);
 // (with the trust for a kiss on the lips)
 const lipsReady = S => S.rel.comfort >= 0.55 && feeling(S) === 'warm' && fondness(S) >= 0.35 && S.rel.resentment < 0.2;
@@ -1747,6 +1760,8 @@ function cuddleOf(C) {
   if (!C.mood) C.mood = { comfort: 0, desire: 0 };
   if (!C.open) C.open = { lips: false, deep: false };
   if (C.kisses.deep == null) C.kisses.deep = 0;
+  if (C.stolen == null) C.stolen = 0;
+  if (C.gestureAt == null) C.gestureAt = C.since + 60 * 1000;
   return C;
 }
 // (the mood raised, as far as their feelings let it, and wanting more no further than they're ready for)
@@ -1765,8 +1780,10 @@ function moodOpens(S, C) {
 // (late: within the hour before they'd turn in, or after)
 function lateFor(S, t) { const m = localMin(t, S.clock.tz), bed = intendedBed(S, t); return eveMin(m) >= eveMin(bed) - 60; }
 // (whether to offer it: up, free, and not waiting on aftercare)
-const canCuddle = S => S.bond.status === 'together' && S.activity.kind === 'idle' && !S.ill && !S.cuddle && !S.scene && !S.focus && !S.snap && !S.puzzle && !S.race
+const canCuddle = S => S.bond.status === 'together' && S.activity.kind === 'idle' && !S.ill && !S.cuddle && !S.scene && (!S.focus || tvTogether(S)) && !S.snap && !S.puzzle && !S.race
   && !S.pending.some(p => p.kind === 'aftercare') && !(S.pastime && S.pastime.at === 'inBed');
+// (watching the telly together, on the sofa: a cuddle can be had in front of it)
+const tvTogether = S => !!(S.focus && S.focus.what === 'tv' && !S.focus.ill && S.pastime && S.pastime.what === 'tv');
 function cuddleStart(S, now, o) {
   advance(S, now, { present: true });
   if (S.bond.status !== 'together') return { ok: false, reason: 'gone' };
@@ -1775,7 +1792,8 @@ function cuddleStart(S, now, o) {
   if (asleep(S)) return { ok: false, reason: 'asleep' };
   if (S.ill) return { ok: false, reason: 'poorly' };
   if (S.activity.kind !== 'idle') return { ok: false, reason: S.activity.kind };
-  if (S.scene || S.focus || S.snap || S.puzzle || S.race) return { ok: false, reason: 'busy' };
+  const tv = !!(o && o.tv) && tvTogether(S);
+  if (S.scene || (S.focus && !tv) || S.snap || S.puzzle || S.race) return { ok: false, reason: 'busy' };
   if (S.pending.some(p => p.kind === 'aftercare')) return { ok: false, reason: 'aftercare' };
   // (they'd asked for one: it's that, however you came to it. Owed from a race: so many minutes on your lap, and kisses, and they won't say no)
   const ask = S.pending.find(p => p.kind === 'request' && p.what === 'cuddle'), whined = ask ? !!ask.whine : !!(o && o.whine);
@@ -1785,20 +1803,23 @@ function cuddleStart(S, now, o) {
     const sulk = sulking(S), f = feeling(S);
     // (sour, or wary of you: they may not want to; not when they asked)
     const no = sulk || asked ? 0 : c01(1.5 * (sourness(S) - 0.25) + (f === 'guarded' ? 0.4 : f === 'hurt' ? 0.15 : 0));
-    if (rng.chance(no)) { Memory.add(S.memory, now, 'cuddleNo', {}, 0.2); return { ok: false, reason: 'no', text: line(S, 'cuddle_no', rng) }; }
-    stopPastime(S, now);
+    if (rng.chance(no)) { Memory.add(S.memory, now, 'cuddleNo', {}, 0.2); return { ok: false, reason: 'no', text: line(S, tv ? 'cuddle_noTv' : 'cuddle_no', rng) }; }
+    // (the telly: they carry on watching it, on your lap)
+    if (!tv) stopPastime(S, now);
     // (what a cuddle gives, as one does; a sulk reached; and just after aftercare, sitting with you)
     const since = S.last.cuddle != null ? (now - S.last.cuddle) / HOUR : Infinity;
     applyNeeds(S, Needs.CARE.cuddle.gives, Needs.effect('cuddle', since)); S.last.cuddle = now;
-    let key = owed ? 'cuddle_startOwed' : asked ? (whined ? 'cuddle_startWhined' : 'cuddle_startAsked') : 'cuddle_start' + (f === 'warm' ? '' : 'Cool');
+    let key = owed ? 'cuddle_startOwed' : asked ? (whined ? 'cuddle_startWhined' : 'cuddle_startAsked') : 'cuddle_start' + (tv ? 'Tv' : '') + (f === 'warm' ? '' : 'Cool');
     if (owed) { R.cuddle = 0; R.kisses = 0; if (!raceOwes(R)) S.raceOwed = null; }
     if (sulk) { const s = S.pending.find(p => p.kind === 'brat' && p.act === 'sulk'); if (s) resolveBrat(S, s, 'attention', now); S.flags.sulkUntil = 0; key = 'cuddle_startSulk'; }
     const tg = S.flags.together;
     if (tg && now <= tg.until && tg.left.includes('cuddle')) { applyNeeds(S, Discipline.TOGETHER.cuddle); tg.left = tg.left.filter(x => x !== 'cuddle'); key = 'care_togetherCuddle'; Memory.add(S.memory, now, 'together', { action: 'cuddle' }, 0.3); }
     S.cuddle = { since: now, mins: 0, dozing: null, wants: null, longer: 0, quietUntil: 0, kisses: { forehead: 0, cheek: 0, lips: 0, deep: 0 }, recent: [], comfort: 0, hairAt: null,
-      on: { hair: 0, hold: 0, deep: 0 }, mood: { comfort: 0, desire: 0 }, open: { lips: false, deep: false }, lastKiss: 0, lastWhere: null, breathAt: 0, from: owed ? 'race' : (o && o.from) || (asked ? 'asked' : 'care') };
+      on: { hair: 0, hold: 0, deep: 0 }, mood: { comfort: 0, desire: 0 }, open: { lips: false, deep: false }, lastKiss: 0, lastWhere: null, breathAt: 0, from: owed ? 'race' : (o && o.from) || (asked ? 'asked' : tv ? 'tv' : 'care'),
+      stolen: 0, gestureAt: now + rng.int(MOOD.gap[0], MOOD.gap[1]) * 1000, teaseAt: 0 };
     if (owed) S.cuddle.owed = owed;
-    return { ok: true, text: line(S, key, rng), sulk, together: key === 'care_togetherCuddle', owed };
+    if (tv) S.cuddle.tv = true;
+    return { ok: true, text: line(S, key, rng), sulk, together: key === 'care_togetherCuddle', owed, tv };
   });
 }
 // (owed from a race, and now paid: the minutes sat, the kisses given)
@@ -1843,6 +1864,22 @@ function cuddleStep(S, t0, t1, present, rng, ev) {
     return;
   }
   if (C.wants) return;
+  // (the telly over (the time you gave it, or turned off): it's an ordinary cuddle now)
+  if (C.tv && !tvTogether(S)) C.tv = false;
+  // (unasked: wanting more, a kiss stolen; settled, a nuzzle into your neck; warm with you, and not mid-kiss)
+  if (t1 >= C.gestureAt && !O.deep) {
+    C.gestureAt = t1 + r.int(MOOD.gap[0], MOOD.gap[1]) * 1000;
+    const M = C.mood, steal = M.desire >= MOOD.stealAt && lipsOk(S), nuzzle = M.comfort >= MOOD.nuzzleAt;
+    if (feeling(S) === 'warm' && S.rel.resentment < 0.2 && (steal || nuzzle) && r.chance(c01(0.25 + 0.6 * Math.max(M.comfort, M.desire)))) {
+      if (steal && (!nuzzle || r.chance(0.6))) {
+        C.stolen++; C.lastKiss = t1; moodBy(S, C, MOOD.steal, 1); applyNeeds(S, { attention: 0.02 }); applyRel(S, { desire: 0.002 });
+        const first = !S.flags.firstKiss; if (first) { S.flags.firstKiss = t1; Memory.add(S.memory, t1, 'firstKiss', { stolen: true }, 0.6); }
+        if (C.stolen === 1) Memory.add(S.memory, t1, 'kissStolen', {}, 0.3);
+        ev.push({ t: t1, type: 'cuddleSteal', text: line(S, 'cuddle_steal', r) });
+      } else { moodBy(S, C, MOOD.nuzzle, 1); ev.push({ t: t1, type: 'cuddleNuzzle', text: line(S, 'cuddle_nuzzle', r) }); }
+      return;
+    }
+  }
   // (dozing off: tired, or late, the more so after their hair's been stroked a while, or settled all the way; not while you're kissing)
   if (C.mins >= CUDDLE.dozeAfter && !O.deep) {
     const p = 0.25 * Math.max(0, 0.45 - S.needs.rest) + (lateFor(S, t1) ? 0.03 : 0) + (C.hairAt && t1 - C.hairAt < 5 * MIN ? 0.02 : 0) + (C.mood.comfort >= 0.8 ? 0.01 : 0);
@@ -1852,7 +1889,7 @@ function cuddleStep(S, t0, t1, present, rng, ev) {
   // (wanting to get up: hungry; restless after a good while, the more playful and the less needy; their bedtime come)
   const T = S.sub.traits, why = S.needs.fed < FEND - 0.05 ? 'hungry'
     : crossed(localMin(t0, S.clock.tz), localMin(t1, S.clock.tz), intendedBed(S, t1)) ? 'bed'
-    : C.mins > CUDDLE.restless && !O.deep && !(C.owed && !C.owed.paid) && r.chance(1 - Math.exp(-(0.01 + 0.02 * (1 - S.needs.fun) + 0.02 * T.playful - 0.01 * T.needy) * dt)) ? 'restless' : null;
+    : C.mins > CUDDLE.restless && !O.deep && !(C.owed && !C.owed.paid) && r.chance(1 - Math.exp(-(0.01 + 0.02 * (1 - S.needs.fun) + 0.02 * T.playful - 0.01 * T.needy) * (C.tv ? 0.5 : 1) * dt)) ? 'restless' : null;
   if (why) { C.wants = { why, t: t1 }; O.deep = 0; ev.push({ t: t1, type: 'cuddleWants', why, text: line(S, 'cuddle_wants_' + why, r) }); }
 }
 // (a kiss; or their hair stroked, held close, or kissing properly, each on till you stop: tapped again, it stops)
@@ -1861,6 +1898,7 @@ function cuddleDo(S, what, now) {
   advance(S, now, { present: true });
   if (!S.cuddle) return { ok: false, reason: 'gone' };
   const C = cuddleOf(S.cuddle), kiss = !!KISS[what], O = C.on;
+  if (what === 'tease') return cuddleTease(S, C, now);
   if (!kiss && !CUDDLE_ON.includes(what)) throw new Error('No such thing to do: ' + what);
   if ((kiss || what === 'deep') && !Sub.allows(S.sub, 'kiss', kiss ? what : 'lips')) return { ok: false, reason: 'terms' };
   if (C.dozing && (what === 'cheek' || what === 'lips' || what === 'deep')) return { ok: false, reason: 'dozing' };
@@ -1913,12 +1951,61 @@ function cuddleDo(S, what, now) {
     out.expr = flurry ? 'happy' : out.turned ? 'shy' : w === 'lips' ? 'tender' : w === 'cheek' ? 'shy' : 'soft';
     if (cool && !out.turned && !flurry) out.expr = 'soft';
     out.blush = w === 'lips' ? 2 : w === 'cheek' || out.turned ? 1 : 0;
+    // (warm with you: kissed back, or a nuzzle into your neck; the likelier the more they want of you)
+    if (!flurry && !out.turned && !out.first && !cool && S.rel.resentment < 0.2 && rng.chance(c01(0.1 + 0.45 * C.mood.desire + 0.15 * fondness(S)))) {
+      out.back = w === 'forehead' ? 'nuzzle' : w; moodBy(S, C, out.back === 'nuzzle' ? MOOD.back.nuzzle : MOOD.back.kiss, 1);
+      out.text = line(S, 'cuddle_back_' + out.back, rng); out.expr = out.back === 'nuzzle' ? 'content' : 'tender'; out.blush = Math.max(out.blush, 1);
+    }
     // (and what that's opened, said)
     const opened = moodOpens(S, C); if (opened) { out.opened = opened; out.text = line(S, 'cuddle_open_' + opened, rng); out.expr = 'tender'; out.blush = Math.max(out.blush, 1); }
     // (the last kiss owed, the time sat too: it's paid)
     const paid = C.owed && !C.owed.paid ? cuddlePaid(S, C, now, rng) : null; if (paid) { out.paid = true; out.text = paid; out.expr = 'happy'; }
     return out;
   });
+}
+// (leaning in, and stopping just short: a pout, wanting more; wanting it enough, they close the gap; not much, a laugh; hurt, they look away)
+function cuddleTease(S, C, now) {
+  if (!Sub.allows(S.sub, 'kiss', 'lips')) return { ok: false, reason: 'terms' };
+  if (C.dozing) return { ok: false, reason: 'dozing' };
+  return withRng(S, rng => {
+    const out = { ok: true, what: 'tease' }, again = C.teaseAt && now - C.teaseAt < MOOD.teaseAgain, M = C.mood;
+    if (C.on.deep) C.on.deep = 0;
+    C.teaseAt = now;
+    if (feeling(S) !== 'warm' || S.rel.resentment >= 0.2) { out.text = line(S, 'cuddle_teaseCool', rng); out.expr = 'neutral'; return out; }
+    // (wanting it enough: they close the gap themselves; a kiss stolen)
+    if (M.desire >= MOOD.teaseSteal && lipsOk(S) && rng.chance(c01(0.4 + M.desire - (again ? 0 : 0.2)))) {
+      C.stolen++; C.lastKiss = now; C.lastWhere = 'lips'; moodBy(S, C, MOOD.steal, 1); applyNeeds(S, { attention: 0.02 });
+      if (!S.flags.firstKiss) { S.flags.firstKiss = now; Memory.add(S.memory, now, 'firstKiss', { stolen: true }, 0.6); }
+      Object.assign(out, { stolen: true, kissed: 'lips', text: line(S, 'cuddle_teaseSteal', rng), expr: 'tender', blush: 2 });
+      return out;
+    }
+    if (M.desire < MOOD.teasePout) { moodBy(S, C, { desire: MOOD.tease.desire / 2 }, 1); Object.assign(out, { text: line(S, 'cuddle_teaseFlat', rng), expr: 'happy' }); return out; }
+    moodBy(S, C, MOOD.tease, again ? 0.4 : 1);
+    Object.assign(out, { pout: true, text: line(S, again ? 'cuddle_teaseAgain' : 'cuddle_tease', rng), expr: 'pout', blush: 1 });
+    return out;
+  });
+}
+// (talking, there on your lap: praise, as Care's and a little more for being close; or their day, and anything they need to tell you,
+// likelier to come out than across the room (confide, lap))
+function cuddleTalk(S, what, now) {
+  advance(S, now, { present: true });
+  const C0 = S.cuddle; if (!C0) return { ok: false, reason: 'gone' };
+  const C = cuddleOf(C0);
+  if (C.dozing) return { ok: false, reason: 'dozing' };
+  if (C.on.deep) C.on.deep = 0;
+  if (what === 'praise') {
+    const r = care(S, 'praise', now);
+    if (!r.ok) return r;
+    applyNeeds(S, { attention: 0.02 }); moodBy(S, C, { comfort: 0.08, desire: 0.03 }, 1);
+    if (r.key === 'care_praise') r.text = withRng(S, rng => line(S, 'cuddle_praised', rng));
+    return Object.assign(r, { expr: r.key === 'care_praise' ? 'happy' : 'neutral' });
+  }
+  if (what !== 'day') throw new Error('No such talk: ' + what);
+  if (!canDayTalk(S, now)) return withRng(S, rng => ({ ok: false, reason: 'soon', text: line(S, 'cuddle_daySoon', rng) }));
+  const d = dayTalk(S, now); if (!d.ok) return d;
+  const c = confide(S, now, { lap: true });
+  moodBy(S, C, { comfort: 0.05 }, 1);
+  return Object.assign(d, { owned: c.ok ? c.owned : [], nothing: c.ok ? c.text : null });
 }
 // (they asked to get up: let them (yes), or a little longer)
 function cuddleAnswer(S, yes, now) {
@@ -1942,7 +2029,7 @@ function cuddleEnd(S, now, how) {
 }
 function endCuddle(S, t, how, rng, ev) {
   const C = S.cuddle; if (!C) return null; S.cuddle = null;
-  const mins = Math.round(C.mins), dozing = !!C.dozing, out = { ok: true, how, mins, kisses: Object.assign({}, C.kisses), dozed: dozing };
+  const mins = Math.round(C.mins), dozing = !!C.dozing, out = { ok: true, how, mins, kisses: Object.assign({}, C.kisses), dozed: dozing, stolen: C.stolen || 0, tv: !!C.tv && tvTogether(S) };
   // (owed, and not all of it given: up before the time, or short of kisses. They mind, a little)
   if (C.owed) { out.owed = Object.assign({}, C.owed); if (!C.owed.paid) { out.short = true; applyNeeds(S, { attention: -0.01 }); } }
   S.last.cuddle = t;
@@ -1954,7 +2041,7 @@ function endCuddle(S, t, how, rng, ev) {
     out.text = line(S, 'cuddle_carried', rng);
   } else if (how === 'up' || how === 'theyUp') out.text = line(S, 'cuddle_up_' + ((C.wants && C.wants.why) || 'restless'), rng);
   else if (how === 'wake' || (how === 'you' && dozing)) out.text = line(S, 'cuddle_woken', rng);
-  else if (how === 'you') out.text = line(S, out.short ? 'race_cuddleShort' : 'cuddle_end' + (feeling(S) === 'warm' ? '' : 'Cool'), rng);
+  else if (how === 'you') out.text = line(S, out.short ? 'race_cuddleShort' : out.tv ? 'cuddle_endTv' : 'cuddle_end' + (feeling(S) === 'warm' ? '' : 'Cool'), rng);
   if (ev) ev.push(Object.assign({ t, type: 'cuddleEnded' }, out));
   return out;
 }
@@ -2773,7 +2860,8 @@ function confide(S, now, o) {
   if (bedtime ? !(T && T.done && !T.asked && asleep(S)) : !(D && !D.asked && now - D.at <= TALK_WINDOW)) return { ok: false, reason: 'notNow' };
   if (bedtime) T.asked = true; else D.asked = true;
   return withRng(S, rng => {
-    const h = honesty(S), p = bedtime ? h + 0.15 + 0.02 * Math.min(7, S.flags.tuckStreak || 0) : h + 0.1, owned = [];
+    // (on your lap, it comes out more easily: more so the more settled they are)
+    const lap = !!(o && o.lap) && S.cuddle, h = honesty(S), p = bedtime ? h + 0.15 + 0.02 * Math.min(7, S.flags.tuckStreak || 0) : h + (lap ? 0.25 + 0.1 * ((S.cuddle.mood && S.cuddle.mood.comfort) || 0) : 0.1), owned = [];
     for (const b of S.breaches.filter(x => x.status === 'unknown')) {
       const before = !!b.denied; if (before && !bedtime) continue;
       if (!rng.chance(clamp(before ? p / 2 : p, 0.05, 0.95))) { b.denied = true; continue; }
@@ -3620,7 +3708,7 @@ function care(S, action, now, opts) {
     if (action === 'play') { const m = S.pending.find(p => p.kind === 'brat' && p.act === 'mischief'); if (m) { resolveBrat(S, m, 'play', now); S.room.hidden = null; S.room.moved = false; } }
     const odd = D && ((D.kind === 'breakfast' && mealNow(S, now) === 'main') || (D.kind === 'main' && mealNow(S, now) === 'breakfast'));
     out.text = out.text || line(S, key, rng, { fav: out.fav, comfort: !!(D && D.good < 0), good: !!(D && D.good > 0), odd, fills: work && art(S).wip ? drawFills(art(S).wip) : favKey && out[favKey] ? { [favKey]: out[favKey] } : {} });
-    out.effect = k;
+    out.effect = k; out.key = key;
     Memory.add(S.memory, now, 'care', action === 'meal' && out.food ? { action, food: out.food } : { action }, 0.2);
     return out;
   });
@@ -4717,7 +4805,7 @@ function status(S) {
     wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, dayTalk: canDayTalk(S, S.clock.t), earlyNight: canEarlyNight(S, S.clock.t), bedSoon: S.flags.bedSoon || null, feeling: feeling(S) };
 }
 
-const api = { unground, groundServed, BACK_HALF, ASK_BACK_AGAIN, ASK_CUDDLE_AT, ASK_CUDDLE_AGAIN, illDrink, illFeel, illUp, onTheMend, illHas, MEND_HOURS, DRINK_GAP, DRINK_MINS, clearUp, TISSUE_RATE, TISSUE_MAX, illTalk, illWant, illMood, creamSoon, ILL_WANT_GAP, CREAM_SOON, illCuddleStart, illCuddleEnd, ILL_CUDDLE, canTalkThrough, talkThrough, RESENT, MEND_RATE, MEND_TO, KEPT_WORD, canOwnUp, ownUp, OWN_WITHIN, canCheckIn, checkIn, standBy, canChoose, letChoose, strictWeek, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, cuddleStart, cuddleDo, cuddleAnswer, cuddleEnd, KISS, CUDDLE, MOOD, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceStake, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, raceOwed, youOwe, raceOwes, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+const api = { unground, groundServed, BACK_HALF, ASK_BACK_AGAIN, ASK_CUDDLE_AT, ASK_CUDDLE_AGAIN, illDrink, illFeel, illUp, onTheMend, illHas, MEND_HOURS, DRINK_GAP, DRINK_MINS, clearUp, TISSUE_RATE, TISSUE_MAX, illTalk, illWant, illMood, creamSoon, ILL_WANT_GAP, CREAM_SOON, illCuddleStart, illCuddleEnd, ILL_CUDDLE, canTalkThrough, talkThrough, RESENT, MEND_RATE, MEND_TO, KEPT_WORD, canOwnUp, ownUp, OWN_WITHIN, canCheckIn, checkIn, standBy, canChoose, letChoose, strictWeek, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, tvTogether, cuddleStart, cuddleDo, cuddleTalk, cuddleAnswer, cuddleEnd, KISS, CUDDLE, MOOD, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceStake, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, raceOwed, youOwe, raceOwes, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, consent, gates, gateOpen, bidAnswer, GATE, TIER, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_FADE, TENDER_MIN, tenderFor, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;

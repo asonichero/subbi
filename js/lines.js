@@ -604,6 +604,26 @@ const SUB = {
     cuddle_carried: ['*mumbles* …thank you…', '*holds on, half asleep*', '*snuggles into the pillow*'],
     cuddle_end: ['Thank you. I needed that.', '*stretches* That was nice.', 'Again later?'],
     cuddle_endCool: ['…Okay.', 'Thanks.', '…That was okay.'],
+    // (in front of the telly, on your lap for it)
+    cuddle_noTv: ['I’m fine here, thanks. *eyes on the screen*', '…I’m watching.', 'Maybe in a bit.'],
+    cuddle_startTv: ['*shuffles over onto your lap, eyes still on the screen*', 'Mm. Best seat in the house.', '*curls up against you* You’re comfier than the cushions.'],
+    cuddle_startTvCool: ['…Okay. *sits, still watching*', '*settles, a little stiffly, eyes on the screen*'],
+    cuddle_endTv: ['*slides back onto the cushion, still watching* Thanks.', 'Mm. Back to it, then.', '*squeezes your hand, and back to the screen*'],
+    // (kissed back, nuzzled; unasked, a nuzzle, a kiss stolen)
+    cuddle_back_nuzzle: ['*nuzzles into your neck*', '*burrows in closer* Mm.', '*nose in your collar, smiling*'],
+    cuddle_back_cheek: ['*kisses your cheek back*', '*returns it, quick, on your cheek* There.', '*pecks your cheek* Fair’s fair.'],
+    cuddle_back_lips: ['*kisses you back, and lingers*', '*doesn’t let you go just yet*', '*follows you as you pull away* …Mm.'],
+    cuddle_nuzzle: ['*nuzzles into your neck, sighing*', '*rubs {their} cheek against your shoulder*', '*tucks {their} nose under your jaw*'],
+    cuddle_steal: ['*steals a kiss* …What? You were taking too long.', '*kisses you, quick, and looks very pleased with {themself}*', '*pulls you down for a kiss* Mine.'],
+    // (leaning in, and stopping just short)
+    cuddle_tease: ['*pouts* Tease.', '…Tease.', '*huffs* You did that on purpose.'],
+    cuddle_teaseAgain: ['Don’t you dare do that again.', '*narrows {their} eyes* Again? Really?', 'Mean. You’re mean.'],
+    cuddle_teaseSteal: ['*closes the gap {themself}* Ha.', '*grabs your collar and kisses you* Nice try.', '*doesn’t let you stop short* Got you.'],
+    cuddle_teaseFlat: ['*laughs* What are you doing?', '*giggles* You’ve got a funny look on your face.', '…Hi? *amused*'],
+    cuddle_teaseCool: ['*looks away*', '…Don’t.', '*turns {their} face away*'],
+    // (talking on your lap)
+    cuddle_praised: ['*glows* …You mean that?', '*hides {their} face in your shoulder, pleased*', 'Mm. Say it again.'],
+    cuddle_daySoon: ['You asked me that earlier, silly. Nothing’s changed.', 'Same as when you asked before. Quiet.', '*smiles* Still the same day.'],
     corner_done_contrite: ['…Can I come out? I’m sorry.', 'I’ve had a think. I’m sorry.', '…I’m ready to say sorry properly.'],
     corner_done_sour: ['Can I come out now, or what?', 'That was pointless.', '…Satisfied?'],
     corner_done_cheeky: ['I know every crack in that wall now. Intimately.', 'Done. I counted the dots on the wallpaper. Twice.'],
@@ -852,6 +872,11 @@ const YOU = {
   cuddle_end: ['That’s enough for now.', 'Up you get.', 'All right, sweetheart. Up you get.'],
   cuddle_wake: ['Hey, sleepyhead.', 'Wake up, {name}.', 'Time to wake up.'],
   cuddle_carry: ['Come on. Bed.', 'Up we go.', 'I’ve got you.'],
+  cuddle_askTv: ['Come here. Watch it on my lap.', 'Come and sit on me for this.', 'Come here, {name}. Cuddle up.'],
+  cuddle_praise: ['You know you’re lovely?', 'I’m lucky to have you.', 'You’re good to me, you know that?'],
+  cuddle_day: ['How was your day, then?', 'Tell me about your day.'],
+  cuddle_tell: ['Anything you need to tell me?', 'Is there anything you need to tell me?'],
+  cuddle_thanks: ['Thank you for telling me.', 'Thank you. I’m glad you told me.'],
   light_ask: ['Colour?', 'What colour are you?', 'Check in: colour?'],
   // (before a scene: their colours, not their word, for in it; red stops it as surely)
   scene_colours: ['Colours, remember. Yellow if anything’s off, red if it’s too much.', 'Before we start: yellow if something’s not right, and I’ll ease off. Red, and it stops.',
