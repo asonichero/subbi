@@ -474,7 +474,7 @@ function open(o) {
       hush();
       const r = o.talk(what);
       if (!r || r.gone) return finish(null);
-      if (st.on.deep) { st.on.deep = false; controls(); }
+      stopKissing();
       const n = ++talkN; st.talking = true;
       for (const x of r.seq || []) {
         if (done || n !== talkN) break;
@@ -487,8 +487,10 @@ function open(o) {
       if (r.done && !done) r.done();
       if (n === talkN) st.talking = false;
     }
+    // (talking, or that's enough: the kissing stops, there and then)
+    function stopKissing() { st.peckT = 0; if (!st.on.deep) return; st.on.deep = false; if (!st.busy) controls(); }
     async function answer(yes) {
-      if (st.busy) return; hush(); st.busy = true; rows([]);
+      if (st.busy) return; hush(); stopKissing(); st.busy = true; rows([]);
       say('you', V0.you && V0.you(yes ? 'cuddle_up' : 'cuddle_longer'), 1.4); await wait(1100);
       const r = o.answer(yes); st.busy = false;
       if (!r || !r.ok) return finish(r);
@@ -496,7 +498,7 @@ function open(o) {
       say('sub', r.text); st.ended = r; await wait(1800); finish(r);
     }
     async function end(how) {
-      if (st.busy || st.ended) return; hush(); st.busy = true; rows([]);
+      if (st.busy || st.ended) return; hush(); stopKissing(); st.busy = true; rows([]);
       say('you', V0.you && V0.you(how === 'carry' ? 'cuddle_carry' : how === 'wake' ? 'cuddle_wake' : 'cuddle_end'), 1.4); await wait(1100);
       const r = o.end(how); st.ended = r || { ok: false };
       if (r && r.text) { if (how !== 'carry') st.dozing = false; say('sub', r.text); await wait(1900); }
