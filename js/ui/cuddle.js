@@ -1,5 +1,5 @@
 // Subbi: a cuddle. You're on the sofa and they're on your lap, their head on your shoulder, your arm round them: the two of you, heads to
-// shins, at the room's proportions, you in the jumper the spanking scene gives you (js/ui/scene.js). Both faces are portraits (js/ui/figure.js):
+// knees, at the room's proportions, you in the jumper the spanking scene gives you (js/ui/scene.js). Both faces are portraits (js/ui/figure.js):
 // theirs, which blinks, goes pink at a kiss, and closes its eyes when they doze off; and yours, as you've set yourself on your page. Under it, what you
 // can do: stroke their hair and hold them close, on top, each going on till you tap it again, and each with its own pose; then a kiss, on
 // the forehead or the cheek, and once the cuddle's mood is far enough along, the lips; then, all the way there, kissing them properly, which
@@ -22,16 +22,17 @@ const { Figure, Pix } = root;
 const pn = t => (root.Sub && root.Sub.pn ? root.Sub.pn(t) : t);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = pn(text); return e; }
 const btn = (label, cls, fn) => { const b = el('button', 'btn' + (cls ? ' ' + cls : ''), label); b.type = 'button'; if (fn) b.addEventListener('click', fn); return b; };
-const W = 144, H = 90, TICK = 2000;
+const W = 120, H = 75, TICK = 2000;
 // ── The picture ──
-// The two of you on the sofa, seen from the front, from your heads to the floor, at the room's proportions (js/ui/avatar.js), scaled
+// The two of you on the sofa, seen from the front, close, from your heads to your knees, at the room's proportions (js/ui/avatar.js), scaled
 // to the portrait's head (js/ui/figure.js): about three and a half heads tall, shoulders a head across, a waist and hips. You, sat facing
 // us; them across your lap, leaning back into your arm, their head on your shoulder and their legs over your knee. Both faces are
 // portraits: theirs, and yours as you've set yourself on your page (World.youLook: skin, hair and its length, a beard or not, a softer
-// jaw if you present feminine). In a kiss, the two of you turn to each other, in profile.
+// jaw if you present feminine), each sat on its shoulders as the portrait is: a short neck, the collar just under the chin. In a kiss,
+// the two of you turn to each other, in profile: they sit up to you and you bow your head to theirs, neither neck stretched to meet.
 const BW = 192, BH = 120, CX = 84;    // (drawn on a bigger buffer; the middle of you, sat)
-const CROP = [CX - 60, 9];            // (and the picture's window onto it: the two of you, heads to shins)
-const YB = [CX - 24, 6];              // (your head: a portrait's box, its top-left; your chin at YB[1] + 35)
+const CROP = [CX - 52, 10];           // (and the picture's window onto it: the two of you, heads to knees)
+const YB = [CX - 24, 7];              // (your head: a portrait's box, its top-left; your chin at YB[1] + 35, your collar just under it)
 const HIPS = [CX + 10, 73];           // (theirs, on your lap)
 const ID = { wall: 40, wallLine: 41, sofaBack: 42, sofaTop: 43, seat: 44, seatFront: 45, floor: 46, plank: 47, frame: 48, art: 49, sofaArm: 50, armTop: 51,
   seam: 52, neck: 60, jumper: 61, fold: 62, legs: 64, legsFar: 65, shoes: 66, beard: 67, stubble: 68, sleeveBack: 69, sleeve: 70, cuff: 71, hand: 72,
@@ -72,7 +73,7 @@ function mats(L, night, Y) {
 }
 // ── Drawing helpers: the portrait's ids moved up (yours); a buffer mirrored about a box (a profile facing left) ──
 function ids(P, k) {
-  const c = o => (o && (o.over || o.not) ? Object.assign({}, o, o.over ? { over: o.over.map(i => i + k) } : {}, o.not ? { not: o.not.map(i => i + k) } : {}) : o);
+  const up = i => (i < ID.wall ? i + k : i), c = o => (o && (o.over || o.not) ? Object.assign({}, o, o.over ? { over: o.over.map(up) } : {}, o.not ? { not: o.not.map(up) } : {}) : o);
   return { w: P.w, h: P.h, get: P.get, tint: P.tint, px: (x, y, id, o) => P.px(x, y, id + k, c(o)), rect: (x, y, w, h, id, o) => P.rect(x, y, w, h, id + k, c(o)),
     ellipse: (x, y, rx, ry, id, o) => P.ellipse(x, y, rx, ry, id + k, c(o)), capsule: (ax, ay, bx, by, ra, rb, id, o) => P.capsule(ax, ay, bx, by, ra, rb, id + k, c(o)),
     poly: (pts, id, o) => P.poly(pts, id + k, c(o)), line: (x0, y0, x1, y1, id, o) => P.line(x0, y0, x1, y1, id + k, c(o)) };
@@ -102,7 +103,7 @@ function arm(P, sh, el, wr, r, sleeve, skin, long) {
 // ── Where everything goes, by pose ──
 // Their head on your shoulder; held close, nestled in a little more; asleep, heavier, lower. (The kiss is its own picture.)
 function poseOf(f) {
-  const hb = f.droop ? [CX - 1, 18] : f.hold || f.nuzzle ? [CX, 15] : [CX + 1, 14];
+  const hb = f.droop ? [CX - 1, 19] : f.hold || f.nuzzle ? [CX, 16] : [CX + 1, 15];
   return { hb };
 }
 // The room behind: the wall, a picture on it, the sofa's back, its arms, the seat and its front, the floor.
@@ -133,7 +134,7 @@ function you(P, Y, f, pose) {
   P.line(CX - 3, 52, CX - 4, 66, ID.fold);
   // your arm (your left) round their back: the upper arm, behind them, to the elbow out past their back
   const sh = [CX + half - 2, 48.5];
-  if (!f.kiss) P.capsule(sh[0], sh[1], CX + 33, f.hair ? 57 : 63, 4, 3.6, ID.sleeveBack);
+  P.capsule(sh[0], sh[1], CX + 33, f.hair && !f.kiss ? 57 : 63, 4, 3.6, ID.sleeveBack);
   // your other arm (your right) down your side, to the elbow
   P.capsule(CX - half + 2, 48.5, CX - half - 1, 63, 4, 3.6, ID.sleeveBack);
   // your face
@@ -154,7 +155,7 @@ function yourFace(P, Y, f) {
 // Them, across your lap: their legs over your knee, their seat on your lap, their body leaning back into your arm, their head on your
 // shoulder; one hand on your chest
 function them(P, L, m, f, pose) {
-  const FI = Figure.ID, hb = pose.hb, S = [hb[0] + 23, hb[1] + 40], Hp = HIPS;
+  const FI = Figure.ID, hb = pose.hb, S = pose.S || [hb[0] + 23, hb[1] + 38], Hp = HIPS;
   const shorts = L.bottomsStyle === 'shorts', skirt = L.bottomsStyle === 'skirt', long = L.topStyle === 'long';
   // legs: the far one a little behind, then the near; thighs to the knee, over your knee, the shins hanging, their feet
   const knee = [CX - 18, 73], ankle = [CX - 19.5, 94];
@@ -212,13 +213,14 @@ function yourArms(P, f, pose) {
 }
 // ── The kiss: the two of you turned to each other, in profile, your mouths meeting; their hand at your neck ──
 // (a head in profile, facing right, in a 28×40 box: hair behind, the skull, the face's line (brow, nose, lips, chin), the ear, an eye closed,
-// the brow, a blush; the hair over; the neck below)
+// the brow, a blush; the hair over; the neck below, down to o.neckTo, the collar)
 function profile(P, L, m, o) {
   const FI = Figure.ID, st = L.hairStyle;
   if (st === 'long') P.poly([[2, 10], [12, 4], [14, 30], [10, 40], [1, 40], [-1, 24]], FI.hairBack);
   if (st === 'bob') P.poly([[1, 10], [14, 4], [16, 28], [9, 31], [2, 29], [0, 20]], FI.hairBack);
   if (st === 'ponytail') P.capsule(1, 12, -2, 26, 3.4, 2.4, FI.hairBack);
-  P.poly(m ? [[10.6, 23], [18.4, 23], [18.6, 40], [10, 40]] : [[11.4, 23], [17.6, 23], [17.8, 40], [10.8, 40]], FI.neck);
+  const nb = o.neckTo || 32;
+  P.poly(m ? [[10.6, 23], [18.4, 23], [18.6, nb], [10, nb]] : [[11.4, 23], [17.6, 23], [17.8, nb], [10.8, nb]], FI.neck);
   P.ellipse(12, 13, 11, 11.6, FI.skin);
   P.poly(m ? [[12, 6], [21.5, 6.5], [23.4, 11], [23.6, 13.4], [26, 17.4], [25.6, 18.4], [23.6, 19], [24.2, 20.4], [23.4, 21.4], [24, 22.4], [23.6, 25.6], [20, 28], [14, 26.6], [10, 22]]
     : [[12, 6], [21.4, 6.8], [23, 11], [23.2, 13.4], [25.4, 17], [25, 18], [23.2, 18.6], [23.8, 20.2], [23, 21.2], [23.6, 22.2], [22.8, 24.8], [19.4, 27], [14, 26], [10, 22]], FI.skin);
@@ -237,19 +239,20 @@ function profile(P, L, m, o) {
     if (st === 'ponytail') P.ellipse(1.4, 11.6, 2, 2, FI.hair);
   }
 }
+// (where the two heads go, each a profile's box, its top-left; your mouths meet at about [CX + 10, 38]; and their shoulders, sat up to you)
+const KISS = { you: [CX - 14, 17], them: [CX + 7, 17], S: [CX + 18.5, 48] };
 function kiss(P, L, m, Y, f) {
   const FI = Figure.ID, ym = Y.presents === 'masc', yl = yourLook(Y);
-  // you: turned to your right, leaning in a little, your head lowered to theirs
-  const yx = CX - 13, yy = 13, Q = ids(Pix.shift(P, yx, yy), YOURS);
-  profile(Q, yl, ym, {});
+  // you: turned to your right, your head bowed to theirs, your chin at your collar
+  const [yx, yy] = KISS.you, Q = ids(Pix.shift(P, yx, yy), YOURS);
+  profile(Q, yl, ym, { neckTo: 44.6 - yy + 1 });
   const skin = [YOURS + FI.skin];
   if (Y.face === 'beard') Pix.shift(P, yx, yy).poly([[10.6, 19], [13.6, 22], [17, 23.6], [22.4, 22.6], [23.6, 21.6], [24.2, 25.4], [20, 28.6], [14, 27.4], [10, 23]], ID.beard, { over: skin });
   else if (Y.face === 'stubble') for (let y = 21; y <= 28; y++) for (let x = 11; x <= 24; x++) if ((x + y) % 2 === 0) P.px(yx + x, yy + y, ID.stubble, { over: skin });
-  // them: turned up to you, from the left; their hand at the back of your neck
-  const tx = CX + 10, ty = 15;
-  profile(mirror(Pix.shift(P, 0, ty), tx, 26), L, m, { blush: f.blush || 2 });
-  const S = [tx + 11, ty + 40];
-  const wr = [CX - 8, 44];
+  // them: sat up, their face turned up to you, from the left; their hand at the back of your neck
+  const [tx, ty] = KISS.them, S = KISS.S;
+  profile(mirror(Pix.shift(P, 0, ty), tx, 26), L, m, { blush: f.blush || 2, neckTo: S[1] - ty + 1 });
+  const wr = [CX - 7, 44];
   arm(P, [S[0] - 4, S[1] + 4], [CX + 6, 60], wr, 3.2, FI.sleeve, FI.skinNear, L.topStyle === 'long');
   hand(P, wr[0] - 1.6, wr[1] - 1.6, -0.6, -0.8, 1, FI.skinNear, ID.herFinger, { len: 3.8 });
 }
@@ -259,7 +262,7 @@ function picture(o, f) {
   you(P, Y, f, pose);
   if (f.kiss) {
     // (their body as it is, leaning in to you; their head and yours, turned to each other)
-    them(P, L, m, Object.assign({}, f, { noHead: true }), { hb: [CX - 2, 16] });
+    them(P, L, m, Object.assign({}, f, { noHead: true }), { S: KISS.S });
     kiss(P, L, m, Y, f);
     yourArms(P, Object.assign({}, f, { hair: false }), pose);
   } else {
@@ -279,7 +282,7 @@ const ZED = Pix.art(['oooo', '...o', '..o.', '.o..', 'oooo'], { o: '#d8e4ff' });
 const sprite = A => Pix.toCanvas(A.data, A.w, A.h);
 // (where a kiss's heart rises from: above their head; beside their cheek; where your mouths meet. And where a z rises, asleep)
 function kissAt(w, f) {
-  const { hb } = poseOf(f), at = w === 'lips' || w === 'deep' ? [CX + 11, 32] : w === 'forehead' ? [hb[0] + 22, hb[1] + 4] : [hb[0] + 15, hb[1] + 27];
+  const { hb } = poseOf(f), at = w === 'lips' || w === 'deep' ? [CX + 10, 36] : w === 'forehead' ? [hb[0] + 22, hb[1] + 4] : [hb[0] + 15, hb[1] + 27];
   return [at[0] - CROP[0], at[1] - CROP[1]];
 }
 function zedAt(f) { const { hb } = poseOf(f); return [hb[0] + 36 - CROP[0], hb[1] + 4 - CROP[1]]; }
