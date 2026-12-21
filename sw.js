@@ -3,7 +3,7 @@
 // storage. With notifications on, the push server pings this phone at the times it was given (and nothing else): what's due is shown from
 // what the page left here (js/notestore.js), and tapping it opens the app.
 importScripts('js/notestore.js');
-const VERSION = 'subbi-m2-134';
+const VERSION = 'subbi-m2-135';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'fonts/subbi-pixel.otf', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/badge-96.png',
   'js/rng.js', 'js/pain.js', 'js/talk.js', 'js/sub.js', 'js/needs.js', 'js/memory.js', 'js/rules.js', 'js/snap.js', 'js/puzzle.js', 'js/race.js', 'js/brat.js', 'js/discipline.js', 'js/lines.js',
   'js/world.js', 'js/save.js', 'js/correction.js', 'js/notify.js', 'js/notestore.js', 'js/ui/pix.js', 'js/ui/figure.js', 'js/ui/avatar.js', 'js/ui/icons.js', 'js/ui/room.js', 'js/ui/scene.js',

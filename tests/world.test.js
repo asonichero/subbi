@@ -1315,6 +1315,36 @@ test('the race board: forty-eight squares, a forfeit nearly one in three, and fo
   const s2 = World.raceSettle(S, 'swats', S.clock.t + 10 * World.MIN); assert.equal(s2.implement, 'hand'); assert.equal(s2.position, 'otk');
 });
 
+test('the race’s corner, the second time they’re called on it: their attitude, a rule broken, and a real correction there and then; unfounded, if it had got too much; on the list, if a spanking isn’t in their terms', () => {
+  const Sim = require('../tools/simulate.js');
+  const setup = (spank, seed) => {
+    const S = make({}, seed || 3); World.advance(S, T0 + 9 * HOUR, { present: true }); S.activity = { kind: 'idle', since: S.clock.t }; S.pending = []; S.pastime = null;
+    S.sub.limits.consequences = Array.from(new Set(S.sub.limits.consequences.filter(k => spank || k !== 'spanking').concat(spank ? ['spanking', 'corner'] : ['corner'])));
+    const t = S.clock.t + World.MIN; S.raceOwed = { swats: 0, bare: false, implement: null, arm: false, corner: 5, t, lost: false, mode: 'fair' };
+    assert.ok(World.raceSettle(S, 'corner', t).ok);
+    Object.assign(S.rel, { resentment: 0.35, defiance: 0.8, compliance: 0.2 }); S.needs.rest = 0.9;
+    return S;
+  };
+  const twice = S => {
+    let r = null;
+    for (let n = 0, x = S.activity.since + 15000; n < 2 && x < S.activity.until; x += 1000) if (World.cornerAct(S, x)) { r = World.cornerCall(S, x); if (r.ok && ++n < 2) World.cornerChoose(S, 'remind', x + 100); x += 1000; }
+    return r;
+  };
+  const S = setup(true), r = twice(S); assert.ok(r && r.play && r.can.includes('escalate'), JSON.stringify(r));
+  const x = World.cornerChoose(S, 'escalate', S.clock.t + 100);
+  assert.ok(x.ok && x.called && x.scene && !x.listed && x.text); assert.notEqual(S.activity.kind, 'corner', 'play no more');
+  const b = S.breaches.find(d => d.id === x.breach); assert.ok(b && b.status === 'known' && b.deliberate);
+  assert.equal(S.scene.kind, 'spanking'); assert.equal(S.scene.from, 'raceCorner');
+  const out = World.spanked(S, Sim.spank(S, x.scene, 0.6, 1, Rng.create(5)), S.clock.t);
+  assert.ok(!out.topUp && out.aftercare && b.status === 'dealt', 'a real correction, aftercare and all');
+  // (it had got too much for them, really, and you called it attitude: the spanking's unwarranted)
+  const U = setup(true, 4), u = twice(U);
+  if (u) { U.activity.pend.cause = 'strain'; const y = World.cornerChoose(U, 'escalate', U.clock.t + 100); assert.ok(y.genuine && U.scene.unfounded);
+    assert.equal(World.spanked(U, Sim.spank(U, y.scene, 0.6, 1, Rng.create(5)), U.clock.t).verdict, 'unwarranted'); }
+  // (no spanking in their terms: it's on the list instead)
+  const L = setup(false), q = twice(L); if (q) { const y = World.cornerChoose(L, 'escalate', L.clock.t + 100); assert.ok(y.ok && y.listed && !L.scene); assert.ok(L.breaches.some(d => d.id === y.breach && d.status === 'known')); }
+});
+
 test('the race: a corner card, five minutes after, as play: no aftercare, nothing on the list, a minute more when called, and over when you go', () => {
   const Race = require('../js/race.js');
   const play = G => { let k = 0; while (!G.over && k++ < 600) Race.roll(G); return G; };
@@ -1336,10 +1366,10 @@ test('the race: a corner card, five minutes after, as play: no aftercare, nothin
   const c = World.raceSettle(S, 'corner', t);
   assert.ok(c.ok); assert.equal(S.activity.kind, 'corner'); assert.ok(S.activity.play); assert.equal(S.activity.until - t, 5 * World.MIN);
   assert.ok(S.raceOwed && S.raceOwed.corner === 0 && S.raceOwed.cuddle === 5);
-  // (called on fidgeting: a minute more, not two)
+  // (called on fidgeting, and more time: a minute, not two)
   let called = null;
-  for (let x = t + 15000; x < S.activity.until && !called; x += 1000) if (World.cornerAct(S, x)) { const r = World.cornerCall(S, x); if (r.ok) called = r; }
-  if (called) assert.ok(called.added <= 1);
+  for (let x = t + 15000; x < S.activity.until && !called; x += 1000) if (World.cornerAct(S, x)) { const r = World.cornerCall(S, x); if (r.ok) called = World.cornerChoose(S, 'extend', x + 100); }
+  if (called) assert.ok(called.ok && called.added <= 1, JSON.stringify(called));
   const breaches = S.breaches.length;
   const ev = World.advance(S, S.activity.until + World.MIN, { present: true }), e = ev.find(x => x.type === 'served');
   assert.ok(e && e.play && e.kind === 'corner' && !e.aftercare && !e.breach && e.text);

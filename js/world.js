@@ -4079,7 +4079,7 @@ function consequence(S, ids, kind, opts, now) {
     if (F.verdict === 'harsh') Memory.add(S.memory, now, 'harsh', Object.assign({ kind }, took(S, was)), 0.6);
     Memory.add(S.memory, now, 'consequence', { kind, verdict: F.verdict }, 0.5);
     const out = { verdict: F.verdict, diff: F.diff, weight: r3(w), severity: r3(sev), text: line(S, 'take_' + kind, rng, { rule: mainRule }) || line(S, 'warned', rng) };
-    const after = { id: uid(S, 'p'), kind: 'aftercare', t: now, consequence: kind, weight: w, rule: mainRule ? mainRule.id : null, outcome: 'done', compliance: E.rel.compliance || 0 };
+    const after = { id: uid(S, 'p'), kind: 'aftercare', t: now, consequence: kind, weight: w, rule: mainRule ? mainRule.id : null, outcome: 'done', compliance: E.rel.compliance || 0, sev: r3(sev), ids: bs.map(b => b.id) };
     switch (kind) {
       case 'warning': break;      // (said, and left there: no aftercare, and none needed)
       case 'privileges':
@@ -4118,8 +4118,8 @@ function settle(S, bs, now, verdict, kind, w) {
     Memory.add(S.memory, now, 'playAnswered', {}, 0.3);
   }
 }
-function finishConsequence(S, t, rng, ev, present) {
-  if (S.activity.play) return finishPlayCorner(S, t, rng, ev, present);
+function finishConsequence(S, t, rng, ev, present, o) {
+  if (S.activity.play) return finishPlayCorner(S, t, rng, ev, present, o);
   const A = S.activity; S.activity = { kind: 'idle', since: t };
   // (lines or corner time after a spanking: what it does, once it's done)
   if (A.follow) { const E = Discipline.follow(A.follow, S.rel); applyNeeds(S, E.needs); applyRel(S, E.rel); }
@@ -4128,10 +4128,11 @@ function finishConsequence(S, t, rng, ev, present) {
   if (L) { const p = Object.assign({ id: uid(S, 'p'), kind: 'lines', t, after: A.after }, L); S.pending.push(p); }
   else S.pending.push(A.after);
   // (how they come out of it: js/world.js's servedMood. Sour, to your face, is back-talk: the manners rule broken, if it's a rule)
-  const mood = servedMood(S, A, rng), e = { t, type: 'served', kind: A.kind, mood, aftercare: A.after.id };
-  e.text = line(S, (A.kind === 'corner' ? 'corner_done' : 'lines_done') + (L && L.how !== 'done' ? '_' + L.how + (L.how === 'short' && !L.owned ? '_sly' : '') : mood === 'quiet' ? '' : '_' + mood), rng);
+  // (called a day early, or after a top-up: as you left it, said as it was)
+  const mood = (o && o.mood) || servedMood(S, A, rng), e = { t, type: 'served', kind: A.kind, mood, aftercare: A.after.id };
+  e.text = o && o.key ? line(S, o.key, rng) : line(S, (A.kind === 'corner' ? 'corner_done' : 'lines_done') + (L && L.how !== 'done' ? '_' + L.how + (L.how === 'short' && !L.owned ? '_sly' : '') : mood === 'quiet' ? '' : '_' + mood), rng);
   if (L) e.lines = { how: L.how, written: L.written, count: L.count };
-  if (A.kind === 'corner') e.corner = { calls: A.calls || 0, added: Math.round((A.added || 0) / MIN), bare: !!A.bare };
+  if (A.kind === 'corner') e.corner = { calls: A.calls || 0, added: Math.round((A.added || 0) / MIN), bare: !!A.bare, topUps: A.topUps || 0 };
   if (mood === 'sour') {
     applyRel(S, { defiance: 0.01 });
     const m = present !== false && ruleOfType(S, 'manners');
@@ -4142,13 +4143,13 @@ function finishConsequence(S, t, rng, ev, present) {
 }
 // (a race forfeit's corner time, done: play, so no aftercare and nothing on the list. They come out of it quiet, cheeky if they're warm and
 // playful, or grumbling if they're sour, and that's only a grumble. Not here, it ends when you go, as a game at the table does.)
-function finishPlayCorner(S, t, rng, ev, present) {
+function finishPlayCorner(S, t, rng, ev, present, o) {
   const A = S.activity; S.activity = { kind: 'idle', since: t };
   const pl = S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful;
-  const mood = sourness(S) >= SOUR && rng.chance(0.6) ? 'sour' : feeling(S) === 'warm' && rng.chance(c01(0.25 + 0.6 * (pl - 0.4) + 0.4 * (S.flags.playUrge || 0))) ? 'cheeky' : 'quiet';
+  const mood = o && o.mood ? (o.mood === 'contrite' ? 'quiet' : o.mood) : sourness(S) >= SOUR && rng.chance(0.6) ? 'sour' : feeling(S) === 'warm' && rng.chance(c01(0.25 + 0.6 * (pl - 0.4) + 0.4 * (S.flags.playUrge || 0))) ? 'cheeky' : 'quiet';
   if (present !== false) { applyNeeds(S, { attention: 0.03, structure: 0.02 }); applyRel(S, { submission: 0.005 }); }
   const e = { t, type: 'served', kind: 'corner', play: true, mood, early: present === false && t < A.until, corner: { calls: A.calls || 0, added: Math.round((A.added || 0) / MIN), bare: !!A.bare } };
-  e.text = present === false ? null : line(S, 'race_cornerDone' + (mood === 'quiet' ? '' : '_' + mood), rng);
+  e.text = present === false ? null : line(S, o && o.key ? o.key : 'race_cornerDone' + (mood === 'quiet' ? '' : '_' + mood), rng);
   ev.push(e);
 }
 // ── Lines, not always as they should be ──
@@ -4218,67 +4219,215 @@ function checkLines(S, id, answer, now) {
   });
 }
 // ── Corner time, done properly ──
-// Hands on their head, facing the wall, and bare if you said so (and their terms allow it). Watched, they don't keep perfectly still: now and
-// then, more the sourer, more defiant, more tired or more restless they are and the longer it drags, less after a spanking that reached them
-// and less each time you've called them on it, they shift their weight, let their hands slip, look back over their shoulder, or, sore, rub
-// their seat. It's on the sprite, not in a thought; it lasts a few seconds; and if you catch it (World.cornerCall) it's two more minutes (to
-// ten more at most), and they settle for a while. Unwatched, they may relax: hands down, or sat on the floor. Back in sight, they may hear
-// you coming and be as they should be; else it's there to see, till they notice you (three more minutes, caught). Or they slip off out of the
-// corner altogether: refusing a consequence, on the list, as giving up on lines is. Each half-minute's doing is worked out on its own, by its
-// own generator, so it's the same however often it's asked, and the rest of the day plays out as it would have.
-// A race forfeit's corner time is play: a minute more when called (two, caught relaxing), five at most; and it ends when you go.
-const CORNER = { bucket: 15000, add: 2 * MIN, caught: 3 * MIN, addMax: 10 * MIN, quiet: 45000, seen: 30000, leave: 0.2, play: { add: MIN, caught: 2 * MIN, addMax: 5 * MIN } };
+// Hands on their head, facing the wall, and bare if you said so (and their terms allow it). Watched, they don't keep perfectly still, for
+// one of two reasons, and it looks the same either way. Their attitude: the sourer, more defiant, less compliant or more restless for play
+// they are, the more they fidget, less after a spanking that reached them and less each time you've had to say something. Or it's got hard
+// to hold (cornerStrain): their arms tire the longer they've had them up, a sore seat wants rubbing, and tiredness tells. Either way they
+// shift their weight, let their hands slip, look back over their shoulder, or, sore, rub; on the sprite, for a few seconds. Caught at it
+// (World.cornerCall), they answer: sorry; sour; it's hard, really (their arms, their seat, tired out); or, put on, a plea that it's too much.
+// What they say hints at which it was; it's yours to read, and to answer (World.cornerChoose): a reminder; more time (two minutes, three if
+// they'd relaxed while you weren't looking, ten more at most); call it a day; or, the second time or more, back over your knee for a
+// top-up, then back to finish their time, or that's enough. It's the same thing they're there for, not a new one, weighed together with
+// what it's had already (World.spanked): attitude, and it's fair; hard to hold, really, and it's harsh, however short. More time for what
+// they couldn't help is unkind; calling it a day for it is kind, and they trust you more; calling it a day for attitude teaches them it
+// works. Still as they should be, a tap is a check-in instead (World.cornerCheck): how they're holding up, and yours to leave them to it or
+// call it a day.
+// Unwatched, they may relax: hands down, or sat on the floor. Back in sight, they may hear you coming and be as they should be; else it's
+// there to see, till they notice you. Or they slip off out of the corner altogether: refusing a consequence, on the list, as giving up on
+// lines is. Each fifteen seconds' doing is worked out on its own, by its own generator, so it's the same however often it's asked, and the
+// rest of the day plays out as it would have.
+// A race forfeit's corner time is play: the same, with a minute more for more time (two, caught relaxing), five at most; back over your knee
+// is their attitude called, a rule broken, and a real correction there and then, as with a forfeit (or on the list, if a spanking isn't in
+// their terms); and it ends when you go.
+const CORNER = { bucket: 15000, add: 2 * MIN, caught: 3 * MIN, addMax: 10 * MIN, quiet: 45000, seen: 30000, leave: 0.2, again: 2, topUps: 2, hard: 0.5, check: 2 * MIN, pend: 3 * MIN, hold: 30 * MIN,
+  play: { add: MIN, caught: 2 * MIN, addMax: 5 * MIN } };
 const cornerRng = (S, A, n) => Rng.create(((S.seed >>> 0) ^ Math.imul(((Math.floor(A.since / 1000) >>> 0) + Math.imul(n, 7919)) >>> 0, 2654435761)) >>> 0);
-function cornerRestless(S, A, t) {
-  const R = S.rel, spent = A.follow && !(A.after && A.after.mood === 'unbroken') ? 0.6 : 1, f = c01((t - A.since) / Math.max(MIN, A.until - A.since));
-  const r = 0.06 + 0.35 * sourness(S) + 0.2 * Math.max(0, R.defiance - 0.4) + 0.1 * (1 - (R.compliance || 0)) + 0.1 * (S.flags.playUrge || 0) + 0.15 * Math.max(0, 0.4 - S.needs.rest) + 0.08 * f;
-  return clamp(r * spent * Math.max(0.4, 1 - 0.15 * (A.calls || 0)), 0, 0.5);
+// (how hard it's got to hold, 0..1, and what tells most: arms tiring the longer they've had them up (from the start, or since they last had
+// them down, or came back from a top-up), little for the first two minutes and real by a quarter of an hour; a sore seat (tender), less with
+// cream on; and tiredness)
+function cornerStrain(S, A, t) {
+  const held = Math.max(0, t - (A.armsFrom || A.since)) / MIN, arms = c01((held - 2) / 12);
+  const seat = tender(S) ? c01(0.3 + 0.8 * marksTop(S)) * (salved(S, t) ? 0.5 : 1) : 0, tired = c01((0.4 - S.needs.rest) / 0.3);
+  const P = { arms: 0.55 * arms, seat: 0.35 * seat, tired: 0.25 * tired }, part = Object.keys(P).reduce((a, k) => (P[k] > P[a] ? k : a), 'arms');
+  return { strain: r3(c01(P.arms + P.seat + P.tired)), arms: r3(arms), seat: r3(seat), tired: r3(tired), part };
 }
-// (what they're doing in the corner just now: null, still with their hands on their head; or { act: 'fidget' | 'hands' | 'peek' | 'rub', n }
-// for a few seconds; or, relaxed while you weren't watching, { act: 'hands' | 'sat', relaxed: true } till they're called on it or notice you)
+// (how much they're fighting it: sour, defiant, not one to comply, restless for play; less after a spanking that reached them, less each
+// time you've called them on it, and less again after a top-up)
+function cornerAttitude(S, A) {
+  const R = S.rel, spent = A.follow && !(A.after && A.after.mood === 'unbroken') ? 0.6 : 1;
+  const r = 0.05 + 0.35 * sourness(S) + 0.2 * Math.max(0, R.defiance - 0.4) + 0.1 * (1 - (R.compliance || 0)) + 0.1 * (S.flags.playUrge || 0);
+  return clamp(r * spent * Math.max(0.3, 1 - 0.15 * (A.calls || 0) - 0.3 * (A.topUps || 0)), 0, 0.45);
+}
+const strainPart = St => 0.35 * St.strain * St.strain;
+// (what they're doing in the corner just now: null, still with their hands on their head; or { act: 'fidget' | 'hands' | 'peek' | 'rub', n,
+// cause: 'attitude' | 'strain', part } for a few seconds; or, relaxed while you weren't watching, { act: 'hands' | 'sat', relaxed: true }
+// till they're called on it or notice you. Nothing while they're over your knee for a top-up.)
 function cornerAct(S, now) {
-  const A = S.activity; if (A.kind !== 'corner' || !(now >= A.since)) return null;
-  if (A.relaxed) return { act: A.relaxed, relaxed: true, n: -1 };
+  const A = S.activity; if (A.kind !== 'corner' || !(now >= A.since) || A.held) return null;
+  if (A.relaxed) return { act: A.relaxed, relaxed: true, n: -1, cause: A.relaxedWhy || 'attitude', part: A.relaxed === 'sat' ? 'tired' : 'arms' };
   const n = Math.floor((now - A.since) / CORNER.bucket);
   if (n < 1 || (A.quietUntil && now < A.quietUntil) || A.calledN === n) return null;
-  const r = cornerRng(S, A, n);
-  if (!r.chance(cornerRestless(S, A, now))) return null;
+  // (as things stood as this fifteen seconds began, so it holds for all of it)
+  const r = cornerRng(S, A, n), St = cornerStrain(S, A, A.since + n * CORNER.bucket), att = cornerAttitude(S, A), str = strainPart(St);
+  if (!r.chance(Math.min(0.6, att + str))) return null;
   const t0 = A.since + n * CORNER.bucket + r.next() * 6000, t1 = t0 + 5000 + r.next() * 4000;
   if (now < t0 || now >= t1) return null;
+  // (why, in proportion: hard to hold, it's what's hardest that shows; attitude, anything, and a rub if they're sore)
+  if (r.chance(str / (att + str))) {
+    const part = r.weighted([['arms', 0.55 * St.arms], ['seat', 0.35 * St.seat], ['tired', 0.25 * St.tired]]) || 'arms';
+    const act = r.weighted(part === 'arms' ? [['hands', 3], ['fidget', 1]] : part === 'seat' ? [['rub', 3], ['fidget', 1]] : [['fidget', 2], ['hands', 1]]);
+    return { act, n, cause: 'strain', part };
+  }
   const rs = S.sub.resist, sore = tender(S) || !!A.follow;
-  return { act: r.weighted([['fidget', 1], ['hands', 0.5 + rs.overt], ['peek', 0.4 + rs.covert]].concat(sore ? [['rub', 0.9]] : [])), n };
+  return { act: r.weighted([['fidget', 1], ['hands', 0.5 + rs.overt], ['peek', 0.4 + rs.covert]].concat(sore ? [['rub', 0.6]] : [])), n, cause: 'attitude', part: null };
 }
-// (you've called them on it: caught at something, more time and they settle; caught relaxing, more still. Still as they should be, nothing)
+// (what's yours to do about it: a reminder, more time if there's more to give, call it a day; and, the second time or more, back over your
+// knee: for a race's corner, their attitude called; else a top-up, if a spanking's in their terms, twice at most)
+const cornerCan = (S, A) => ['remind'].concat((A.added || 0) < (A.play ? CORNER.play : CORNER).addMax ? ['extend'] : [], ['call'],
+  (A.calls || 0) >= CORNER.again && (A.play || (Sub.allows(S.sub, 'spanking') && (A.topUps || 0) < CORNER.topUps)) ? ['escalate'] : []);
+// (how they answer being caught at it. Hard to hold, really: they say so, the more they trust you, else just sorry. Attitude: sour, if they
+// are; else sorry, or, the more covert they are, a plea that it's too much, put on)
+function cornerAnswer(S, x, rng) {
+  if (x.cause === 'strain') return rng.chance(c01(0.45 + 0.5 * S.rel.comfort)) ? 'hurts' : 'sorry';
+  if (sourness(S) >= SOUR && rng.chance(0.6)) return 'sour';
+  return rng.chance(c01(0.1 + 0.5 * S.sub.resist.covert)) ? 'plea' : 'sorry';
+}
+// (you've called them on it: what they say, and what's yours to do about it (World.cornerChoose). Still as they should be, nothing: that's
+// a check-in (World.cornerCheck))
 function cornerCall(S, now) {
   advance(S, now, { present: true });
   const A = S.activity; if (A.kind !== 'corner') return { ok: false, reason: 'gone' };
+  if (A.held) return { ok: false, reason: 'held' };
   const x = cornerAct(S, now); if (!x) return { ok: false, reason: 'still' };
   return withRng(S, rng => {
-    const C = A.play ? CORNER.play : CORNER, more = Math.min(x.relaxed ? C.caught : C.add, Math.max(0, C.addMax - (A.added || 0)));
-    A.until += more; A.added = (A.added || 0) + more; A.calls = (A.calls || 0) + 1; A.quietUntil = now + CORNER.quiet; A.calledN = x.n;
-    if (x.relaxed) { A.relaxed = null; Memory.add(S.memory, now, 'cornerCaught', { how: x.act }, 0.4); }
-    applyNeeds(S, { structure: 0.01, attention: 0.01 }); applyRel(S, { compliance: 0.01 });
-    const sour = sourness(S) >= SOUR && rng.chance(0.5); if (sour) applyRel(S, { defiance: 0.005 });
-    return { ok: true, act: x.act, relaxed: !!x.relaxed, added: Math.round(more / MIN), until: A.until, sour, text: line(S, 'corner_called_' + (sour ? 'sour' : x.relaxed && x.act === 'sat' ? 'sat' : x.act), rng) };
+    A.calls = (A.calls || 0) + 1; A.quietUntil = now + CORNER.quiet; A.calledN = x.n;
+    if (x.cause === 'attitude') A.attCalls = (A.attCalls || 0) + 1;
+    if (x.relaxed) { A.relaxed = null; A.relaxedWhy = null; A.armsFrom = now; Memory.add(S.memory, now, 'cornerCaught', { how: x.act }, 0.4); }
+    applyNeeds(S, { attention: 0.01 });
+    const answer = cornerAnswer(S, x, rng);
+    if (answer === 'sour') applyRel(S, { defiance: 0.005 });
+    A.pend = { kind: 'call', t: now, act: x.act, relaxed: !!x.relaxed, cause: x.cause, part: x.part, answer };
+    const key = answer === 'sour' ? 'corner_called_sour' : answer === 'hurts' ? 'corner_hurts_' + x.part : answer === 'plea' ? 'corner_plea' : 'corner_called_' + (x.relaxed && x.act === 'sat' ? 'sat' : x.act);
+    return { ok: true, act: x.act, relaxed: !!x.relaxed, calls: A.calls, answer, sour: answer === 'sour', can: cornerCan(S, A), play: !!A.play, text: line(S, key, rng) };
+  });
+}
+// (tapped, still as they should be: how they're holding up, in a line (fine; holding; their arms, their seat, tired out; or sour), and
+// yours to leave them to it or call it a day. A little attention, once in a while.)
+function cornerCheck(S, now) {
+  advance(S, now, { present: true });
+  const A = S.activity; if (A.kind !== 'corner') return { ok: false, reason: 'gone' };
+  if (A.held) return { ok: false, reason: 'held' };
+  if (cornerAct(S, now)) return { ok: false, reason: 'acting' };
+  return withRng(S, rng => {
+    const St = cornerStrain(S, A, now), sour = sourness(S) >= SOUR && rng.chance(0.6), hard = St.strain >= CORNER.hard;
+    const how = sour ? 'sour' : hard ? St.part : St.strain >= 0.25 ? 'holding' : 'fine';
+    if (!(now - (A.checkedAt == null ? -Infinity : A.checkedAt) < CORNER.check)) applyNeeds(S, { attention: 0.01 });
+    A.checkedAt = now; A.pend = { kind: 'check', t: now, cause: sour ? 'attitude' : hard ? 'strain' : null, part: St.part, answer: how };
+    return { ok: true, how, strain: St.strain, left: Math.max(1, Math.ceil((A.until - now) / MIN)), can: ['on', 'call'], play: !!A.play, text: line(S, 'corner_check_' + how, rng) };
+  });
+}
+// (your answer, to what they did or said just now. 'on': left to it. 'remind': a word, and they settle. 'extend': more time; unkind, if it
+// had got too much for them. 'call': a day, and its aftercare next (none for a race's); kind, if it had got too much, and it's worked, if
+// it was attitude. 'escalate': back over your knee (World.spanked, then World.cornerBack); for a race's corner, their attitude called.)
+function cornerChoose(S, how, now) {
+  advance(S, now, { present: true });
+  const A = S.activity; if (A.kind !== 'corner') return { ok: false, reason: 'gone' };
+  const P = A.pend; if (!P || now - P.t > CORNER.pend || A.held) return { ok: false, reason: 'stale' };
+  if (how !== 'on' && !(P.kind === 'check' ? ['call'] : cornerCan(S, A)).includes(how)) return { ok: false, reason: 'not' };
+  const genuine = P.cause === 'strain', attitude = P.cause === 'attitude', C = A.play ? CORNER.play : CORNER;
+  A.pend = null;
+  return withRng(S, rng => {
+    const out = { ok: true, how, genuine, play: !!A.play };
+    if (how === 'on') return out;
+    if (how === 'remind') {
+      A.quietUntil = now + CORNER.quiet; applyNeeds(S, { structure: 0.01 }); if (attitude) applyRel(S, { compliance: 0.01 });
+      return Object.assign(out, { text: line(S, 'corner_reminded' + (P.answer === 'sour' ? '_sour' : genuine ? '_hurt' : ''), rng) });
+    }
+    if (how === 'extend') {
+      const more = Math.min(P.relaxed ? C.caught : C.add, Math.max(0, C.addMax - (A.added || 0)));
+      A.until += more; A.added = (A.added || 0) + more; A.quietUntil = now + CORNER.quiet; applyNeeds(S, { structure: 0.01 });
+      // (more time for what they couldn't help: it stings, and they mind)
+      if (genuine) { applyRel(S, A.play ? { resentment: 0.015 } : { resentment: 0.03, comfort: -0.02 }); Memory.add(S.memory, now, 'cornerHard', { how: 'extended', play: A.play || undefined }, 0.3); }
+      else applyRel(S, { compliance: 0.01 });
+      return Object.assign(out, { added: Math.round(more / MIN), until: A.until, text: line(S, 'corner_extended' + (genuine ? '_hurt' : P.answer === 'sour' ? '_sour' : ''), rng) });
+    }
+    if (how === 'call') {
+      // (a day called: kind, for what had got too much; for attitude, it's worked, and they'll remember that; for nothing much, a little slack)
+      if (genuine) { applyRel(S, { comfort: 0.02, resentment: -0.01 }); Memory.add(S.memory, now, 'cornerEased', { play: A.play || undefined }, 0.4); }
+      else if (attitude) { applyRel(S, { compliance: -0.03 }); spoil(S, SPOIL.give.letGo, now); Memory.add(S.memory, now, 'letSlide', { what: 'corner' }, 0.3); }
+      else applyRel(S, { compliance: -0.01 });
+      const ev = [], key = 'corner_eased' + (genuine ? '' : attitude ? '_attitude' : '_fine');
+      finishConsequence(S, now, rng, ev, true, { mood: genuine ? 'contrite' : 'quiet', key });
+      const e = ev[ev.length - 1]; if (e) e.early = true;
+      return Object.assign(out, { served: e, aftercare: A.play ? null : A.after.id, text: e && e.text });
+    }
+    // (back over your knee)
+    if (A.play) return raceCornerCalled(S, A, genuine, now, rng, out);
+    A.held = now; A.topUps = (A.topUps || 0) + 1;
+    const p = A.after, sev0 = p.sev != null ? p.sev : p.weight || 1, ids = (p.ids || []).filter(id => S.breaches.some(b => b.id === id));
+    const sev = sev0 + (attitude ? 0.5 + 0.15 * Math.min(2, Math.max(0, (A.attCalls || 1) - 1)) : 0), rule = p.rule ? ruleById(S, p.rule) : null;
+    S.scene = { kind: 'spanking', ids, sev: r3(sev), rule: p.rule || null, t: now, implement: 'hand', position: 'otk', topUp: { w0: p.weight || 0, follow: !!A.follow, genuine } };
+    Memory.add(S.memory, now, 'cornerTopUp', { genuine: genuine || undefined, n: A.topUps }, 0.4);
+    return Object.assign(out, { held: true, topUps: A.topUps, scene: { profile: S.sub, rel: Object.assign({}, S.rel), marks: Object.assign({}, S.marks), implement: 'hand', position: 'otk', rule,
+      attitude: Math.round(3 * c01(sourness(S) + 0.5 * Math.max(0, S.rel.defiance - 0.5))), warm: A.follow ? 0.75 : 0, open: gateOpen(S, now) },
+      text: line(S, 'corner_topUp' + (P.answer === 'sour' ? '_sour' : genuine || P.answer === 'hurts' || P.answer === 'plea' ? '_plea' : ''), rng) });
+  });
+}
+// (a race's corner, their attitude called, the second time or more: play no more. A rule broken (no back-talk, if it's one of yours; else
+// playing fair), and a real correction for it there and then, from cold, as with a forfeit: or on the list, if a spanking isn't in their
+// terms. It had got too much for them, really: that's unfair, and it's a spanking they didn't earn)
+function raceCornerCalled(S, A, genuine, now, rng, out) {
+  S.activity = { kind: 'idle', since: now };
+  const b = breach(S, rng, ruleOfType(S, 'manners') || Rules.PLAYFAIR, 'caught', now, { deliberate: true, game: 'race', forfeit: true }); b.knownAt = now;
+  applyRel(S, { defiance: 0.01 }); Memory.add(S.memory, now, 'raceCorner', { called: true }, 0.3);
+  Object.assign(out, { called: true, breach: b.id, rule: b.rule, text: line(S, 'corner_topUp_race', rng) || line(S, 'scene_attitude', rng) });
+  if (!Sub.allows(S.sub, 'spanking')) {
+    if (genuine) { const was = took(S); applyRel(S, { resentment: 0.05, comfort: -0.03, desire: -0.02 }); Memory.add(S.memory, now, 'unfair', Object.assign({ kind: 'corner' }, took(S, was)), 0.6); }
+    return Object.assign(out, { listed: true });
+  }
+  S.scene = { kind: 'spanking', ids: [b.id], sev: combined(S, [b]), rule: b.rule, t: now, implement: 'hand', position: 'otk', from: 'raceCorner', unfounded: genuine || undefined };
+  return Object.assign(out, { scene: { profile: S.sub, rel: Object.assign({}, S.rel), marks: Object.assign({}, S.marks), implement: 'hand', position: 'otk', rule: ruleById(S, b.rule),
+    attitude: Math.round(3 * c01(sourness(S) + 0.5 * Math.max(0, S.rel.defiance - 0.5))), warm: 0, open: gateOpen(S, now) } });
+}
+// (a top-up done (World.spanked): back to the corner, to finish their time from where they left it, arms fresh; or that's enough, and its
+// aftercare next. After their word in it, that's enough, always.)
+function cornerBack(S, back, now) {
+  advance(S, now, { present: true });
+  const A = S.activity; if (A.kind !== 'corner' || !A.held || S.scene) return { ok: false };
+  const gap = Math.max(0, now - A.held); A.held = null;
+  return withRng(S, rng => {
+    if (back && !A.word) {
+      A.until += gap; A.armsFrom = now; A.quietUntil = now + CORNER.quiet; A.calledN = null;
+      return { ok: true, back: true, until: A.until, left: Math.max(1, Math.round((A.until - now) / MIN)), text: line(S, 'corner_back', rng) };
+    }
+    A.until = now; const ev = [];
+    finishConsequence(S, now, rng, ev, true, A.word ? { mood: 'quiet', key: 'corner_done' } : { mood: 'contrite', key: 'corner_done_contrite' });
+    return { ok: true, back: false, aftercare: A.after.id, served: ev[ev.length - 1], text: ev.length ? ev[ev.length - 1].text : null };
   });
 }
 // (you away, a corner as play or not: they stay in it, or slip out of it, by how they are (linesRisk). Slipped out, it's on the list, but only
 // if you find out: back before their time's up, you find them out of it (caughtOut); after, it looks served, and it's theirs to own up to
 // when asked (the tuck-in, "anything to tell me"), or not)
 function cornerStep(S, t0, t1, present, rng, ev) {
-  const A = S.activity, dt = Math.max(0, Math.min(t1, A.until) - Math.max(t0, A.since)) / MIN;
+  const A = S.activity;
+  // (over your knee for a top-up: their time waits. Never brought back to it (the app gone partway), it ends where it was)
+  if (A.held) { if (S.scene || t1 - A.held < CORNER.hold) return; A.until = Math.min(A.until, A.held); A.held = null; }
+  const dt = Math.max(0, Math.min(t1, A.until) - Math.max(t0, A.since)) / MIN;
   if (present && A.slipped && t0 < A.until) return caughtOut(S, t0, rng, ev);
   if (present) {
     A.watched = (A.watched || 0) + dt;
-    // (back in sight, relaxed: they may hear you first; else it's there to see, till they notice you)
-    if (A.relaxed && !A.seenAt) { if (cornerRng(S, A, -1 - Math.floor(t0 / STEP)).chance(0.25 + 0.5 * S.sub.resist.covert)) A.relaxed = null; else A.seenAt = t0; }
-    else if (A.relaxed && t1 > A.seenAt + CORNER.seen) { A.relaxed = null; A.missed = (A.missed || 0) + 1; }
-    if (!A.relaxed) A.seenAt = null;
+    // (back in sight, relaxed: they may hear you first; else it's there to see, till they notice you. Either way their arms have had a rest)
+    if (A.relaxed && !A.seenAt) { if (cornerRng(S, A, -1 - Math.floor(t0 / STEP)).chance(0.25 + 0.5 * S.sub.resist.covert)) { A.relaxed = null; A.armsFrom = t0; } else A.seenAt = t0; }
+    else if (A.relaxed && t1 > A.seenAt + CORNER.seen) { A.relaxed = null; A.armsFrom = t1; A.missed = (A.missed || 0) + 1; }
+    if (!A.relaxed) { A.seenAt = null; A.relaxedWhy = null; }
   } else if (t1 < A.until && !A.slipped) {
     A.seenAt = null;
-    const r = cornerRng(S, A, 100000 + Math.floor(t1 / STEP)), risk = cornerRestless(S, A, t1);
+    const r = cornerRng(S, A, 100000 + Math.floor(t1 / STEP)), att = cornerAttitude(S, A), str = strainPart(cornerStrain(S, A, t1)), risk = Math.min(0.6, att + str);
     if (r.chance(CORNER.leave * linesRisk(S, A).overt * dt / 10)) return slipOut(S, t1, r);
-    if (!A.relaxed && r.chance(c01(0.2 + 1.5 * risk) * dt / 5)) A.relaxed = r.chance(c01(0.15 + 1.2 * Math.max(0, 0.5 - S.needs.rest))) ? 'sat' : 'hands';
+    if (!A.relaxed && r.chance(c01(0.2 + 1.5 * risk) * dt / 5)) {
+      A.relaxed = r.chance(c01(0.15 + 1.2 * Math.max(0, 0.5 - S.needs.rest))) ? 'sat' : 'hands';
+      A.relaxedWhy = r.chance(str / Math.max(1e-6, att + str)) ? 'strain' : 'attitude';
+    }
   }
   if (t1 >= A.until) finishConsequence(S, t1, rng, ev, present);
 }
@@ -4457,17 +4606,25 @@ function maintain(S, now) {
 function spanked(S, result, now) {
   const sc = S.scene; if (!sc) throw new Error('No spanking under way.');
   S.scene = null;
-  const bs = sc.ids.map(id => S.breaches.find(b => b.id === id)).filter(Boolean);
-  const w = Discipline.weight('spanking', { result }), word = result.outcome === 'word', maint = sc.kind === 'maintenance';
+  const bs = sc.ids.map(id => S.breaches.find(b => b.id === id)).filter(Boolean), T = sc.topUp;
+  const word = result.outcome === 'word', maint = sc.kind === 'maintenance';
+  // (a top-up in the corner: the same thing, weighed together with what it's had already. After a spanking, that, and a little of this;
+  // after corner time on its own, this, and a little of that)
+  let w = Discipline.weight('spanking', { result }); if (T) w = T.follow ? T.w0 + 0.3 * w : w + 0.3 * T.w0;
   let F = word ? { verdict: 'word', diff: 0 } : Discipline.fit(w, sc.sev);
   // (maintenance: how much is yours to say, so light is fine; more than twice in a week is too much, however light, and it costs)
   if (maint && !word) F = sc.week >= MAINT_WEEK ? { verdict: 'harsh', diff: r3(Math.max(F.diff, 1.2)), often: true } : F.verdict === 'lenient' ? { verdict: 'fair', diff: F.diff } : F;
+  // (it had got too much to hold, really: a top-up for it is harsh, however short; a race's corner called as attitude for it, unfair)
+  if (T && T.genuine && !word) F = { verdict: 'harsh', diff: r3(Math.max(F.diff, 1.2)) };
+  if (sc.unfounded && !word) F = { verdict: 'unwarranted', diff: r3(w) };
   setMarks(S, result.marks, now);
   const was = took(S);
   applyRel(S, Discipline.afterSpanking(result).rel);
   // (cream on, as it ended: seen to)
   if (result.salve && marked(S)) salveOn(S, now, { during: true });
-  if (!word) { const E = Discipline.effects(F.verdict, sc.sev, F.diff); applyNeeds(S, E.needs); applyRel(S, E.rel); }
+  // (a top-up that fits: half again what a fair one does, as it's the same thing)
+  if (!word) { const E = Discipline.effects(F.verdict, sc.sev, F.diff), k = T && (F.verdict === 'fair' || F.verdict === 'lenient') ? 0.5 : 1, by = o => Object.fromEntries(Object.entries(o).map(([key, v]) => [key, r3(v * k)]));
+    applyNeeds(S, by(E.needs)); applyRel(S, by(E.rel)); }
   if (maint && !word) { applyNeeds(S, { attention: 0.05 }); if (F.often) applyRel(S, { resentment: 0.03, comfort: -0.02 }); S.flags.lastMaintenance = now; }
   if (maint) Memory.add(S.memory, now, 'maintenance', { verdict: F.verdict, word: word || undefined, often: F.often || undefined }, 0.5);
   settle(S, bs, now, F.verdict, 'spanking', w);
@@ -4477,15 +4634,21 @@ function spanked(S, result, now) {
   const C = result.forfeit ? { counted: result.forfeit.counted, total: result.forfeit.total, extra: result.forfeit.extra, attitude: result.forfeit.attitude } : undefined;
   // (what it'll be remembered for: the heaviest thing it was actually given with, not what was chosen for it, if it never came to hand)
   const used = result.implements && result.implements.length ? result.implements : [sc.implement || 'hand'], heaviest = used.reduce((a, k) => ((Discipline.IMPL[k] || 0) > (Discipline.IMPL[a] || 0) ? k : a), 'hand');
-  noteTaken(S, Memory.add(S.memory, now, 'spanking', { verdict: F.verdict, hits: result.hits, peak: result.peak, outcome: result.outcome, implement: heaviest, counted: C, moved: (result.moves || []).length || undefined, maintenance: maint || undefined, called: sc.from || undefined }, 0.7));
+  noteTaken(S, Memory.add(S.memory, now, 'spanking', { verdict: F.verdict, hits: result.hits, peak: result.peak, outcome: result.outcome, implement: heaviest, counted: C, moved: (result.moves || []).length || undefined, maintenance: maint || undefined, called: sc.from || undefined, topUp: T ? true : undefined }, 0.7));
   // (their offer, partway through: taken up, it's theirs already (js/ui/spank.js asked World.consent); let go by, it's their yes all the same,
   // once this one's taken them past it)
   const offered = result.gate && result.gate.offered;
   if (offered && !word && !S.sub.limits.implements.includes(offered)) consent(S, offered, now, { by: 'offer' });
+  // (a top-up: its aftercare is the corner's, still to come (World.cornerBack); their word in it, and that's enough)
+  const A = S.activity, opened = offered && S.sub.limits.implements.includes(offered) ? offered : null;
+  if (T && A.kind === 'corner' && A.held) {
+    if (word) A.word = true;
+    return { verdict: F.verdict, diff: F.diff, weight: r3(w), severity: r3(sc.sev), aftercare: A.after.id, opened, topUp: true, genuine: !!T.genuine, word };
+  }
   const after = { id: uid(S, 'p'), kind: 'aftercare', t: now, consequence: 'spanking', weight: w, rule: sc.rule, outcome: result.outcome, compliance: result.compliance || 0,
-    mood: word ? null : result.defiance.to > 0.35 ? 'unbroken' : null, maintenance: maint || undefined };
+    mood: word ? null : result.defiance.to > 0.35 ? 'unbroken' : null, maintenance: maint || undefined, sev: r3(sc.sev), ids: sc.ids.slice() };
   S.pending.push(after);
-  return { verdict: F.verdict, diff: F.diff, weight: r3(w), severity: r3(sc.sev), aftercare: after.id, opened: offered && S.sub.limits.implements.includes(offered) ? offered : null,
+  return { verdict: F.verdict, diff: F.diff, weight: r3(w), severity: r3(sc.sev), aftercare: after.id, opened,
     maintenance: maint || undefined, often: F.often || undefined, word };
 }
 // After a spanking, before its aftercare: lines or corner time (aftercare when they're done), privileges lost, straight to bed if it's within
@@ -4526,7 +4689,13 @@ function followUp(S, id, kind, opts, now) {
   return out;
 }
 // (a spanking that never finished: the app closed mid-scene. Nothing's settled, and the breaches stay to be answered)
-function cancelScene(S) { if (!S.scene) return false; if (S.scene.kind === 'forfeit') S.raceOwed = null; S.scene = null; return true; }
+// (a top-up in the corner that never finished: their corner time ends where it was, and its aftercare's next)
+function cancelScene(S) {
+  if (!S.scene) return false;
+  if (S.scene.kind === 'forfeit') S.raceOwed = null;
+  const A = S.activity; if (S.scene.topUp && A.kind === 'corner' && A.held) { A.until = Math.min(A.until, A.held); A.held = null; }
+  S.scene = null; return true;
+}
 function letGo(S, id, now) {
   const b = S.breaches.find(x => x.id === id && x.status === 'known'); if (!b) return null;
   const E = Discipline.excuse(b); applyNeeds(S, E.needs); applyRel(S, E.rel);
@@ -5010,7 +5179,7 @@ function status(S) {
 }
 
 const api = { unground, groundServed, BACK_HALF, ASK_BACK_AGAIN, ASK_CUDDLE_AT, ASK_CUDDLE_AGAIN, illDrink, illFeel, illUp, onTheMend, illHas, MEND_HOURS, DRINK_GAP, DRINK_MINS, clearUp, TISSUE_RATE, TISSUE_MAX, illTalk, illWant, illMood, creamSoon, ILL_WANT_GAP, CREAM_SOON, illCuddleStart, illCuddleEnd, ILL_CUDDLE, canTalkThrough, talkThrough, RESENT, MEND_RATE, MEND_TO, KEPT_WORD, canOwnUp, ownUp, OWN_WITHIN, canCheckIn, checkIn, standBy, canChoose, letChoose, strictWeek, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, tvTogether, readingInBed, readJoinable, bookDown, canKiss, kiss, KISS_TAP, KISS_HOUR, cuddleStart, cuddleDo, cuddleTalk, cuddleAnswer, cuddleEnd, KISS, CUDDLE, MOOD, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceStake, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, raceOwed, youOwe, raceOwes, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, calledOut, maintain, maintSev, maintWeek, maintExpected, askedFor, MAINT_SEV, MAINT_WEEK, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
-  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editTerms, askTerm, termWait, TERM_AGAIN, TERM_TRUST, editYou, youLook, IDENTITY, PRESENTS, YOU_LOOK, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, consent, gates, gateOpen, bidAnswer, GATE, TIER, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_FADE, TENDER_MIN, tenderFor, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
+  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editTerms, askTerm, termWait, TERM_AGAIN, TERM_TRUST, editYou, youLook, IDENTITY, PRESENTS, YOU_LOOK, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, consent, gates, gateOpen, bidAnswer, GATE, TIER, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, cornerCheck, cornerChoose, cornerBack, cornerStrain, cornerCan, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_FADE, TENDER_MIN, tenderFor, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;
 })(typeof window !== 'undefined' ? window : globalThis);

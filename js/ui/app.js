@@ -149,7 +149,7 @@ function begin() {
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   S.clock.tz = tz();
   notifyBack(); pushRefresh();
-  if (S.scene) { const k = S.scene.kind; World.cancelScene(S); setTimeout(() => toast(k === 'forfeit' ? 'The forfeit didn’t finish. Call it square.' : k === 'play' ? 'The scene didn’t finish. That’s all right: it was only play.' : k === 'maintenance' ? 'Maintenance didn’t finish. Another time.' : 'The spanking didn’t finish. It’s still to be dealt with.'), 800); }
+  if (S.scene) { const k = S.scene.kind, top = !!S.scene.topUp; World.cancelScene(S); setTimeout(() => toast(k === 'forfeit' ? 'The forfeit didn’t finish. Call it square.' : k === 'play' ? 'The scene didn’t finish. That’s all right: it was only play.' : k === 'maintenance' ? 'Maintenance didn’t finish. Another time.' : top ? 'The top-up didn’t finish. {Their} corner time’s over: aftercare’s next.' : 'The spanking didn’t finish. It’s still to be dealt with.'), 800); }
   if (TEST) return testSetup();
   if (!S.termsDone) return terms();
   enter(true);
@@ -450,7 +450,7 @@ function events(evs) {
         }
         bubble(e.text, SERVED[e.mood] ? SERVED[e.mood][0] : 'sad'); room.emote(...(SERVED[e.mood] || SERVED.quiet).slice(1));
         if (e.breach) toast('Back-talk, as {they} finished. That’s the manners rule broken.', 3200);
-        else if (e.corner && e.corner.calls) toast(`Out of the corner. You called ${pr().them} on it ${e.corner.calls === 1 ? 'once' : e.corner.calls === 2 ? 'twice' : (NUM_WORD[e.corner.calls] || e.corner.calls) + ' times'}: ${NUM_WORD[e.corner.added] || e.corner.added} minute${e.corner.added === 1 ? '' : 's'} more, all told.`, 3200);
+        else if (e.corner && e.corner.calls) toast(`Out of the corner. You called ${pr().them} on it ${e.corner.calls === 1 ? 'once' : e.corner.calls === 2 ? 'twice' : (NUM_WORD[e.corner.calls] || e.corner.calls) + ' times'}${e.corner.added ? `: ${minsSaid(e.corner.added)} more, all told` : ''}.`, 3200);
         break;
       // (lines given up partway: refusing a consequence, on the list)
       case 'linesQuit': Sound.play('caught'); room.emote('e_anger', 2.4, 'Gave up on {their} lines.');
@@ -611,17 +611,106 @@ function hideTip() { const tip = $('#tip'); clearTimeout(tipTimer); tipHover = f
 // with a drawing to show you, and not up late, in bed, in the corner, at their lines or out.)
 const marksOpen = () => !!World.status(S).marks && S.bond.status === 'together' && !S.scene && !['asleep', 'upLate', 'corner', 'lines', 'out'].includes(S.activity.kind);
 const MARKS_OPT = { label: 'Let me see your marks', v: 'marks' };
-// In the corner: tapping them calls them on what they're doing (two more minutes, three if they'd relaxed while you weren't looking); still as
-// they should be, they're left to it.
+// In the corner: tapping them. Caught at something, you call them on it and they answer (sorry; sour; it's hard to hold, really; or a plea,
+// put on), and what it means is yours to read: remind them, more time, call it a day, or, the second time or more, back over your knee
+// (a race's corner: their attitude called, and a real correction). Still as they should be, a check-in: how they're holding up, and yours
+// to leave them to it or call it a day.
 const CORNER_YOU = { fidget: ['Stand still.', 'Still. Feet together.'], hands: ['Hands on your head.', 'Hands back up, please.'], peek: ['Eyes on the wall.', 'Face the wall.'],
   rub: ['Leave it alone. Hands on your head.', 'No rubbing. Hands on your head.'], down: ['Hands on your head. I saw that.', 'Hands up. I can see you.'], sat: ['Up. On your feet. I saw that.', 'On your feet, and back to the wall.'] };
-function cornerTap() {
-  const r = World.cornerCall(S, Clock.now()); save();
+const CORNER_FACE = { sour: 'defiant', hurts: 'hurt', plea: 'teary', sorry: 'pout' }, CHECK_FACE = { fine: 'shy', holding: 'sad', arms: 'hurt', seat: 'hurt', tired: 'sleepy', sour: 'defiant' };
+const minsSaid = n => (n === 1 ? 'a minute' : `${NUM_WORD[n] || n} minutes`);
+function cornerTap() { flow(cornerFlow); }
+async function cornerFlow() {
+  const r = World.cornerCall(S, Clock.now()); save(); refresh();
+  if (!r.ok) return r.reason === 'still' ? cornerCheckFlow() : undefined;
+  const Y = CORNER_YOU[r.relaxed ? (r.act === 'sat' ? 'sat' : 'down') : r.act], C = r.play ? World.CORNER.play : World.CORNER;
+  const D = talker(); let then = null;
+  try {
+    await D.line({ who: 'you', text: Y[Math.floor(uiRng.next() * Y.length)], react: 'pout' });
+    await D.line({ who: 'sub', text: r.text, expr: r.relaxed && r.answer === 'sorry' ? 'shy' : CORNER_FACE[r.answer] || 'pout' }, 'choices');
+    const more = Math.round((r.relaxed ? C.caught : C.add) / World.MIN);
+    const opts = r.can.map(k => ({ v: k, label: { remind: 'Remind {them}', extend: `More time: ${minsSaid(more)}`, call: 'Call it a day', escalate: r.play ? 'That’s real attitude' : 'Back over my knee' }[k] }));
+    const c = await D.choose(opts, null, cornerLeft());
+    const x = World.cornerChoose(S, c.v, Clock.now()); save(); refresh();
+    if (!x.ok) return toast(x.reason === 'gone' ? '{Their} time’s up already.' : 'Too late for that now.');
+    if (c.v === 'remind') { await D.line({ who: 'you', text: you('corner_remind'), react: 'pout' }); await D.line({ who: 'sub', text: x.text, expr: r.answer === 'sour' ? 'defiant' : x.genuine ? 'hurt' : 'shy' }); return; }
+    if (c.v === 'extend') {
+      await D.line({ who: 'you', text: you('corner_extend', { fills: { more: minsSaid(x.added) } }), react: 'pout' });
+      await D.line({ who: 'sub', text: x.text, expr: x.genuine ? 'hurt' : r.answer === 'sour' ? 'defiant' : 'pout' });
+      return toast(`${cap(minsSaid(x.added))} more, for that.`, 2400);
+    }
+    if (c.v === 'call') then = await cornerOut(D, x);
+    else {
+      await D.line({ who: 'you', text: you(r.play ? 'corner_escalateRace' : 'corner_escalate'), react: 'defiant' });
+      await D.line({ who: 'sub', text: x.text, expr: r.answer === 'sour' ? 'defiant' : 'teary' });
+      then = x;
+    }
+  } finally { D.close(); }
+  if (then && then.served && then.aftercare) return aftercareFlow(then.aftercare);
+  if (then && then.held) return topUpFlow(then);
+  if (then && then.called) return raceCornerCalledFlow(then);
+}
+const cornerLeft = () => { const n = Math.max(1, Math.ceil((S.activity.until - Clock.now()) / World.MIN)); return `${cap(minsSaid(n))} to go.`; };
+// (still as they should be: how they're holding up)
+async function cornerCheckFlow() {
+  const r = World.cornerCheck(S, Clock.now()); save();
   if (!r.ok) { room.emote('e_dots', 1.4, 'Facing the wall, hands on {their} head.'); return; }
-  const Y = CORNER_YOU[r.relaxed ? (r.act === 'sat' ? 'sat' : 'down') : r.act], words = Y[Math.floor(uiRng.next() * Y.length)];
-  toast(`“${words}”` + (r.added ? ` ${cap(NUM_WORD[r.added] || String(r.added))} more minute${r.added === 1 ? '' : 's'}.` : ' (No more time: that’s as long as it goes.)'), 2600);
-  setTimeout(() => { if (r.text) bubble(r.text, r.sour ? 'defiant' : r.relaxed ? 'shy' : 'pout'); }, 900);
-  refresh();
+  const D = talker(); let then = null;
+  try {
+    await D.line({ who: 'you', text: you('corner_check'), react: 'soft' });
+    await D.line({ who: 'sub', text: r.text, expr: CHECK_FACE[r.how] || 'shy' }, 'choices');
+    const c = await D.choose([{ label: 'Leave {them} to it', v: 'on' }, { label: 'Call it a day', v: 'call' }], null, `${cap(minsSaid(r.left))} to go.`);
+    const x = World.cornerChoose(S, c.v, Clock.now()); save(); refresh();
+    if (c.v === 'on') return;
+    if (!x.ok) return toast(x.reason === 'gone' ? '{Their} time’s up already.' : 'Too late for that now.');
+    then = await cornerOut(D, x);
+  } finally { D.close(); }
+  if (then && then.aftercare) await aftercareFlow(then.aftercare);
+}
+// (a day called: out of the corner, and its aftercare next; a race's, that forfeit paid, and then what you owe, if anything)
+async function cornerOut(D, x) {
+  await D.line({ who: 'you', text: you('corner_call'), react: 'soft' });
+  if (x.text) await D.line({ who: 'sub', text: x.text, expr: x.genuine ? 'tender' : 'happy' });
+  if (x.play) { toast('Out of the corner: that forfeit’s paid.', 2600); if (World.youOwe(World.raceOwed(S))) setTimeout(() => flow(raceYoursFlow), 2200); return null; }
+  return x;
+}
+// (back over your knee for a top-up: the same thing, weighed with what it's had already, their word alone stopping it. Then back to the
+// wall to finish their time, or that's enough; aftercare, once it's over)
+async function topUpFlow(x) {
+  const g = x.scene;
+  const res = await Spank.open(spankAt(g, { implement: 'hand', position: 'otk', voice: Lines.voice(World.ctx(S, { rng: uiRng, rule: g.rule })), say: sayF, attitude: g.attitude, warm: g.warm, gate: gateOf(g.open) }));
+  const out = World.spanked(S, res, Clock.now()); save(); refresh();
+  if (!out.topUp) return correctedFlow(out, res);
+  if (out.word) toast('{They} used {their} word. It stopped, as it always will. No more corner.', 4200);
+  else if (out.verdict === 'harsh') toast(out.genuine ? 'That was harsh. {They} couldn’t help it: it had got too much to hold.' : 'That was harsh, even for that.', 3600);
+  const D = talker(); let b = null;
+  try {
+    let back = false;
+    if (!out.word) {
+      await D.line({ who: 'sub', text: say('follow_wait') || '…', expr: 'teary' }, 'choices');
+      back = (await D.choose([{ label: 'Back to the corner', v: true }, { label: 'That’s enough', v: false }], null, `${cap(minsSaid(Math.max(1, Math.round((S.activity.until - S.activity.held) / World.MIN))))} of {their} time left.`)).v;
+    }
+    b = World.cornerBack(S, back, Clock.now()); save(); refresh();
+    if (!b.ok) return;
+    if (b.back) {
+      await D.line({ who: 'you', text: you('corner_backTo', { fills: { left: minsSaid(b.left) } }), react: 'pout' });
+      await D.line({ who: 'sub', text: b.text, expr: 'teary' }); b = null; return;
+    }
+    if (!out.word) await D.line({ who: 'you', text: you('corner_enough'), react: 'soft' });
+    if (b.text) await D.line({ who: 'sub', text: b.text, expr: out.word ? 'sad' : 'teary' });
+  } finally { D.close(); }
+  if (b && b.aftercare) await aftercareFlow(b.aftercare);
+}
+// (a race's corner, their attitude called: a rule broken, and a real correction for it there and then, from cold; or on the list)
+async function raceCornerCalledFlow(x) {
+  const R = S.rules.find(r => r.id === x.rule) || Rules.BUILT_IN[x.rule], said = R ? Rules.label(R) : 'a rule';
+  toast(`That’s attitude, not play: “${said}”, broken.${x.listed ? ' It’s on the list: a real correction now.' : ' A real correction, now.'}`, 4200);
+  if (x.listed) return setTimeout(correctSheet, 300);
+  const g = x.scene;
+  const res = await Spank.open(spankAt(g, { implement: 'hand', position: 'otk', voice: Lines.voice(World.ctx(S, { rng: uiRng, rule: g.rule })), say: sayF, attitude: g.attitude, warm: 0, gate: gateOf(g.open) }));
+  const out = World.spanked(S, res, Clock.now()); save(); refresh();
+  if (out.verdict === 'unwarranted') toast('That wasn’t attitude. {They} couldn’t help it, and {they} got a spanking for it.', 4200);
+  await correctedFlow(out, res);
 }
 const NUM_WORD = ['nought', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 function poke() {
