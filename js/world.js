@@ -42,7 +42,8 @@
 //     (a scene, as play: World.SCENES; World.answer on their asking for one gives the scene to start)
 //   · World.followUps(S, aftercareId, now) · World.followUp(S, aftercareId, kind, opts, now) (after a spanking, before its aftercare)
 //   · World.aftercare(S, { id, approaches }, now) · World.talk(S, response, now) · World.addRule / editRule / removeRule
-//   · World.editSub(S, { sub, title, schedule }, now) (who they are, their terms included, changed after they're made)
+//   · World.editTerms(S, terms, now) → { ask, removed } · World.askTerm(S, key, now) · World.termWait(S, now) (their terms, changed: out is
+//     yours, anything new you ask them about) · World.editYou(S, { title, address, identity, presents, look, work }, now) (you)
 //   · World.chore(S, thing, how, now, opts) (thing: 'tidy' | 'dishes' | 'bed' | 'plant'; how: 'tell' | 'help' | 'remind', or for the plant
 //     'ask' | 'press' | 'believe' | 'water' | 'replace'; opts.deal answers a bargain) · World.choreState(S) (how each looks)
 //   · World.wake(S, now) (from their usual time up) · World.tuckIn(S, now) (their first while in bed for the night) · S.ill: a cold, or null
@@ -55,7 +56,7 @@ const Rng = use('Rng', './rng.js'), Sub = use('Sub', './sub.js'), Needs = use('N
 const Memory = use('Memory', './memory.js'), Brat = use('Brat', './brat.js'), Discipline = use('Discipline', './discipline.js'), Lines = use('Lines', './lines.js');
 const MIN = 60e3, HOUR = 3600e3, DAY = 86400e3, STEP = 5 * MIN;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), c01 = x => clamp(x, 0, 1), r3 = x => Math.round(x * 1000) / 1000;
-const V = 5;
+const V = 6;
 
 // ── Time of day: the save keeps the device's offset (minutes, as Date.getTimezoneOffset gives it) ──
 const localMin = (t, tz) => ((((t / MIN - tz) % 1440) + 1440) % 1440);
@@ -170,43 +171,88 @@ function addRule(S, type, opts, now) {
   Memory.add(S.memory, r.made, 'ruleAdded', { rule: r.id, type }, 0.4);
   return r;
 }
-// ── Who they are, changed after they're made (js/ui/creator.js, to change them): their name and age, pronouns and body, how they look, how
-// they resist and what they're like, why they asked, what they call you, their day, and their terms (what they agree to be given, and their
-// word). Checked as a new sub would be: an adult, with a word that isn't their name; a warning always allowed, and the hand with any
-// spanking. What they've become since you met stays: a change in how they resist moves them by the difference between the old way and
-// the new, and what you've found out about them is kept. Anything left out stays as it is.
-//   o: { sub: { name, age, pronouns, body, look, style, traits, tolerance, feelings, reasons, limits, word }, title, schedule: { wake, bed, work } }
-function editSub(S, o, now) {
+// ── Their terms, changed ──
+// Taking something out is yours, and done at once. Anything new, you ask them (askTerm): yes, and it's in; not yet, and it can be asked
+// again in a week (TERM_AGAIN). Each needs what comes before it (Sub.TERM_NEEDS: corner time before bare, a spanking before implements,
+// kisses before intimacy). Off limits is yours alone: ruled out, and it's gone from now and from later; let back in, it's for later, or in
+// their terms as it was if they'd said yes to it before.
+//   World.editTerms(S, terms, now) → { removed: [key], ask: [key] } · World.askTerm(S, key, now) → { ok, yes, text, expr } · World.termWait(S, now)
+const TERM_AGAIN = 7 * DAY;
+// (what each takes: their trust in you, as comfort; kisses and intimacy, their feelings warm too, and intimacy, fond of you)
+const TERM_TRUST = { lines: 0.2, corner: 0.25, bare: 0.45, earlyBed: 0.2, privileges: 0.25, spanking: 0.4, implements: 0.55, kisses: 0.35, intimacy: 0.6 };
+const termsYes = S => Object.keys(S.flags.trust || {});
+function editTerms(S, T, now) {
   if (now != null) advance(S, now, { present: true });
-  const P = S.sub, I = (o && o.sub) || {};
-  const pick = k => (k in I ? I[k] : P[k]);
-  const N = Sub.create({ name: pick('name'), age: pick('age'), pronouns: pick('pronouns'), body: pick('body'), style: pick('style'), reasons: pick('reasons'),
-    look: I.look ? Object.assign({}, P.look, I.look) : P.look, traits: Object.assign({}, P.traits, I.traits || {}),
-    pain: { tolerance: I.tolerance != null ? I.tolerance : P.pain.tolerance, resilience: P.pain.resilience },
-    feelings: I.feelings != null ? I.feelings : P.feelings.rate, word: pick('word'), limits: pick('limits'), prefs: P.prefs });
-  const title = o && o.title != null ? String(o.title).trim().slice(0, 24) : S.player.title;
-  if (!title) throw new Error('What do {they} call{s} you?');
-  const sched = Object.assign({}, S.schedule);
-  for (const k of ['wake', 'bed']) if (o && o.schedule && o.schedule[k] != null) {
-    if (!/^\d{1,2}:\d{2}$/.test(o.schedule[k])) throw new Error('A time is hh:mm.'); sched[k] = o.schedule[k];
+  const had = Sub.termKeys(Sub.termsOf(S.sub.limits)), want = Sub.termsOf(Sub.limitsOf(T || {}, termsYes(S))), wanted = Sub.termKeys(want);
+  const wait = termWait(S, S.clock.t);
+  const ask = Sub.TERMS.filter(k => wanted.includes(k) && !had.includes(k) && !wait[k]), removed = had.filter(k => !wanted.includes(k));
+  // (in now: what you've kept or taken out, and off limits as you've set it; what's new waits for them)
+  const keep = Object.assign({}, want, { consequences: want.consequences.filter(k => had.includes(k)) });
+  for (const k of ['bare', 'implements', 'kisses', 'intimacy']) keep[k] = want[k] && had.includes(k);
+  S.sub.limits = Sub.limitsOf(keep, termsYes(S));
+  if (removed.length) Memory.add(S.memory, S.clock.t, 'termsLess', { terms: removed }, 0.2);
+  return { removed, ask };
+}
+function termWait(S, now) {
+  const A = S.flags.termAsked || {}, out = {};
+  for (const k in A) if (now - A[k] < TERM_AGAIN) out[k] = A[k] + TERM_AGAIN - now;
+  return out;
+}
+// (not yet, and why: cross with you; not close enough, for kisses and intimacy; not trusting you enough yet)
+function termNotYet(S, k) {
+  if (sulking(S) || S.rel.resentment >= 0.3) return 'cross';
+  if ((k === 'kisses' || k === 'intimacy') && feeling(S) !== 'warm') return 'close';
+  if (k === 'intimacy' && (fondness(S) < 0.35 || S.rel.resentment >= 0.1)) return 'close';
+  if (S.rel.comfort < TERM_TRUST[k] || feeling(S) === 'guarded') return 'trust';
+  return null;
+}
+function askTerm(S, k, now) {
+  if (!Sub.TERMS.includes(k)) throw new Error('No such term: ' + k);
+  if (now != null) advance(S, now, { present: true });
+  now = S.clock.t;
+  const T = Sub.termsOf(S.sub.limits), has = x => Sub.termKeys(T).includes(x);
+  if (has(k)) return { ok: true, yes: true, already: true, term: k };
+  if (Sub.TERM_NEEDS[k] && !has(Sub.TERM_NEEDS[k])) return { ok: false, reason: 'needs', term: k };
+  if (termWait(S, now)[k]) return { ok: false, reason: 'waiting', term: k };
+  return withRng(S, rng => {
+    const why = termNotYet(S, k), out = { ok: true, term: k, yes: !why }, A = S.flags.termAsked || (S.flags.termAsked = {});
+    if (why) {
+      A[k] = now; out.why = why; out.text = line(S, 'term_notYet_' + why, rng); out.expr = why === 'cross' ? 'pout' : 'shy';
+      Memory.add(S.memory, now, 'termNotYet', { term: k }, 0.2); return out;
+    }
+    delete A[k];
+    if (k === 'bare' || k === 'implements' || k === 'kisses' || k === 'intimacy') T[k] = true; else T.consequences = T.consequences.concat(k);
+    S.sub.limits = Sub.limitsOf(T, termsYes(S));
+    Memory.add(S.memory, now, 'termYes', { term: k }, 0.3);
+    out.text = line(S, 'term_yes_' + k, rng) || line(S, 'term_yes', rng); out.expr = k === 'kisses' || k === 'intimacy' ? 'shy' : 'tender';
+    if (k === 'kisses' || k === 'intimacy') out.blush = 1;
+    return out;
+  });
+}
+// ── You ──
+// What they call you, and strangers (Sir, Ma'am, or neither: in role play); who you are and how you present; how you look, in a cuddle and
+// with your hand in a spanking (skin, hair and its length, and a beard or not); and your work, when you're both out.
+//   World.editYou(S, { title?, address?, identity?, presents?, look?, work? }, now) → S.player
+const IDENTITY = ['man', 'woman', 'nonbinary'], PRESENTS = ['masc', 'fem', 'andro'];
+const YOU_LOOK = { skin: '#d9a982', hair: '#4a3a30', hairStyle: 'short', face: 'none' }, YOU_STYLES = { hairStyle: ['short', 'long', 'shaved'], face: ['none', 'stubble', 'beard'] };
+function youLook(P) {
+  const l = (P && P.look) || {}, out = Object.assign({}, YOU_LOOK);
+  for (const k in l) {
+    if (YOU_STYLES[k]) { if (YOU_STYLES[k].includes(l[k])) out[k] = l[k]; }
+    else if (k in YOU_LOOK && /^#[0-9a-f]{6}$/i.test(String(l[k]))) out[k] = String(l[k]).toLowerCase();
   }
-  if (o && o.schedule && 'work' in o.schedule) sched.work = o.schedule.work;
-  Object.assign(sched, schedule(sched));
-  // (a new way of resisting: from where they are now, by the difference between the two ways)
-  if (N.style !== P.style) {
-    const A = Sub.STYLES[P.style], B = Sub.STYLES[N.style];
-    for (const k of ['overt', 'covert']) P.resist[k] = r3(c01(P.resist[k] + B.resist[k] - A.resist[k]));
-    for (const k in B.meters) P.meters[k] = r3(c01(P.meters[k] + B.meters[k] - A.meters[k]));
-    P.resist.style = N.style;
-  }
-  Object.assign(P, { name: N.name, age: N.age, pronouns: N.pronouns, body: N.body, style: N.style, reasons: N.reasons, look: N.look, traits: N.traits,
-    word: N.word, limits: N.limits });
-  P.pain.tolerance = N.pain.tolerance; P.feelings.rate = N.feelings.rate;
-  S.player.title = title;
-  if (o && o.address in ADDRESS) S.player.address = o.address;
-  // (a new waking time, while they're asleep: they wake by it)
-  const wakeWas = S.schedule.wake; S.schedule = sched;
-  if (S.activity.kind === 'asleep' && sched.wake !== wakeWas) S.activity.wakeAt = nextAt(S.clock.t, S.clock.tz, wakeMin(S));
+  return out;
+}
+function editYou(S, o, now) {
+  if (now != null) advance(S, now, { present: true });
+  o = o || {};
+  const P = S.player;
+  if (o.title != null) { const t = String(o.title).trim().slice(0, 24); if (!t) throw new Error('What do {they} call{s} you?'); P.title = t; }
+  if (o.address in ADDRESS) P.address = o.address;
+  if (o.identity != null) { if (!IDENTITY.includes(o.identity)) throw new Error('No such identity: ' + o.identity); P.identity = o.identity; }
+  if (o.presents != null) { if (!PRESENTS.includes(o.presents)) throw new Error('No such presentation: ' + o.presents); P.presents = o.presents; }
+  if (o.look) P.look = youLook({ look: Object.assign({}, P.look || {}, o.look) });
+  if ('work' in o) S.schedule = Object.assign({}, S.schedule, schedule(Object.assign({}, S.schedule, { work: o.work })));
   return P;
 }
 // (their day, checked: up, in bed, and out at work on their working days, if they work. Work starts once they're up, and finishes an hour
@@ -990,7 +1036,7 @@ function raceStake(S, stake, now) {
 function raceTerms(S) {
   const swats = Sub.allows(S.sub, 'spanking'), corner = Sub.allows(S.sub, 'corner'), L = S.sub.limits;
   return { swats, bare: (swats || corner) && L.bare !== false, implements: swats ? (L.implements || []).filter(k => k !== 'hand' && Sub.allows(S.sub, 'spanking', k)) : [], corner,
-    kisses: Sub.KISSES.some(k => Sub.allows(S.sub, 'kiss', k)) };
+    kisses: Sub.allows(S.sub, 'kiss') };
 }
 // (what you owe them from a race: a cuddle, so many minutes on your lap; kisses in it; a compliment. An older save's list of them, read as
 // it would be now: a cuddle five minutes, a compliment once)
@@ -1769,6 +1815,9 @@ const cuddleRng = (S, C, n) => Rng.create(((S.seed >>> 0) ^ Math.imul(((Math.flo
 // (with the trust for a kiss on the lips)
 const lipsReady = S => S.rel.comfort >= 0.55 && feeling(S) === 'warm' && fondness(S) >= 0.35 && S.rel.resentment < 0.2;
 const lipsOk = S => Sub.allows(S.sub, 'kiss', 'lips') && lipsReady(S);
+// (intimacy in their terms: kissing properly, and wanting more. Without it, wanting more goes no further than a kiss on the lips needs, and
+// nothing of it comes up: no kissing properly, no kiss stolen, no stopping just short)
+const intimate = S => Sub.allows(S.sub, 'intimacy');
 // (an older cuddle, from before the mood: the rest of it, at nothing)
 function cuddleOf(C) {
   if (!C.on) C.on = { hair: 0, hold: 0, deep: 0 };
@@ -1785,11 +1834,12 @@ function moodBy(S, C, d, k) {
   M.comfort = r3(c01(M.comfort + (d.comfort || 0) * f * k));
   M.desire = r3(c01(M.desire + (d.desire || 0) * f * k));
   if (!lipsOk(S)) M.desire = Math.min(M.desire, MOOD.shy);
+  else if (!intimate(S)) M.desire = Math.min(M.desire, MOOD.lips);
 }
 // (what that's opened: a kiss on the lips, once both are far enough along; then, all the way settled or wanting more, kissing properly)
 function moodOpens(S, C) {
   if (!C.open.lips && lipsOk(S) && C.mood.comfort >= MOOD.lips && C.mood.desire >= MOOD.lips) { C.open.lips = true; return 'lips'; }
-  if (C.open.lips && !C.open.deep && lipsOk(S) && (C.mood.comfort >= 1 || C.mood.desire >= 1)) { C.open.deep = true; return 'deep'; }
+  if (C.open.lips && !C.open.deep && lipsOk(S) && intimate(S) && (C.mood.comfort >= 1 || C.mood.desire >= 1)) { C.open.deep = true; return 'deep'; }
   return null;
 }
 // (late: within the hour before they'd turn in, or after)
@@ -1884,7 +1934,7 @@ function cuddleStep(S, t0, t1, present, rng, ev) {
   // (unasked: wanting more, a kiss stolen; settled, a nuzzle into your neck; warm with you, and not mid-kiss)
   if (t1 >= C.gestureAt && !O.deep) {
     C.gestureAt = t1 + r.int(MOOD.gap[0], MOOD.gap[1]) * 1000;
-    const M = C.mood, steal = M.desire >= MOOD.stealAt && lipsOk(S), nuzzle = M.comfort >= MOOD.nuzzleAt;
+    const M = C.mood, steal = M.desire >= MOOD.stealAt && lipsOk(S) && intimate(S), nuzzle = M.comfort >= MOOD.nuzzleAt;
     if (feeling(S) === 'warm' && S.rel.resentment < 0.2 && (steal || nuzzle) && r.chance(c01(0.25 + 0.6 * Math.max(M.comfort, M.desire)))) {
       if (steal && (!nuzzle || r.chance(0.6))) {
         C.stolen++; C.lastKiss = t1; moodBy(S, C, MOOD.steal, 1); applyNeeds(S, { attention: 0.02 }); applyRel(S, { desire: 0.002 });
@@ -1915,7 +1965,7 @@ function cuddleDo(S, what, now) {
   const C = cuddleOf(S.cuddle), kiss = !!KISS[what], O = C.on;
   if (what === 'tease') return cuddleTease(S, C, now);
   if (!kiss && !CUDDLE_ON.includes(what)) throw new Error('No such thing to do: ' + what);
-  if ((kiss || what === 'deep') && !Sub.allows(S.sub, 'kiss', kiss ? what : 'lips')) return { ok: false, reason: 'terms' };
+  if ((kiss && !Sub.allows(S.sub, 'kiss', what)) || (what === 'deep' && !intimate(S))) return { ok: false, reason: 'terms' };
   if (C.dozing && (what === 'cheek' || what === 'lips' || what === 'deep')) return { ok: false, reason: 'dozing' };
   if (what === 'deep' && !O.deep && !C.open.deep) return { ok: false, reason: 'notYet' };
   return withRng(S, rng => {
@@ -1942,7 +1992,7 @@ function cuddleDo(S, what, now) {
         out.text = line(S, 'cuddle_hold' + (cool ? 'Cool' : ''), rng); out.expr = cool ? 'soft' : 'content';
       } else {
         // (kissing properly: a kiss, and it goes on; they'll come up for air in a minute or three)
-        C.kisses.deep++; C.lastKiss = now; C.lastWhere = 'deep'; C.breathAt = now + rng.int(MOOD.breath[0], MOOD.breath[1]) * 1000;
+        C.kisses.deep++; C.lastKiss = now; C.lastWhere = 'deep'; if (!S.flags.kissedProperly) S.flags.kissedProperly = now; C.breathAt = now + rng.int(MOOD.breath[0], MOOD.breath[1]) * 1000;
         applyNeeds(S, { attention: 0.03 * k }); out.kissed = 'deep';
         out.text = line(S, C.kisses.deep === 1 ? 'cuddle_deepFirst' : 'cuddle_deep', rng); out.expr = 'kiss'; out.blush = 2;
         const paid = C.owed && !C.owed.paid ? cuddlePaid(S, C, now, rng) : null; if (paid) { out.paid = true; out.text = paid; }
@@ -1980,7 +2030,7 @@ function cuddleDo(S, what, now) {
 }
 // (leaning in, and stopping just short: a pout, wanting more; wanting it enough, they close the gap; not much, a laugh; hurt, they look away)
 function cuddleTease(S, C, now) {
-  if (!Sub.allows(S.sub, 'kiss', 'lips')) return { ok: false, reason: 'terms' };
+  if (!intimate(S)) return { ok: false, reason: 'terms' };
   if (C.dozing) return { ok: false, reason: 'dozing' };
   return withRng(S, rng => {
     const out = { ok: true, what: 'tease' }, again = C.teaseAt && now - C.teaseAt < MOOD.teaseAgain, M = C.mood;
@@ -2745,7 +2795,7 @@ const KISS_TAP = 1.5, KISS_HOUR = 5;
 // (where a kiss could be now: 'awake', 'asleep' (the forehead only), or null)
 function canKiss(S, now) {
   if (S.bond.status !== 'together' || S.clock.away || isOut(S) || S.ill) return null;
-  if (!Sub.KISSES.some(k => Sub.allows(S.sub, 'kiss', k))) return null;
+  if (!Sub.allows(S.sub, 'kiss')) return null;
   if (S.scene || S.cuddle || S.snap || S.puzzle || S.race || S.illCuddle) return null;
   if (S.activity.kind === 'asleep' && !readingInBed(S)) return Sub.allows(S.sub, 'kiss', 'forehead') && !(S.flags.tuck && !S.flags.tuck.done && !S.activity.nap && now <= S.flags.tuck.until) ? 'asleep' : null;
   return S.activity.kind === 'idle' || readingInBed(S) ? 'awake' : null;
@@ -2753,9 +2803,9 @@ function canKiss(S, now) {
 function kiss(S, where, now) {
   if (!KISS[where]) throw new Error('No such kiss: ' + where);
   advance(S, now, { present: true });
+  if (!Sub.allows(S.sub, 'kiss', where)) return { ok: false, reason: 'terms' };
   const can = canKiss(S, now);
   if (!can) return { ok: false, reason: 'notNow' };
-  if (!Sub.allows(S.sub, 'kiss', where)) return { ok: false, reason: 'terms' };
   if (can === 'asleep' && where !== 'forehead') return { ok: false, reason: 'asleep' };
   return withRng(S, rng => {
     const F = S.flags, out = { ok: true, where, asleep: can === 'asleep' };
@@ -4888,7 +4938,7 @@ function status(S) {
 }
 
 const api = { unground, groundServed, BACK_HALF, ASK_BACK_AGAIN, ASK_CUDDLE_AT, ASK_CUDDLE_AGAIN, illDrink, illFeel, illUp, onTheMend, illHas, MEND_HOURS, DRINK_GAP, DRINK_MINS, clearUp, TISSUE_RATE, TISSUE_MAX, illTalk, illWant, illMood, creamSoon, ILL_WANT_GAP, CREAM_SOON, illCuddleStart, illCuddleEnd, ILL_CUDDLE, canTalkThrough, talkThrough, RESENT, MEND_RATE, MEND_TO, KEPT_WORD, canOwnUp, ownUp, OWN_WITHIN, canCheckIn, checkIn, standBy, canChoose, letChoose, strictWeek, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, tvTogether, readingInBed, readJoinable, bookDown, canKiss, kiss, KISS_TAP, KISS_HOUR, cuddleStart, cuddleDo, cuddleTalk, cuddleAnswer, cuddleEnd, KISS, CUDDLE, MOOD, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceStake, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, raceOwed, youOwe, raceOwes, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
-  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSub, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, consent, gates, gateOpen, bidAnswer, GATE, TIER, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_FADE, TENDER_MIN, tenderFor, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
+  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editTerms, askTerm, termWait, TERM_AGAIN, TERM_TRUST, editYou, youLook, IDENTITY, PRESENTS, YOU_LOOK, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, consent, gates, gateOpen, bidAnswer, GATE, TIER, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_FADE, TENDER_MIN, tenderFor, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -809,7 +809,7 @@ function create(cv) {
     if (st.swatT > 0 && facing === 'back') {
       const sx = Math.round(st.x) + 1, sy = y + SEAT_ROW + (st.body === 'm' ? 2 : 0);
       g.fillStyle = '#6a7a9a'; g.fillRect(sx + 1, sy + 4, 4, 5); g.fillStyle = '#5a6a8a'; g.fillRect(sx + 1, sy + 3, 4, 1);
-      g.fillStyle = '#d9a982'; g.fillRect(sx, sy - 1, 5, 4); g.fillRect(sx + 1, sy - 2, 3, 1); g.fillStyle = '#b8876a'; g.fillRect(sx, sy + 2, 5, 1);
+      g.fillStyle = yourSkin; g.fillRect(sx, sy - 1, 5, 4); g.fillRect(sx + 1, sy - 2, 3, 1); g.fillStyle = yourShade; g.fillRect(sx, sy + 2, 5, 1);
       if (st.swatT > 0.25) { g.fillStyle = 'rgba(255,255,255,0.9)'; g.fillRect(sx - 3, sy - 1, 2, 1); g.fillRect(sx - 3, sy + 1, 2, 1); g.fillRect(sx + 6, sy - 1, 2, 1); g.fillRect(sx + 6, sy + 1, 2, 1); }
     }
     if (through) g.restore();
@@ -941,7 +941,14 @@ function create(cv) {
   return { set, update, draw, hit, act, emote: (n, s, w) => emote(n, s, w, true), told, hold, keep, fade, st, goTo, W, H, TOP, swat: () => { st.swatT = 0.4; } };
 }
 
-const api = { create, SPOTS, NODES, EDGES, route, W, H, TOP, EVIDENCE_AT, THING_OF, MESS, PICK };
+// (your hand, at a playful swat: in your skin tone, from your page)
+let yourSkin = '#d9a982', yourShade = '#b8876a';
+function youSkin(c) {
+  if (!c || !/^#[0-9a-f]{6}$/i.test(c)) return;
+  const n = parseInt(c.slice(1), 16), d = v => Math.round(v * 0.82).toString(16).padStart(2, '0');
+  yourSkin = c; yourShade = '#' + d(n >> 16) + d((n >> 8) & 255) + d(n & 255);
+}
+const api = { create, youSkin, SPOTS, NODES, EDGES, route, W, H, TOP, EVIDENCE_AT, THING_OF, MESS, PICK };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.RoomView = api;
 })(typeof window !== 'undefined' ? window : globalThis);

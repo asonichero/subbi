@@ -43,6 +43,21 @@ MIGRATE[4] = S => {
   if (S.rel) S.rel.desire = Math.max(S.rel.desire || 0, Sub.FEELINGS_START);
   S.v = 5; return S;
 };
+// (5 → 6: their word is Red, for everyone. Kisses are one term, with intimacy under it: on if they've been kissed on the lips (kissing
+// properly wasn't remembered apart from that). Implements in their terms at all: the hairbrush and the spoon both, as one term, and the
+// paddle and the belt neither agreed nor for later are off limits)
+MIGRATE[5] = S => {
+  const p = S.sub || {}, L = p.limits || (p.limits = {});
+  p.word = 'Red';
+  const kisses = Array.isArray(L.kisses) ? L.kisses.length > 0 : L.kisses !== false;
+  L.kisses = kisses; L.intimacy = kisses && !!(S.flags && S.flags.firstKiss);
+  const now = (L.implements || []).filter(k => k !== 'hand'), later = L.later || [];
+  if ((now.length || later.length) && (L.consequences || []).includes('spanking')) {
+    L.implements = ['hand', 'hairbrush', 'spoon'].concat(now.filter(k => k === 'paddle' || k === 'belt'));
+    L.off = ['paddle', 'belt'].filter(k => !now.includes(k) && !later.includes(k));
+  } else L.off = [];
+  S.v = 6; return S;
+};
 function toJSON(S) { return JSON.stringify({ app: 'subbi', v: S.v, saved: S.clock.t, state: S }); }
 function fromJSON(text) {
   let o; try { o = JSON.parse(text); } catch (e) { throw new Error('That isn’t a Subbi save.'); }

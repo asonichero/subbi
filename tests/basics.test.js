@@ -15,10 +15,11 @@ test('the RNG: the same seed gives the same numbers, and its state resumes where
   for (let i = 0; i < 100; i++) { const k = r.int(2, 5); assert.ok(k >= 2 && k <= 5 && Number.isInteger(k)); }
 });
 
-test('a sub must be an adult, with a name and a word of their own', () => {
+test('a sub must be an adult, with a name; their word is Red, whatever was asked for', () => {
   assert.throws(() => make({ age: 17 }), /adult/); assert.throws(() => make({ age: 'eighteen' }), /adult/); assert.throws(() => make({ age: undefined }), /adult/);
   assert.equal(make({ age: 18 }).age, 18);
-  assert.throws(() => make({ name: '  ' }), /name/); assert.throws(() => make({ word: '' }), /safeword/); assert.throws(() => make({ word: 'robin' }), /name/);
+  assert.throws(() => make({ name: '  ' }), /name/);
+  assert.equal(make().word, 'Red'); assert.equal(make({ word: '' }).word, 'Red'); assert.equal(Sub.WORD, 'Red');
 });
 
 test('each style gives Thorn’s numbers for the one it’s after, and the creator can choose any gender and pronouns', () => {
@@ -35,7 +36,7 @@ test('their terms: a warning always, the hand with any spanking, and nothing the
   assert.deepEqual(p.limits.consequences, ['warning', 'lines', 'spanking']); assert.deepEqual(p.limits.implements, ['hand', 'belt']);
   assert.ok(Sub.allows(p, 'spanking', 'belt')); assert.ok(!Sub.allows(p, 'spanking', 'paddle')); assert.ok(!Sub.allows(p, 'corner'));
   const q = make({ limits: { consequences: ['corner'] } }); assert.deepEqual(q.limits.implements, [], 'no spanking, no implements');
-  assert.deepEqual(make().limits.implements, ['hand', 'hairbrush'], 'the paddle and the belt aren’t agreed to at first');
+  assert.deepEqual(make().limits.implements, ['hand', 'hairbrush', 'spoon'], 'the paddle and the belt aren’t agreed to at first');
 });
 
 test('everyone’s feelings can grow; how readily is theirs', () => {

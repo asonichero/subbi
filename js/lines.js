@@ -640,6 +640,16 @@ const SUB = {
     kiss_back_lips: ['*kisses you back, and lingers*', '*follows you as you pull away* …Mm.'],
     kiss_sulk: ['…I’m still cross. *leans in a little anyway*', '*grumbles, but doesn’t pull away*', '…Hmph. *the corner of {their} mouth twitches*'],
     kiss_sulkLips: ['*turns {their} face away* Don’t.', '…No. I’m cross with you.', '*pulls back* Not now.'],
+    // (asked to add to their terms: yes, or not yet, and why)
+    term_yes: ['Okay. Yes. I trust you.', '…Yes. All right.', 'Yes. I think I’d like that, actually.'],
+    term_yes_spanking: ['…Yes. If that’s what it takes. I trust you.', 'Okay. Yes. Across your knee, if I’ve earned it.'],
+    term_yes_implements: ['…Okay. Yes. Not just your hand, then.', 'Yes. I trust you with that.'],
+    term_yes_bare: ['*goes pink* …Yes. If you say so.', 'Okay. Yes. That’s… yes.'],
+    term_yes_kisses: ['*smiles* Yes. I’d like that.', 'Yes. Please, even.'],
+    term_yes_intimacy: ['*goes pink* …Yes. I’d like that too.', '*can’t quite look at you* Yes. I’ve been wanting that.'],
+    term_notYet_cross: ['Not now. Not while I’m cross with you.', 'You’re asking me that *now*? No. Not yet.'],
+    term_notYet_trust: ['Not yet. I don’t think I’m ready. Ask me again in a while?', 'I… not yet. I need to trust you a bit more first.'],
+    term_notYet_close: ['Not yet. I need to feel closer to you first.', 'Can we wait on that? I’m not there yet.'],
     kiss_lots: ['*laughing* What’s got into you?', 'Okay, okay! *giggles* You’re very kissy today.', '*squirms, grinning* I get it. You like me.'],
     kiss_asleep: ['*a little smile, still asleep*', '*sighs in {their} sleep, and settles*', '*mumbles something, and sleeps on*'],
     // (tucked in with the book still open, and you staying while they read)
@@ -877,6 +887,9 @@ const SUB = {
 const YOU = {
   // (come and sit with me; a little longer; that's enough for now; carried to bed; woken gently)
   focus_leave: ['I’ll leave you to it.', 'I’ll leave you to it. Enjoy it.', 'Off you go. I’ve things to do.'],
+  term_ask: ['I’d like to add something to your terms: {term}. What do you think?', 'Something for your terms, {name}: {term}. How would you feel about that?'],
+  term_yes: ['Thank you. It’s in your terms from now.', 'Good. Thank you for trusting me with it.'],
+  term_notYet: ['That’s all right. I’ll ask again another time.', 'Okay. Not yet, then. Thank you for telling me.'],
   cuddle_ask: ['Come and sit with me.', 'Come here, {name}. Sit with me.', 'Come here. On my lap.'],
   // (asked for one: yes; not now; and a whine, said no to)
   cuddle_yes: ['Come here, then.', 'Of course. Come here.', 'Come on, then. On my lap.'],
@@ -1050,7 +1063,7 @@ const ASK = {
 };
 const CHANGE = { repetition: 'And if I forget why I wanted it?', overt: 'And if I hate it?', charm: 'And if I change my mind?', control: 'And if it stops being what I need?' };
 const AGREE = { repetition: '…All right. Yes. I want it to be you.', overt: '…Yes. I want to try it.', charm: '…Okay. Let’s do it. Properly.', control: '…Yes. Please. I want that.' };
-const WORD_ASK = 'And a word. If it’s ever more than you can bear, you say it, and it stops at once. Whatever it is, wherever we are.';
+const WORD_ASK = 'And if it’s ever more than you can bear, you say a word, and it stops at once. Whatever it is, wherever we are.';
 const NAMES = { warning: 'a warning', lines: 'lines', corner: 'corner time', earlyBed: 'an early night', privileges: 'losing your privileges', spanking: 'my hand' };
 
 const style = ctx => (ctx.profile && SUB[ctx.profile.style] ? ctx.profile.style : 'any');
@@ -1097,7 +1110,7 @@ const you = (key, ctx) => from(YOU[key], ctx);
 const voice = ctx => ({ react: key => say(key, ctx), you: key => you(key, ctx) });
 const list = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' or ' + a[a.length - 1]);
 // The terms, the first scene with a new sub (Thorn's): they ask, and say why; you set out the rules and what you'll do, and that none of it is
-// owed and it can be taken back; they agree, and choose their word.
+// owed and it can be taken back; they agree, and say their word, which is red.
 function terms(ctx) {
   const Rules = use('Rules', './rules.js'), p = ctx.profile, rules = (ctx.rules || []).map(r => Rules.label(r));
   const asks = p.reasons.map(k => ASK[k] ? from(ASK[k], ctx) : null).filter(Boolean);
@@ -1110,7 +1123,7 @@ function terms(ctx) {
   steps.push(S('you', 'Then you say so, and it stops, and nothing else changes between us. You don’t owe me this. Not now, not ever.', 'tender'));
   steps.push(S('sub', AGREE[p.style] || AGREE.charm));
   steps.push({ who: 'you', text: WORD_ASK, react: 'concerned' });
-  steps.push(S('sub', 'My word’s {word}.'));
+  steps.push(S('sub', 'My word’s red.'));
   steps.push(S('you', '{word}, then. Say it and I stop.', 'soft'));
   return steps;
 }

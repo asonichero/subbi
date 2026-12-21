@@ -12,7 +12,7 @@
 // and stop just short (Stop just short), and see what that gets you. Talk, there on your lap: praise them, or ask about their day (o.talk
 // gives what's said, in turn). In front of the telly (o.tv), its light flickers over the two of you (steady, with less movement: o.still).
 //
-//   CuddleView.open({ look, body, kisses, night, warm, ask, opening, tv?, still?, owed?: { mins, kisses, kissed, paid }, voice: { you(key) → text },
+//   CuddleView.open({ look, body, kisses, intimacy, you?, night, warm, ask, opening, tv?, still?, owed?: { mins, kisses, kissed, paid }, voice: { you(key) → text },
 //     act(what) → result, talk(what) → { seq: [{ who, text, expr, blush }], done?(), gone? }, answer(yes) → result, end(how) → result,
 //     tick() → { events, state: { mins, dozing, wants, warm, owed, tv, mood: { comfort, desire }, open: { lips, deep }, on: { hair, hold, deep } } | null } })
 //     → Promise<result>   · CuddleView.active
@@ -25,11 +25,13 @@ const btn = (label, cls, fn) => { const b = el('button', 'btn' + (cls ? ' ' + cl
 const W = 96, H = 60, TICK = 2000;
 // ── The picture ──
 const ID = { wall: 40, wallLine: 41, sofa: 42, sofaTop: 43, cushion: 44, jumper: 45, jumperFold: 46, sleeve: 48, hand: 49, finger: 50, frame: 51, art: 52,
-  youNeck: 53, youJaw: 54, youHair: 55, youFace: 56, youEar: 57, herSleeve: 58, herHand: 59, collar: 60 };
-const YOU_SKIN = '#d9a982', YOU_HAIR = '#4a3a30';
+  youNeck: 53, youJaw: 54, youHair: 55, youFace: 56, youEar: 57, herSleeve: 58, herHand: 59, collar: 60, youHairBack: 61, beard: 62, stubble: 63 };
+// (you, as you've set yourself (World.youLook): skin, hair and its length, a beard or not, and how you present: a softer jaw, feminine)
+const YOU = { skin: '#d9a982', hair: '#4a3a30', hairStyle: 'short', face: 'none', presents: 'masc' };
 const matCache = new Map();
-function mats(L, night) {
-  const key = JSON.stringify(L) + night; if (matCache.has(key)) return matCache.get(key);
+function mats(L, night, Y) {
+  Y = Y || YOU;
+  const key = JSON.stringify(L) + night + JSON.stringify(Y); if (matCache.has(key)) return matCache.get(key);
   const M = Figure.mats(L).slice();
   const dim = c => (night ? Pix.hex(Pix.mix(Pix.rgb(c), [40, 34, 70], 0.42)) : c);
   M[ID.wall] = Pix.mat(dim('#e6d4b4'), { z: 0.05, outline: false, shade: 0 });
@@ -38,12 +40,15 @@ function mats(L, night) {
   M[ID.sofa] = Pix.mat(dim('#6a8a5a'), { z: 0.1 }); M[ID.sofaTop] = Pix.mat(dim('#7a9a68'), { z: 0.12, light: true });
   M[ID.cushion] = Pix.mat(dim('#86a874'), { z: 0.15, light: true });
   // you: your neck and jaw behind them; your jumper; in a kiss, your head in front of theirs
-  const sk = Pix.mulRamp(YOU_SKIN);
+  const sk = Pix.mulRamp(Y.skin), hairC = Y.hairStyle === 'shaved' ? Pix.hex(Pix.mix(Pix.rgb(Y.hair), Pix.rgb(Y.skin), 0.55)) : Y.hair;
   M[ID.youNeck] = Pix.mat(sk, { z: 0.2, shade: 1 });
   M[ID.youJaw] = Pix.mat(sk, { z: 0.22, cast: true, light: true });
   M[ID.jumper] = Pix.mat('#6a7a9a', { z: 0.3, shade: 2, cast: true }); M[ID.jumperFold] = Pix.mat('#5a6a8a', { z: 0.31, outline: false, flat: true, tone: 'd' });
   M[ID.collar] = Pix.mat('#5a6a8a', { z: 0.32, shade: 0 });
-  M[ID.youHair] = Pix.mat(Pix.ramp(YOU_HAIR, { light: 0.25 }), { z: 20, shade: 2, light: true, cast: true });
+  M[ID.youHair] = Pix.mat(Pix.ramp(hairC, { light: 0.25 }), { z: 20, shade: 2, light: true, cast: true });
+  M[ID.youHairBack] = Pix.mat(Pix.ramp(Y.hair, { light: 0.2 }), { z: 0.34, shade: 2, cast: true });
+  M[ID.beard] = Pix.mat(Pix.ramp(Y.hair, { light: 0.15 }), { z: 0.23, shade: 1 });
+  M[ID.stubble] = Pix.mat(Pix.hex(Pix.mix(Pix.rgb(Y.skin), Pix.rgb(Y.hair), 0.45)), { z: 0.235, outline: false, flat: true });
   M[ID.youFace] = Pix.mat(sk, { z: 20.5, shade: 1 }); M[ID.youEar] = Pix.mat(sk, { z: 20.6, shade: 1 });
   M[ID.sleeve] = Pix.mat('#6a7a9a', { z: 32, shade: 1 }); M[ID.hand] = Pix.mat(sk, { z: 33, shade: 1 });
   M[ID.finger] = Pix.mat(sk, { z: 33, flat: true, tone: 'd' });
@@ -64,14 +69,23 @@ function poseOf(f) {
 // your other hand on their lap (held close: round their waist too; stroking their hair: on their head, to and fro, f.stroke 0–3).
 // Kissing: your head comes down to theirs, the back of it to us, their face turned up to you and their hand at your neck.
 function picture(o, f) {
-  const L = Figure.lookOf(o.look), P = Pix.buffer(W, H), m = o.body === 'm', { bx, lean } = poseOf(f), FI = Figure.ID;
+  const L = Figure.lookOf(o.look), P = Pix.buffer(W, H), m = o.body === 'm', { bx, lean } = poseOf(f), FI = Figure.ID, Y = Object.assign({}, YOU, o.you || {});
   P.rect(0, 0, W, H, ID.wall);
   for (let x = 6; x < W; x += 9) P.rect(x, 0, 1, 22, ID.wallLine);
   P.rect(70, 3, 20, 14, ID.frame); P.rect(72, 5, 16, 10, ID.art);
   P.rect(0, 22, W, H - 22, ID.sofa); P.capsule(-4, 23, W + 4, 23, 3.5, 3.5, ID.sofaTop);
   P.poly([[64, 30], [94, 28], [97, 58], [68, 60]], ID.cushion);
   // you
-  if (!f.kiss) { P.poly([[13, -2], [25, -2], [25.5, 16], [12.5, 16]], ID.youNeck); P.poly([[7, -2], [31, -2], [30.5, 1], [28, 3.6], [23, 5], [16, 4.8], [10, 2.8], [7, 1]], ID.youJaw); }
+  if (!f.kiss) {
+    P.poly([[13, -2], [25, -2], [25.5, 16], [12.5, 16]], ID.youNeck);
+    // (your jaw: squarer, or softer and narrower, feminine; under it a beard, or stubble along its line)
+    const jaw = Y.presents === 'fem' ? [[9, -2], [29, -2], [28.6, 0.6], [26.4, 2.8], [22.4, 4.2], [16.6, 4.1], [12.4, 2.6], [9.4, 0.4]] : [[7, -2], [31, -2], [30.5, 1], [28, 3.6], [23, 5], [16, 4.8], [10, 2.8], [7, 1]];
+    P.poly(jaw, ID.youJaw);
+    if (Y.face === 'beard') P.poly([[8.5, 0.2], [29.6, 0.2], [27.6, 4.4], [23, 6.6], [16, 6.4], [10.6, 3.6]], ID.beard);
+    else if (Y.face === 'stubble') for (let x = 10; x < 29; x += 2) for (const y of [2, 3, 4]) if ((x + y) % 4 < 2 && y <= (x > 14 && x < 24 ? 4 : 3)) P.px(x, y, ID.stubble);
+    // (long hair, falling past your jaw to your shoulders)
+    if (Y.hairStyle === 'long') { P.poly([[5, -2], [11, -2], [11.6, 7], [10.4, 17], [6, 19], [3.6, 11]], ID.youHairBack); P.poly([[27, -2], [33, -2], [34.6, 11], [32.4, 19], [28, 17], [26.6, 7]], ID.youHairBack); }
+  }
   P.poly([[-2, 15], [6, 14.4], [10, 14.6], [12.5, 15.6], [25.5, 15.6], [28, 14.6], [34, 15.6], [41, 19], [46, 25], [49, 60], [-2, 60]], ID.jumper);
   P.line(11, 15, 13, 16, ID.collar); P.line(14, 16.6, 24, 16.6, ID.collar); P.line(25, 16, 27, 15, ID.collar);
   P.line(17, 26, 20, 38, ID.jumperFold); P.line(20, 39, 21, 58, ID.jumperFold);
@@ -90,7 +104,8 @@ function picture(o, f) {
   // kissing: the back of your head, your cheek and ear against their face; their hand at your neck
   if (f.kiss) {
     P.capsule(hx + 6, hy + 34, hx + 10, hy + 26, 5, 5, ID.youFace);
-    P.ellipse(hx + 12, hy + 21, 12.5, 13, ID.youHair);
+    P.ellipse(hx + 12, hy + 21, 12.5, Y.hairStyle === 'shaved' ? 12 : 13, ID.youHair);
+    if (Y.hairStyle === 'long') P.poly([[hx + 0.5, hy + 22], [hx + 23.5, hy + 22], [hx + 22, hy + 38], [hx + 13, hy + 41], [hx + 2.5, hy + 37]], ID.youHair);
     P.poly([[hx + 20, hy + 24], [hx + 24.5, hy + 27], [hx + 25.5, hy + 31], [hx + 22, hy + 33.5], [hx + 17, hy + 31]], ID.youFace);
     P.ellipse(hx + 20.5, hy + 21.5, 1.8, 2.6, ID.youEar);
     P.capsule(bx + 6, DY + 47, bx + 1, DY + 37, 3, 2.8, ID.herSleeve);
@@ -112,8 +127,11 @@ function picture(o, f) {
     P.capsule(12, H + 3, bx + 13, DY + 61, 3.8, 3.4, ID.sleeve); P.ellipse(bx + 16, DY + 60, 3.6, 2.6, ID.hand);
     P.line(bx + 16, DY + 61, bx + 18, DY + 61, ID.finger);
   }
-  return Pix.render(P, mats(L, !!o.night));
+  return Pix.render(P, mats(L, !!o.night, Y));
 }
+// (a still, for the You page: sat as you are, or in a kiss)
+const STILL = { expr: 'content', blush: 0, eyes: null, droop: false, hold: false, hair: false, kiss: false, nuzzle: false, stroke: 0 };
+const still = (o, f) => ({ w: W, h: H, data: picture(o, Object.assign({}, STILL, f || {})) });
 // ── Little things on top: a heart at a kiss, a z or two asleep ──
 const HEART = Pix.art(['.o.o.', 'oppPo', 'opppo', '.opo.', '..o..'], { o: '#8a2a4a', p: '#e86a8a', P: '#ffd0dc' });
 const ZED = Pix.art(['ooo', '..o', '.o.', 'o..', 'ooo'], { o: '#d8e4ff' });
@@ -132,12 +150,12 @@ function open(o) {
     const st = { warm: o.warm !== false, mins: 0, dozing: false, wants: null, busy: false, react: null, reactT: 0, blinkT: 2 + Math.random() * 3, blink: 0, saidT: 0, ended: null, owed: o.owed || null,
       on: { hair: false, hold: false, deep: false }, mood: { comfort: 0, desire: 0 }, open: { lips: false, deep: false }, peckT: 0, nuzzleT: 0, clock: 0,
       tv: !!o.tv, flickT: 0, flickA: 0.1, flickC: [150, 180, 255] };
-    const lipsToo = kisses.includes('lips');
+    const lipsToo = kisses.includes('lips'), close = lipsToo && !!o.intimacy;
     const wrap = el('div'); wrap.id = 'scene'; wrap.classList.add('cuddleview');
     const view = el('div', 'view'), cv = el('canvas', 'main'), phase = el('div', 'phase panel'), said = el('div', 'said panel gone');
     cv.width = W; cv.height = H; view.append(cv, phase, said);
     const phaseT = el('div'), moods = el('div', 'moods'), meter = (label, cls) => { const r = el('div', 'm'), m = el('div', 'meter ' + cls); m.appendChild(el('i')); r.append(el('span', null, label), m); moods.appendChild(r); return m.firstChild; };
-    const comfortM = meter('Settled', 'calm'), desireM = lipsToo ? meter('Wanting more', 'want') : null;
+    const comfortM = meter('Settled', 'calm'), desireM = close ? meter('Wanting more', 'want') : null;
     phase.append(phaseT, moods);
     const ctl = el('div', 'ctl'), deck = el('div', 'deck'); deck.appendChild(ctl); wrap.append(view, deck); document.body.appendChild(wrap);
     const g = cv.getContext('2d'), base = Pix.canvas(W, H), heart = sprite(HEART), zed = sprite(ZED), fx = [];
@@ -176,7 +194,7 @@ function open(o) {
         [['Carry {them} to bed', 'go', () => end('carry')], ['Wake {them} gently', '', () => end('wake')]]]);
       const K = kisses.map(k => [KL[k], '', () => act(k)]);
       // (kissing properly, once it's open; and leaning in, stopping just short)
-      const more = lipsToo ? [...(st.open.deep ? [toggle('deep')] : []), ['Stop just short', '', () => act('tease')]] : [];
+      const more = close ? [...(st.open.deep ? [toggle('deep')] : []), ['Stop just short', '', () => act('tease')]] : [];
       const T = o.talk ? ['Talk', [['Praise {them}', '', () => talk('praise')], ['How was your day?', '', () => talk('day')]]] : [];
       return rows([[toggle('hair'), toggle('hold')], ...(K.length ? ['A kiss', K] : []), ...(more.length ? [more] : []), ...T, [['That’s enough for now', '', () => end('you')]]]);
     }
@@ -304,5 +322,5 @@ function open(o) {
     raf = requestAnimationFrame(frame);
   });
 }
-root.CuddleView = { open, picture, W, H, get active() { return active; } };
+root.CuddleView = { open, picture, still, W, H, get active() { return active; } };
 })(typeof window !== 'undefined' ? window : globalThis);

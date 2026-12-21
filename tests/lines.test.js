@@ -9,7 +9,7 @@ test('every line fills, for every style and pronouns, with nothing left in brace
   const M = Memory.create(); Memory.learn(M, 'food', 'soup', 0); Memory.learn(M, 'pastime', 'cards', 0);
   for (const style of Object.keys(Sub.STYLES)) for (const pronouns of ['she', 'he', 'they']) {
     const p = profile({ style, pronouns }), rule = Rules.make('chores', {});
-    const ctx = { profile: p, title: 'Sir', rng: Rng.create(1), mem: M, now: 0, rule, fav: true, fills: { thing: 'the washing-up', Thing: 'The washing-up', want: 'cards', impl: 'the paddle', subject: 'the plant', part: 'the pot', n: 'three', times: 'twice', picture: 'a lighthouse', num: 'four', missed: 'three', dish: 'a stir-fry', food: 'pancakes', bedAt: '22:00' } };   // (a chore told: what it is, what they'd bargain for; the paddle, raised; a drawing, and the bit they weren't sure of; a forfeit's count)
+    const ctx = { profile: p, title: 'Sir', rng: Rng.create(1), mem: M, now: 0, rule, fav: true, fills: { term: 'corner time', thing: 'the washing-up', Thing: 'The washing-up', want: 'cards', impl: 'the paddle', subject: 'the plant', part: 'the pot', n: 'three', times: 'twice', picture: 'a lighthouse', num: 'four', missed: 'three', dish: 'a stir-fry', food: 'pancakes', bedAt: '22:00' } };   // (a chore told: what it is, what they'd bargain for; the paddle, raised; a drawing, and the bit they weren't sure of; a forfeit's count)
     const keys = new Set(Object.keys(Lines.SUB.any).concat(Object.keys(Lines.SUB[style])));
     for (const k of keys) for (let i = 0; i < 6; i++) {
       const t = Lines.say(k, ctx); assert.ok(t, `${style}/${pronouns}: ${k}`); assert.doesNotMatch(t, /[{}]/, `${style}/${k}: ${t}`);
@@ -20,7 +20,7 @@ test('every line fills, for every style and pronouns, with nothing left in brace
 
 test('fills: their name, your title, their word, what they did; and a line whose fills can’t be made yet is passed over', () => {
   const p = profile(), rule = Rules.make('chores', { params: { chore: 'hoovering' } }), rng = Rng.create(2);
-  assert.equal(Lines.fill('{name}, {You}: {word}.', { profile: p, title: 'Miss' }), 'Robin, Miss: Lantern.');
+  assert.equal(Lines.fill('{name}, {You}: {word}.', { profile: p, title: 'Miss' }), 'Robin, Miss: Red.');
   assert.equal(Lines.did(rule, { profile: p }), 'I didn’t do the hoovering');
   assert.match(Lines.fill('{Did}.', { profile: p, rule }), /^I didn’t do the hoovering\.$/);
   assert.equal(Lines.fill('{food}', { profile: p, mem: Memory.create() }), null, 'not known yet');
@@ -42,7 +42,7 @@ test('the terms: they ask, you set out the rules and what you’ll do, it can be
   const steps = Lines.terms({ profile: p, title: 'Sir', rng: Rng.create(1), rules }), text = steps.map(s => s.text).join('\n');
   assert.equal(steps[0].who, 'sub'); assert.equal(steps[1].who, 'sub', 'one line for each reason');
   assert.match(text, /In bed by 23:00; Ask before treats/); assert.match(text, /a warning, lines or corner time\. Or you go across my knee/);
-  assert.match(text, /it stops, and nothing else changes between us/); assert.match(text, /My word’s Lantern/); assert.match(text, /Lantern, then\. Say it and I stop/);
+  assert.match(text, /it stops, and nothing else changes between us/); assert.match(text, /My word’s red/); assert.match(text, /Red, then\. Say it and I stop/);
   const said = []; await Talk.play(steps, { line: async s => said.push(s.text), choose: async () => null, took: () => {} });
   assert.equal(said.length, steps.length);
 });

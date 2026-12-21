@@ -1,10 +1,10 @@
 // Subbi: the creator. You make the sub, every part of them: who they are (and that they're an adult), how they look, how they resist and
-// what they're like, why they asked you for this, the house rules, and their terms (what they agree to, and their word). At the end it
-// hands World.create what it needs; the terms conversation follows (js/ui/app.js). Opened again later, with the world (edit), it changes
-// who they are, all on one page: everything, their terms and word included, but the house rules, which have a sheet of their own.
-// World.editSub takes what it gives back.
+// what they're like, why they asked you for this, the house rules, and their terms (what they agree to; their word is Red). At the end it
+// hands World.create what it needs; the terms conversation follows (js/ui/app.js). Who they are is theirs from then on. Opened again later,
+// with the world (edit), it's their terms alone: taking something out is yours, anything new you ask them about (World.editTerms takes
+// what it gives back, { terms }). wait: the terms they've said not yet to, and how long till you can ask again (World.termWait).
 //
-//   Creator.open(container, { done(input), cancel? }) · Creator.open(container, { edit: S, at?: 'terms', done(input), cancel })
+//   Creator.open(container, { done(input), cancel? }) · Creator.open(container, { edit: S, wait?, done({ terms }), cancel })
 (function (root) {
 'use strict';
 const Sub = root.Sub, Rules = root.Rules, Figure = root.Figure, Pix = root.Pix, Lines = root.Lines, Icons = root.Icons;
@@ -42,27 +42,23 @@ const TOL = [[0.3, 'Low'], [0.5, 'Middling'], [0.7, 'High']];
 const ADDRESSES = [['sir', 'Sir'], ['maam', 'Ma’am'], ['neither', 'Neither']], STRANGER = { Sir: 'sir', 'Ma’am': 'maam', Miss: 'maam' };
 const TRAITS = [['needy', 'Needs you', 'How much {they} need{s} your attention'], ['playful', 'Playful', 'How quickly {they} get{s} bored'], ['appetite', 'Appetite', 'How often {theyre} hungry'], ['tidy', 'Tidy', 'How tidy {they} keep{s} things']];
 
-// (who they are now, to change: from the world)
+// (their terms now, to change: from the world)
 function fromWorld(S) {
-  const P = S.sub, near = (list, v) => list.reduce((a, b) => (Math.abs(b[0] - v) < Math.abs(a[0] - v) ? b : a))[0];
-  const feel = Object.keys(Sub.FEELINGS).reduce((a, k) => (Math.abs(Sub.FEELINGS[k] - P.feelings.rate) < Math.abs(Sub.FEELINGS[a] - P.feelings.rate) ? k : a), 'usual');
-  return { name: P.name, age: String(P.age), pronouns: P.pronouns, body: P.body, style: P.style, feelings: feel, tolerance: near(TOL, P.pain.tolerance),
-    reasons: P.reasons.slice(), title: S.player.title, address: root.World.strangers(S), word: P.word, look: Object.assign({}, P.look), traits: Object.assign({}, P.traits), rules: [],
-    schedule: Object.assign({}, S.schedule, { work: S.schedule.work ? Object.assign({}, S.schedule.work) : null }), limits: { consequences: P.limits.consequences.slice(), implements: P.limits.implements.slice(), later: (P.limits.later || []).slice(), bare: P.limits.bare !== false, kisses: (P.limits.kisses || Sub.KISSES).slice() } };
+  return { name: S.sub.name, pronouns: S.sub.pronouns, terms: Sub.termsOf(S.sub.limits) };
 }
 function open(root_, o) {
   const E = o.edit || null;
   const C = E ? fromWorld(E) : {
-    name: '', age: '', pronouns: 'she', body: 'f', style: 'charm', feelings: 'usual', tolerance: 0.5, reasons: ['habits'], title: 'Sir', address: 'sir', word: '',
+    name: '', age: '', pronouns: 'she', body: 'f', style: 'charm', feelings: 'usual', tolerance: 0.5, reasons: ['habits'], title: 'Sir', address: 'sir',
     look: Object.assign({}, Figure.LOOK, { skin: pick(Figure.SKIN), hair: pick(Figure.HAIRS.slice(0, 7)), eyes: pick(Figure.EYES), top: pick(Figure.CLOTH.slice(2, 11)) }),
     traits: { needy: 0.5, playful: 0.5, appetite: 0.5, tidy: 0.5 },
     rules: Object.keys(Rules.TYPES).map(k => ({ type: k, on: k in DEFAULT_RULES, time: (Rules.TYPES[k].params || {}).time ? DEFAULT_RULES[k] || Rules.TYPES[k].params.time : null, strictness: 'firm' })),
     schedule: { wake: '07:30', bed: '23:30', work: null },
-    limits: { consequences: Sub.CONSEQUENCES.slice(), implements: ['hand', 'hairbrush', 'spoon'], later: [], bare: true, kisses: Sub.KISSES.slice() },
+    terms: { consequences: Sub.CONSEQUENCES.filter(k => k !== 'warning'), bare: true, implements: true, off: [], kisses: true, intimacy: false },
   };
   chosen = C;
   let step = 0;
-  const STEPS = E ? [who, looks, nature, why, house, terms] : [who, looks, nature, why, house, terms, review];
+  const STEPS = E ? [terms] : [who, looks, nature, why, house, terms, review], WAIT = o.wait || {};
   const page = el('div', 'screen'); root_.innerHTML = ''; root_.appendChild(page);
   const sc = el('div', 'page scroll'); page.appendChild(sc);
   const preview = () => {
@@ -70,22 +66,14 @@ function open(root_, o) {
     const P = Figure.portrait(C.look, { body: C.body, expr: 'happy' }), R = root.Avatar.draw(C.look, { body: C.body });
     Pix.toCanvas(P.data, P.w, P.h, a); Pix.toCanvas(R.data, R.w, R.h, b); p.append(a, b); return p;
   };
-  // (changing them: every part on one page, kept where you'd scrolled to as it redraws)
-  let termsAt = null, scrolled = false;
+  // (their terms, later: on one page, kept where you'd scrolled to as it redraws)
   function drawAll() {
     const y = sc.scrollTop; sc.innerHTML = '';
-    sc.appendChild(el('div', 'title', `Change ${E.sub.name}`));
-    const note = el('div', 'panel'); note.appendChild(el('small', null, 'The house rules are in the Rules sheet.')); sc.appendChild(note);
-    for (const f of STEPS) { const panel = el('div', 'panel'); f(panel); sc.appendChild(panel); if (f === terms) termsAt = panel; }
+    for (const f of STEPS) { const panel = el('div', 'panel'); f(panel); sc.appendChild(panel); }
     const err = el('div', 'err'); sc.appendChild(err);
     const foot = el('div', 'foot');
-    foot.append(btn('Cancel', '', o.cancel), btn('Save ▸', 'go', () => {
-      for (let i = 0; i < STEPS.length; i++) { const bad = check_(i); if (bad) { err.textContent = bad; return; } }
-      finish(err);
-    }));
+    foot.append(btn('Cancel', '', o.cancel), btn('Save ▸', 'go', () => finish(err)));
     sc.appendChild(foot); sc.scrollTop = y;
-    // (opened at their terms, from the menu: there, the first time)
-    if (o.at === 'terms' && !scrolled && termsAt) { scrolled = true; requestAnimationFrame(() => { sc.scrollTop = termsAt.offsetTop - sc.offsetTop - 8; }); }
   }
   function draw() {
     if (E) return drawAll();
@@ -99,21 +87,20 @@ function open(root_, o) {
     const foot = el('div', 'foot');
     foot.appendChild(step > 0 ? btn('◂ Back', '', () => { step--; draw(); sc.scrollTop = 0; }) : o.cancel ? btn('Cancel', '', o.cancel) : el('span'));
     foot.appendChild(btn(step === STEPS.length - 1 ? `Meet ${C.name} ▸` : 'Next ▸', 'go', () => {
-      const bad = check_(step); if (bad) { err.textContent = bad; return; }
+      const bad = check_(STEPS[step]); if (bad) { err.textContent = bad; return; }
       if (step === STEPS.length - 1) return finish(err);
       step++; draw(); sc.scrollTop = 0;
     }));
     sc.appendChild(foot);
   }
-  function check_(s) {
-    if (s === 0) {
+  function check_(f) {
+    if (f === who) {
       if (!C.name.trim()) return '{They} need{s} a name.';
       const a = Math.floor(+C.age); if (!(a >= 18)) return '{They} must be an adult: 18 or over.'; if (a > 120) return 'That isn’t an age.';
     }
-    if (s === 3 && !C.reasons.length) return 'Choose at least one reason.';
-    if (s === 4 && !C.title.trim()) return 'What do {they} call{s} you?';
-    if (s === 4) try { root.World.schedule(C.schedule); } catch (e) { return e.message; }
-    if (s === 5) { if (!C.word.trim()) return '{They} need{s} a safeword.'; if (C.word.trim().toLowerCase() === C.name.trim().toLowerCase()) return 'The safeword can’t be {their} name.'; }
+    if (f === why && !C.reasons.length) return 'Choose at least one reason.';
+    if (f === house && !C.title.trim()) return 'What do {they} call{s} you?';
+    if (f === house) try { root.World.schedule(C.schedule); } catch (e) { return e.message; }
     return null;
   }
   // ── 1. Who they are ──
@@ -181,6 +168,14 @@ function open(root_, o) {
     function drawAddr() { a.innerHTML = ''; for (const [k, l] of ADDRESSES) a.appendChild(btn(l, C.address === k ? 'on' : '', () => { C.address = k; drawAddr(); })); }
     drawAddr();
     p.append(field('Strangers call you', a), el('small', null, 'In role play, as a librarian or a pit boss: Sir or Ma’am, as a stranger would. Neither, and it’s left out.'));
+    // (out at work on weekdays, the two of you: nothing happens at home while you're gone, and they miss you more slowly)
+    const W = C.schedule.work, wr = el('div', 'li'), wc = check(!!W); wr.style.padding = 'calc(var(--u) * 4) 0 calc(var(--u) * 2)';
+    wc.onclick = () => { C.schedule.work = C.schedule.work ? null : { from: '09:00', to: '17:00', days: [1, 2, 3, 4, 5] }; draw(); };
+    wr.append(wc, el('span', 'grow', 'Out at work on weekdays, both of you')); p.appendChild(wr);
+    if (W) {
+      const r2 = el('div', 'row stretch'); r2.append(field('From', timePick(W.from, v => { W.from = v; })), field('Till', timePick(W.to, v => { W.to = v; }))); p.appendChild(r2);
+      p.appendChild(el('small', null, 'While you’re both at work, nothing happens at home, and {they} miss{es} you more slowly. A rule that comes due then is seen to when {theyre} home; the morning check-in, {they} make{s} from work. You can change it later, under You in the menu.'));
+    }
     if (!E) p.appendChild(el('h2', null, 'House rules')).style.marginTop = 'calc(var(--u) * 10)';
     for (const r of C.rules) {
       const T = Rules.TYPES[r.type], row = el('div', 'rulepick'), c = check(r.on);
@@ -195,64 +190,49 @@ function open(root_, o) {
     p.appendChild(el('h2', null, '{Their} day')).style.marginTop = 'calc(var(--u) * 10)';
     const w = timePick(C.schedule.wake, v => { C.schedule.wake = v; }), b = timePick(C.schedule.bed, v => { C.schedule.bed = v; });
     const r = el('div', 'row stretch'); r.append(field('Usually up at', w), field('Usually in bed by', b)); p.appendChild(r);
-    // (out at work on weekdays, as you are: nothing happens at home while they're gone, and they miss you more slowly)
-    const W = C.schedule.work, wr = el('div', 'li'), wc = check(!!W); wr.style.padding = 'calc(var(--u) * 4) 0 calc(var(--u) * 2)';
-    wc.onclick = () => { C.schedule.work = C.schedule.work ? null : { from: '09:00', to: '17:00', days: [1, 2, 3, 4, 5] }; draw(); };
-    wr.append(wc, el('span', 'grow', 'Out at work on weekdays')); p.appendChild(wr);
-    if (W) {
-      const r2 = el('div', 'row stretch'); r2.append(field('From', timePick(W.from, v => { W.from = v; })), field('Till', timePick(W.to, v => { W.to = v; }))); p.appendChild(r2);
-      p.appendChild(el('small', null, 'While {theyre} at work, nothing happens at home, and {they} miss{es} you more slowly. A rule that comes due then is seen to when {theyre} home; the morning check-in, {they} make{s} from work.'));
-    }
   }
   // ── 6. Their terms ──
+  // The consequences, corner time bare under corner time; a spanking, with implements under it, and under that what's off limits (yours to
+  // rule out: paddles, belts); kisses, and intimacy under them; and their word, Red. Changed later (E): what they've said not yet to waits
+  // a week, greyed (WAIT), and the paddle and the belt say where they stand.
   function terms(p) {
+    const T = C.terms, days = ms => Math.max(1, Math.ceil(ms / 86400000)), L0 = E ? E.sub.limits : null;
     p.appendChild(el('h2', null, '{Their} terms'));
-    p.appendChild(el('p', null, 'What {they} agree{s} to, when {they} break{s} a rule. Nothing outside this can be given.'));
-    const L = C.limits;
+    p.appendChild(el('p', null, E ? 'What {they}’ve agreed to. Taking something out is yours to do. Anything new, you ask {them}.' : 'What {they} agree{s} to, when {they} break{s} a rule. Nothing outside this can be given.'));
+    // (a row: its tick, indented under what it needs; said not yet to, greyed, with when you can ask again)
+    const row = (label, on, toggle, o2) => {
+      o2 = o2 || {};
+      const w = E && o2.k && !on && WAIT[o2.k], r = el('div', 'li' + (w ? ' notyet' : '')), c = check(on || !!o2.fixed, !!o2.fixed || !!w);
+      r.style.padding = o2.indent ? `calc(var(--u) * 1) 0 calc(var(--u) * 3) calc(var(--u) * ${12 * o2.indent})` : 'calc(var(--u) * 3) 0';
+      if (!o2.fixed && !w) c.onclick = () => { toggle(); draw(); };
+      r.appendChild(c);
+      if (o2.icon) { const img = el('img'); img.src = Icons.url(o2.icon, 1); img.style.width = 'calc(var(--u) * 9)'; r.appendChild(img); }
+      const t = el('span', 'grow col'); t.appendChild(el('span', null, label));
+      if (o2.note) t.appendChild(el('small', null, o2.note));
+      if (w) t.appendChild(el('small', null, `Not yet, {they} said. Ask again in ${days(w)} day${days(w) === 1 ? '' : 's'}.`));
+      r.appendChild(t); p.appendChild(r); return r;
+    };
+    const has = k => T.consequences.includes(k), flip = k => () => { T.consequences = has(k) ? T.consequences.filter(x => x !== k) : T.consequences.concat(k); };
     for (const k of Sub.CONSEQUENCES) {
-      const fixed = k === 'warning', on = L.consequences.includes(k), row = el('div', 'li'), c = check(on || fixed, fixed);
-      row.style.padding = 'calc(var(--u) * 3) 0';
-      if (!fixed) c.onclick = () => { L.consequences = L.consequences.includes(k) ? L.consequences.filter(x => x !== k) : L.consequences.concat(k); draw(); };
-      const img = el('img'); img.src = Icons.url(k, 1); img.style.width = 'calc(var(--u) * 9)';
-      row.append(c, img, el('span', 'grow', root.Discipline.LABELS[k])); p.appendChild(row);
-      // (corner time, bare: in the terms unless taken out)
-      if (k === 'corner' && on) {
-        const b = el('div', 'li'), bc = check(L.bare !== false, false); b.style.padding = 'calc(var(--u) * 1) 0 calc(var(--u) * 3) calc(var(--u) * 12)';
-        bc.onclick = () => { L.bare = L.bare === false; draw(); };
-        b.append(bc, el('span', 'grow', 'Bare, if you say so')); p.appendChild(b);
+      if (k === 'warning') { row(root.Discipline.LABELS[k], true, null, { fixed: true, icon: k }); continue; }
+      row(root.Discipline.LABELS[k], has(k), flip(k), { k, icon: k });
+      if (k === 'corner' && has(k)) row('Bare, if you say so', T.bare, () => { T.bare = !T.bare; }, { k: 'bare', indent: 1 });
+      if (k === 'spanking' && has(k)) {
+        row('With implements', T.implements, () => { T.implements = !T.implements; }, { k: 'implements', indent: 1,
+          note: 'The hairbrush and the wooden spoon; the paddle and the belt later, once {theyre} ready for them and say{s} yes.' });
+        if (T.implements) {
+          const h = el('div', 'li sub'); h.style.padding = 'calc(var(--u) * 1) 0 0 calc(var(--u) * 24)'; h.appendChild(el('small', null, 'Off limits, which you rule out:')); p.appendChild(h);
+          for (const [k2, label] of [['paddle', 'Paddles'], ['belt', 'Belts']]) {
+            const off = T.off.includes(k2), st = !L0 || off ? '' : L0.implements.includes(k2) ? ' ({they} said yes)' : L0.later.includes(k2) ? ' (later, once {theyre} ready)' : '';
+            row(label + st, off, () => { T.off = off ? T.off.filter(x => x !== k2) : T.off.concat(k2); }, { indent: 2 });
+          }
+        }
       }
     }
-    if (L.consequences.includes('spanking')) {
-      p.appendChild(el('h2', null, 'A spanking, with')).style.marginTop = 'calc(var(--u) * 8)';
-      // (the paddle and the belt: agreed for later, opening from what they've taken and how they are (js/world.js's gates); or, once they've
-      // said yes, in the terms now)
-      L.later = L.later || [];
-      for (const k of Sub.IMPLEMENTS) {
-        const later = k === 'paddle' || k === 'belt', fixed = k === 'hand', now = L.implements.includes(k), on = now || L.later.includes(k), row = el('div', 'li'), c = check(on || fixed, fixed);
-        row.style.padding = 'calc(var(--u) * 3) 0';
-        if (!fixed) c.onclick = () => {
-          if (now) L.implements = L.implements.filter(x => x !== k);
-          else if (later) L.later = L.later.includes(k) ? L.later.filter(x => x !== k) : L.later.concat(k);
-          else L.implements = L.implements.concat(k);
-          draw();
-        };
-        const label = { hand: 'Your hand', hairbrush: 'A hairbrush', spoon: 'A wooden spoon', paddle: 'A paddle', belt: 'A belt' }[k] + (later ? (now ? ' ({they} said yes)' : ' (later, once {theyre} ready for it)') : '');
-        row.append(c, el('span', 'grow', label)); p.appendChild(row);
-      }
-      p.appendChild(el('small', null, 'Agreed for later, the paddle and the belt come into it once {theyre} ready for them, and only with {their} yes.'));
-    }
-    // (kisses, in a cuddle: which they're happy to have)
-    p.appendChild(el('h2', null, 'Kisses, in a cuddle')).style.marginTop = 'calc(var(--u) * 8)';
-    L.kisses = L.kisses || Sub.KISSES.slice();
-    for (const k of Sub.KISSES) {
-      const row = el('div', 'li'), c = check(L.kisses.includes(k), false); row.style.padding = 'calc(var(--u) * 3) 0';
-      c.onclick = () => { L.kisses = L.kisses.includes(k) ? L.kisses.filter(x => x !== k) : Sub.KISSES.filter(x => x === k || L.kisses.includes(x)); draw(); };
-      row.append(c, el('span', 'grow', { forehead: 'On the forehead', cheek: 'On the cheek', lips: 'On the lips' }[k])); p.appendChild(row);
-    }
-    p.appendChild(el('small', null, 'On the lips, unless {theyre} hurt with you: then {they}’ll turn {their} cheek to it.'));
+    row('Kisses', T.kisses, () => { T.kisses = !T.kisses; if (!T.kisses) T.intimacy = false; }, { k: 'kisses', note: 'On the forehead, the cheek, and the lips, once {theyre} ready.' }).style.marginTop = 'calc(var(--u) * 4)';
+    if (T.kisses) row('Intimacy', T.intimacy, () => { T.intimacy = !T.intimacy; }, { k: 'intimacy', indent: 1, note: 'Kissing properly, and wanting more.' });
     p.appendChild(el('h2', null, '{Their} word')).style.marginTop = 'calc(var(--u) * 8)';
-    const w = el('input'); w.type = 'text'; w.maxLength = 24; w.value = C.word; w.placeholder = 'e.g. Lantern'; w.oninput = () => { C.word = w.value; };
-    p.appendChild(field('{Their} safeword', w));
+    p.appendChild(el('p', null, 'Red.'));
     p.appendChild(el('small', null, 'If it’s ever too much, {they} say{s} it and everything stops at once. Nothing you do can override it. If {they} need{s} it too often, {theyll} want to talk.'));
   }
   // ── 7. All of it ──
@@ -261,21 +241,22 @@ function open(root_, o) {
     p.appendChild(preview());
     const kv = el('div', 'kv'), add = (k, v) => kv.append(el('span', null, k), el('span', null, v));
     add('Age', String(Math.floor(+C.age))); add('Resists by', Sub.STYLES[C.style].label.toLowerCase()); add('Asked you', C.reasons.map(k => Sub.REASONS[k]).join('; '));
-    add('Calls you', C.title); add('Rules', C.rules.filter(r => r.on).length + ' of them'); add('{Their} word', C.word);
+    add('Calls you', C.title); add('Rules', C.rules.filter(r => r.on).length + ' of them'); add('{Their} word', 'Red');
     p.appendChild(kv);
     p.appendChild(el('p', null, '')).style.marginTop = 'calc(var(--u) * 6)';
     p.appendChild(el('small', null, 'Next: {they} ask{s} you, and you set out the terms together. It all starts from there, on your clock, in real time.'));
   }
   function finish(err) {
+    if (E) { try { o.done({ terms: C.terms }); } catch (e) { err.textContent = e.message; } return; }
     const input = {
       title: C.title.trim(), address: C.address, schedule: C.schedule,
-      sub: { name: C.name.trim(), age: Math.floor(+C.age), pronouns: C.pronouns, body: C.body, style: C.style, word: C.word.trim(), reasons: C.reasons, look: C.look,
-        traits: C.traits, pain: { tolerance: C.tolerance, resilience: 0.5 }, feelings: C.feelings, limits: C.limits },
+      sub: { name: C.name.trim(), age: Math.floor(+C.age), pronouns: C.pronouns, body: C.body, style: C.style, reasons: C.reasons, look: C.look,
+        traits: C.traits, pain: { tolerance: C.tolerance, resilience: 0.5 }, feelings: C.feelings, limits: Sub.limitsOf(C.terms) },
       rules: C.rules.filter(r => r.on).map(r => ({ type: r.type, params: r.time ? { time: r.time } : {}, strictness: r.strictness })),
     };
     try { o.done(input); } catch (e) { err.textContent = e.message; }
   }
   draw();
 }
-root.Creator = { open, timePick };
+root.Creator = { open, timePick, field, seg, check };
 })(typeof window !== 'undefined' ? window : globalThis);

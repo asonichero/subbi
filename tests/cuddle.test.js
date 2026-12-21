@@ -7,22 +7,23 @@ const World = require('../js/world.js'), Sub = require('../js/sub.js');
 const { MIN, HOUR } = World;
 const T0 = Date.UTC(2026, 0, 5, 8, 0);
 const make = (seed, limits) => World.create({ now: T0, tz: 0, seed: seed || 3, title: 'Sir',
-  sub: { name: 'Robin', age: 27, pronouns: 'she', style: 'overt', word: 'Lantern', reasons: ['habits'], limits: Object.assign({ consequences: ['warning', 'lines', 'corner', 'spanking'] }, limits) } });
+  sub: { name: 'Robin', age: 27, pronouns: 'she', style: 'overt', word: 'Lantern', reasons: ['habits'], limits: Object.assign({ consequences: ['warning', 'lines', 'corner', 'spanking'], intimacy: true }, limits) } });
 // (warm, trusting, fond: the way in to a kiss on the lips)
 const close = S => Object.assign(S.rel, { comfort: 0.8, desire: 0.9, submission: 0.7, resentment: 0, defiance: 0.1 });
 // (a while on your lap, the app open, a couple of seconds at a time)
 function sit(S, mins, from) { let t = from; const ev = []; for (; t < from + mins * MIN; t += 20000) ev.push(...World.tick(S, t)); return { t, ev }; }
 function start(S, at) { World.tick(S, at); S.pastime = null; const r = World.cuddleStart(S, at); assert.ok(r.ok, JSON.stringify(r)); return r; }
 
-test('asked, they come; sour and wary, they may not; their terms say which kisses', () => {
+test('asked, they come; sour and wary, they may not; their terms say if there are kisses', () => {
   const S = make(); close(S); const t = T0 + 3 * HOUR;
   start(S, t);
   assert.ok(S.cuddle); assert.equal(World.cuddleStart(S, t + 1000).reason, 'already');
   let no = 0; for (let k = 1; k <= 12; k++) { const W = make(k); Object.assign(W.rel, { resentment: 0.5, desire: 0.2, defiance: 0.8 }); World.tick(W, t); W.pastime = null; if (World.cuddleStart(W, t).reason === 'no') no++; }
   assert.ok(no >= 6, `${no} of 12 said no`);
-  const L = make(3, { kisses: ['forehead'] }); assert.deepEqual(L.sub.limits.kisses, ['forehead']);
+  const L = make(3, { kisses: false }); assert.equal(L.sub.limits.kisses, false); assert.equal(L.sub.limits.intimacy, false, 'no intimacy without kisses');
   assert.equal(Sub.allows(L.sub, 'kiss', 'cheek'), false); assert.equal(Sub.allows(make().sub, 'kiss', 'lips'), true);
-  close(L); start(L, t); assert.equal(World.cuddleDo(L, 'cheek', t + 5000).reason, 'terms'); assert.ok(World.cuddleDo(L, 'forehead', t + 6000).ok);
+  close(L); start(L, t); assert.equal(World.cuddleDo(L, 'cheek', t + 5000).reason, 'terms'); assert.equal(World.cuddleDo(L, 'forehead', t + 6000).reason, 'terms');
+  assert.ok(World.cuddleDo(L, 'hair', t + 7000).ok, 'a cuddle all the same');
 });
 
 // (forehead, cheek, forehead…: n kisses, every gap ms; → the kiss that opened the lips, if one did)
@@ -135,7 +136,9 @@ test('stopping just short: a laugh, wanting little; a pout, wanting more (and mo
   World.tick(S, t + 199000); S.cuddle.mood.desire = 1; const s0 = S.cuddle.stolen, st = World.cuddleDo(S, 'tease', t + 200000);
   assert.equal(st.stolen, true); assert.equal(st.kissed, 'lips'); assert.equal(S.cuddle.stolen, s0 + 1);
   const H = make(); close(H); start(H, t); H.rel.resentment = 0.3; const h = World.cuddleDo(H, 'tease', t + 2000); assert.ok(!h.pout && !h.stolen && h.text);
-  const L = make(3, { kisses: ['forehead', 'cheek'] }); close(L); start(L, t); assert.equal(World.cuddleDo(L, 'tease', t + 2000).reason, 'terms');
+  const L = make(3, { intimacy: false }); close(L); start(L, t); assert.equal(World.cuddleDo(L, 'tease', t + 2000).reason, 'terms', 'stopping short is intimacy’s');
+  // (without intimacy: kissing properly is never open)
+  L.cuddle.mood.desire = 1; L.cuddle.mood.comfort = 1; assert.equal(World.cuddleDo(L, 'deep', t + 5000).reason, 'terms');
 });
 
 test('talk on your lap: praise; their day, and what they’ve not told you more likely to come out', () => {

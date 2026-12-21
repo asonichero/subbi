@@ -184,7 +184,7 @@ function create() {
     },
   });
 }
-// The terms: they ask, and say why; you set it out; they agree and choose their word (Thorn's first scene).
+// The terms: they ask, and say why; you set it out; they agree, and say their word, Red (Thorn's first scene).
 async function terms() {
   const s = screen('room'); s.appendChild(el('div', 'center'));
   const D = talker();
@@ -229,7 +229,7 @@ function enter(back, o) {
   for (const [ic, label, fn] of A) { const b = btn('', '', () => fn()); b.append(img(ic), el('span', null, label)); b.dataset.a = label; actions.appendChild(b); }
   s.append(top, needs, stage, actions);
   fit();
-  room = RoomView.create(cv); room.set({ look: S.sub.look, body: S.sub.body });
+  youSkin(); room = RoomView.create(cv); room.set({ look: S.sub.look, body: S.sub.body });
   const tip = el('div', 'panel gone'); tip.id = 'tip'; stage.appendChild(tip);
   const at = e => { const r = cv.getBoundingClientRect(); return room.hit((e.clientX - r.left) / r.width * RoomView.W, (e.clientY - r.top) / r.height * RoomView.H); };
   cv.addEventListener('click', e => {
@@ -870,7 +870,7 @@ async function cuddleScene(o) {
   let lastT = performance.now(), focusOver = null;
   // (the sandbox, paused: brought up to the real time before anything you do, so kisses a few seconds apart are)
   const sbxCatchUp = () => { if (!SANDBOX) return; const t = performance.now(); SBX.t = Math.max(SBX.t, S.clock.t) + (t - lastT) * (SBX.speed || 1); lastT = t; };
-  const res = await CuddleView.open({ look: S.sub.look, body: S.sub.body, kisses: S.sub.limits.kisses || Sub.KISSES, night, warm: World.feeling(S) === 'warm', ask, opening: r.text,
+  const res = await CuddleView.open({ look: S.sub.look, body: S.sub.body, kisses: Sub.allows(S.sub, 'kiss') ? Sub.KISSES : [], intimacy: Sub.allows(S.sub, 'intimacy'), you: youDrawn(), night, warm: World.feeling(S) === 'warm', ask, opening: r.text,
     owed: r.owed ? Object.assign({ kissed: 0 }, r.owed, { paid: false }) : null, tv: !!r.tv, still: !!prefs.still,
     voice: { you: k => you(k) },
     act: what => { sbxCatchUp(); const x = World.cuddleDo(S, what, Clock.now()); save(); return x; },
@@ -2867,7 +2867,7 @@ function themSheet() {
     body.appendChild(el('div', 'group', 'Lately'));
     const l = el('div', 'list'); for (const e of lately().slice(0, 14)) { const r = el('div', 'li'); r.append(el('span', 'grow', e[0]), el('small', null, e[1])); l.appendChild(r); }
     body.appendChild(l);
-    if (S.bond.status !== 'ended') { const ch = btn(`Change ${name()}`, 'wide', () => { sh.close(); change(); }); ch.style.marginTop = 'calc(var(--u) * 6)'; body.appendChild(ch); }
+    if (S.bond.status !== 'ended' && !TEST) { const ch = btn(pn('{Their} terms'), 'wide', () => { sh.close(); termsPage(); }); ch.style.marginTop = 'calc(var(--u) * 6)'; body.appendChild(ch); }
   });
 }
 // (what's still to come before the paddle or the belt: each step, said plainly)
@@ -2876,12 +2876,87 @@ const soFar = (n, one, many) => (n ? ` (${NUMW(n)} ${n === 1 ? one : many} so fa
 const AHEAD = { taken: x => `${NUMW(x.need)} times taken well with ${x.of.map(k => IMPL_NAME[k]).join(' or ')}${x.have ? ` (${NUMW(x.have)} so far)` : ''}`,
   trust: () => 'more trust in you', warm: () => `${pr().their} feelings for you warm, and no grudge`,
   calm: () => `a fortnight without ${pr().their} word, red, or anything unfair or too harsh`, after: x => `${IMPL_NAME[x.of]} first` };
-// Changing who they are: the creator again, all on one page (js/ui/creator.js); their terms stay as agreed.
-function change(at) {
+// Their terms, changed: the creator's terms page again (js/ui/creator.js). Taking something out is yours, and done; anything new, you ask
+// them about, one at a time, in the order the page has them. Not yet waits a week, greyed on the page. Who they are is theirs: fixed.
+const TERM_SAID = { lines: 'lines', corner: 'corner time', bare: 'corner time bare, if I say so', earlyBed: 'an early night', privileges: 'losing privileges',
+  spanking: 'a spanking, across my knee', implements: 'the hairbrush and the wooden spoon, as well as my hand', kisses: 'kisses',
+  intimacy: 'kissing properly, and more than a peck' };
+// (free to ask: up, home, and not in the middle of anything)
+const askable = () => S.bond.status === 'together' && !S.scene && !['asleep', 'upLate', 'corner', 'lines', 'out', 'poorly', 'gone'].includes(S.activity.kind);
+function termsPage() {
+  if (modal) return;
   Creator.open($('#app'), {
-    edit: S, at,
-    done(input) { World.editSub(S, input, Clock.now()); save(); enter(true); toast(`${name()}: changed.`); },
+    edit: S, wait: World.termWait(S, Clock.now()),
+    done(input) {
+      // (what's taken out goes now; what's new stays out till they say yes)
+      const free = askable(), r = World.editTerms(S, input.terms, Clock.now());
+      save(); enter(true);
+      if (r.ask.length && free) return flow(() => askTerms(r.ask));
+      if (r.ask.length) return toast(pn('{Theyre} not free to ask just now. Add it again when {theyre} up and about.'), 3600);
+      toast(r.removed.length ? pn('{Their} terms: changed.') : 'Nothing changed.');
+    },
     cancel() { enter(true); },
+  });
+}
+// (asking them: what you'd like to add, what they say, and yours back. A term that needs one they've said not yet to is left)
+async function askTerms(keys) {
+  const D = talker(), yes = [], notYet = [];
+  try {
+    for (const k of keys) {
+      const need = Sub.TERM_NEEDS[k]; if (need && !termHas(need)) continue;
+      await D.line({ who: 'you', text: you('term_ask', { fills: { term: TERM_SAID[k] } }), react: 'soft' });
+      const r = World.askTerm(S, k, Clock.now()); save(); refresh();
+      if (!r.text) continue;
+      await D.line({ who: 'sub', text: r.text, expr: r.expr }, 'choices');
+      if (r.yes) { yes.push(k); await D.line({ who: 'you', text: you('term_yes'), react: 'soft' }); }
+      else { notYet.push(k); await D.line({ who: 'you', text: you('term_notYet'), react: 'soft' }); }
+    }
+  } finally { D.close(); }
+  if (yes.length) toast(pn(`In {their} terms now: ${andList(yes.map(k => TERM_SAID[k]))}.`), 3600);
+  else if (notYet.length) toast(pn('Not yet, {they} said. You can ask again in a week.'), 3600);
+}
+const termHas = k => Sub.termKeys(Sub.termsOf(S.sub.limits)).includes(k);
+// ── You: what they call you, what strangers do, who you are and how you look (in a cuddle, and your hand in a spanking), and your work
+// hours. Yours, and changed whenever you like (World.editYou).
+const IDENTITY_SAID = [['man', 'A man'], ['woman', 'A woman'], ['nonbinary', 'Non-binary']], ADDRESS_OF = { man: 'sir', woman: 'maam', nonbinary: 'neither' };
+const PRESENT_SAID = [['masc', 'Masculine'], ['fem', 'Feminine'], ['andro', 'Androgynous']];
+const HAIR_SAID = [['short', 'Short'], ['long', 'Long'], ['shaved', 'Shaved']], FACE_SAID = [['none', 'None'], ['stubble', 'Stubble'], ['beard', 'Beard']];
+const ADDRESS_SAID = [['sir', 'Sir'], ['maam', 'Ma’am'], ['neither', 'Neither']];
+const youDrawn = () => Object.assign(World.youLook(S.player), { presents: S.player.presents || 'masc' });
+function youSkin() { const c = World.youLook(S.player).skin; SceneView.youSkin(c); RoomView.youSkin(c); }
+function youSheet() {
+  if (modal) return;
+  const P = S.player, field = Creator.field, seg = Creator.seg, check = Creator.check;
+  const set = o => { try { World.editYou(S, o, Clock.now()); save(); youSkin(); } catch (e) { toast(pn(e.message), 3000); } };
+  sheet('You', (body, sh) => {
+    // (you, as they see you in a cuddle: on the sofa, and leaning in for a kiss)
+    const pics = el('div', 'row youpics');
+    for (const f of [{}, { kiss: true, lean: 1 }]) { const cv = el('canvas'), im = CuddleView.still({ look: S.sub.look, body: S.sub.body, you: youDrawn() }, f); Pix.toCanvas(im.data, im.w, im.h, cv); pics.appendChild(cv); }
+    body.appendChild(pics);
+    const t = el('input'); t.type = 'text'; t.maxLength = 24; t.value = P.title;
+    t.onchange = () => { const v = t.value.trim(); if (v) set({ title: v }); else t.value = P.title; };
+    const q = el('div', 'seg'); for (const x of ['Sir', 'Ma’am', 'Miss', 'Boss']) q.appendChild(btn(x, '', () => { set({ title: x }); sh.redraw(); }));
+    body.append(field(pn('What {they} call{s} you'), t), q);
+    body.append(field('Strangers call you', seg(ADDRESS_SAID, () => P.address, v => set({ address: v }))), el('small', null, 'In role play, as a librarian or a pit boss: Sir or Ma’am, as a stranger would. Neither, and it’s left out.'));
+    body.appendChild(el('div', 'group', 'Who you are'));
+    body.append(field('You are', seg(IDENTITY_SAID, () => P.identity, v => { set({ identity: v, address: ADDRESS_OF[v] }); sh.redraw(); })));
+    body.append(field('You present', seg(PRESENT_SAID, () => P.presents || 'masc', v => { set({ presents: v }); sh.redraw(); })));
+    const L = World.youLook(P);
+    body.append(field('Hair', seg(HAIR_SAID, () => L.hairStyle, v => { set({ look: { hairStyle: v } }); sh.redraw(); })));
+    const sw = (list, key) => { const d = el('div', 'swatches'); for (const c of list) { const b = el('button', 'swatch' + (L[key] === c ? ' on' : '')); b.type = 'button'; b.style.background = c; b.setAttribute('aria-label', c); b.onclick = () => { set({ look: { [key]: c } }); sh.redraw(); }; d.appendChild(b); } return d; };
+    if (L.hairStyle !== 'shaved') body.appendChild(sw(Figure.HAIRS, 'hair'));
+    body.append(field('Facial hair', seg(FACE_SAID, () => L.face, v => { set({ look: { face: v } }); sh.redraw(); })));
+    body.append(field('Skin', sw(Figure.SKIN, 'skin')));
+    body.appendChild(el('div', 'group', 'Your day'));
+    // (out at work on weekdays, the two of you: nothing happens at home while you're gone, and they miss you more slowly)
+    const W = S.schedule.work, wr = el('div', 'li'), wc = check(!!W);
+    wc.onclick = () => { set({ work: W ? null : { from: '09:00', to: '17:00', days: [1, 2, 3, 4, 5] } }); sh.redraw(); };
+    wr.append(wc, el('span', 'grow', 'Out at work on weekdays, both of you')); body.appendChild(wr);
+    if (W) {
+      const r2 = el('div', 'row stretch');
+      r2.append(field('From', Creator.timePick(W.from, v => set({ work: Object.assign({}, S.schedule.work, { from: v }) }))), field('Till', Creator.timePick(W.to, v => set({ work: Object.assign({}, S.schedule.work, { to: v }) }))));
+      body.append(r2, el('small', null, 'While you’re both at work, nothing happens at home, and {they} miss{es} you more slowly. A rule that comes due then is seen to when {theyre} home; the morning check-in, {they} make{s} from work.'));
+    }
   });
 }
 // (what's happened lately, newest first: the rules they've kept gathered into one line, for each half a day or so)
@@ -2999,7 +3074,8 @@ function menuSheet() {
     if (!SANDBOX && S && S.bond.status === 'together') row('Tutorial', () => { sh.close(); S.flags.guide = { step: 'talk', since: Date.now() }; save(); chips(); });
     if (!STANDALONE) row('Install on your phone', () => { sh.close(); installSheet(); });
     group('Settings');
-    if (S && S.bond.status !== 'ended' && !TEST) row('{Their} terms', () => { sh.close(); change('terms'); });
+    if (S && S.bond.status !== 'ended' && !TEST) row('{Their} terms', () => { sh.close(); termsPage(); });
+    if (S && !TEST) row('You', () => { sh.close(); youSheet(); });
     const toggle = (label, k, on) => { const b = btn('', 'wide', () => { setPref(k, !prefs[k]); sh.redraw(); }); b.style.justifyContent = 'space-between'; b.append(el('span', null, label), el('span', 'state', on(prefs[k]))); b.setAttribute('aria-pressed', String(!!prefs[k])); l.appendChild(b); };
     toggle('Marks', 'marks', v => (v ? 'Shown' : 'Hidden'));
     toggle('Less movement', 'still', v => (v ? 'On' : 'Off'));

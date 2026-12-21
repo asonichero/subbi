@@ -15,7 +15,7 @@ test('a new world: an adult sub, your rules, and the terms to begin', () => {
   assert.throws(() => make({ sub: { name: 'X', age: 16, word: 'Stop' } }), /adult/);
   const S = make();
   assert.equal(S.sub.name, 'Robin'); assert.equal(S.rules.length, 5); assert.equal(S.bond.status, 'together');
-  const steps = World.termsSteps(S); assert.ok(steps.some(s => /My word’s Lantern/.test(s.text)));
+  const steps = World.termsSteps(S); assert.ok(steps.some(s => /My word’s red/.test(s.text)));
   assert.throws(() => World.addRule(S, 'bedtime', {}), /already/);
   const r = World.addRule(S, 'chores', { params: { chore: 'hoovering', time: '18:00' } }); assert.equal(World.editRule(S, r.id, { strictness: 'strict' }).strictness, 'strict');
   assert.ok(World.removeRule(S, r.id)); assert.equal(S.rules.length, 5);
@@ -361,34 +361,74 @@ test('doing as they’re told: they start half as minded as their nature, it fad
   o.state.rel.compliance = 0.7; assert.equal(Save.fromJSON(JSON.stringify(o)).rel.compliance, 0.7);
 });
 
-test('changing who they are: their day, their nature, what they call you, their terms; checked as a new sub; what they’ve become kept', () => {
-  const S = make({ rules: [{ type: 'bedtime', params: { time: '23:00' } }] }); World.advance(S, T0 + 16 * HOUR);
-  S.sub.resist.covert += 0.02;                                   // (what their lies getting past you taught them)
-  const prefs = JSON.stringify(S.sub.prefs);
-  World.editSub(S, { sub: { name: 'Robyn', age: 30, pronouns: 'they', style: 'control', traits: { tidy: 0.9 }, tolerance: 0.7, feelings: 'easily', reasons: ['guilt'],
-    word: 'Harbour', limits: { consequences: ['lines', 'corner'], implements: ['hairbrush'] } }, title: 'Ma’am', schedule: { wake: '06:15', bed: '22:00' } }, T0 + 16 * HOUR);
-  assert.equal(S.sub.name, 'Robyn'); assert.equal(S.sub.age, 30); assert.equal(S.sub.pronouns, 'they'); assert.equal(S.player.title, 'Ma’am');
-  assert.deepEqual(S.schedule, { wake: '06:15', bed: '22:00', work: null }); assert.deepEqual(S.sub.reasons, ['guilt']);
-  assert.equal(S.sub.traits.tidy, 0.9); assert.equal(S.sub.traits.needy, 0.5); assert.equal(S.sub.pain.tolerance, 0.7); assert.equal(S.sub.feelings.rate, 1.3);
-  // (argues → manages it: from where they'd got to, by the difference)
-  assert.equal(S.sub.style, 'control'); assert.equal(S.sub.resist.style, 'control'); assert.ok(Math.abs(S.sub.resist.covert - (0.55 + 0.02)) < 1e-9, String(S.sub.resist.covert));
-  assert.equal(S.sub.meters.mindfulness, 0.65);
-  assert.equal(JSON.stringify(S.sub.prefs), prefs);
-  // (their terms: a warning's always allowed; no spanking, so nothing to give one with; and what isn't in them can't be given)
-  assert.equal(S.sub.word, 'Harbour'); assert.deepEqual(S.sub.limits, { consequences: ['warning', 'lines', 'corner'], implements: [], later: [], bare: true, kisses: ['forehead', 'cheek', 'lips'] });
-  const b = S.breaches.find(x => x.status === 'known') || World.force(S, 'breach', { type: 'bedtime', how: 'caught' }) && S.breaches.find(x => x.status === 'known');
-  assert.throws(() => World.consequence(S, [b.id], 'spanking', {}, S.clock.t), /terms/);
-  World.editSub(S, { sub: { limits: { consequences: ['warning', 'spanking'], implements: ['hairbrush'] } } });
-  assert.deepEqual(S.sub.limits, { consequences: ['warning', 'spanking'], implements: ['hand', 'hairbrush'], later: [], bare: false, kisses: ['forehead', 'cheek', 'lips'] });
-  assert.throws(() => World.editSub(S, { sub: { age: 17 } }), /adult/); assert.throws(() => World.editSub(S, { sub: { name: 'harbour' } }), /safeword/);
-  assert.throws(() => World.editSub(S, { sub: { word: ' ' } }), /safeword/); assert.equal(S.sub.word, 'Harbour');
-  assert.throws(() => World.editSub(S, { schedule: { wake: 'soon' } }), /hh:mm/); assert.equal(S.sub.age, 30);
-  // (asleep, a new waking time: they wake by it)
-  World.advance(S, T0 + 18 * HOUR); assert.equal(S.activity.kind, 'asleep');
-  World.editSub(S, { schedule: { wake: '05:00' } }); assert.equal(World.localMin(S.activity.wakeAt, 0), 5 * 60);
-  World.advance(S, T0 + 21 * HOUR + 5 * 60e3); assert.notEqual(S.activity.kind, 'asleep');
+test('their terms, changed: out is yours, at once; anything new, asked one at a time; not yet waits a week; what needs it waits with it', () => {
+  const S = make({ sub: { name: 'Robin', age: 27, pronouns: 'she', style: 'overt', reasons: ['habits'], limits: { consequences: ['warning', 'lines', 'spanking'], implements: ['hand'], kisses: true } } });
+  const t = T0 + 2 * HOUR; World.advance(S, t, { present: true });
+  assert.deepEqual(Sub.termsOf(S.sub.limits), { consequences: ['lines', 'spanking'], bare: false, implements: false, off: [], kisses: true, intimacy: false });
+  const T = Sub.termsOf(S.sub.limits); T.consequences.push('corner'); T.bare = true; T.implements = true; T.kisses = false; T.off = ['belt'];
+  assert.deepEqual(World.editTerms(S, T, t), { removed: ['kisses'], ask: ['corner', 'bare', 'implements'] });
+  assert.equal(Sub.allows(S.sub, 'kiss'), false, 'taken out: at once'); assert.deepEqual(S.sub.limits.off, ['belt'], 'off limits: yours');
+  assert.equal(Sub.allows(S.sub, 'corner'), false, 'new: not till they say yes');
+  // (a little trust: corner time, yes; bare, not yet, and it waits a week; asked again before then, it's still waiting)
+  Object.assign(S.rel, { comfort: 0.3, resentment: 0 }); S.flags.sulkUntil = 0;
+  const c = World.askTerm(S, 'corner', t + MIN); assert.ok(c.yes && c.text); assert.ok(Sub.allows(S.sub, 'corner'));
+  assert.equal(World.askTerm(S, 'corner', t + MIN).already, true);
+  const b = World.askTerm(S, 'bare', t + 2 * MIN); assert.equal(b.yes, false); assert.equal(b.why, 'trust'); assert.ok(b.text); assert.equal(S.sub.limits.bare, false);
+  assert.equal(World.askTerm(S, 'bare', t + 3 * MIN).reason, 'waiting'); assert.ok(World.termWait(S, t + 3 * MIN).bare > 6 * DAY);
+  assert.deepEqual(World.editTerms(S, Object.assign(Sub.termsOf(S.sub.limits), { bare: true }), t + 4 * MIN).ask, [], 'waiting: not asked again');
+  // (a week on, and trusting you more: yes)
+  S.flags.termAsked.bare -= 8 * DAY; S.rel.comfort = 0.5;
+  assert.ok(World.askTerm(S, 'bare', t + 5 * MIN).yes); assert.equal(S.sub.limits.bare, true);
+  // (each needs what comes before it: bare, corner time; implements, a spanking; intimacy, kisses)
+  const N = make({ sub: { name: 'Robin', age: 27, pronouns: 'she', style: 'overt', reasons: ['habits'], limits: { consequences: ['warning', 'lines'], kisses: false } } });
+  assert.equal(World.askTerm(N, 'bare', t).reason, 'needs'); assert.equal(World.askTerm(N, 'implements', t).reason, 'needs'); assert.equal(World.askTerm(N, 'intimacy', t).reason, 'needs');
+  assert.throws(() => World.askTerm(N, 'nonsense', t), /No such term/);
+  // (cross with you: not yet, whatever it is; kisses and intimacy, only while their feelings for you are warm, and intimacy, fond of you too)
+  const K = make({}, 7); World.advance(K, t, { present: true }); Object.assign(K.rel, { comfort: 0.8, resentment: 0.35 }); K.sub.limits.kisses = false; K.sub.limits.intimacy = false;
+  assert.equal(World.askTerm(K, 'kisses', t + MIN).why, 'cross');
+  K.flags.termAsked = {}; K.rel.resentment = 0.15; K.rel.desire = 0.1; assert.equal(World.askTerm(K, 'kisses', t + 2 * MIN).why, 'close');
+  K.flags.termAsked = {}; Object.assign(K.rel, { resentment: 0, desire: 0.9, submission: 0.8 }); const k = World.askTerm(K, 'kisses', t + 3 * MIN);
+  assert.ok(k.yes, JSON.stringify(k)); assert.equal(k.expr, 'shy'); assert.ok(Sub.allows(K.sub, 'kiss'));
+  K.rel.resentment = 0.15; assert.equal(World.askTerm(K, 'intimacy', t + 4 * MIN).why, 'close', 'a grudge, however small');
+  K.flags.termAsked = {}; K.rel.resentment = 0; assert.ok(World.askTerm(K, 'intimacy', t + 5 * MIN).yes); assert.ok(Sub.allows(K.sub, 'intimacy'));
+  // (kisses taken out: intimacy goes with them)
+  World.editTerms(K, Object.assign(Sub.termsOf(K.sub.limits), { kisses: false }), t + 6 * MIN); assert.equal(Sub.allows(K.sub, 'intimacy'), false);
 });
 
+test('off limits: ruled out, the paddle’s gone from now and later, and the belt takes longer; let back in, later, or in their terms if they’d said yes', () => {
+  const S = make({ sub: { name: 'Robin', age: 27, pronouns: 'she', style: 'overt', reasons: ['habits'], limits: { consequences: ['warning', 'lines', 'spanking'], implements: ['hand', 'hairbrush'], later: ['paddle', 'belt'], off: ['paddle'] } } });
+  assert.deepEqual(S.sub.limits.later, ['belt']); assert.ok(!S.sub.limits.implements.includes('paddle'));
+  const G = World.gates(S, T0); assert.deepEqual(G.map(g => g.implement), ['belt']);
+  assert.deepEqual(G[0].steps[0], { what: 'taken', of: ['hairbrush'], need: 8, have: 0, ok: false }, 'no paddle first: eight times taken well instead');
+  S.flags.trust = { paddle: T0 };
+  assert.deepEqual(World.editTerms(S, Object.assign(Sub.termsOf(S.sub.limits), { off: [] }), T0 + HOUR), { removed: [], ask: [] }, 'yours: not asked');
+  assert.ok(S.sub.limits.implements.includes('paddle'), 'said yes before: back in'); assert.deepEqual(S.sub.limits.later, ['belt']);
+  World.editTerms(S, Object.assign(Sub.termsOf(S.sub.limits), { off: ['belt'] }), T0 + 2 * HOUR); assert.deepEqual(S.sub.limits.later, []);
+  World.editTerms(S, Object.assign(Sub.termsOf(S.sub.limits), { off: [] }), T0 + 3 * HOUR); assert.deepEqual(S.sub.limits.later, ['belt'], 'never said yes: for later');
+});
+
+test('you: what they call you, strangers, who you are, how you look, your work; checked', () => {
+  const S = make(); const t = T0 + HOUR;
+  World.editYou(S, { title: '  Boss ', address: 'neither', identity: 'woman', presents: 'andro', look: { hairStyle: 'long', face: 'stubble', skin: '#8a5638', hair: 'red' } }, t);
+  assert.equal(S.player.title, 'Boss'); assert.equal(S.player.address, 'neither'); assert.equal(S.player.identity, 'woman'); assert.equal(S.player.presents, 'andro');
+  assert.deepEqual(World.youLook(S.player), { skin: '#8a5638', hair: World.YOU_LOOK.hair, hairStyle: 'long', face: 'stubble' }, 'a colour that isn’t one: left as it was');
+  World.editYou(S, { look: { face: 'beard' } }); assert.equal(World.youLook(S.player).hairStyle, 'long', 'the rest kept');
+  assert.throws(() => World.editYou(S, { title: ' ' }), /call/); assert.throws(() => World.editYou(S, { identity: 'robot' }), /identity/);
+  World.editYou(S, { work: { from: '09:00', to: '17:00', days: [1, 2, 3, 4, 5] } }); assert.deepEqual(S.schedule.work.days, [1, 2, 3, 4, 5]);
+  assert.throws(() => World.editYou(S, { work: { from: '05:00', to: '12:00' } }), /up/); assert.equal(S.schedule.work.from, '09:00');
+  World.editYou(S, { work: null }); assert.equal(S.schedule.work, null); assert.equal(S.player.title, 'Boss');
+});
+
+test('a save from before their word was Red (v5): Red now; one switch for kisses, and intimacy if they’d been kissed on the lips; the spoon with the hairbrush', () => {
+  const M = make();
+  const o = JSON.parse(Save.toJSON(M)); o.v = 5; o.state.v = 5; o.state.sub.word = 'Lantern'; o.state.flags.firstKiss = T0;
+  Object.assign(o.state.sub.limits, { kisses: ['forehead', 'cheek'], implements: ['hand', 'hairbrush'], later: ['paddle'] }); delete o.state.sub.limits.off; delete o.state.sub.limits.intimacy;
+  const B = Save.fromJSON(JSON.stringify(o)); assert.equal(B.v, World.V); assert.equal(B.sub.word, 'Red');
+  assert.equal(B.sub.limits.kisses, true); assert.equal(B.sub.limits.intimacy, true);
+  assert.deepEqual(B.sub.limits.implements, ['hand', 'hairbrush', 'spoon']); assert.deepEqual(B.sub.limits.later, ['paddle']); assert.deepEqual(B.sub.limits.off, ['belt']);
+  delete o.state.flags.firstKiss; o.state.sub.limits.kisses = [];
+  const C = Save.fromJSON(JSON.stringify(o)); assert.equal(C.sub.limits.kisses, false); assert.equal(C.sub.limits.intimacy, false);
+});
 test('the check-in: they page you, and it waits in the pager; the telly at meals is a rule', () => {
   const S = make({ rules: [{ type: 'checkin', params: { time: '09:00' } }, { type: 'telly' }] }, 3);
   let paged = 0;
@@ -1515,8 +1555,8 @@ test('a kiss in passing: where their terms allow; the lips turned to the cheek w
   assert.ok(last.lots, 'past five in an hour'); const a1 = S.needs.attention; World.kiss(S, 'cheek', t + 7 * MIN); assert.ok(S.needs.attention <= a1 + 1e-9);
   // (the lips, with a grudge: their cheek; their terms without the lips: not at all)
   const G = ready(2); G.rel.resentment = 0.3; const g = World.kiss(G, 'lips', t); assert.ok(g.turned && g.kissed === 'cheek');
-  const N = ready(3); N.sub.limits.kisses = ['forehead']; assert.equal(World.kiss(N, 'lips', t).reason, 'terms');
-  N.sub.limits.kisses = []; assert.equal(World.canKiss(N, t), null, 'no kisses in their terms: no kiss');
+  const N = ready(3); N.sub.limits.kisses = false; assert.equal(World.kiss(N, 'lips', t).reason, 'terms');
+  assert.equal(World.canKiss(N, t), null, 'no kisses in their terms: no kiss');
   // (sulking: the forehead gets through, and the sulk's half as long; the lips, they turn away from)
   const K = ready(4); K.flags.sulkUntil = t + 40 * MIN;
   const ks = World.kiss(K, 'forehead', t); assert.ok(ks.softened); assert.ok(Math.abs(K.flags.sulkUntil - (t + 20 * MIN)) < MIN);

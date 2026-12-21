@@ -21,8 +21,8 @@ test('their day, checked: weekdays by default; work after they’re up, and over
   assert.throws(() => make({ from: '14:00', to: '22:30' }), /an hour or more before {their} bedtime/);
   assert.throws(() => make({ from: '09:00', to: '17:00', days: [] }), /Which days/);
   // (changed later: on, and off again)
-  const S = make(null); World.editSub(S, { schedule: { work: WORK } }, MON + HOUR); assert.equal(S.schedule.work.to, '17:00');
-  World.editSub(S, { schedule: { work: null } }, MON + HOUR); assert.equal(S.schedule.work, null);
+  const S = make(null); World.editYou(S, { work: WORK }, MON + HOUR); assert.equal(S.schedule.work.to, '17:00');
+  World.editYou(S, { work: null }, MON + HOUR); assert.equal(S.schedule.work, null);
 });
 
 test('off to work on a weekday, home when it’s over; at home at the weekend', () => {

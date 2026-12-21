@@ -34,8 +34,9 @@ const ID = { shadeLine: 42, floor: 1, plank: 2, sofa: 3, seam: 4, sofaFront: 5, 
   legR: 43, legL: 44, shinL: 45, bottomsR: 46, bottomsL: 47, legCoverL: 48, skirtHi: 49, sofaBack: 50, sofaArm: 51, armHi: 52, armShade: 53,
   sheet: 54, crease: 55, pillow: 56, headboard: 57, duvet: 58, duvetHi: 59, duvetFold: 60, bedSide: 61 };
 const mcache = new Map();
+let yourSkin = '#d9a982';
 function mats(L) {
-  const key = [L.skin, L.hair, L.top, L.bottoms, L.under, L.eyes].join();
+  const key = [L.skin, L.hair, L.top, L.bottoms, L.under, L.eyes, yourSkin].join();
   if (mcache.has(key)) return mcache.get(key);
   const M = [], sk = Pix.mulRamp(L.skin, { o: [0.46, 0.33, 0.37] }), skD = Pix.mulRamp(Pix.hex(sk.d)), mark = '#e0485a';
   const hr = Pix.ramp(L.hair, { light: 0.3 }), top = Pix.ramp(L.top), bot = Pix.ramp(L.bottoms), und = Pix.ramp(L.under || '#ece6ee', { light: 0.5 });
@@ -74,16 +75,22 @@ function mats(L) {
   M[ID.skirtUp] = Pix.mat(bot, { z: 8.5, shade: 1 }); M[ID.skirtHi] = Pix.mat(lightOf(bot), { z: 8.55, outline: false, shade: 0 });
   M[ID.arm] = Pix.mat(sk, { z: 9, shade: 1 }); M[ID.sleeve] = Pix.mat(top, { z: 9.5, shade: 1 });
   M[ID.head] = Pix.mat(sk, { z: 10 }); M[ID.hair] = Pix.mat(hr, { z: 11, shade: 2 }); M[ID.hairHi] = Pix.mat(lightOf(hr), { z: 11.05, outline: false, shade: 0 });
-  M[ID.yourHandL] = Pix.mat('#d9a982', { z: 12, shade: 1 }); M[ID.yourSleeveL] = Pix.mat('#6a7a9a', { z: 11.8, shade: 1 });
+  M[ID.yourHandL] = Pix.mat(yourSkin, { z: 12, shade: 1 }); M[ID.yourSleeveL] = Pix.mat('#6a7a9a', { z: 11.8, shade: 1 });
   mcache.set(key, M); if (mcache.size > 8) mcache.delete(mcache.keys().next().value);
   return M;
 }
 // (your right hand, drawn on its own over the rest)
 const HID = { sleeve: 1, cuff: 2, skin: 3, f1: 4, f2: 5, f3: 6, f4: 7, thumb: 8, wood: 9, woodHi: 10, bristle: 11, fist: 12, paddle: 13, paddleHi: 14, leather: 15, leatherHi: 16, buckle: 17, spoon: 18, spoonIn: 19 };
 const HM = [];
-HM[HID.sleeve] = Pix.mat('#6a7a9a', { z: 1, shade: 2 }); HM[HID.cuff] = Pix.mat('#5a6a8a', { z: 1.5 }); HM[HID.skin] = Pix.mat('#d9a982', { z: 2, shade: 1 });
-HM[HID.f1] = Pix.mat('#d9a982', { z: 2.6 }); HM[HID.f2] = Pix.mat('#d9a982', { z: 2.4 }); HM[HID.f3] = Pix.mat('#d9a982', { z: 2.7 }); HM[HID.f4] = Pix.mat('#d9a982', { z: 2.5 });
-HM[HID.thumb] = Pix.mat('#d9a982', { z: 2.8 }); HM[HID.fist] = Pix.mat('#d9a982', { z: 3.2, shade: 1 });
+HM[HID.sleeve] = Pix.mat('#6a7a9a', { z: 1, shade: 2 }); HM[HID.cuff] = Pix.mat('#5a6a8a', { z: 1.5 });
+// (your hand, in your skin tone: set from your page)
+function handSkin(c) {
+  HM[HID.skin] = Pix.mat(c, { z: 2, shade: 1 });
+  HM[HID.f1] = Pix.mat(c, { z: 2.6 }); HM[HID.f2] = Pix.mat(c, { z: 2.4 }); HM[HID.f3] = Pix.mat(c, { z: 2.7 }); HM[HID.f4] = Pix.mat(c, { z: 2.5 });
+  HM[HID.thumb] = Pix.mat(c, { z: 2.8 }); HM[HID.fist] = Pix.mat(c, { z: 3.2, shade: 1 });
+}
+handSkin(yourSkin);
+function youSkin(c) { if (!c || c === yourSkin || !/^#[0-9a-f]{6}$/i.test(c)) return; yourSkin = c; handSkin(c); }
 HM[HID.wood] = Pix.mat('#a8744a', { z: 3, shade: 1 });
 HM[HID.woodHi] = Pix.mat({ o: Pix.rgb('#5a3a22'), d: Pix.rgb('#a8744a'), b: Pix.rgb('#c89060'), l: Pix.rgb('#c89060') }, { z: 3.05, outline: false, shade: 0 });
 HM[HID.bristle] = Pix.mat({ o: [58, 42, 40], d: [58, 42, 40], b: [58, 42, 40], l: [58, 42, 40] }, { flat: true });
@@ -511,7 +518,7 @@ function steady(box) {
   return () => { if (ro) ro.disconnect(); if (typeof removeEventListener !== 'undefined') removeEventListener('resize', again); };
 }
 
-const api = { frame, create, steady, W, H, A, A_ARM, A_BED, TIMES };
+const api = { frame, create, steady, youSkin, W, H, A, A_ARM, A_BED, TIMES };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.SceneView = api;
 })(typeof window !== 'undefined' ? window : globalThis);

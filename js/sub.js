@@ -1,6 +1,6 @@
 // Subbi: the sub, as the creator makes them. This is Thorn's js/cast.js turned into a profile you fill in rather than a fixed roster. The
 // fields the correction engine reads are kept: how they resist (resist, meters), how they take pain (pain), how readily their feelings grow
-// (feelings.rate), why they asked for this (reasons) and their word. Subbi adds a few things for life in the room: needy, playful, appetite
+// (feelings.rate), why they asked for this (reasons) and their word, which is Red, always (WORD). Subbi adds a few things for life in the room: needy, playful, appetite
 // and tidy; the limits they agreed to in the terms; and a few likes, hidden until you find them out.
 //
 // The premise is Thorn's (docs/lore.md there): the sub asked for this arrangement and agreed its terms first; they have a word that stops
@@ -42,9 +42,13 @@ const IMPLEMENTS = ['hand', 'hairbrush', 'spoon', 'paddle', 'belt'], LATER = ['p
 // (what each is called: on a button, and in a sentence)
 const IMPL_LABEL = { hand: 'Hand', hairbrush: 'Hairbrush', spoon: 'Wooden spoon', paddle: 'Paddle', belt: 'Belt' };
 const IMPL_NAME = { hand: 'your hand', hairbrush: 'the hairbrush', spoon: 'the wooden spoon', paddle: 'the paddle', belt: 'the belt' };
-// (kisses, in a cuddle: which they're happy to have; all three unless they say otherwise. On the lips also waits for trust: js/world.js)
+// (kisses: the forehead, the cheek and the lips, one term for all three (limits.kisses). On the lips also waits for trust: js/world.js. Under
+// it, intimacy (limits.intimacy): kissing properly, and their wanting more, in a cuddle; without it, neither comes up)
 const KISSES = ['forehead', 'cheek', 'lips'];
-const DEFAULT_LIMITS = { consequences: CONSEQUENCES.slice(), implements: ['hand', 'hairbrush'] };
+const kissesOn = L => (Array.isArray(L.kisses) ? L.kisses.length > 0 : L.kisses !== false);
+// (their word: Red, for everyone, in everything. It stops anything at once)
+const WORD = 'Red';
+const DEFAULT_LIMITS = { consequences: CONSEQUENCES.slice(), implements: ['hand', 'hairbrush', 'spoon'] };
 // (their feelings for you: they come with them, since this is something you agreed on together, so they start high (FEELINGS_START) and
 // what you do decides whether they keep. FEELINGS is how readily they forgive you: how fast what's hurt mends, and a grudge fades)
 const FEELINGS = { slowly: 0.7, usual: 1.0, easily: 1.3 }, FEELINGS_START = 0.8;
@@ -109,8 +113,7 @@ function create(input, rng) {
   const name = text(I.name, 24); if (!name) throw new Error('A sub needs a name.');
   const age = Math.floor(+I.age);
   if (!(age >= 18)) throw new Error('A sub must be an adult: 18 or over.');
-  const word = text(I.word, 24); if (!word) throw new Error('A sub needs a safeword.');
-  if (word.toLowerCase() === name.toLowerCase()) throw new Error('The safeword can’t be {their} name.');
+  const word = WORD;
   const style = STYLES[I.style] ? I.style : 'repetition', S = STYLES[style];
   const pronouns = PRONOUNS[I.pronouns] ? I.pronouns : 'they', body = I.body === 'm' ? 'm' : 'f';
   const reasons = (Array.isArray(I.reasons) ? I.reasons : []).filter(k => REASONS[k]);
@@ -120,8 +123,13 @@ function create(input, rng) {
   const consequences = CONSEQUENCES.filter(k => (L.consequences || DEFAULT_LIMITS.consequences).includes(k));
   if (!consequences.includes('warning')) consequences.unshift('warning');
   const implements_ = consequences.includes('spanking') ? IMPLEMENTS.filter(k => k === 'hand' || (L.implements || []).includes(k)) : [];
-  // (the paddle and the belt can be agreed for later, once there's trust: js/world.js's trust brings them into the terms with a conversation)
-  const later = consequences.includes('spanking') ? LATER.filter(k => (L.later || []).includes(k) && !implements_.includes(k)) : [];
+  // (the paddle and the belt can be agreed for later, once there's trust: js/world.js's trust brings them into the terms with a conversation.
+  // Off limits (off): ruled out by you, and neither now nor later)
+  const off = LATER.filter(k => (L.off || []).includes(k));
+  for (const k of off) { const i = implements_.indexOf(k); if (i >= 0) implements_.splice(i, 1); }
+  const later = consequences.includes('spanking') ? LATER.filter(k => (L.later || []).includes(k) && !implements_.includes(k) && !off.includes(k)) : [];
+  // (kisses: one term; an older list of which, any at all. Intimacy only with kisses)
+  const kisses = Array.isArray(L.kisses) ? L.kisses.length > 0 : L.kisses !== false, intimacy = kisses && !!L.intimacy;
   const T = I.traits || {}, P = I.pain || {};
   const feelings = typeof I.feelings === 'number' ? clamp(I.feelings, 0.5, 1.5) : FEELINGS[I.feelings] || FEELINGS.usual;
   // (what they like, decided now and found out in play)
@@ -139,17 +147,40 @@ function create(input, rng) {
     feelings: { rate: feelings },
     traits: { needy: T.needy != null ? c01(T.needy) : 0.5, playful: T.playful != null ? c01(T.playful) : 0.5,
       appetite: T.appetite != null ? c01(T.appetite) : 0.5, tidy: T.tidy != null ? c01(T.tidy) : 0.5 },
-    limits: { consequences, implements: implements_, later, bare: consequences.includes('corner') && L.bare !== false, kisses: KISSES.filter(k => (Array.isArray(L.kisses) ? L.kisses : KISSES).includes(k)) },
+    limits: { consequences, implements: implements_, later, off, bare: consequences.includes('corner') && L.bare !== false, kisses, intimacy },
     prefs,
   };
 }
 
+// Their terms, as you set them (the creator, and their terms later): the consequences; corner time bare; a spanking with implements (the
+// hairbrush and the spoon now, the paddle and the belt later, once they're ready), less what's off limits (yours to rule out: the paddle,
+// the belt); kisses, and intimacy under them. TERMS: each that can be added, in the order they're asked about, and what each needs first.
+const TERMS = ['lines', 'corner', 'bare', 'earlyBed', 'privileges', 'spanking', 'implements', 'kisses', 'intimacy'];
+const TERM_NEEDS = { bare: 'corner', implements: 'spanking', intimacy: 'kisses' };
+// (limits → terms: { consequences, bare, implements, off, kisses, intimacy })
+function termsOf(L) {
+  const cons = (L.consequences || []).filter(k => k !== 'warning'), spank = cons.includes('spanking');
+  return { consequences: cons, bare: cons.includes('corner') && L.bare !== false, implements: spank && ((L.implements || []).some(k => k !== 'hand') || (L.later || []).length > 0),
+    off: LATER.filter(k => (L.off || []).includes(k)), kisses: kissesOn(L), intimacy: kissesOn(L) && !!L.intimacy };
+}
+// (terms → limits. yes: the paddle or the belt they've said yes to before, back in their terms as it was if it's no longer off limits)
+function limitsOf(T, yes) {
+  const cons = CONSEQUENCES.filter(k => k === 'warning' || (T.consequences || []).includes(k)), spank = cons.includes('spanking');
+  const off = LATER.filter(k => (T.off || []).includes(k)), withImpl = spank && !!T.implements;
+  const implements_ = !spank ? [] : ['hand'].concat(withImpl ? ['hairbrush', 'spoon'].concat(LATER.filter(k => (yes || []).includes(k) && !off.includes(k))) : []);
+  const later = withImpl ? LATER.filter(k => !implements_.includes(k) && !off.includes(k)) : [];
+  return { consequences: cons, implements: implements_, later, off, bare: cons.includes('corner') && T.bare !== false, kisses: T.kisses !== false, intimacy: T.kisses !== false && !!T.intimacy };
+}
+// (which terms are in: the keys of TERMS)
+const termKeys = T => TERMS.filter(k => (k === 'bare' || k === 'implements' || k === 'kisses' || k === 'intimacy' ? !!T[k] : T.consequences.includes(k)));
+
 const pronouns = p => PRONOUNS[p && p.pronouns] || PRONOUNS.they;
 // (whether the terms allow it: a consequence, and for a spanking, what it's given with)
 // (and for corner time, 'bare': in their terms unless they've taken it out)
-// (and 'kiss': which, in a cuddle (KISSES))
+// (and 'kiss': any of KISSES, one term for all; 'intimacy', under it)
 function allows(p, consequence, implement) {
-  if (consequence === 'kiss') return !Array.isArray(p.limits.kisses) || p.limits.kisses.includes(implement);
+  if (consequence === 'kiss') return kissesOn(p.limits);
+  if (consequence === 'intimacy') return kissesOn(p.limits) && !!p.limits.intimacy;
   if (!p.limits.consequences.includes(consequence)) return false;
   if (consequence === 'corner' && implement === 'bare') return p.limits.bare !== false;
   return consequence !== 'spanking' || !implement || p.limits.implements.includes(implement);
@@ -200,7 +231,7 @@ function pn(text, sub) {
   });
 }
 
-const api = { REASONS, STYLES, CONSEQUENCES, IMPLEMENTS, IMPL_LABEL, IMPL_NAME, LATER, KISSES, DEFAULT_LIMITS, FEELINGS, FEELINGS_START, FOODS, DISHES, MEAL_KINDS, dish, favFoods, PASTIMES, APPROACHES, PRONOUNS, LOOK, LOOK_STYLES, look,
+const api = { REASONS, STYLES, CONSEQUENCES, IMPLEMENTS, IMPL_LABEL, IMPL_NAME, LATER, KISSES, WORD, TERMS, TERM_NEEDS, termsOf, limitsOf, termKeys, DEFAULT_LIMITS, FEELINGS, FEELINGS_START, FOODS, DISHES, MEAL_KINDS, dish, favFoods, PASTIMES, APPROACHES, PRONOUNS, LOOK, LOOK_STYLES, look,
   create, pronouns, speakOf, pn, allows, wriggle, grow, startRel };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Sub = api;

@@ -52,7 +52,7 @@ test('what strangers call you: Sir, Ma’am or neither; an older save’s, from 
   for (const [t, a] of [['Sir', 'sir'], ['Ma’am', 'maam'], ['Ma\'am', 'maam'], ['Miss', 'maam'], ['Boss', 'neither'], ['Captain', 'neither']]) { S.player.title = t; delete S.player.address; assert.equal(World.strangers(S), a, t); }
   const N = World.create({ now: T0, tz: 0, seed: 2, title: 'Ma’am', sub: { name: 'Sam', age: 30, pronouns: 'he', word: 'Harbour' } }); assert.equal(N.player.address, 'maam');
   const O = World.create({ now: T0, tz: 0, seed: 2, title: 'Ma’am', address: 'neither', sub: { name: 'Sam', age: 30, pronouns: 'he', word: 'Harbour' } }); assert.equal(O.player.address, 'neither');
-  World.editSub(O, { address: 'sir' }, T0 + MIN); assert.equal(O.player.address, 'sir'); assert.equal(World.roleAddress(O, 'cards'), 'Sir'); assert.equal(World.roleAddress(O, 'chef'), 'Chef');
+  World.editYou(O, { address: 'sir' }, T0 + MIN); assert.equal(O.player.address, 'sir'); assert.equal(World.roleAddress(O, 'cards'), 'Sir'); assert.equal(World.roleAddress(O, 'chef'), 'Chef');
 });
 
 test('maintenance: counted, nothing on the list, no verdict; it steadies them, and once it’s weekly they ask for it', () => {

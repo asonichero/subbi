@@ -30,7 +30,7 @@ test('their word: past the too-harsh bar it’s called, everything stops at once
   c.set({ strength: 1.5, pace: 2 }); c.run(true);
   run(c, 400);
   assert.ok(events.includes('word')); assert.equal(c.result.outcome, 'word');
-  assert.ok(said.some(s => s.who === 'sub' && /Lantern/.test(s.text)), 'they say their word');
+  assert.ok(said.some(s => s.who === 'sub' && /Red/.test(s.text)), 'they say their word');
   assert.ok(c.result.peak >= Pain.PAIN.TOO_HARSH, 'it was called at the bar');
   const hits = c.hits; assert.equal(c.run(true), false, 'no running it again'); run(c, 5); assert.equal(c.hits, hits);
   assert.equal(c.end(), false); assert.ok(c.result.resentment >= 0.12, 'taken past what they could bear: resented');
