@@ -2989,37 +2989,15 @@ function themSheet() {
     kn.append(el('span', null, 'Favourite thing to do'), el('span', null, K.pastime ? cap(K.pastime) : 'Not yet'),
       el('span', null, 'What helps afterwards'), el('span', null, K.approach ? { reassure: 'Being reassured', explain: 'Hearing why it mattered', ask: 'Being asked how {they} {is}' }[K.approach] : 'Not yet'));
     body.appendChild(kn);
-    // (what's ahead: the paddle and the belt, agreed for later, and where each stands)
-    const ahead = World.gates(S, Clock.now());
-    if (ahead.length) {
-      body.appendChild(el('div', 'group', 'What’s ahead'));
-      const l = el('div', 'list');
-      for (const a of ahead) {
-        const r = el('div', 'li'), t = el('div', 'grow'); t.appendChild(el('div', null, cap(IMPL_NAME[a.implement])));
-        if (a.have) t.appendChild(el('small', null, a.since ? `In your terms since ${Memory.ago(Clock.now() - a.since)}.` : 'In your terms.'));
-        else if (a.ready) t.appendChild(el('small', null, `Agreed for later, and ${pr().theyre} ready for it. Pick it in a correction, and ask ${pr().them} first; or ${pr().they} may ask.`));
-        else {
-          const need = a.steps.filter(x => !x.ok).map(x => AHEAD[x.what](x)), when = a.waiting ? 'Not yet, ' + pr().they + ' said: ask again in a while. ' : '';
-          t.appendChild(el('small', null, `Agreed for later. ${when}Still to come: ${andList(need)}.`));
-        }
-        r.append(img(a.have || a.ready ? 'e_heart' : 'e_dots'), t); l.appendChild(r);
-      }
-      body.appendChild(l);
-    }
+    // (their terms, before the pager and what's happened lately)
+    if (S.bond.status !== 'ended' && !TEST) { const ch = btn(pn('{Their} terms'), 'wide', () => { sh.close(); termsPage(); }); ch.style.marginTop = 'calc(var(--u) * 6)'; body.appendChild(ch); }
     const inbox = S.inbox.slice(-3).reverse();
     if (inbox.length) { body.appendChild(el('div', 'group', 'Pager')); const l = el('div', 'list'); for (const m of inbox) { const r = el('div', 'li'); r.append(img('pager'), el('span', 'grow', `“${m.text}”`), el('small', null, Memory.ago(Clock.now() - m.t))); l.appendChild(r); } body.appendChild(l); }
     body.appendChild(el('div', 'group', 'Lately'));
     const l = el('div', 'list'); for (const e of lately().slice(0, 14)) { const r = el('div', 'li'); r.append(el('span', 'grow', e[0]), el('small', null, e[1])); l.appendChild(r); }
     body.appendChild(l);
-    if (S.bond.status !== 'ended' && !TEST) { const ch = btn(pn('{Their} terms'), 'wide', () => { sh.close(); termsPage(); }); ch.style.marginTop = 'calc(var(--u) * 6)'; body.appendChild(ch); }
   });
 }
-// (what's still to come before the paddle or the belt: each step, said plainly)
-const NUMW = n => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen'][n] || String(n);
-const soFar = (n, one, many) => (n ? ` (${NUMW(n)} ${n === 1 ? one : many} so far)` : '');
-const AHEAD = { taken: x => `${NUMW(x.need)} times taken well with ${x.of.map(k => IMPL_NAME[k]).join(' or ')}${x.have ? ` (${NUMW(x.have)} so far)` : ''}`,
-  trust: () => 'more trust in you', warm: () => `${pr().their} feelings for you warm, and no grudge`,
-  calm: () => `a fortnight without ${pr().their} word, red, or anything unfair or too harsh`, after: x => `${IMPL_NAME[x.of]} first` };
 // Their terms, changed: the creator's terms page again (js/ui/creator.js). Taking something out is yours, and done; anything new, you ask
 // them about, one at a time, in the order the page has them. Not yet waits a week, greyed on the page. Who they are is theirs: fixed.
 const TERM_SAID = { lines: 'lines', corner: 'corner time', bare: 'corner time bare, if I say so', earlyBed: 'an early night', privileges: 'losing privileges',
@@ -3193,7 +3171,7 @@ function helpSheet() {
       ['salve', '{Their} marks', `While there are any, tap ${name()} to look at them: yours to see, as much as to give. Cream (from Care, or as the spanking ends) eases sitting on them for a few hours, and they heal twice as fast while it’s working: the marks go sooner, and so does the tenderness after them. Looking tells you when each will be gone. ${cap(P.they)} might ask for it.`],
       ['e_heart', '{Their} word', 'It stops anything, at once. Nothing you do can override it. Needed too often, {theyll} want to talk.'],
       ['e_exclaim', 'What needs you', 'Notes over the room: something to deal with, or to answer. Tap one to see to it.'],
-      ['them', 'About {them}', `The first button on the top row: how things stand between you, what you’ve found out about ${P.them}, what’s happened lately, and what’s ahead.`],
+      ['them', 'About {them}', `The first button on the top row: how things stand between you, what you’ve found out about ${P.them}, {their} terms, and what’s happened lately.`],
     ];
     for (const [ic, h, t] of rows) { const r = el('div', 'li'), x = el('div', 'grow'); x.append(el('b', null, h), el('small', null, t)); r.append(img(ic), x); l.appendChild(r); }
     body.appendChild(l);

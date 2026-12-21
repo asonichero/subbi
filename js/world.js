@@ -4489,7 +4489,7 @@ function firstTest(S, now) {
 // calls for it (sceneSettle); or partway through the one that takes them past it, they offer it (offerFor, js/ui/spank.js). Their bid or
 // their offer is their yes, whatever you say to it. Otherwise it's yours to pick, and the first time, you ask them (consent): yes, or not
 // yet, and it can be asked again in a week. Once yes, it's in their terms, and it's never asked again: their word with it stops everything,
-// as ever, and that's all. gates(S) gives where each stands, for what's ahead in About them.
+// as ever, and that's all. gates(S) gives where each stands.
 const GATE = { paddle: { comfort: 0.6 }, belt: { comfort: 0.75 } }, TIER = { hand: 0, spoon: 1, hairbrush: 1, paddle: 2, belt: 3 };
 const GATE_TIMES = 4, GATE_CALM = 14 * DAY, GATE_AGAIN = 7 * DAY;
 // (a memory of impact, taken well: what it was taken with; or nothing)
