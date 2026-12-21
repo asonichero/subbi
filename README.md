@@ -55,6 +55,7 @@ npm run serve         # then open http://localhost:8124 (?sandbox for the sandbo
 npm test              # every module, the art headless, a headless spanking, the world over weeks, the balance, and the push server
 npm run sim           # the balance harness: npm run sim -- <policy> <days> <style> <seed>
 npm run sheet         # the art into .scratch/<what>.png to look at: npm run sheet -- avatars|scenes|portraits
+npm run sprites       # the cuddle in parts, and the bare sofa, into docs/sprites/
 ```
 
 No build step and no runtime dependencies. Each file in `js/` works from a `<script>` tag and from `require` in Node, as Thorn's do. The service worker caches everything, so once opened it works offline; the save never leaves the device. With notifications on, the only thing sent is the times to ping the phone, to the push server in `server/` (a Cloudflare Worker: see [`server/README.md`](server/README.md) for setting it up).
@@ -97,7 +98,7 @@ All the art is drawn in code at a low resolution and scaled up in whole-number s
 | `js/ui/figure.js` | The portraits: their face in every expression, for conversations and the speech bubble. |
 | `js/ui/creator.js`, `js/ui/dialogue.js`, `js/ui/icons.js` | The creator (who they are, how they look, the rules, you, their terms), and later their terms page alone, from their sheet or the menu (who they are is fixed once made); the conversation box, centred over the room (their card on top, reacting while you speak; yours or the choices under it); the small icons. |
 | `css/app.css`, `fonts/subbi-pixel.otf` | The look: pixel panels with notched corners, sized in whole UI pixels, and a pixel font built by `tools/font.js`. |
-| `tools/sheet.js`, `tools/icons.js`, `tools/png.js`, `tools/font.js` | Tools for the art:<br>• `sheet.js` renders it headless to look at;<br>• `icons.js` makes the app icons (a pixel heart, full bleed so it serves as maskable too) and the status-bar badge;<br>• `png.js` is a small PNG writer;<br>• `font.js` builds the font. |
+| `tools/sheet.js`, `tools/sprites.js`, `tools/icons.js`, `tools/png.js`, `tools/font.js` | Tools for the art:<br>• `sheet.js` renders it headless to look at;<br>• `sprites.js` takes the cuddle apart into docs/sprites/: each part of you and of them drawn alone and whole, packed on one sheet (`cuddle-parts.png`), with where each goes in each pose and where their head turns (`cuddle-parts.json`); the same labelled at 4×, with the picture put back together from its parts (`cuddle-sheet.png`); and the sofa with no one on it, by day and by night (`couch.png`, `couch-night.png`);<br>• `icons.js` makes the app icons (a pixel heart, full bleed so it serves as maskable too) and the status-bar badge;<br>• `png.js` is a small PNG writer;<br>• `font.js` builds the font. |
 
 ## How it plays out
 

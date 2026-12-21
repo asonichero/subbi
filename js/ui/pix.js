@@ -66,12 +66,15 @@ function mat(base, o) {
 // ── The buffer: a material id per pixel (0 is nothing), and a tint per pixel ──
 function buffer(w, h) {
   const m = new Uint8Array(w * h), t = new Uint8Array(w * h);
+  // (P.tap, if set, hears each pixel as it's drawn: the sprite sheet's parts (tools/sprites.js))
   const ok = (i, id, o) => {
-    if (!o) return true;
-    if (o.clip) { const x = i % w, y = (i - x) / w, c = o.clip; if (x < c[0] || y < c[1] || x >= c[2] || y >= c[3]) return false; }
-    if (o.empty && m[i] !== 0) return false;
-    if (o.over) { const c = m[i]; if (Array.isArray(o.over) ? !o.over.includes(c) : !o.over.has(c)) return false; }
-    if (o.not && (Array.isArray(o.not) ? o.not.includes(m[i]) : o.not.has(m[i]))) return false;
+    if (o) {
+      if (o.clip) { const x = i % w, y = (i - x) / w, c = o.clip; if (x < c[0] || y < c[1] || x >= c[2] || y >= c[3]) return false; }
+      if (o.empty && m[i] !== 0) return false;
+      if (o.over) { const c = m[i]; if (Array.isArray(o.over) ? !o.over.includes(c) : !o.over.has(c)) return false; }
+      if (o.not && (Array.isArray(o.not) ? o.not.includes(m[i]) : o.not.has(m[i]))) return false;
+    }
+    if (P.tap) P.tap(i, id);
     return true;
   };
   const P = {
