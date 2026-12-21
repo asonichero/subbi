@@ -1,5 +1,5 @@
 {
- "about": "The cuddle, in parts (tools/sprites.js). Each pose lists its parts bottom to top, each with the image on cuddle-parts.png and where its top-left goes in the 120×75 picture (it can be off the edge). Their head is drawn upright: turn its four parts (hairBack, head, face, hair) together about turn.pivot, the top toward you (to the left), by turn.tip degrees. Faces are the face part alone, for each expression, where it goes at rest.",
+ "about": "The cuddle, in parts (tools/sprites.js). Each pose lists its parts bottom to top, each with the image on cuddle-parts.png and where its top-left goes in the 120×75 picture (it can be off the edge). The heads are drawn upright: for each entry in turns, turn its parts together about pivot by tip degrees (more than 0: the top to the left, anticlockwise; less: clockwise), except the one named crisp (the face, face on), which is moved by face instead, not turned, so it stays as drawn. Faces are the face part alone, for each expression, where it goes at rest.",
  "frame": {
   "w": 120,
   "h": 75
@@ -10,231 +10,294 @@
   "night": "couch-night.png"
  },
  "images": {
-  "A/you.neck": [0,0,10,10],
-  "A/you.body": [12,0,34,47],
-  "A/you.armFar.upper": [48,0,10,28],
-  "A/you.armFar.fore": [60,0,12,27],
-  "A/you.armRound": [74,0,34,30],
-  "A/you.head": [110,0,24,25],
-  "A/you.face": [136,0,16,14],
-  "A/you.hair": [154,0,22,13],
-  "A/you.beard": [178,0,20,7],
-  "A/them.neck": [200,0,11,17],
-  "A/them.armFar.upper": [213,0,8,19],
-  "A/them.armFar.fore": [223,0,6,18],
-  "A/them.armFar.sleeve": [231,0,9,14],
-  "A/them.body": [242,0,26,25],
-  "A/them.hairBack": [270,0,28,40],
-  "A/them.head": [300,0,24,25],
-  "A/them.face": [326,0,16,13],
-  "A/them.hair": [344,0,28,39],
-  "A/them.armNear.upper": [374,0,8,13],
-  "A/them.armNear.fore": [0,49,25,8],
-  "A/them.armNear.sleeve": [27,49,9,11],
-  "A/them.hand": [38,49,9,8],
-  "A/you.hand": [49,49,8,9],
-  "A/you.face~hold": [59,49,16,14],
-  "A/them.neck~hold": [77,49,12,16],
-  "A/you.armHold": [91,49,57,19],
-  "A/you.handHold": [150,49,9,8],
-  "A/you.armRound~hair": [161,49,37,15],
-  "A/you.armHair": [200,49,14,20],
-  "A/you.handHair": [216,49,9,9],
-  "A/you.armHair~hair2": [227,49,16,19],
-  "A/you.armHair~hair3": [245,49,18,20],
-  "A/them.neck~nuzzle": [265,49,15,17],
-  "A/them.face~nuzzle": [282,49,18,13],
-  "A/you.face~asleep": [302,49,16,14],
-  "A/them.neck~asleep": [320,49,14,14],
-  "A/them.face~asleep": [336,49,16,13],
-  "A/you.body~kiss": [354,49,34,36],
-  "A/you.armFar.upper~kiss": [390,49,10,22],
-  "A/you.armFar.fore~kiss": [0,87,12,25],
-  "A/you.armRound~kiss": [14,87,26,14],
-  "A/them.armFar.upper~kiss": [42,87,9,19],
-  "A/them.armFar.fore~kiss": [53,87,7,18],
-  "A/them.armFar.sleeve~kiss": [62,87,10,14],
-  "A/them.body~kiss": [74,87,27,30],
-  "A/them.armNear.upper~kiss": [103,87,9,13],
-  "A/them.armNear.fore~kiss": [114,87,18,8],
-  "A/them.armNear.sleeve~kiss": [134,87,9,11],
-  "A/you.profile": [145,87,25,27],
-  "A/you.profile.face": [172,87,6,12],
-  "A/you.profile.hair": [180,87,23,22],
-  "A/you.profileBeard": [205,87,13,7],
-  "A/them.profile.hairBack": [220,87,15,36],
-  "A/them.profile": [237,87,24,31],
-  "A/them.profile.face": [263,87,6,11],
-  "A/them.profile.hair": [271,87,23,33],
-  "A/you.hand~kiss": [296,87,8,9],
-  "A/them.face~neutral": [306,87,16,13],
-  "A/them.face~happy": [324,87,16,15],
-  "A/them.face~soft": [342,87,16,13],
-  "A/them.face~tender": [360,87,18,14],
-  "A/them.face~shy": [380,87,18,14],
-  "A/them.face~sad": [0,125,16,15],
-  "A/them.face~concerned": [18,125,16,14],
-  "A/them.face~wistful": [36,125,16,14],
-  "A/them.face~teary": [54,125,16,15],
-  "A/them.face~crying": [72,125,18,15],
-  "A/them.face~wince": [92,125,16,15],
-  "A/them.face~gritted": [110,125,16,15],
-  "A/them.face~pout": [128,125,18,14],
-  "A/them.face~defiant": [148,125,16,13],
-  "A/them.face~smug": [166,125,16,14],
-  "A/them.face~surprised": [184,125,16,15],
-  "A/them.face~sulk": [202,125,16,14],
-  "A/them.face~hurt": [220,125,16,14],
-  "A/them.face~kiss": [238,125,18,14],
-  "A/you.face~smug": [258,125,16,15],
-  "B/you.neck": [0,146,9,10],
-  "B/you.body": [11,146,30,47],
-  "B/you.armFar.upper": [43,146,10,28],
-  "B/you.armFar.fore": [55,146,12,27],
-  "B/you.armRound": [69,146,35,30],
-  "B/you.hairBack": [106,146,28,40],
-  "B/you.head": [136,146,24,25],
-  "B/you.face": [162,146,16,13],
-  "B/you.hair": [180,146,28,39],
-  "B/them.neck": [210,146,12,18],
-  "B/them.armFar.upper": [224,146,9,19],
-  "B/them.armFar.fore": [235,146,7,18],
-  "B/them.armFar.sleeve": [244,146,10,14],
-  "B/them.body": [256,146,30,25],
-  "B/them.head": [288,146,24,25],
-  "B/them.face": [314,146,16,14],
-  "B/them.hair": [332,146,22,13],
-  "B/them.armNear.upper": [356,146,9,13],
-  "B/them.armNear.fore": [367,146,24,8],
-  "B/them.armNear.sleeve": [0,195,9,11],
-  "B/them.hand": [11,195,9,8],
-  "B/you.hand": [22,195,8,9],
-  "B/you.face~hold": [32,195,16,13],
-  "B/them.neck~hold": [50,195,13,17],
-  "B/you.armHold": [65,195,57,19],
-  "B/you.handHold": [124,195,9,8],
-  "B/you.armRound~hair": [135,195,38,15],
-  "B/you.armHair": [175,195,14,20],
-  "B/you.handHair": [191,195,9,9],
-  "B/you.armHair~hair2": [202,195,16,19],
-  "B/you.armHair~hair3": [220,195,18,20],
-  "B/them.neck~nuzzle": [240,195,16,18],
-  "B/them.face~nuzzle": [258,195,18,14],
-  "B/you.face~asleep": [278,195,16,13],
-  "B/them.neck~asleep": [296,195,15,15],
-  "B/them.face~asleep": [313,195,16,14],
-  "B/you.body~kiss": [331,195,30,36],
-  "B/you.armFar.upper~kiss": [363,195,10,22],
-  "B/you.armFar.fore~kiss": [375,195,12,25],
-  "B/you.armRound~kiss": [0,233,27,14],
-  "B/them.armFar.upper~kiss": [29,233,8,19],
-  "B/them.armFar.fore~kiss": [39,233,6,18],
-  "B/them.armFar.sleeve~kiss": [47,233,9,14],
-  "B/them.body~kiss": [58,233,29,30],
-  "B/them.armNear.upper~kiss": [89,233,8,13],
-  "B/them.armNear.fore~kiss": [99,233,16,8],
-  "B/them.armNear.sleeve~kiss": [117,233,9,11],
-  "B/you.profile.hairBack": [128,233,15,36],
-  "B/you.profile": [145,233,24,26],
-  "B/you.profile.face": [171,233,6,11],
-  "B/you.profile.hair": [179,233,23,33],
-  "B/them.profile": [204,233,25,31],
-  "B/them.profile.face": [231,233,6,12],
-  "B/them.profile.hair": [239,233,23,22],
-  "B/you.hand~kiss": [264,233,8,9],
-  "B/them.face~neutral": [274,233,16,14],
-  "B/them.face~happy": [292,233,16,16],
-  "B/them.face~soft": [310,233,16,14],
-  "B/them.face~tender": [328,233,18,15],
-  "B/them.face~shy": [348,233,18,15],
-  "B/them.face~sad": [368,233,16,16],
-  "B/them.face~concerned": [0,271,16,15],
-  "B/them.face~wistful": [18,271,16,15],
-  "B/them.face~teary": [36,271,16,16],
-  "B/them.face~crying": [54,271,18,16],
-  "B/them.face~wince": [74,271,16,16],
-  "B/them.face~gritted": [92,271,16,16],
-  "B/them.face~pout": [110,271,18,15],
-  "B/them.face~defiant": [130,271,16,14],
-  "B/them.face~smug": [148,271,16,15],
-  "B/them.face~surprised": [166,271,16,16],
-  "B/them.face~sulk": [184,271,16,15],
-  "B/them.face~hurt": [202,271,16,15],
-  "B/them.face~kiss": [220,271,18,15],
-  "B/you.face~smug": [240,271,16,14],
-  "C/you.neck": [0,293,10,10],
-  "C/you.body": [12,293,34,47],
-  "C/you.armFar.upper": [48,293,10,28],
-  "C/you.armFar.fore": [60,293,12,27],
-  "C/you.armRound": [74,293,34,30],
-  "C/you.head": [110,293,24,25],
-  "C/you.face": [136,293,16,14],
-  "C/you.hair": [154,293,22,8],
-  "C/you.beard": [178,293,22,13],
-  "C/them.neck": [202,293,11,17],
-  "C/them.armFar.upper": [215,293,8,19],
-  "C/them.armFar.fore": [225,293,6,18],
-  "C/them.body": [233,293,26,25],
-  "C/them.hairBack": [261,293,28,25],
-  "C/them.head": [291,293,24,25],
-  "C/them.face": [317,293,16,13],
-  "C/them.hair": [335,293,26,25],
-  "C/them.armNear.upper": [363,293,8,13],
-  "C/them.armNear.fore": [373,293,25,8],
-  "C/them.hand": [0,342,9,8],
-  "C/you.hand": [11,342,8,9],
-  "C/you.face~hold": [21,342,16,14],
-  "C/them.neck~hold": [39,342,12,16],
-  "C/you.armHold": [53,342,57,19],
-  "C/you.handHold": [112,342,9,8],
-  "C/you.armRound~hair": [123,342,37,15],
-  "C/you.armHair": [162,342,14,20],
-  "C/you.handHair": [178,342,9,9],
-  "C/you.armHair~hair2": [189,342,16,19],
-  "C/you.armHair~hair3": [207,342,18,20],
-  "C/them.neck~nuzzle": [227,342,15,17],
-  "C/them.face~nuzzle": [244,342,18,13],
-  "C/you.face~asleep": [264,342,16,14],
-  "C/them.neck~asleep": [282,342,14,14],
-  "C/them.face~asleep": [298,342,16,13],
-  "C/you.body~kiss": [316,342,34,36],
-  "C/you.armFar.upper~kiss": [352,342,10,22],
-  "C/you.armFar.fore~kiss": [364,342,12,25],
-  "C/you.armRound~kiss": [0,380,26,14],
-  "C/them.armFar.upper~kiss": [28,380,9,19],
-  "C/them.armFar.fore~kiss": [39,380,7,18],
-  "C/them.body~kiss": [48,380,27,30],
-  "C/them.armNear.upper~kiss": [77,380,9,13],
-  "C/them.armNear.fore~kiss": [88,380,18,8],
-  "C/you.profile": [108,380,25,27],
-  "C/you.profile.face": [135,380,6,12],
-  "C/you.profile.hair": [143,380,20,9],
-  "C/you.profileBeard": [165,380,14,8],
-  "C/them.profile.hairBack": [181,380,16,27],
-  "C/them.profile": [199,380,24,31],
-  "C/them.profile.face": [225,380,6,11],
-  "C/them.profile.hair": [233,380,23,27],
-  "C/you.hand~kiss": [258,380,8,9],
-  "C/them.face~neutral": [268,380,16,13],
-  "C/them.face~happy": [286,380,16,15],
-  "C/them.face~soft": [304,380,16,13],
-  "C/them.face~tender": [322,380,18,14],
-  "C/them.face~shy": [342,380,18,14],
-  "C/them.face~sad": [362,380,16,15],
-  "C/them.face~concerned": [380,380,16,14],
-  "C/them.face~wistful": [0,413,16,14],
-  "C/them.face~teary": [18,413,16,15],
-  "C/them.face~crying": [36,413,18,15],
-  "C/them.face~wince": [56,413,16,15],
-  "C/them.face~gritted": [74,413,16,15],
-  "C/them.face~pout": [92,413,18,14],
-  "C/them.face~defiant": [112,413,16,13],
-  "C/them.face~smug": [130,413,16,14],
-  "C/them.face~surprised": [148,413,16,15],
-  "C/them.face~sulk": [166,413,16,14],
-  "C/them.face~hurt": [184,413,16,14],
-  "C/them.face~kiss": [202,413,18,14],
-  "C/you.face~smug": [222,413,16,15]
+  "A/them.hairBack": [0,0,28,40],
+  "A/you.neck": [30,0,10,10],
+  "A/you.body": [42,0,34,47],
+  "A/you.armFar.upper": [78,0,10,28],
+  "A/you.armFar.fore": [90,0,12,27],
+  "A/you.armRound": [104,0,33,29],
+  "A/you.head": [139,0,24,19],
+  "A/you.face": [165,0,16,14],
+  "A/you.beard": [183,0,20,7],
+  "A/you.hair": [205,0,22,13],
+  "A/them.neck": [229,0,10,8],
+  "A/them.armFar.upper": [241,0,9,19],
+  "A/them.armFar.fore": [252,0,6,18],
+  "A/them.armFar.sleeve": [260,0,10,14],
+  "A/them.armNear.upper": [272,0,8,19],
+  "A/them.armNear.fore": [282,0,7,18],
+  "A/them.armNear.sleeve": [291,0,9,14],
+  "A/them.body": [302,0,27,25],
+  "A/them.head": [331,0,14,18],
+  "A/them.face": [347,0,14,13],
+  "A/them.hair": [363,0,28,39],
+  "A/you.hand": [0,49,8,9],
+  "A/you.armRound~hold": [10,49,30,28],
+  "A/you.face~hold": [42,49,16,14],
+  "A/them.neck~hold": [60,49,10,7],
+  "A/them.armFar.upper~hold": [72,49,9,19],
+  "A/them.armNear.fore~hold": [83,49,7,18],
+  "A/them.armNear.sleeve~hold": [92,49,9,14],
+  "A/them.body~hold": [103,49,27,26],
+  "A/you.armHold": [132,49,52,18],
+  "A/you.handHold": [186,49,9,8],
+  "A/you.armRound~hair": [197,49,36,15],
+  "A/you.armHair": [235,49,13,20],
+  "A/you.handHair": [250,49,9,9],
+  "A/you.armHair~hair2": [261,49,15,19],
+  "A/you.armHair~hair3": [278,49,17,20],
+  "A/you.armRound~nuzzle": [297,49,30,29],
+  "A/them.armFar.upper~nuzzle": [329,49,11,19],
+  "A/them.armFar.fore~nuzzle": [342,49,5,18],
+  "A/them.armFar.sleeve~nuzzle": [349,49,10,14],
+  "A/them.armNear.upper~nuzzle": [361,49,6,19],
+  "A/them.armNear.fore~nuzzle": [369,49,8,18],
+  "A/them.armNear.sleeve~nuzzle": [379,49,8,14],
+  "A/them.body~nuzzle": [0,80,29,25],
+  "A/them.face~nuzzle": [31,80,14,13],
+  "A/you.hand~nuzzle": [47,80,9,9],
+  "A/you.armRound~asleep": [58,80,30,29],
+  "A/you.face~asleep": [90,80,16,14],
+  "A/them.neck~asleep": [108,80,10,5],
+  "A/them.armFar.upper~asleep": [120,80,11,19],
+  "A/them.armFar.fore~asleep": [133,80,5,18],
+  "A/them.armFar.sleeve~asleep": [140,80,10,14],
+  "A/them.armNear.upper~asleep": [152,80,7,19],
+  "A/them.armNear.fore~asleep": [161,80,7,18],
+  "A/them.armNear.sleeve~asleep": [170,80,8,14],
+  "A/them.body~asleep": [180,80,29,25],
+  "A/them.face~asleep": [211,80,14,13],
+  "A/you.hand~asleep": [227,80,8,9],
+  "A/them.profile.hairBack": [237,80,15,36],
+  "A/you.body~kiss": [254,80,34,40],
+  "A/you.armFar.upper~kiss": [290,80,11,24],
+  "A/you.armFar.fore~kiss": [303,80,12,26],
+  "A/you.armRound~kiss": [317,80,22,13],
+  "A/them.armFar.upper~kiss": [341,80,10,18],
+  "A/them.armFar.fore~kiss": [353,80,6,18],
+  "A/them.armFar.sleeve~kiss": [361,80,10,14],
+  "A/them.armNear.upper~kiss": [373,80,8,18],
+  "A/them.armNear.fore~kiss": [383,80,8,18],
+  "A/them.armNear.sleeve~kiss": [0,122,8,14],
+  "A/them.body~kiss": [10,122,28,34],
+  "A/you.neck~kiss": [40,122,10,11],
+  "A/you.profile": [52,122,20,18],
+  "A/you.profile.face": [74,122,6,12],
+  "A/you.profile.beard": [82,122,13,7],
+  "A/you.profile.hair": [97,122,23,22],
+  "A/them.neck~kiss": [122,122,9,11],
+  "A/them.profile": [133,122,14,17],
+  "A/them.profile.face": [149,122,6,11],
+  "A/them.profile.hair": [157,122,23,33],
+  "A/you.hand~kiss": [182,122,8,9],
+  "A/them.face~neutral": [192,122,14,13],
+  "A/them.face~happy": [208,122,14,15],
+  "A/them.face~tender": [224,122,14,14],
+  "A/them.face~shy": [240,122,14,14],
+  "A/them.face~sad": [256,122,14,15],
+  "A/them.face~concerned": [272,122,14,14],
+  "A/them.face~wistful": [288,122,14,14],
+  "A/them.face~teary": [304,122,14,15],
+  "A/them.face~crying": [320,122,15,15],
+  "A/them.face~wince": [337,122,14,15],
+  "A/them.face~gritted": [353,122,14,15],
+  "A/them.face~pout": [369,122,14,14],
+  "A/them.face~defiant": [385,122,14,13],
+  "A/them.face~smug": [0,158,14,14],
+  "A/them.face~surprised": [16,158,14,15],
+  "A/them.face~sulk": [32,158,14,14],
+  "A/them.face~hurt": [48,158,14,14],
+  "A/them.face~content": [64,158,14,13],
+  "A/them.face~kiss": [80,158,14,14],
+  "A/you.face~smug": [96,158,16,15],
+  "B/you.hairBack": [0,179,28,40],
+  "B/you.neck": [30,179,9,10],
+  "B/you.body": [41,179,30,47],
+  "B/you.armFar.upper": [73,179,10,28],
+  "B/you.armFar.fore": [85,179,12,27],
+  "B/you.armRound": [99,179,34,29],
+  "B/you.head": [135,179,14,18],
+  "B/you.face": [151,179,14,13],
+  "B/you.hair": [167,179,28,39],
+  "B/them.neck": [197,179,11,8],
+  "B/them.armFar.upper": [210,179,10,19],
+  "B/them.armFar.fore": [222,179,6,18],
+  "B/them.armFar.sleeve": [230,179,9,14],
+  "B/them.armNear.upper": [241,179,8,19],
+  "B/them.armNear.fore": [251,179,7,18],
+  "B/them.armNear.sleeve": [260,179,9,14],
+  "B/them.body": [271,179,30,25],
+  "B/them.head": [303,179,24,19],
+  "B/them.face": [329,179,16,14],
+  "B/them.hair": [347,179,22,13],
+  "B/you.hand": [371,179,8,9],
+  "B/you.armRound~hold": [0,228,30,28],
+  "B/you.face~hold": [32,228,14,13],
+  "B/them.neck~hold": [48,228,11,7],
+  "B/them.armNear.fore~hold": [61,228,7,18],
+  "B/them.armNear.sleeve~hold": [70,228,9,14],
+  "B/them.body~hold": [81,228,30,26],
+  "B/you.armHold": [113,228,52,18],
+  "B/you.handHold": [167,228,9,8],
+  "B/you.armRound~hair": [178,228,37,15],
+  "B/you.armHair": [217,228,13,20],
+  "B/you.handHair": [232,228,9,9],
+  "B/you.armHair~hair2": [243,228,15,19],
+  "B/you.armHair~hair3": [260,228,17,20],
+  "B/you.armRound~nuzzle": [279,228,30,29],
+  "B/them.armFar.upper~nuzzle": [311,228,11,19],
+  "B/them.armFar.fore~nuzzle": [324,228,5,18],
+  "B/them.armFar.sleeve~nuzzle": [331,228,11,14],
+  "B/them.armNear.upper~nuzzle": [344,228,7,19],
+  "B/them.armNear.fore~nuzzle": [353,228,8,18],
+  "B/them.armNear.sleeve~nuzzle": [363,228,8,14],
+  "B/them.body~nuzzle": [0,259,33,25],
+  "B/them.face~nuzzle": [35,259,18,14],
+  "B/you.hand~nuzzle": [55,259,8,9],
+  "B/you.armRound~asleep": [65,259,31,29],
+  "B/you.face~asleep": [98,259,14,13],
+  "B/them.neck~asleep": [114,259,11,5],
+  "B/them.armFar.upper~asleep": [127,259,11,19],
+  "B/them.armFar.fore~asleep": [140,259,6,18],
+  "B/them.armFar.sleeve~asleep": [148,259,10,14],
+  "B/them.armNear.upper~asleep": [160,259,7,19],
+  "B/them.armNear.fore~asleep": [169,259,8,18],
+  "B/them.armNear.sleeve~asleep": [179,259,8,14],
+  "B/them.body~asleep": [189,259,32,25],
+  "B/them.face~asleep": [223,259,16,14],
+  "B/you.hand~asleep": [241,259,8,9],
+  "B/you.profile.hairBack": [251,259,15,36],
+  "B/you.body~kiss": [268,259,30,40],
+  "B/you.armFar.upper~kiss": [300,259,10,24],
+  "B/you.armFar.fore~kiss": [312,259,12,26],
+  "B/you.armRound~kiss": [326,259,24,13],
+  "B/them.armFar.upper~kiss": [352,259,9,18],
+  "B/them.armFar.fore~kiss": [363,259,5,18],
+  "B/them.armFar.sleeve~kiss": [370,259,10,14],
+  "B/them.armNear.upper~kiss": [382,259,7,18],
+  "B/them.armNear.fore~kiss": [391,259,8,18],
+  "B/them.armNear.sleeve~kiss": [0,301,9,14],
+  "B/them.body~kiss": [11,301,31,34],
+  "B/you.neck~kiss": [44,301,8,11],
+  "B/you.profile": [54,301,14,17],
+  "B/you.profile.face": [70,301,6,11],
+  "B/you.profile.hair": [78,301,23,33],
+  "B/them.neck~kiss": [103,301,10,11],
+  "B/them.profile": [115,301,20,18],
+  "B/them.profile.face": [137,301,6,12],
+  "B/them.profile.hair": [145,301,23,22],
+  "B/you.hand~kiss": [170,301,9,9],
+  "B/them.face~neutral": [181,301,16,14],
+  "B/them.face~happy": [199,301,16,16],
+  "B/them.face~tender": [217,301,18,15],
+  "B/them.face~shy": [237,301,18,15],
+  "B/them.face~sad": [257,301,16,16],
+  "B/them.face~concerned": [275,301,16,15],
+  "B/them.face~wistful": [293,301,16,15],
+  "B/them.face~teary": [311,301,16,16],
+  "B/them.face~crying": [329,301,18,16],
+  "B/them.face~wince": [349,301,16,16],
+  "B/them.face~gritted": [367,301,16,16],
+  "B/them.face~pout": [0,337,18,15],
+  "B/them.face~defiant": [20,337,16,14],
+  "B/them.face~smug": [38,337,16,15],
+  "B/them.face~surprised": [56,337,16,16],
+  "B/them.face~sulk": [74,337,16,15],
+  "B/them.face~hurt": [92,337,16,15],
+  "B/them.face~content": [110,337,16,14],
+  "B/them.face~kiss": [128,337,18,15],
+  "B/you.face~smug": [148,337,14,14],
+  "C/them.hairBack": [0,359,28,25],
+  "C/you.neck": [30,359,10,10],
+  "C/you.body": [42,359,34,47],
+  "C/you.armFar.upper": [78,359,10,28],
+  "C/you.armFar.fore": [90,359,12,27],
+  "C/you.armRound": [104,359,33,29],
+  "C/you.head": [139,359,24,21],
+  "C/you.face": [165,359,16,14],
+  "C/you.beard": [183,359,22,13],
+  "C/you.hair": [207,359,22,8],
+  "C/them.neck": [231,359,10,8],
+  "C/them.armFar.upper": [243,359,9,19],
+  "C/them.armFar.fore": [254,359,6,18],
+  "C/them.armNear.upper": [262,359,8,19],
+  "C/them.armNear.fore": [272,359,7,18],
+  "C/them.body": [281,359,27,25],
+  "C/them.head": [310,359,14,18],
+  "C/them.face": [326,359,14,13],
+  "C/them.hair": [342,359,26,25],
+  "C/you.hand": [370,359,8,9],
+  "C/you.armRound~hold": [0,408,30,28],
+  "C/you.face~hold": [32,408,16,14],
+  "C/them.neck~hold": [50,408,10,7],
+  "C/them.armFar.upper~hold": [62,408,9,19],
+  "C/them.armNear.fore~hold": [73,408,7,18],
+  "C/them.body~hold": [82,408,27,26],
+  "C/you.armHold": [111,408,52,18],
+  "C/you.handHold": [165,408,9,8],
+  "C/you.armRound~hair": [176,408,36,15],
+  "C/you.armHair": [214,408,13,20],
+  "C/you.handHair": [229,408,9,9],
+  "C/you.armHair~hair2": [240,408,15,19],
+  "C/you.armHair~hair3": [257,408,17,20],
+  "C/you.armRound~nuzzle": [276,408,30,29],
+  "C/them.armFar.upper~nuzzle": [308,408,11,19],
+  "C/them.armFar.fore~nuzzle": [321,408,5,18],
+  "C/them.armNear.upper~nuzzle": [328,408,6,19],
+  "C/them.armNear.fore~nuzzle": [336,408,8,18],
+  "C/them.body~nuzzle": [346,408,29,25],
+  "C/them.face~nuzzle": [377,408,14,13],
+  "C/you.hand~nuzzle": [0,439,9,9],
+  "C/you.armRound~asleep": [11,439,30,29],
+  "C/you.face~asleep": [43,439,16,14],
+  "C/them.neck~asleep": [61,439,10,5],
+  "C/them.armFar.upper~asleep": [73,439,11,19],
+  "C/them.armFar.fore~asleep": [86,439,5,18],
+  "C/them.armNear.upper~asleep": [93,439,7,19],
+  "C/them.armNear.fore~asleep": [102,439,7,18],
+  "C/them.body~asleep": [111,439,29,25],
+  "C/them.face~asleep": [142,439,14,13],
+  "C/you.hand~asleep": [158,439,8,9],
+  "C/them.profile.hairBack": [168,439,16,27],
+  "C/you.body~kiss": [186,439,34,40],
+  "C/you.armFar.upper~kiss": [222,439,11,24],
+  "C/you.armFar.fore~kiss": [235,439,12,26],
+  "C/you.armRound~kiss": [249,439,22,13],
+  "C/them.armFar.upper~kiss": [273,439,10,18],
+  "C/them.armFar.fore~kiss": [285,439,6,18],
+  "C/them.armNear.upper~kiss": [293,439,8,18],
+  "C/them.armNear.fore~kiss": [303,439,8,18],
+  "C/them.body~kiss": [313,439,28,34],
+  "C/you.neck~kiss": [343,439,10,11],
+  "C/you.profile": [355,439,25,18],
+  "C/you.profile.face": [382,439,6,12],
+  "C/you.profile.beard": [0,481,14,8],
+  "C/you.profile.hair": [16,481,20,9],
+  "C/them.neck~kiss": [38,481,9,11],
+  "C/them.profile": [49,481,14,17],
+  "C/them.profile.face": [65,481,6,11],
+  "C/them.profile.hair": [73,481,23,27],
+  "C/you.hand~kiss": [98,481,8,9],
+  "C/them.face~neutral": [108,481,14,13],
+  "C/them.face~happy": [124,481,14,15],
+  "C/them.face~tender": [140,481,14,14],
+  "C/them.face~shy": [156,481,14,14],
+  "C/them.face~sad": [172,481,14,15],
+  "C/them.face~concerned": [188,481,14,14],
+  "C/them.face~wistful": [204,481,14,14],
+  "C/them.face~teary": [220,481,14,15],
+  "C/them.face~crying": [236,481,15,15],
+  "C/them.face~wince": [253,481,14,15],
+  "C/them.face~gritted": [269,481,14,15],
+  "C/them.face~pout": [285,481,14,14],
+  "C/them.face~defiant": [301,481,14,13],
+  "C/them.face~smug": [317,481,14,14],
+  "C/them.face~surprised": [333,481,14,15],
+  "C/them.face~sulk": [349,481,14,14],
+  "C/them.face~hurt": [365,481,14,14],
+  "C/them.face~content": [381,481,14,13],
+  "C/them.face~kiss": [0,510,14,14],
+  "C/you.face~smug": [16,510,16,15]
  },
  "sets": {
   "A": {
@@ -263,6 +326,11 @@
      "said": "Cuddled up",
      "layers": [
       {
+       "part": "them.hairBack",
+       "image": "A/them.hairBack",
+       "at": [50,27]
+      },
+      {
        "part": "you.neck",
        "image": "A/you.neck",
        "at": [33,25]
@@ -290,7 +358,7 @@
       {
        "part": "you.head",
        "image": "A/you.head",
-       "at": [26,6]
+       "at": [26,12]
       },
       {
        "part": "you.face",
@@ -298,24 +366,24 @@
        "at": [31,14]
       },
       {
-       "part": "you.hair",
-       "image": "A/you.hair",
-       "at": [27,4]
-      },
-      {
        "part": "you.beard",
        "image": "A/you.beard",
        "at": [28,24]
       },
       {
+       "part": "you.hair",
+       "image": "A/you.hair",
+       "at": [27,4]
+      },
+      {
        "part": "them.neck",
        "image": "A/them.neck",
-       "at": [60,46]
+       "at": [60,50]
       },
       {
        "part": "them.armFar.upper",
        "image": "A/them.armFar.upper",
-       "at": [75,58]
+       "at": [74,58]
       },
       {
        "part": "them.armFar.fore",
@@ -325,22 +393,32 @@
       {
        "part": "them.armFar.sleeve",
        "image": "A/them.armFar.sleeve",
-       "at": [74,58]
+       "at": [73,58]
+      },
+      {
+       "part": "them.armNear.upper",
+       "image": "A/them.armNear.upper",
+       "at": [48,58]
+      },
+      {
+       "part": "them.armNear.fore",
+       "image": "A/them.armNear.fore",
+       "at": [48,71]
+      },
+      {
+       "part": "them.armNear.sleeve",
+       "image": "A/them.armNear.sleeve",
+       "at": [48,58]
       },
       {
        "part": "them.body",
        "image": "A/them.body",
-       "at": [53,56]
-      },
-      {
-       "part": "them.hairBack",
-       "image": "A/them.hairBack",
-       "at": [50,27]
+       "at": [52,56]
       },
       {
        "part": "them.head",
        "image": "A/them.head",
-       "at": [52,29]
+       "at": [57,36]
       },
       {
        "part": "them.face",
@@ -353,39 +431,34 @@
        "at": [50,27]
       },
       {
-       "part": "them.armNear.upper",
-       "image": "A/them.armNear.upper",
-       "at": [49,59]
-      },
-      {
-       "part": "them.armNear.fore",
-       "image": "A/them.armNear.fore",
-       "at": [29,64]
-      },
-      {
-       "part": "them.armNear.sleeve",
-       "image": "A/them.armNear.sleeve",
-       "at": [49,58]
-      },
-      {
-       "part": "them.hand",
-       "image": "A/them.hand",
-       "at": [24,64]
-      },
-      {
        "part": "you.hand",
        "image": "A/you.hand",
-       "at": [77,63]
+       "at": [76,63]
       }
      ],
-     "turn": {
-      "pivot": [64,54],
-      "tip": 9
-     }
+     "turns": [
+      {
+       "parts": [
+        "them.hairBack",
+        "them.head",
+        "them.face",
+        "them.hair"
+       ],
+       "pivot": [64,54],
+       "tip": 9,
+       "face": [-2,0],
+       "crisp": "them.face"
+      }
+     ]
     },
     "hold": {
      "said": "Holding them close",
      "layers": [
+      {
+       "part": "them.hairBack",
+       "image": "A/them.hairBack",
+       "at": [45,27]
+      },
       {
        "part": "you.neck",
        "image": "A/you.neck",
@@ -403,13 +476,13 @@
       },
       {
        "part": "you.armRound",
-       "image": "A/you.armRound",
-       "at": [49,36]
+       "image": "A/you.armRound~hold",
+       "at": [47,36]
       },
       {
        "part": "you.head",
        "image": "A/you.head",
-       "at": [26,6]
+       "at": [26,12]
       },
       {
        "part": "you.face",
@@ -417,84 +490,74 @@
        "at": [31,14]
       },
       {
-       "part": "you.hair",
-       "image": "A/you.hair",
-       "at": [27,4]
-      },
-      {
        "part": "you.beard",
        "image": "A/you.beard",
        "at": [28,24]
       },
       {
+       "part": "you.hair",
+       "image": "A/you.hair",
+       "at": [27,4]
+      },
+      {
        "part": "them.neck",
        "image": "A/them.neck~hold",
-       "at": [59,47]
+       "at": [55,50]
       },
       {
        "part": "them.armFar.upper",
-       "image": "A/them.armFar.upper",
-       "at": [75,58]
+       "image": "A/them.armFar.upper~hold",
+       "at": [69,57]
       },
       {
        "part": "them.armFar.fore",
        "image": "A/them.armFar.fore",
-       "at": [77,71]
+       "at": [72,70]
       },
       {
        "part": "them.armFar.sleeve",
        "image": "A/them.armFar.sleeve",
-       "at": [74,58]
-      },
-      {
-       "part": "them.body",
-       "image": "A/them.body",
-       "at": [53,56]
-      },
-      {
-       "part": "them.hairBack",
-       "image": "A/them.hairBack",
-       "at": [49,28]
-      },
-      {
-       "part": "them.head",
-       "image": "A/them.head",
-       "at": [51,30]
-      },
-      {
-       "part": "them.face",
-       "image": "A/them.face",
-       "at": [56,39]
-      },
-      {
-       "part": "them.hair",
-       "image": "A/them.hair",
-       "at": [49,28]
+       "at": [68,57]
       },
       {
        "part": "them.armNear.upper",
        "image": "A/them.armNear.upper",
-       "at": [49,59]
+       "at": [43,57]
       },
       {
        "part": "them.armNear.fore",
-       "image": "A/them.armNear.fore",
-       "at": [29,64]
+       "image": "A/them.armNear.fore~hold",
+       "at": [43,70]
       },
       {
        "part": "them.armNear.sleeve",
-       "image": "A/them.armNear.sleeve",
-       "at": [49,58]
+       "image": "A/them.armNear.sleeve~hold",
+       "at": [43,57]
       },
       {
-       "part": "them.hand",
-       "image": "A/them.hand",
-       "at": [24,64]
+       "part": "them.body",
+       "image": "A/them.body~hold",
+       "at": [47,55]
+      },
+      {
+       "part": "them.head",
+       "image": "A/them.head",
+       "at": [52,36]
+      },
+      {
+       "part": "them.face",
+       "image": "A/them.face",
+       "at": [52,38]
+      },
+      {
+       "part": "them.hair",
+       "image": "A/them.hair",
+       "at": [45,27]
       },
       {
        "part": "you.hand",
        "image": "A/you.hand",
-       "at": [77,63]
+       "at": [71,62]
       },
       {
        "part": "you.armHold",
@@ -504,17 +567,32 @@
       {
        "part": "you.handHold",
        "image": "A/you.handHold",
-       "at": [72,67]
+       "at": [66,66]
       }
      ],
-     "turn": {
-      "pivot": [63,55],
-      "tip": 11
-     }
+     "turns": [
+      {
+       "parts": [
+        "them.hairBack",
+        "them.head",
+        "them.face",
+        "them.hair"
+       ],
+       "pivot": [59,54],
+       "tip": 11,
+       "face": [-2,0],
+       "crisp": "them.face"
+      }
+     ]
     },
     "hair": {
      "said": "Stroking their hair (1 of 3)",
      "layers": [
+      {
+       "part": "them.hairBack",
+       "image": "A/them.hairBack",
+       "at": [50,27]
+      },
       {
        "part": "you.neck",
        "image": "A/you.neck",
@@ -543,7 +621,7 @@
       {
        "part": "you.head",
        "image": "A/you.head",
-       "at": [26,6]
+       "at": [26,12]
       },
       {
        "part": "you.face",
@@ -551,24 +629,24 @@
        "at": [31,14]
       },
       {
-       "part": "you.hair",
-       "image": "A/you.hair",
-       "at": [27,4]
-      },
-      {
        "part": "you.beard",
        "image": "A/you.beard",
        "at": [28,24]
       },
       {
+       "part": "you.hair",
+       "image": "A/you.hair",
+       "at": [27,4]
+      },
+      {
        "part": "them.neck",
        "image": "A/them.neck",
-       "at": [60,46]
+       "at": [60,50]
       },
       {
        "part": "them.armFar.upper",
        "image": "A/them.armFar.upper",
-       "at": [75,58]
+       "at": [74,58]
       },
       {
        "part": "them.armFar.fore",
@@ -578,22 +656,32 @@
       {
        "part": "them.armFar.sleeve",
        "image": "A/them.armFar.sleeve",
-       "at": [74,58]
+       "at": [73,58]
+      },
+      {
+       "part": "them.armNear.upper",
+       "image": "A/them.armNear.upper",
+       "at": [48,58]
+      },
+      {
+       "part": "them.armNear.fore",
+       "image": "A/them.armNear.fore",
+       "at": [48,71]
+      },
+      {
+       "part": "them.armNear.sleeve",
+       "image": "A/them.armNear.sleeve",
+       "at": [48,58]
       },
       {
        "part": "them.body",
        "image": "A/them.body",
-       "at": [53,56]
-      },
-      {
-       "part": "them.hairBack",
-       "image": "A/them.hairBack",
-       "at": [50,27]
+       "at": [52,56]
       },
       {
        "part": "them.head",
        "image": "A/them.head",
-       "at": [52,29]
+       "at": [57,36]
       },
       {
        "part": "them.face",
@@ -604,26 +692,6 @@
        "part": "them.hair",
        "image": "A/them.hair",
        "at": [50,27]
-      },
-      {
-       "part": "them.armNear.upper",
-       "image": "A/them.armNear.upper",
-       "at": [49,59]
-      },
-      {
-       "part": "them.armNear.fore",
-       "image": "A/them.armNear.fore",
-       "at": [29,64]
-      },
-      {
-       "part": "them.armNear.sleeve",
-       "image": "A/them.armNear.sleeve",
-       "at": [49,58]
-      },
-      {
-       "part": "them.hand",
-       "image": "A/them.hand",
-       "at": [24,64]
       },
       {
        "part": "you.armHair",
@@ -636,14 +704,29 @@
        "at": [65,25]
       }
      ],
-     "turn": {
-      "pivot": [64,54],
-      "tip": 9
-     }
+     "turns": [
+      {
+       "parts": [
+        "them.hairBack",
+        "them.head",
+        "them.face",
+        "them.hair"
+       ],
+       "pivot": [64,54],
+       "tip": 9,
+       "face": [-2,0],
+       "crisp": "them.face"
+      }
+     ]
     },
     "hair2": {
      "said": "Stroking their hair (2 of 3)",
      "layers": [
+      {
+       "part": "them.hairBack",
+       "image": "A/them.hairBack",
+       "at": [50,27]
+      },
       {
        "part": "you.neck",
        "image": "A/you.neck",
@@ -672,7 +755,7 @@
       {
        "part": "you.head",
        "image": "A/you.head",
-       "at": [26,6]
+       "at": [26,12]
       },
       {
        "part": "you.face",
@@ -680,24 +763,24 @@
        "at": [31,14]
       },
       {
-       "part": "you.hair",
-       "image": "A/you.hair",
-       "at": [27,4]
-      },
-      {
        "part": "you.beard",
        "image": "A/you.beard",
        "at": [28,24]
       },
       {
+       "part": "you.hair",
+       "image": "A/you.hair",
+       "at": [27,4]
+      },
+      {
        "part": "them.neck",
        "image": "A/them.neck",
-       "at": [60,46]
+       "at": [60,50]
       },
       {
        "part": "them.armFar.upper",
        "image": "A/them.armFar.upper",
-       "at": [75,58]
+       "at": [74,58]
       },
       {
        "part": "them.armFar.fore",
@@ -707,22 +790,32 @@
       {
        "part": "them.armFar.sleeve",
        "image": "A/them.armFar.sleeve",
-       "at": [74,58]
+       "at": [73,58]
+      },
+      {
+       "part": "them.armNear.upper",
+       "image": "A/them.armNear.upper",
+       "at": [48,58]
+      },
+      {
+       "part": "them.armNear.fore",
+       "image": "A/them.armNear.fore",
+       "at": [48,71]
+      },
+      {
+       "part": "them.armNear.sleeve",
+       "image": "A/them.armNear.sleeve",
+       "at": [48,58]
       },
       {
        "part": "them.body",
        "image": "A/them.body",
-       "at": [53,56]
-      },
-      {
-       "part": "them.hairBack",
-       "image": "A/them.hairBack",
-       "at": [50,27]
+       "at": [52,56]
       },
       {
        "part": "them.head",
        "image": "A/them.head",
-       "at": [52,29]
+       "at": [57,36]
       },
       {
        "part": "them.face",
@@ -733,26 +826,6 @@
        "part": "them.hair",
        "image": "A/them.hair",
        "at": [50,27]
-      },
-      {
-       "part": "them.armNear.upper",
-       "image": "A/them.armNear.upper",
-       "at": [49,59]
-      },
-      {
-       "part": "them.armNear.fore",
-       "image": "A/them.armNear.fore",
-       "at": [29,64]
-      },
-      {
-       "part": "them.armNear.sleeve",
-       "image": "A/them.armNear.sleeve",
-       "at": [49,58]
-      },
-      {
-       "part": "them.hand",
-       "image": "A/them.hand",
-       "at": [24,64]
       },
       {
        "part": "you.armHair",
@@ -765,14 +838,29 @@
        "at": [63,26]
       }
      ],
-     "turn": {
-      "pivot": [64,54],
-      "tip": 9
-     }
+     "turns": [
+      {
+       "parts": [
+        "them.hairBack",
+        "them.head",
+        "them.face",
+        "them.hair"
+       ],
+       "pivot": [64,54],
+       "tip": 9,
+       "face": [-2,0],
+       "crisp": "them.face"
+      }
+     ]
     },
     "hair3": {
      "said": "Stroking their hair (3 of 3)",
      "layers": [
+      {
+       "part": "them.hairBack",
+       "image": "A/them.hairBack",
+       "at": [50,27]
+      },
       {
        "part": "you.neck",
        "image": "A/you.neck",
@@ -801,7 +889,7 @@
       {
        "part": "you.head",
        "image": "A/you.head",
-       "at": [26,6]
+       "at": [26,12]
       },
       {
        "part": "you.face",
@@ -809,24 +897,24 @@
        "at": [31,14]
       },
       {
-       "part": "you.hair",
-       "image": "A/you.hair",
-       "at": [27,4]
-      },
-      {
        "part": "you.beard",
        "image": "A/you.beard",
        "at": [28,24]
       },
       {
+       "part": "you.hair",
+       "image": "A/you.hair",
+       "at": [27,4]
+      },
+      {
        "part": "them.neck",
        "image": "A/them.neck",
-       "at": [60,46]
+       "at": [60,50]
       },
       {
        "part": "them.armFar.upper",
        "image": "A/them.armFar.upper",
-       "at": [75,58]
+       "at": [74,58]
       },
       {
        "part": "them.armFar.fore",
@@ -836,22 +924,32 @@
       {
        "part": "them.armFar.sleeve",
        "image": "A/them.armFar.sleeve",
-       "at": [74,58]
+       "at": [73,58]
+      },
+      {
+       "part": "them.armNear.upper",
+       "image": "A/them.armNear.upper",
+       "at": [48,58]
+      },
+      {
+       "part": "them.armNear.fore",
+       "image": "A/them.armNear.fore",
+       "at": [48,71]
+      },
+      {
+       "part": "them.armNear.sleeve",
+       "image": "A/them.armNear.sleeve",
+       "at": [48,58]
       },
       {
        "part": "them.body",
        "image": "A/them.body",
-       "at": [53,56]
-      },
-      {
-       "part": "them.hairBack",
-       "image": "A/them.hairBack",
-       "at": [50,27]
+       "at": [52,56]
       },
       {
        "part": "them.head",
        "image": "A/them.head",
-       "at": [52,29]
+       "at": [57,36]
       },
       {
        "part": "them.face",
@@ -864,26 +962,6 @@
        "at": [50,27]
       },
       {
-       "part": "them.armNear.upper",
-       "image": "A/them.armNear.upper",
-       "at": [49,59]
-      },
-      {
-       "part": "them.armNear.fore",
-       "image": "A/them.armNear.fore",
-       "at": [29,64]
-      },
-      {
-       "part": "them.armNear.sleeve",
-       "image": "A/them.armNear.sleeve",
-       "at": [49,58]
-      },
-      {
-       "part": "them.hand",
-       "image": "A/them.hand",
-       "at": [24,64]
-      },
-      {
        "part": "you.armHair",
        "image": "A/you.armHair~hair3",
        "at": [67,30]
@@ -894,14 +972,29 @@
        "at": [61,25]
       }
      ],
-     "turn": {
-      "pivot": [64,54],
-      "tip": 9
-     }
+     "turns": [
+      {
+       "parts": [
+        "them.hairBack",
+        "them.head",
+        "them.face",
+        "them.hair"
+       ],
+       "pivot": [64,54],
+       "tip": 9,
+       "face": [-2,0],
+       "crisp": "them.face"
+      }
+     ]
     },
     "nuzzle": {
      "said": "A nuzzle into your neck",
      "layers": [
+      {
+       "part": "them.hairBack",
+       "image": "A/them.hairBack",
+       "at": [46,27]
+      },
       {
        "part": "you.neck",
        "image": "A/you.neck",
@@ -924,13 +1017,13 @@
       },
       {
        "part": "you.armRound",
-       "image": "A/you.armRound",
-       "at": [49,36]
+       "image": "A/you.armRound~nuzzle",
+       "at": [48,36]
       },
       {
        "part": "you.head",
        "image": "A/you.head",
-       "at": [26,6]
+       "at": [26,12]
       },
       {
        "part": "you.face",
@@ -938,54 +1031,64 @@
        "at": [31,14]
       },
       {
-       "part": "you.hair",
-       "image": "A/you.hair",
-       "at": [27,4]
-      },
-      {
        "part": "you.beard",
        "image": "A/you.beard",
        "at": [28,24]
       },
       {
+       "part": "you.hair",
+       "image": "A/you.hair",
+       "at": [27,4]
+      },
+      {
        "part": "them.neck",
-       "image": "A/them.neck~nuzzle",
-       "at": [56,46]
+       "image": "A/them.neck",
+       "at": [56,50]
       },
       {
        "part": "them.armFar.upper",
-       "image": "A/them.armFar.upper",
-       "at": [75,58]
+       "image": "A/them.armFar.upper~nuzzle",
+       "at": [71,58]
       },
       {
        "part": "them.armFar.fore",
-       "image": "A/them.armFar.fore",
+       "image": "A/them.armFar.fore~nuzzle",
        "at": [77,71]
       },
       {
        "part": "them.armFar.sleeve",
-       "image": "A/them.armFar.sleeve",
-       "at": [74,58]
+       "image": "A/them.armFar.sleeve~nuzzle",
+       "at": [70,58]
+      },
+      {
+       "part": "them.armNear.upper",
+       "image": "A/them.armNear.upper~nuzzle",
+       "at": [47,58]
+      },
+      {
+       "part": "them.armNear.fore",
+       "image": "A/them.armNear.fore~nuzzle",
+       "at": [47,71]
+      },
+      {
+       "part": "them.armNear.sleeve",
+       "image": "A/them.armNear.sleeve~nuzzle",
+       "at": [46,58]
       },
       {
        "part": "them.body",
-       "image": "A/them.body",
-       "at": [53,56]
-      },
-      {
-       "part": "them.hairBack",
-       "image": "A/them.hairBack",
-       "at": [46,27]
+       "image": "A/them.body~nuzzle",
+       "at": [49,56]
       },
       {
        "part": "them.head",
        "image": "A/them.head",
-       "at": [48,29]
+       "at": [53,36]
       },
       {
        "part": "them.face",
        "image": "A/them.face~nuzzle",
-       "at": [51,38]
+       "at": [53,38]
       },
       {
        "part": "them.hair",
@@ -993,39 +1096,34 @@
        "at": [46,27]
       },
       {
-       "part": "them.armNear.upper",
-       "image": "A/them.armNear.upper",
-       "at": [49,59]
-      },
-      {
-       "part": "them.armNear.fore",
-       "image": "A/them.armNear.fore",
-       "at": [29,64]
-      },
-      {
-       "part": "them.armNear.sleeve",
-       "image": "A/them.armNear.sleeve",
-       "at": [49,58]
-      },
-      {
-       "part": "them.hand",
-       "image": "A/them.hand",
-       "at": [24,64]
-      },
-      {
        "part": "you.hand",
-       "image": "A/you.hand",
-       "at": [77,63]
+       "image": "A/you.hand~nuzzle",
+       "at": [72,63]
       }
      ],
-     "turn": {
-      "pivot": [60,54],
-      "tip": 13
-     }
+     "turns": [
+      {
+       "parts": [
+        "them.hairBack",
+        "them.head",
+        "them.face",
+        "them.hair"
+       ],
+       "pivot": [60,54],
+       "tip": 13,
+       "face": [-2,0],
+       "crisp": "them.face"
+      }
+     ]
     },
     "asleep": {
      "said": "Asleep on you",
      "layers": [
+      {
+       "part": "them.hairBack",
+       "image": "A/them.hairBack",
+       "at": [47,30]
+      },
       {
        "part": "you.neck",
        "image": "A/you.neck",
@@ -1048,13 +1146,13 @@
       },
       {
        "part": "you.armRound",
-       "image": "A/you.armRound",
+       "image": "A/you.armRound~asleep",
        "at": [49,36]
       },
       {
        "part": "you.head",
        "image": "A/you.head",
-       "at": [26,6]
+       "at": [26,12]
       },
       {
        "part": "you.face",
@@ -1062,49 +1160,59 @@
        "at": [31,14]
       },
       {
-       "part": "you.hair",
-       "image": "A/you.hair",
-       "at": [27,4]
-      },
-      {
        "part": "you.beard",
        "image": "A/you.beard",
        "at": [28,24]
       },
       {
+       "part": "you.hair",
+       "image": "A/you.hair",
+       "at": [27,4]
+      },
+      {
        "part": "them.neck",
        "image": "A/them.neck~asleep",
-       "at": [57,49]
+       "at": [57,53]
       },
       {
        "part": "them.armFar.upper",
-       "image": "A/them.armFar.upper",
-       "at": [75,58]
+       "image": "A/them.armFar.upper~asleep",
+       "at": [71,58]
       },
       {
        "part": "them.armFar.fore",
-       "image": "A/them.armFar.fore",
+       "image": "A/them.armFar.fore~asleep",
        "at": [77,71]
       },
       {
        "part": "them.armFar.sleeve",
-       "image": "A/them.armFar.sleeve",
-       "at": [74,58]
+       "image": "A/them.armFar.sleeve~asleep",
+       "at": [71,58]
+      },
+      {
+       "part": "them.armNear.upper",
+       "image": "A/them.armNear.upper~asleep",
+       "at": [47,58]
+      },
+      {
+       "part": "them.armNear.fore",
+       "image": "A/them.armNear.fore~asleep",
+       "at": [48,71]
+      },
+      {
+       "part": "them.armNear.sleeve",
+       "image": "A/them.armNear.sleeve~asleep",
+       "at": [47,58]
       },
       {
        "part": "them.body",
-       "image": "A/them.body",
-       "at": [53,56]
-      },
-      {
-       "part": "them.hairBack",
-       "image": "A/them.hairBack",
-       "at": [47,30]
+       "image": "A/them.body~asleep",
+       "at": [49,56]
       },
       {
        "part": "them.head",
        "image": "A/them.head",
-       "at": [49,32]
+       "at": [54,39]
       },
       {
        "part": "them.face",
@@ -1117,143 +1225,161 @@
        "at": [47,30]
       },
       {
-       "part": "them.armNear.upper",
-       "image": "A/them.armNear.upper",
-       "at": [49,59]
-      },
-      {
-       "part": "them.armNear.fore",
-       "image": "A/them.armNear.fore",
-       "at": [29,64]
-      },
-      {
-       "part": "them.armNear.sleeve",
-       "image": "A/them.armNear.sleeve",
-       "at": [49,58]
-      },
-      {
-       "part": "them.hand",
-       "image": "A/them.hand",
-       "at": [24,64]
-      },
-      {
        "part": "you.hand",
-       "image": "A/you.hand",
-       "at": [77,63]
+       "image": "A/you.hand~asleep",
+       "at": [73,63]
       }
      ],
-     "turn": {
-      "pivot": [61,57],
-      "tip": 14
-     }
+     "turns": [
+      {
+       "parts": [
+        "them.hairBack",
+        "them.head",
+        "them.face",
+        "them.hair"
+       ],
+       "pivot": [61,57],
+       "tip": 14,
+       "face": [-2,0],
+       "crisp": "them.face"
+      }
+     ]
     },
     "kiss": {
      "said": "Kissing",
      "layers": [
       {
+       "part": "them.profile.hairBack",
+       "image": "A/them.profile.hairBack",
+       "at": [49,20]
+      },
+      {
        "part": "you.body",
        "image": "A/you.body~kiss",
-       "at": [21,45]
+       "at": [14,41]
       },
       {
        "part": "you.armFar.upper",
        "image": "A/you.armFar.upper~kiss",
-       "at": [17,44]
+       "at": [9,41]
       },
       {
        "part": "you.armFar.fore",
        "image": "A/you.armFar.fore~kiss",
-       "at": [17,58]
+       "at": [9,57]
       },
       {
        "part": "you.armRound",
        "image": "A/you.armRound~kiss",
-       "at": [49,47]
+       "at": [42,43]
       },
       {
        "part": "them.armFar.upper",
        "image": "A/them.armFar.upper~kiss",
-       "at": [67,53]
+       "at": [56,49]
       },
       {
        "part": "them.armFar.fore",
        "image": "A/them.armFar.fore~kiss",
-       "at": [69,66]
+       "at": [60,62]
       },
       {
        "part": "them.armFar.sleeve",
        "image": "A/them.armFar.sleeve~kiss",
-       "at": [66,53]
-      },
-      {
-       "part": "them.body",
-       "image": "A/them.body~kiss",
-       "at": [45,51]
+       "at": [55,48]
       },
       {
        "part": "them.armNear.upper",
        "image": "A/them.armNear.upper~kiss",
-       "at": [41,54]
+       "at": [31,49]
       },
       {
        "part": "them.armNear.fore",
        "image": "A/them.armNear.fore~kiss",
-       "at": [29,61]
+       "at": [31,62]
       },
       {
        "part": "them.armNear.sleeve",
        "image": "A/them.armNear.sleeve~kiss",
-       "at": [42,53]
+       "at": [31,48]
       },
       {
-       "part": "them.hand",
-       "image": "A/them.hand",
-       "at": [24,64]
+       "part": "them.body",
+       "image": "A/them.body~kiss",
+       "at": [34,47]
+      },
+      {
+       "part": "you.neck",
+       "image": "A/you.neck~kiss",
+       "at": [26,31]
       },
       {
        "part": "you.profile",
        "image": "A/you.profile",
-       "at": [27,22]
+       "at": [23,20]
       },
       {
        "part": "you.profile.face",
        "image": "A/you.profile.face",
-       "at": [44,31]
+       "at": [35,20]
+      },
+      {
+       "part": "you.profile.beard",
+       "image": "A/you.profile.beard",
+       "at": [28,31]
       },
       {
        "part": "you.profile.hair",
        "image": "A/you.profile.hair",
-       "at": [26,21]
+       "at": [17,10]
       },
       {
-       "part": "you.profileBeard",
-       "image": "A/you.profileBeard",
-       "at": [37,42]
-      },
-      {
-       "part": "them.profile.hairBack",
-       "image": "A/them.profile.hairBack",
-       "at": [59,25]
+       "part": "them.neck",
+       "image": "A/them.neck~kiss",
+       "at": [43,37]
       },
       {
        "part": "them.profile",
        "image": "A/them.profile",
-       "at": [48,22]
+       "at": [38,26]
       },
       {
        "part": "them.profile.face",
        "image": "A/them.profile.face",
-       "at": [49,32]
+       "at": [39,27]
       },
       {
        "part": "them.profile.hair",
        "image": "A/them.profile.hair",
-       "at": [50,21]
+       "at": [40,16]
       },
       {
        "part": "you.hand",
        "image": "A/you.hand~kiss",
-       "at": [69,58]
+       "at": [58,53]
+      }
+     ],
+     "turns": [
+      {
+       "parts": [
+        "you.profile",
+        "you.profile.hairBack",
+        "you.profile.face",
+        "you.profile.beard",
+        "you.profile.hair"
+       ],
+       "pivot": [31.5,34],
+       "tip": -14
+      },
+      {
+       "parts": [
+        "them.profile",
+        "them.profile.hairBack",
+        "them.profile.face",
+        "them.profile.hair"
+       ],
+       "pivot": [48.5,40],
+       "tip": -26
       }
      ]
     }
@@ -1273,16 +1399,16 @@
       "at": [57,37]
      },
      "soft": {
-      "image": "A/them.face~soft",
+      "image": "A/them.face",
       "at": [57,38]
      },
      "tender": {
       "image": "A/them.face~tender",
-      "at": [55,37]
+      "at": [57,37]
      },
      "shy": {
       "image": "A/them.face~shy",
-      "at": [55,37]
+      "at": [57,37]
      },
      "sad": {
       "image": "A/them.face~sad",
@@ -1302,7 +1428,7 @@
      },
      "crying": {
       "image": "A/them.face~crying",
-      "at": [55,37]
+      "at": [57,37]
      },
      "wince": {
       "image": "A/them.face~wince",
@@ -1314,7 +1440,7 @@
      },
      "pout": {
       "image": "A/them.face~pout",
-      "at": [55,38]
+      "at": [57,38]
      },
      "defiant": {
       "image": "A/them.face~defiant",
@@ -1341,15 +1467,15 @@
       "at": [57,37]
      },
      "content": {
-      "image": "A/them.face",
+      "image": "A/them.face~content",
       "at": [57,38]
      },
      "kiss": {
       "image": "A/them.face~kiss",
-      "at": [55,37]
+      "at": [57,37]
      },
      "blink": {
-      "image": "A/them.face",
+      "image": "A/them.face~content",
       "at": [57,38]
      }
     },
@@ -1405,6 +1531,11 @@
      "said": "Cuddled up",
      "layers": [
       {
+       "part": "you.hairBack",
+       "image": "B/you.hairBack",
+       "at": [24,4]
+      },
+      {
        "part": "you.neck",
        "image": "B/you.neck",
        "at": [34,25]
@@ -1430,14 +1561,9 @@
        "at": [48,36]
       },
       {
-       "part": "you.hairBack",
-       "image": "B/you.hairBack",
-       "at": [24,4]
-      },
-      {
        "part": "you.head",
        "image": "B/you.head",
-       "at": [26,6]
+       "at": [31,13]
       },
       {
        "part": "you.face",
@@ -1452,12 +1578,12 @@
       {
        "part": "them.neck",
        "image": "B/them.neck",
-       "at": [59,45]
+       "at": [59,50]
       },
       {
        "part": "them.armFar.upper",
        "image": "B/them.armFar.upper",
-       "at": [76,58]
+       "at": [75,58]
       },
       {
        "part": "them.armFar.fore",
@@ -1470,14 +1596,29 @@
        "at": [75,58]
       },
       {
+       "part": "them.armNear.upper",
+       "image": "B/them.armNear.upper",
+       "at": [47,58]
+      },
+      {
+       "part": "them.armNear.fore",
+       "image": "B/them.armNear.fore",
+       "at": [47,71]
+      },
+      {
+       "part": "them.armNear.sleeve",
+       "image": "B/them.armNear.sleeve",
+       "at": [47,58]
+      },
+      {
        "part": "them.body",
        "image": "B/them.body",
-       "at": [51,56]
+       "at": [50,56]
       },
       {
        "part": "them.head",
        "image": "B/them.head",
-       "at": [52,29]
+       "at": [52,35]
       },
       {
        "part": "them.face",
@@ -1490,39 +1631,34 @@
        "at": [53,27]
       },
       {
-       "part": "them.armNear.upper",
-       "image": "B/them.armNear.upper",
-       "at": [47,59]
-      },
-      {
-       "part": "them.armNear.fore",
-       "image": "B/them.armNear.fore",
-       "at": [29,64]
-      },
-      {
-       "part": "them.armNear.sleeve",
-       "image": "B/them.armNear.sleeve",
-       "at": [48,58]
-      },
-      {
-       "part": "them.hand",
-       "image": "B/them.hand",
-       "at": [24,64]
-      },
-      {
        "part": "you.hand",
        "image": "B/you.hand",
-       "at": [78,63]
+       "at": [77,63]
       }
      ],
-     "turn": {
-      "pivot": [64,54],
-      "tip": 9
-     }
+     "turns": [
+      {
+       "parts": [
+        "them.hairBack",
+        "them.head",
+        "them.face",
+        "them.hair"
+       ],
+       "pivot": [64,54],
+       "tip": 9,
+       "face": [-2,0],
+       "crisp": "them.face"
+      }
+     ]
     },
     "hold": {
      "said": "Holding them close",
      "layers": [
+      {
+       "part": "you.hairBack",
+       "image": "B/you.hairBack",
+       "at": [24,4]
+      },
       {
        "part": "you.neck",
        "image": "B/you.neck",
@@ -1540,18 +1676,13 @@
       },
       {
        "part": "you.armRound",
-       "image": "B/you.armRound",
-       "at": [48,36]
-      },
-      {
-       "part": "you.hairBack",
-       "image": "B/you.hairBack",
-       "at": [24,4]
+       "image": "B/you.armRound~hold",
+       "at": [47,36]
       },
       {
        "part": "you.head",
        "image": "B/you.head",
-       "at": [26,6]
+       "at": [31,13]
       },
       {
        "part": "you.face",
@@ -1566,67 +1697,62 @@
       {
        "part": "them.neck",
        "image": "B/them.neck~hold",
-       "at": [58,46]
+       "at": [54,50]
       },
       {
        "part": "them.armFar.upper",
        "image": "B/them.armFar.upper",
-       "at": [76,58]
+       "at": [70,57]
       },
       {
        "part": "them.armFar.fore",
        "image": "B/them.armFar.fore",
-       "at": [78,71]
+       "at": [73,70]
       },
       {
        "part": "them.armFar.sleeve",
        "image": "B/them.armFar.sleeve",
-       "at": [75,58]
-      },
-      {
-       "part": "them.body",
-       "image": "B/them.body",
-       "at": [51,56]
-      },
-      {
-       "part": "them.head",
-       "image": "B/them.head",
-       "at": [51,30]
-      },
-      {
-       "part": "them.face",
-       "image": "B/them.face",
-       "at": [56,38]
-      },
-      {
-       "part": "them.hair",
-       "image": "B/them.hair",
-       "at": [52,28]
+       "at": [70,57]
       },
       {
        "part": "them.armNear.upper",
        "image": "B/them.armNear.upper",
-       "at": [47,59]
+       "at": [42,57]
       },
       {
        "part": "them.armNear.fore",
-       "image": "B/them.armNear.fore",
-       "at": [29,64]
+       "image": "B/them.armNear.fore~hold",
+       "at": [42,70]
       },
       {
        "part": "them.armNear.sleeve",
-       "image": "B/them.armNear.sleeve",
-       "at": [48,58]
+       "image": "B/them.armNear.sleeve~hold",
+       "at": [42,57]
       },
       {
-       "part": "them.hand",
-       "image": "B/them.hand",
-       "at": [24,64]
+       "part": "them.body",
+       "image": "B/them.body~hold",
+       "at": [45,55]
+      },
+      {
+       "part": "them.head",
+       "image": "B/them.head",
+       "at": [47,35]
+      },
+      {
+       "part": "them.face",
+       "image": "B/them.face",
+       "at": [52,37]
+      },
+      {
+       "part": "them.hair",
+       "image": "B/them.hair",
+       "at": [48,27]
       },
       {
        "part": "you.hand",
        "image": "B/you.hand",
-       "at": [78,63]
+       "at": [72,62]
       },
       {
        "part": "you.armHold",
@@ -1636,17 +1762,32 @@
       {
        "part": "you.handHold",
        "image": "B/you.handHold",
-       "at": [72,67]
+       "at": [66,66]
       }
      ],
-     "turn": {
-      "pivot": [63,55],
-      "tip": 11
-     }
+     "turns": [
+      {
+       "parts": [
+        "them.hairBack",
+        "them.head",
+        "them.face",
+        "them.hair"
+       ],
+       "pivot": [59,54],
+       "tip": 11,
+       "face": [-2,0],
+       "crisp": "them.face"
+      }
+     ]
     },
     "hair": {
      "said": "Stroking their hair (1 of 3)",
      "layers": [
+      {
+       "part": "you.hairBack",
+       "image": "B/you.hairBack",
+       "at": [24,4]
+      },
       {
        "part": "you.neck",
        "image": "B/you.neck",
@@ -1673,14 +1814,9 @@
        "at": [48,36]
       },
       {
-       "part": "you.hairBack",
-       "image": "B/you.hairBack",
-       "at": [24,4]
-      },
-      {
        "part": "you.head",
        "image": "B/you.head",
-       "at": [26,6]
+       "at": [31,13]
       },
       {
        "part": "you.face",
@@ -1695,12 +1831,12 @@
       {
        "part": "them.neck",
        "image": "B/them.neck",
-       "at": [59,45]
+       "at": [59,50]
       },
       {
        "part": "them.armFar.upper",
        "image": "B/them.armFar.upper",
-       "at": [76,58]
+       "at": [75,58]
       },
       {
        "part": "them.armFar.fore",
@@ -1713,14 +1849,29 @@
        "at": [75,58]
       },
       {
+       "part": "them.armNear.upper",
+       "image": "B/them.armNear.upper",
+       "at": [47,58]
+      },
+      {
+       "part": "them.armNear.fore",
+       "image": "B/them.armNear.fore",
+       "at": [47,71]
+      },
+      {
+       "part": "them.armNear.sleeve",
+       "image": "B/them.armNear.sleeve",
+       "at": [47,58]
+      },
+      {
        "part": "them.body",
        "image": "B/them.body",
-       "at": [51,56]
+       "at": [50,56]
       },
       {
        "part": "them.head",
        "image": "B/them.head",
-       "at": [52,29]
+       "at": [52,35]
       },
       {
        "part": "them.face",
@@ -1731,26 +1882,6 @@
        "part": "them.hair",
        "image": "B/them.hair",
        "at": [53,27]
-      },
-      {
-       "part": "them.armNear.upper",
-       "image": "B/them.armNear.upper",
-       "at": [47,59]
-      },
-      {
-       "part": "them.armNear.fore",
-       "image": "B/them.armNear.fore",
-       "at": [29,64]
-      },
-      {
-       "part": "them.armNear.sleeve",
-       "image": "B/them.armNear.sleeve",
-       "at": [48,58]
-      },
-      {
-       "part": "them.hand",
-       "image": "B/them.hand",
-       "at": [24,64]
       },
       {
        "part": "you.armHair",
@@ -1763,14 +1894,29 @@
        "at": [65,25]
       }
      ],
-     "turn": {
-      "pivot": [64,54],
-      "tip": 9
-     }
+     "turns": [
+      {
+       "parts": [
+        "them.hairBack",
+        "them.head",
+        "them.face",
+        "them.hair"
+       ],
+       "pivot": [64,54],
+       "tip": 9,
+       "face": [-2,0],
+       "crisp": "them.face"
+      }
+     ]
     },
     "hair2": {
      "said": "Stroking their hair (2 of 3)",
      "layers": [
+      {
+       "part": "you.hairBack",
+       "image": "B/you.hairBack",
+       "at": [24,4]
+      },
       {
        "part": "you.neck",
        "image": "B/you.neck",
@@ -1797,14 +1943,9 @@
        "at": [48,36]
       },
       {
-       "part": "you.hairBack",
-       "image": "B/you.hairBack",
-       "at": [24,4]
-      },
-      {
        "part": "you.head",
        "image": "B/you.head",
-       "at": [26,6]
+       "at": [31,13]
       },
       {
        "part": "you.face",
@@ -1819,12 +1960,12 @@
       {
        "part": "them.neck",
        "image": "B/them.neck",
-       "at": [59,45]
+       "at": [59,50]
       },
       {
        "part": "them.armFar.upper",
        "image": "B/them.armFar.upper",
-       "at": [76,58]
+       "at": [75,58]
       },
       {
        "part": "them.armFar.fore",
@@ -1837,14 +1978,29 @@
        "at": [75,58]
       },
       {
+       "part": "them.armNear.upper",
+       "image": "B/them.armNear.upper",
+       "at": [47,58]
+      },
+      {
+       "part": "them.armNear.fore",
+       "image": "B/them.armNear.fore",
+       "at": [47,71]
+      },
+      {
+       "part": "them.armNear.sleeve",
+       "image": "B/them.armNear.sleeve",
+       "at": [47,58]
+      },
+      {
        "part": "them.body",
        "image": "B/them.body",
-       "at": [51,56]
+       "at": [50,56]
       },
       {
        "part": "them.head",
        "image": "B/them.head",
-       "at": [52,29]
+       "at": [52,35]
       },
       {
        "part": "them.face",
@@ -1855,26 +2011,6 @@
        "part": "them.hair",
        "image": "B/them.hair",
        "at": [53,27]
-      },
-      {
-       "part": "them.armNear.upper",
-       "image": "B/them.armNear.upper",
-       "at": [47,59]
-      },
-      {
-       "part": "them.armNear.fore",
-       "image": "B/them.armNear.fore",
-       "at": [29,64]
-      },
-      {
-       "part": "them.armNear.sleeve",
-       "image": "B/them.armNear.sleeve",
-       "at": [48,58]
-      },
-      {
-       "part": "them.hand",
-       "image": "B/them.hand",
-       "at": [24,64]
       },
       {
        "part": "you.armHair",
@@ -1887,14 +2023,29 @@
        "at": [63,26]
       }
      ],
-     "turn": {
-      "pivot": [64,54],
-      "tip": 9
-     }
+     "turns": [
+      {
+       "parts": [
+        "them.hairBack",
+        "them.head",
+        "them.face",
+        "them.hair"
+       ],
+       "pivot": [64,54],
+       "tip": 9,
+       "face": [-2,0],
+       "crisp": "them.face"
+      }
+     ]
     },
     "hair3": {
      "said": "Stroking their hair (3 of 3)",
      "layers": [
+      {
+       "part": "you.hairBack",
+       "image": "B/you.hairBack",
+       "at": [24,4]
+      },
       {
        "part": "you.neck",
        "image": "B/you.neck",
@@ -1921,14 +2072,9 @@
        "at": [48,36]
       },
       {
-       "part": "you.hairBack",
-       "image": "B/you.hairBack",
-       "at": [24,4]
-      },
-      {
        "part": "you.head",
        "image": "B/you.head",
-       "at": [26,6]
+       "at": [31,13]
       },
       {
        "part": "you.face",
@@ -1943,12 +2089,12 @@
       {
        "part": "them.neck",
        "image": "B/them.neck",
-       "at": [59,45]
+       "at": [59,50]
       },
       {
        "part": "them.armFar.upper",
        "image": "B/them.armFar.upper",
-       "at": [76,58]
+       "at": [75,58]
       },
       {
        "part": "them.armFar.fore",
@@ -1961,14 +2107,29 @@
        "at": [75,58]
       },
       {
+       "part": "them.armNear.upper",
+       "image": "B/them.armNear.upper",
+       "at": [47,58]
+      },
+      {
+       "part": "them.armNear.fore",
+       "image": "B/them.armNear.fore",
+       "at": [47,71]
+      },
+      {
+       "part": "them.armNear.sleeve",
+       "image": "B/them.armNear.sleeve",
+       "at": [47,58]
+      },
+      {
        "part": "them.body",
        "image": "B/them.body",
-       "at": [51,56]
+       "at": [50,56]
       },
       {
        "part": "them.head",
        "image": "B/them.head",
-       "at": [52,29]
+       "at": [52,35]
       },
       {
        "part": "them.face",
@@ -1981,26 +2142,6 @@
        "at": [53,27]
       },
       {
-       "part": "them.armNear.upper",
-       "image": "B/them.armNear.upper",
-       "at": [47,59]
-      },
-      {
-       "part": "them.armNear.fore",
-       "image": "B/them.armNear.fore",
-       "at": [29,64]
-      },
-      {
-       "part": "them.armNear.sleeve",
-       "image": "B/them.armNear.sleeve",
-       "at": [48,58]
-      },
-      {
-       "part": "them.hand",
-       "image": "B/them.hand",
-       "at": [24,64]
-      },
-      {
        "part": "you.armHair",
        "image": "B/you.armHair~hair3",
        "at": [67,30]
@@ -2011,14 +2152,29 @@
        "at": [61,25]
       }
      ],
-     "turn": {
-      "pivot": [64,54],
-      "tip": 9
-     }
+     "turns": [
+      {
+       "parts": [
+        "them.hairBack",
+        "them.head",
+        "them.face",
+        "them.hair"
+       ],
+       "pivot": [64,54],
+       "tip": 9,
+       "face": [-2,0],
+       "crisp": "them.face"
+      }
+     ]
     },
     "nuzzle": {
      "said": "A nuzzle into your neck",
      "layers": [
+      {
+       "part": "you.hairBack",
+       "image": "B/you.hairBack",
+       "at": [24,4]
+      },
       {
        "part": "you.neck",
        "image": "B/you.neck",
@@ -2041,18 +2197,13 @@
       },
       {
        "part": "you.armRound",
-       "image": "B/you.armRound",
+       "image": "B/you.armRound~nuzzle",
        "at": [48,36]
-      },
-      {
-       "part": "you.hairBack",
-       "image": "B/you.hairBack",
-       "at": [24,4]
       },
       {
        "part": "you.head",
        "image": "B/you.head",
-       "at": [26,6]
+       "at": [31,13]
       },
       {
        "part": "you.face",
@@ -2066,33 +2217,48 @@
       },
       {
        "part": "them.neck",
-       "image": "B/them.neck~nuzzle",
-       "at": [55,45]
+       "image": "B/them.neck",
+       "at": [55,50]
       },
       {
        "part": "them.armFar.upper",
-       "image": "B/them.armFar.upper",
-       "at": [76,58]
+       "image": "B/them.armFar.upper~nuzzle",
+       "at": [72,58]
       },
       {
        "part": "them.armFar.fore",
-       "image": "B/them.armFar.fore",
+       "image": "B/them.armFar.fore~nuzzle",
        "at": [78,71]
       },
       {
        "part": "them.armFar.sleeve",
-       "image": "B/them.armFar.sleeve",
-       "at": [75,58]
+       "image": "B/them.armFar.sleeve~nuzzle",
+       "at": [71,58]
+      },
+      {
+       "part": "them.armNear.upper",
+       "image": "B/them.armNear.upper~nuzzle",
+       "at": [45,58]
+      },
+      {
+       "part": "them.armNear.fore",
+       "image": "B/them.armNear.fore~nuzzle",
+       "at": [46,71]
+      },
+      {
+       "part": "them.armNear.sleeve",
+       "image": "B/them.armNear.sleeve~nuzzle",
+       "at": [45,58]
       },
       {
        "part": "them.body",
-       "image": "B/them.body",
-       "at": [51,56]
+       "image": "B/them.body~nuzzle",
+       "at": [47,56]
       },
       {
        "part": "them.head",
        "image": "B/them.head",
-       "at": [48,29]
+       "at": [48,35]
       },
       {
        "part": "them.face",
@@ -2105,39 +2271,34 @@
        "at": [49,27]
       },
       {
-       "part": "them.armNear.upper",
-       "image": "B/them.armNear.upper",
-       "at": [47,59]
-      },
-      {
-       "part": "them.armNear.fore",
-       "image": "B/them.armNear.fore",
-       "at": [29,64]
-      },
-      {
-       "part": "them.armNear.sleeve",
-       "image": "B/them.armNear.sleeve",
-       "at": [48,58]
-      },
-      {
-       "part": "them.hand",
-       "image": "B/them.hand",
-       "at": [24,64]
-      },
-      {
        "part": "you.hand",
-       "image": "B/you.hand",
-       "at": [78,63]
+       "image": "B/you.hand~nuzzle",
+       "at": [74,63]
       }
      ],
-     "turn": {
-      "pivot": [60,54],
-      "tip": 13
-     }
+     "turns": [
+      {
+       "parts": [
+        "them.hairBack",
+        "them.head",
+        "them.face",
+        "them.hair"
+       ],
+       "pivot": [60,54],
+       "tip": 13,
+       "face": [-2,0],
+       "crisp": "them.face"
+      }
+     ]
     },
     "asleep": {
      "said": "Asleep on you",
      "layers": [
+      {
+       "part": "you.hairBack",
+       "image": "B/you.hairBack",
+       "at": [24,4]
+      },
       {
        "part": "you.neck",
        "image": "B/you.neck",
@@ -2160,18 +2321,13 @@
       },
       {
        "part": "you.armRound",
-       "image": "B/you.armRound",
+       "image": "B/you.armRound~asleep",
        "at": [48,36]
-      },
-      {
-       "part": "you.hairBack",
-       "image": "B/you.hairBack",
-       "at": [24,4]
       },
       {
        "part": "you.head",
        "image": "B/you.head",
-       "at": [26,6]
+       "at": [31,13]
       },
       {
        "part": "you.face",
@@ -2186,32 +2342,47 @@
       {
        "part": "them.neck",
        "image": "B/them.neck~asleep",
-       "at": [56,48]
+       "at": [56,53]
       },
       {
        "part": "them.armFar.upper",
-       "image": "B/them.armFar.upper",
-       "at": [76,58]
+       "image": "B/them.armFar.upper~asleep",
+       "at": [73,58]
       },
       {
        "part": "them.armFar.fore",
-       "image": "B/them.armFar.fore",
+       "image": "B/them.armFar.fore~asleep",
        "at": [78,71]
       },
       {
        "part": "them.armFar.sleeve",
-       "image": "B/them.armFar.sleeve",
-       "at": [75,58]
+       "image": "B/them.armFar.sleeve~asleep",
+       "at": [72,58]
+      },
+      {
+       "part": "them.armNear.upper",
+       "image": "B/them.armNear.upper~asleep",
+       "at": [46,58]
+      },
+      {
+       "part": "them.armNear.fore",
+       "image": "B/them.armNear.fore~asleep",
+       "at": [46,71]
+      },
+      {
+       "part": "them.armNear.sleeve",
+       "image": "B/them.armNear.sleeve~asleep",
+       "at": [45,58]
       },
       {
        "part": "them.body",
-       "image": "B/them.body",
-       "at": [51,56]
+       "image": "B/them.body~asleep",
+       "at": [48,56]
       },
       {
        "part": "them.head",
        "image": "B/them.head",
-       "at": [49,32]
+       "at": [49,38]
       },
       {
        "part": "them.face",
@@ -2224,138 +2395,156 @@
        "at": [50,30]
       },
       {
-       "part": "them.armNear.upper",
-       "image": "B/them.armNear.upper",
-       "at": [47,59]
-      },
-      {
-       "part": "them.armNear.fore",
-       "image": "B/them.armNear.fore",
-       "at": [29,64]
-      },
-      {
-       "part": "them.armNear.sleeve",
-       "image": "B/them.armNear.sleeve",
-       "at": [48,58]
-      },
-      {
-       "part": "them.hand",
-       "image": "B/them.hand",
-       "at": [24,64]
-      },
-      {
        "part": "you.hand",
-       "image": "B/you.hand",
-       "at": [78,63]
+       "image": "B/you.hand~asleep",
+       "at": [75,63]
       }
      ],
-     "turn": {
-      "pivot": [61,57],
-      "tip": 14
-     }
+     "turns": [
+      {
+       "parts": [
+        "them.hairBack",
+        "them.head",
+        "them.face",
+        "them.hair"
+       ],
+       "pivot": [61,57],
+       "tip": 14,
+       "face": [-2,0],
+       "crisp": "them.face"
+      }
+     ]
     },
     "kiss": {
      "said": "Kissing",
      "layers": [
       {
+       "part": "you.profile.hairBack",
+       "image": "B/you.profile.hairBack",
+       "at": [16,14]
+      },
+      {
        "part": "you.body",
        "image": "B/you.body~kiss",
-       "at": [23,45]
+       "at": [16,41]
       },
       {
        "part": "you.armFar.upper",
        "image": "B/you.armFar.upper~kiss",
-       "at": [19,44]
+       "at": [11,41]
       },
       {
        "part": "you.armFar.fore",
        "image": "B/you.armFar.fore~kiss",
-       "at": [19,58]
+       "at": [11,57]
       },
       {
        "part": "you.armRound",
        "image": "B/you.armRound~kiss",
-       "at": [48,47]
+       "at": [40,43]
       },
       {
        "part": "them.armFar.upper",
        "image": "B/them.armFar.upper~kiss",
-       "at": [69,53]
+       "at": [58,49]
       },
       {
        "part": "them.armFar.fore",
        "image": "B/them.armFar.fore~kiss",
-       "at": [71,66]
+       "at": [62,62]
       },
       {
        "part": "them.armFar.sleeve",
        "image": "B/them.armFar.sleeve~kiss",
-       "at": [68,53]
-      },
-      {
-       "part": "them.body",
-       "image": "B/them.body~kiss",
-       "at": [44,51]
+       "at": [57,48]
       },
       {
        "part": "them.armNear.upper",
        "image": "B/them.armNear.upper~kiss",
-       "at": [40,54]
+       "at": [30,49]
       },
       {
        "part": "them.armNear.fore",
        "image": "B/them.armNear.fore~kiss",
-       "at": [29,61]
+       "at": [30,62]
       },
       {
        "part": "them.armNear.sleeve",
        "image": "B/them.armNear.sleeve~kiss",
-       "at": [40,53]
+       "at": [29,48]
       },
       {
-       "part": "them.hand",
-       "image": "B/them.hand",
-       "at": [24,64]
+       "part": "them.body",
+       "image": "B/them.body~kiss",
+       "at": [33,47]
       },
       {
-       "part": "you.profile.hairBack",
-       "image": "B/you.profile.hairBack",
-       "at": [25,25]
+       "part": "you.neck",
+       "image": "B/you.neck~kiss",
+       "at": [27,31]
       },
       {
        "part": "you.profile",
        "image": "B/you.profile",
-       "at": [27,22]
+       "at": [28,20]
       },
       {
        "part": "you.profile.face",
        "image": "B/you.profile.face",
-       "at": [44,32]
+       "at": [35,21]
       },
       {
        "part": "you.profile.hair",
        "image": "B/you.profile.hair",
-       "at": [26,21]
+       "at": [17,10]
+      },
+      {
+       "part": "them.neck",
+       "image": "B/them.neck~kiss",
+       "at": [42,37]
       },
       {
        "part": "them.profile",
        "image": "B/them.profile",
-       "at": [47,22]
+       "at": [37,26]
       },
       {
        "part": "them.profile.face",
        "image": "B/them.profile.face",
-       "at": [49,31]
+       "at": [39,26]
       },
       {
        "part": "them.profile.hair",
        "image": "B/them.profile.hair",
-       "at": [50,21]
+       "at": [40,16]
       },
       {
        "part": "you.hand",
        "image": "B/you.hand~kiss",
-       "at": [71,58]
+       "at": [59,53]
+      }
+     ],
+     "turns": [
+      {
+       "parts": [
+        "you.profile",
+        "you.profile.hairBack",
+        "you.profile.face",
+        "you.profile.beard",
+        "you.profile.hair"
+       ],
+       "pivot": [31.5,34],
+       "tip": -14
+      },
+      {
+       "parts": [
+        "them.profile",
+        "them.profile.hairBack",
+        "them.profile.face",
+        "them.profile.hair"
+       ],
+       "pivot": [48.5,40],
+       "tip": -26
       }
      ]
     }
@@ -2375,7 +2564,7 @@
       "at": [57,36]
      },
      "soft": {
-      "image": "B/them.face~soft",
+      "image": "B/them.face",
       "at": [57,37]
      },
      "tender": {
@@ -2443,7 +2632,7 @@
       "at": [57,36]
      },
      "content": {
-      "image": "B/them.face",
+      "image": "B/them.face~content",
       "at": [57,37]
      },
      "kiss": {
@@ -2451,7 +2640,7 @@
       "at": [55,36]
      },
      "blink": {
-      "image": "B/them.face",
+      "image": "B/them.face~content",
       "at": [57,37]
      }
     },
@@ -2507,6 +2696,11 @@
      "said": "Cuddled up",
      "layers": [
       {
+       "part": "them.hairBack",
+       "image": "C/them.hairBack",
+       "at": [50,28]
+      },
+      {
        "part": "you.neck",
        "image": "C/you.neck",
        "at": [33,25]
@@ -2534,7 +2728,7 @@
       {
        "part": "you.head",
        "image": "C/you.head",
-       "at": [26,6]
+       "at": [26,10]
       },
       {
        "part": "you.face",
@@ -2542,24 +2736,24 @@
        "at": [31,14]
       },
       {
-       "part": "you.hair",
-       "image": "C/you.hair",
-       "at": [27,5]
-      },
-      {
        "part": "you.beard",
        "image": "C/you.beard",
        "at": [27,21]
       },
       {
+       "part": "you.hair",
+       "image": "C/you.hair",
+       "at": [27,5]
+      },
+      {
        "part": "them.neck",
        "image": "C/them.neck",
-       "at": [60,46]
+       "at": [60,50]
       },
       {
        "part": "them.armFar.upper",
        "image": "C/them.armFar.upper",
-       "at": [75,58]
+       "at": [74,58]
       },
       {
        "part": "them.armFar.fore",
@@ -2567,19 +2761,24 @@
        "at": [77,71]
       },
       {
-       "part": "them.body",
-       "image": "C/them.body",
-       "at": [53,56]
+       "part": "them.armNear.upper",
+       "image": "C/them.armNear.upper",
+       "at": [48,58]
       },
       {
-       "part": "them.hairBack",
-       "image": "C/them.hairBack",
-       "at": [50,28]
+       "part": "them.armNear.fore",
+       "image": "C/them.armNear.fore",
+       "at": [48,71]
+      },
+      {
+       "part": "them.body",
+       "image": "C/them.body",
+       "at": [52,56]
       },
       {
        "part": "them.head",
        "image": "C/them.head",
-       "at": [52,29]
+       "at": [57,36]
       },
       {
        "part": "them.face",
@@ -2592,34 +2791,34 @@
        "at": [51,27]
       },
       {
-       "part": "them.armNear.upper",
-       "image": "C/them.armNear.upper",
-       "at": [49,59]
-      },
-      {
-       "part": "them.armNear.fore",
-       "image": "C/them.armNear.fore",
-       "at": [29,64]
-      },
-      {
-       "part": "them.hand",
-       "image": "C/them.hand",
-       "at": [24,64]
-      },
-      {
        "part": "you.hand",
        "image": "C/you.hand",
-       "at": [77,63]
+       "at": [76,63]
       }
      ],
-     "turn": {
-      "pivot": [64,54],
-      "tip": 9
-     }
+     "turns": [
+      {
+       "parts": [
+        "them.hairBack",
+        "them.head",
+        "them.face",
+        "them.hair"
+       ],
+       "pivot": [64,54],
+       "tip": 9,
+       "face": [-2,0],
+       "crisp": "them.face"
+      }
+     ]
     },
     "hold": {
      "said": "Holding them close",
      "layers": [
+      {
+       "part": "them.hairBack",
+       "image": "C/them.hairBack",
+       "at": [45,28]
+      },
       {
        "part": "you.neck",
        "image": "C/you.neck",
@@ -2637,13 +2836,13 @@
       },
       {
        "part": "you.armRound",
-       "image": "C/you.armRound",
-       "at": [49,36]
+       "image": "C/you.armRound~hold",
+       "at": [47,36]
       },
       {
        "part": "you.head",
        "image": "C/you.head",
-       "at": [26,6]
+       "at": [26,10]
       },
       {
        "part": "you.face",
@@ -2651,74 +2850,64 @@
        "at": [31,14]
       },
       {
-       "part": "you.hair",
-       "image": "C/you.hair",
-       "at": [27,5]
-      },
-      {
        "part": "you.beard",
        "image": "C/you.beard",
        "at": [27,21]
       },
       {
+       "part": "you.hair",
+       "image": "C/you.hair",
+       "at": [27,5]
+      },
+      {
        "part": "them.neck",
        "image": "C/them.neck~hold",
-       "at": [59,47]
+       "at": [55,50]
       },
       {
        "part": "them.armFar.upper",
-       "image": "C/them.armFar.upper",
-       "at": [75,58]
+       "image": "C/them.armFar.upper~hold",
+       "at": [69,57]
       },
       {
        "part": "them.armFar.fore",
        "image": "C/them.armFar.fore",
-       "at": [77,71]
-      },
-      {
-       "part": "them.body",
-       "image": "C/them.body",
-       "at": [53,56]
-      },
-      {
-       "part": "them.hairBack",
-       "image": "C/them.hairBack",
-       "at": [49,29]
-      },
-      {
-       "part": "them.head",
-       "image": "C/them.head",
-       "at": [51,30]
-      },
-      {
-       "part": "them.face",
-       "image": "C/them.face",
-       "at": [56,39]
-      },
-      {
-       "part": "them.hair",
-       "image": "C/them.hair",
-       "at": [50,28]
+       "at": [72,70]
       },
       {
        "part": "them.armNear.upper",
        "image": "C/them.armNear.upper",
-       "at": [49,59]
+       "at": [43,57]
       },
       {
        "part": "them.armNear.fore",
-       "image": "C/them.armNear.fore",
-       "at": [29,64]
+       "image": "C/them.armNear.fore~hold",
+       "at": [43,70]
       },
       {
-       "part": "them.hand",
-       "image": "C/them.hand",
-       "at": [24,64]
+       "part": "them.body",
+       "image": "C/them.body~hold",
+       "at": [47,55]
+      },
+      {
+       "part": "them.head",
+       "image": "C/them.head",
+       "at": [52,36]
+      },
+      {
+       "part": "them.face",
+       "image": "C/them.face",
+       "at": [52,38]
+      },
+      {
+       "part": "them.hair",
+       "image": "C/them.hair",
+       "at": [46,27]
       },
       {
        "part": "you.hand",
        "image": "C/you.hand",
-       "at": [77,63]
+       "at": [71,62]
       },
       {
        "part": "you.armHold",
@@ -2728,17 +2917,32 @@
       {
        "part": "you.handHold",
        "image": "C/you.handHold",
-       "at": [72,67]
+       "at": [66,66]
       }
      ],
-     "turn": {
-      "pivot": [63,55],
-      "tip": 11
-     }
+     "turns": [
+      {
+       "parts": [
+        "them.hairBack",
+        "them.head",
+        "them.face",
+        "them.hair"
+       ],
+       "pivot": [59,54],
+       "tip": 11,
+       "face": [-2,0],
+       "crisp": "them.face"
+      }
+     ]
     },
     "hair": {
      "said": "Stroking their hair (1 of 3)",
      "layers": [
+      {
+       "part": "them.hairBack",
+       "image": "C/them.hairBack",
+       "at": [50,28]
+      },
       {
        "part": "you.neck",
        "image": "C/you.neck",
@@ -2767,7 +2971,7 @@
       {
        "part": "you.head",
        "image": "C/you.head",
-       "at": [26,6]
+       "at": [26,10]
       },
       {
        "part": "you.face",
@@ -2775,24 +2979,24 @@
        "at": [31,14]
       },
       {
-       "part": "you.hair",
-       "image": "C/you.hair",
-       "at": [27,5]
-      },
-      {
        "part": "you.beard",
        "image": "C/you.beard",
        "at": [27,21]
       },
       {
+       "part": "you.hair",
+       "image": "C/you.hair",
+       "at": [27,5]
+      },
+      {
        "part": "them.neck",
        "image": "C/them.neck",
-       "at": [60,46]
+       "at": [60,50]
       },
       {
        "part": "them.armFar.upper",
        "image": "C/them.armFar.upper",
-       "at": [75,58]
+       "at": [74,58]
       },
       {
        "part": "them.armFar.fore",
@@ -2800,19 +3004,24 @@
        "at": [77,71]
       },
       {
-       "part": "them.body",
-       "image": "C/them.body",
-       "at": [53,56]
+       "part": "them.armNear.upper",
+       "image": "C/them.armNear.upper",
+       "at": [48,58]
       },
       {
-       "part": "them.hairBack",
-       "image": "C/them.hairBack",
-       "at": [50,28]
+       "part": "them.armNear.fore",
+       "image": "C/them.armNear.fore",
+       "at": [48,71]
+      },
+      {
+       "part": "them.body",
+       "image": "C/them.body",
+       "at": [52,56]
       },
       {
        "part": "them.head",
        "image": "C/them.head",
-       "at": [52,29]
+       "at": [57,36]
       },
       {
        "part": "them.face",
@@ -2823,21 +3032,6 @@
        "part": "them.hair",
        "image": "C/them.hair",
        "at": [51,27]
-      },
-      {
-       "part": "them.armNear.upper",
-       "image": "C/them.armNear.upper",
-       "at": [49,59]
-      },
-      {
-       "part": "them.armNear.fore",
-       "image": "C/them.armNear.fore",
-       "at": [29,64]
-      },
-      {
-       "part": "them.hand",
-       "image": "C/them.hand",
-       "at": [24,64]
       },
       {
        "part": "you.armHair",
@@ -2850,14 +3044,29 @@
        "at": [65,25]
       }
      ],
-     "turn": {
-      "pivot": [64,54],
-      "tip": 9
-     }
+     "turns": [
+      {
+       "parts": [
+        "them.hairBack",
+        "them.head",
+        "them.face",
+        "them.hair"
+       ],
+       "pivot": [64,54],
+       "tip": 9,
+       "face": [-2,0],
+       "crisp": "them.face"
+      }
+     ]
     },
     "hair2": {
      "said": "Stroking their hair (2 of 3)",
      "layers": [
+      {
+       "part": "them.hairBack",
+       "image": "C/them.hairBack",
+       "at": [50,28]
+      },
       {
        "part": "you.neck",
        "image": "C/you.neck",
@@ -2886,7 +3095,7 @@
       {
        "part": "you.head",
        "image": "C/you.head",
-       "at": [26,6]
+       "at": [26,10]
       },
       {
        "part": "you.face",
@@ -2894,24 +3103,24 @@
        "at": [31,14]
       },
       {
-       "part": "you.hair",
-       "image": "C/you.hair",
-       "at": [27,5]
-      },
-      {
        "part": "you.beard",
        "image": "C/you.beard",
        "at": [27,21]
       },
       {
+       "part": "you.hair",
+       "image": "C/you.hair",
+       "at": [27,5]
+      },
+      {
        "part": "them.neck",
        "image": "C/them.neck",
-       "at": [60,46]
+       "at": [60,50]
       },
       {
        "part": "them.armFar.upper",
        "image": "C/them.armFar.upper",
-       "at": [75,58]
+       "at": [74,58]
       },
       {
        "part": "them.armFar.fore",
@@ -2919,19 +3128,24 @@
        "at": [77,71]
       },
       {
-       "part": "them.body",
-       "image": "C/them.body",
-       "at": [53,56]
+       "part": "them.armNear.upper",
+       "image": "C/them.armNear.upper",
+       "at": [48,58]
       },
       {
-       "part": "them.hairBack",
-       "image": "C/them.hairBack",
-       "at": [50,28]
+       "part": "them.armNear.fore",
+       "image": "C/them.armNear.fore",
+       "at": [48,71]
+      },
+      {
+       "part": "them.body",
+       "image": "C/them.body",
+       "at": [52,56]
       },
       {
        "part": "them.head",
        "image": "C/them.head",
-       "at": [52,29]
+       "at": [57,36]
       },
       {
        "part": "them.face",
@@ -2942,21 +3156,6 @@
        "part": "them.hair",
        "image": "C/them.hair",
        "at": [51,27]
-      },
-      {
-       "part": "them.armNear.upper",
-       "image": "C/them.armNear.upper",
-       "at": [49,59]
-      },
-      {
-       "part": "them.armNear.fore",
-       "image": "C/them.armNear.fore",
-       "at": [29,64]
-      },
-      {
-       "part": "them.hand",
-       "image": "C/them.hand",
-       "at": [24,64]
       },
       {
        "part": "you.armHair",
@@ -2969,14 +3168,29 @@
        "at": [63,26]
       }
      ],
-     "turn": {
-      "pivot": [64,54],
-      "tip": 9
-     }
+     "turns": [
+      {
+       "parts": [
+        "them.hairBack",
+        "them.head",
+        "them.face",
+        "them.hair"
+       ],
+       "pivot": [64,54],
+       "tip": 9,
+       "face": [-2,0],
+       "crisp": "them.face"
+      }
+     ]
     },
     "hair3": {
      "said": "Stroking their hair (3 of 3)",
      "layers": [
+      {
+       "part": "them.hairBack",
+       "image": "C/them.hairBack",
+       "at": [50,28]
+      },
       {
        "part": "you.neck",
        "image": "C/you.neck",
@@ -3005,7 +3219,7 @@
       {
        "part": "you.head",
        "image": "C/you.head",
-       "at": [26,6]
+       "at": [26,10]
       },
       {
        "part": "you.face",
@@ -3013,24 +3227,24 @@
        "at": [31,14]
       },
       {
-       "part": "you.hair",
-       "image": "C/you.hair",
-       "at": [27,5]
-      },
-      {
        "part": "you.beard",
        "image": "C/you.beard",
        "at": [27,21]
       },
       {
+       "part": "you.hair",
+       "image": "C/you.hair",
+       "at": [27,5]
+      },
+      {
        "part": "them.neck",
        "image": "C/them.neck",
-       "at": [60,46]
+       "at": [60,50]
       },
       {
        "part": "them.armFar.upper",
        "image": "C/them.armFar.upper",
-       "at": [75,58]
+       "at": [74,58]
       },
       {
        "part": "them.armFar.fore",
@@ -3038,19 +3252,24 @@
        "at": [77,71]
       },
       {
-       "part": "them.body",
-       "image": "C/them.body",
-       "at": [53,56]
+       "part": "them.armNear.upper",
+       "image": "C/them.armNear.upper",
+       "at": [48,58]
       },
       {
-       "part": "them.hairBack",
-       "image": "C/them.hairBack",
-       "at": [50,28]
+       "part": "them.armNear.fore",
+       "image": "C/them.armNear.fore",
+       "at": [48,71]
+      },
+      {
+       "part": "them.body",
+       "image": "C/them.body",
+       "at": [52,56]
       },
       {
        "part": "them.head",
        "image": "C/them.head",
-       "at": [52,29]
+       "at": [57,36]
       },
       {
        "part": "them.face",
@@ -3063,21 +3282,6 @@
        "at": [51,27]
       },
       {
-       "part": "them.armNear.upper",
-       "image": "C/them.armNear.upper",
-       "at": [49,59]
-      },
-      {
-       "part": "them.armNear.fore",
-       "image": "C/them.armNear.fore",
-       "at": [29,64]
-      },
-      {
-       "part": "them.hand",
-       "image": "C/them.hand",
-       "at": [24,64]
-      },
-      {
        "part": "you.armHair",
        "image": "C/you.armHair~hair3",
        "at": [67,30]
@@ -3088,14 +3292,29 @@
        "at": [61,25]
       }
      ],
-     "turn": {
-      "pivot": [64,54],
-      "tip": 9
-     }
+     "turns": [
+      {
+       "parts": [
+        "them.hairBack",
+        "them.head",
+        "them.face",
+        "them.hair"
+       ],
+       "pivot": [64,54],
+       "tip": 9,
+       "face": [-2,0],
+       "crisp": "them.face"
+      }
+     ]
     },
     "nuzzle": {
      "said": "A nuzzle into your neck",
      "layers": [
+      {
+       "part": "them.hairBack",
+       "image": "C/them.hairBack",
+       "at": [46,28]
+      },
       {
        "part": "you.neck",
        "image": "C/you.neck",
@@ -3118,13 +3337,13 @@
       },
       {
        "part": "you.armRound",
-       "image": "C/you.armRound",
-       "at": [49,36]
+       "image": "C/you.armRound~nuzzle",
+       "at": [48,36]
       },
       {
        "part": "you.head",
        "image": "C/you.head",
-       "at": [26,6]
+       "at": [26,10]
       },
       {
        "part": "you.face",
@@ -3132,49 +3351,54 @@
        "at": [31,14]
       },
       {
-       "part": "you.hair",
-       "image": "C/you.hair",
-       "at": [27,5]
-      },
-      {
        "part": "you.beard",
        "image": "C/you.beard",
        "at": [27,21]
       },
       {
+       "part": "you.hair",
+       "image": "C/you.hair",
+       "at": [27,5]
+      },
+      {
        "part": "them.neck",
-       "image": "C/them.neck~nuzzle",
-       "at": [56,46]
+       "image": "C/them.neck",
+       "at": [56,50]
       },
       {
        "part": "them.armFar.upper",
-       "image": "C/them.armFar.upper",
-       "at": [75,58]
+       "image": "C/them.armFar.upper~nuzzle",
+       "at": [71,58]
       },
       {
        "part": "them.armFar.fore",
-       "image": "C/them.armFar.fore",
+       "image": "C/them.armFar.fore~nuzzle",
        "at": [77,71]
       },
       {
-       "part": "them.body",
-       "image": "C/them.body",
-       "at": [53,56]
+       "part": "them.armNear.upper",
+       "image": "C/them.armNear.upper~nuzzle",
+       "at": [47,58]
       },
       {
-       "part": "them.hairBack",
-       "image": "C/them.hairBack",
-       "at": [46,28]
+       "part": "them.armNear.fore",
+       "image": "C/them.armNear.fore~nuzzle",
+       "at": [47,71]
+      },
+      {
+       "part": "them.body",
+       "image": "C/them.body~nuzzle",
+       "at": [49,56]
       },
       {
        "part": "them.head",
        "image": "C/them.head",
-       "at": [48,29]
+       "at": [53,36]
       },
       {
        "part": "them.face",
        "image": "C/them.face~nuzzle",
-       "at": [51,38]
+       "at": [53,38]
       },
       {
        "part": "them.hair",
@@ -3182,34 +3406,34 @@
        "at": [47,27]
       },
       {
-       "part": "them.armNear.upper",
-       "image": "C/them.armNear.upper",
-       "at": [49,59]
-      },
-      {
-       "part": "them.armNear.fore",
-       "image": "C/them.armNear.fore",
-       "at": [29,64]
-      },
-      {
-       "part": "them.hand",
-       "image": "C/them.hand",
-       "at": [24,64]
-      },
-      {
        "part": "you.hand",
-       "image": "C/you.hand",
-       "at": [77,63]
+       "image": "C/you.hand~nuzzle",
+       "at": [72,63]
       }
      ],
-     "turn": {
-      "pivot": [60,54],
-      "tip": 13
-     }
+     "turns": [
+      {
+       "parts": [
+        "them.hairBack",
+        "them.head",
+        "them.face",
+        "them.hair"
+       ],
+       "pivot": [60,54],
+       "tip": 13,
+       "face": [-2,0],
+       "crisp": "them.face"
+      }
+     ]
     },
     "asleep": {
      "said": "Asleep on you",
      "layers": [
+      {
+       "part": "them.hairBack",
+       "image": "C/them.hairBack",
+       "at": [47,31]
+      },
       {
        "part": "you.neck",
        "image": "C/you.neck",
@@ -3232,13 +3456,13 @@
       },
       {
        "part": "you.armRound",
-       "image": "C/you.armRound",
+       "image": "C/you.armRound~asleep",
        "at": [49,36]
       },
       {
        "part": "you.head",
        "image": "C/you.head",
-       "at": [26,6]
+       "at": [26,10]
       },
       {
        "part": "you.face",
@@ -3246,44 +3470,49 @@
        "at": [31,14]
       },
       {
-       "part": "you.hair",
-       "image": "C/you.hair",
-       "at": [27,5]
-      },
-      {
        "part": "you.beard",
        "image": "C/you.beard",
        "at": [27,21]
       },
       {
+       "part": "you.hair",
+       "image": "C/you.hair",
+       "at": [27,5]
+      },
+      {
        "part": "them.neck",
        "image": "C/them.neck~asleep",
-       "at": [57,49]
+       "at": [57,53]
       },
       {
        "part": "them.armFar.upper",
-       "image": "C/them.armFar.upper",
-       "at": [75,58]
+       "image": "C/them.armFar.upper~asleep",
+       "at": [71,58]
       },
       {
        "part": "them.armFar.fore",
-       "image": "C/them.armFar.fore",
+       "image": "C/them.armFar.fore~asleep",
        "at": [77,71]
       },
       {
-       "part": "them.body",
-       "image": "C/them.body",
-       "at": [53,56]
+       "part": "them.armNear.upper",
+       "image": "C/them.armNear.upper~asleep",
+       "at": [47,58]
       },
       {
-       "part": "them.hairBack",
-       "image": "C/them.hairBack",
-       "at": [47,31]
+       "part": "them.armNear.fore",
+       "image": "C/them.armNear.fore~asleep",
+       "at": [48,71]
+      },
+      {
+       "part": "them.body",
+       "image": "C/them.body~asleep",
+       "at": [49,56]
       },
       {
        "part": "them.head",
        "image": "C/them.head",
-       "at": [49,32]
+       "at": [54,39]
       },
       {
        "part": "them.face",
@@ -3296,128 +3525,151 @@
        "at": [48,30]
       },
       {
-       "part": "them.armNear.upper",
-       "image": "C/them.armNear.upper",
-       "at": [49,59]
-      },
-      {
-       "part": "them.armNear.fore",
-       "image": "C/them.armNear.fore",
-       "at": [29,64]
-      },
-      {
-       "part": "them.hand",
-       "image": "C/them.hand",
-       "at": [24,64]
-      },
-      {
        "part": "you.hand",
-       "image": "C/you.hand",
-       "at": [77,63]
+       "image": "C/you.hand~asleep",
+       "at": [73,63]
       }
      ],
-     "turn": {
-      "pivot": [61,57],
-      "tip": 14
-     }
+     "turns": [
+      {
+       "parts": [
+        "them.hairBack",
+        "them.head",
+        "them.face",
+        "them.hair"
+       ],
+       "pivot": [61,57],
+       "tip": 14,
+       "face": [-2,0],
+       "crisp": "them.face"
+      }
+     ]
     },
     "kiss": {
      "said": "Kissing",
      "layers": [
       {
+       "part": "them.profile.hairBack",
+       "image": "C/them.profile.hairBack",
+       "at": [47,20]
+      },
+      {
        "part": "you.body",
        "image": "C/you.body~kiss",
-       "at": [21,45]
+       "at": [14,41]
       },
       {
        "part": "you.armFar.upper",
        "image": "C/you.armFar.upper~kiss",
-       "at": [17,44]
+       "at": [9,41]
       },
       {
        "part": "you.armFar.fore",
        "image": "C/you.armFar.fore~kiss",
-       "at": [17,58]
+       "at": [9,57]
       },
       {
        "part": "you.armRound",
        "image": "C/you.armRound~kiss",
-       "at": [49,47]
+       "at": [42,43]
       },
       {
        "part": "them.armFar.upper",
        "image": "C/them.armFar.upper~kiss",
-       "at": [67,53]
+       "at": [56,49]
       },
       {
        "part": "them.armFar.fore",
        "image": "C/them.armFar.fore~kiss",
-       "at": [69,66]
-      },
-      {
-       "part": "them.body",
-       "image": "C/them.body~kiss",
-       "at": [45,51]
+       "at": [60,62]
       },
       {
        "part": "them.armNear.upper",
        "image": "C/them.armNear.upper~kiss",
-       "at": [41,54]
+       "at": [31,49]
       },
       {
        "part": "them.armNear.fore",
        "image": "C/them.armNear.fore~kiss",
-       "at": [29,61]
+       "at": [31,62]
       },
       {
-       "part": "them.hand",
-       "image": "C/them.hand",
-       "at": [24,64]
+       "part": "them.body",
+       "image": "C/them.body~kiss",
+       "at": [34,47]
+      },
+      {
+       "part": "you.neck",
+       "image": "C/you.neck~kiss",
+       "at": [26,31]
       },
       {
        "part": "you.profile",
        "image": "C/you.profile",
-       "at": [27,22]
+       "at": [18,16]
       },
       {
        "part": "you.profile.face",
        "image": "C/you.profile.face",
-       "at": [44,31]
+       "at": [35,20]
+      },
+      {
+       "part": "you.profile.beard",
+       "image": "C/you.profile.beard",
+       "at": [27,30]
       },
       {
        "part": "you.profile.hair",
        "image": "C/you.profile.hair",
-       "at": [27,21]
+       "at": [18,10]
       },
       {
-       "part": "you.profileBeard",
-       "image": "C/you.profileBeard",
-       "at": [36,41]
-      },
-      {
-       "part": "them.profile.hairBack",
-       "image": "C/them.profile.hairBack",
-       "at": [57,25]
+       "part": "them.neck",
+       "image": "C/them.neck~kiss",
+       "at": [43,37]
       },
       {
        "part": "them.profile",
        "image": "C/them.profile",
-       "at": [48,22]
+       "at": [38,26]
       },
       {
        "part": "them.profile.face",
        "image": "C/them.profile.face",
-       "at": [49,32]
+       "at": [39,27]
       },
       {
        "part": "them.profile.hair",
        "image": "C/them.profile.hair",
-       "at": [50,21]
+       "at": [40,16]
       },
       {
        "part": "you.hand",
        "image": "C/you.hand~kiss",
-       "at": [69,58]
+       "at": [58,53]
+      }
+     ],
+     "turns": [
+      {
+       "parts": [
+        "you.profile",
+        "you.profile.hairBack",
+        "you.profile.face",
+        "you.profile.beard",
+        "you.profile.hair"
+       ],
+       "pivot": [31.5,34],
+       "tip": -14
+      },
+      {
+       "parts": [
+        "them.profile",
+        "them.profile.hairBack",
+        "them.profile.face",
+        "them.profile.hair"
+       ],
+       "pivot": [48.5,40],
+       "tip": -26
       }
      ]
     }
@@ -3437,16 +3689,16 @@
       "at": [57,37]
      },
      "soft": {
-      "image": "C/them.face~soft",
+      "image": "C/them.face",
       "at": [57,38]
      },
      "tender": {
       "image": "C/them.face~tender",
-      "at": [55,37]
+      "at": [57,37]
      },
      "shy": {
       "image": "C/them.face~shy",
-      "at": [55,37]
+      "at": [57,37]
      },
      "sad": {
       "image": "C/them.face~sad",
@@ -3466,7 +3718,7 @@
      },
      "crying": {
       "image": "C/them.face~crying",
-      "at": [55,37]
+      "at": [57,37]
      },
      "wince": {
       "image": "C/them.face~wince",
@@ -3478,7 +3730,7 @@
      },
      "pout": {
       "image": "C/them.face~pout",
-      "at": [55,38]
+      "at": [57,38]
      },
      "defiant": {
       "image": "C/them.face~defiant",
@@ -3505,15 +3757,15 @@
       "at": [57,37]
      },
      "content": {
-      "image": "C/them.face",
+      "image": "C/them.face~content",
       "at": [57,38]
      },
      "kiss": {
       "image": "C/them.face~kiss",
-      "at": [55,37]
+      "at": [57,37]
      },
      "blink": {
-      "image": "C/them.face",
+      "image": "C/them.face~content",
       "at": [57,38]
      }
     },

@@ -3,7 +3,7 @@
 // Writes:
 //   cuddle-parts.png    every part once, at 1×, a band for each set (a you and a sub)
 //   cuddle-parts.json   where each part is on that sheet; for each set and pose, the parts in the order they go one over another and
-//                       where each goes in the 120×75 picture; where their head turns (its pivot, and by how much); faces for each expression
+//                       where each goes in the 120×75 picture; how the heads turn (which parts, about where, how far); faces for each expression
 //   cuddle-sheet.png    the same at 4×, labelled: the picture as drawn, and beside it put back together from the parts on the bare sofa
 //   couch.png, couch-night.png   the sofa and the wall behind it, no one on it, 120×75
 const fs = require('fs'), path = require('path'), Png = require('./png.js'), Figure = require('../js/ui/figure.js');
@@ -33,7 +33,7 @@ const POSES = [
 // (faces: theirs for every expression, and a blink; yours as the cuddle shows it)
 const SUB_FACES = [...Object.keys(Figure.EXPR).map(e => [e, { expr: e }]), ['blink', { expr: 'soft', eyes: 'closed' }]];
 const YOUR_FACES = [['soft', { youExpr: 'soft' }], ['content', { youExpr: 'content' }], ['smug', { youExpr: 'smug' }], ['blink', { youExpr: 'soft', youEyes: 'closed' }], ['looking down', { youExpr: 'soft', youEyes: 'down' }]];
-const TURNS = /^them\.(hairBack|head|face|hair)$/;   // (their head's parts, which turn about its chin together)
+const TURNS = /^them\.(hairBack|head|face|hair)$/;   // (their head's parts, face on)
 
 // ── Every part, once: the same picture under the same name is one image, wherever it goes ──
 const images = [], byKey = new Map();
@@ -45,14 +45,14 @@ function image(set, name, p, tag) {
   images.push(im); byKey.set(key, im); return im;
 }
 const json = { about: 'The cuddle, in parts (tools/sprites.js). Each pose lists its parts bottom to top, each with the image on cuddle-parts.png and where its top-left goes in the 120×75 picture (it can be off the edge). '
-  + 'Their head is drawn upright: turn its four parts (hairBack, head, face, hair) together about turn.pivot, the top toward you (to the left), by turn.tip degrees. Faces are the face part alone, for each expression, where it goes at rest.',
+  + 'The heads are drawn upright: for each entry in turns, turn its parts together about pivot by tip degrees (more than 0: the top to the left, anticlockwise; less: clockwise), '
+  + 'except the one named crisp (the face, face on), which is moved by face instead, not turned, so it stays as drawn. Faces are the face part alone, for each expression, where it goes at rest.',
   frame: { w: FW, h: FH }, sheet: 'cuddle-parts.png', backdrop: { day: 'couch.png', night: 'couch-night.png' }, images: {}, sets: {} };
 for (const S of SETS) {
   const o = { look: S.look, body: S.body, you: S.you }, J = json.sets[S.id] = { said: S.said, you: S.you, sub: { body: S.body, look: Figure.lookOf(S.look) }, poses: {}, faces: { sub: {}, you: {} } };
   for (const [pose, said, f] of POSES) {
     const layers = V.parts(o, f, { upright: true }).map(p => ({ part: p.name, image: image(S.id, p.name, p, pose).id, at: [p.x, p.y] }));
-    const t = V.turn(f);
-    J.poses[pose] = { said, layers, ...(f.kiss ? {} : { turn: { pivot: [t.x, t.y], tip: t.tip } }) };
+    J.poses[pose] = { said, layers, turns: V.turn(f) };
   }
   for (const [e, f] of SUB_FACES) { const p = V.parts(o, f, { upright: true }).find(q => q.name === 'them.face'); J.faces.sub[e] = { image: image(S.id, 'them.face', p, e.replace(/ /g, '-')).id, at: [p.x, p.y] }; }
   for (const [e, f] of YOUR_FACES) { const p = V.parts(o, f, { upright: true }).find(q => q.name === 'you.face'); J.faces.you[e] = { image: image(S.id, 'you.face', p, e.replace(/ /g, '-')).id, at: [p.x, p.y] }; }
@@ -74,14 +74,15 @@ for (const im of images) Png.blit(atlas, AW, im.data, im.w, im.h, im.x, im.y);
 // ── The sofa, no one on it ──
 const couch = V.backdrop({}), night = V.backdrop({ night: true });
 
-// ── Put back together from the parts, on the bare sofa (their head turned as it is in the picture) ──
+// ── Put back together from the parts, on the bare sofa (the heads turned as they are in the picture) ──
 const find = id => images.find(i => i.id === id);
 function assemble(J, pose) {
   const P = J.poses[pose], img = new Uint8ClampedArray(couch.data);
   for (const L of P.layers) {
-    const im = find(L.image);
-    if (!(P.turn && P.turn.tip && TURNS.test(L.part))) { Png.blit(img, FW, im.data, im.w, im.h, L.at[0], L.at[1]); continue; }
-    const [px, py] = P.turn.pivot, a = P.turn.tip * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    const im = find(L.image), T = P.turns.find(t => t.parts.includes(L.part));
+    if (!T || !T.tip) { Png.blit(img, FW, im.data, im.w, im.h, L.at[0], L.at[1]); continue; }
+    if (T.crisp === L.part) { Png.blit(img, FW, im.data, im.w, im.h, L.at[0] + T.face[0], L.at[1] + T.face[1]); continue; }
+    const [px, py] = T.pivot, a = T.tip * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
     for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
       const dx = x + 0.5 - px, dy = y + 0.5 - py, sx = Math.floor(px + dx * c - dy * s) - L.at[0], sy = Math.floor(py + dx * s + dy * c) - L.at[1];
       if (sx < 0 || sy < 0 || sx >= im.w || sy >= im.h) continue;
