@@ -111,6 +111,7 @@ test('because I want to: as play, theirs to say no to (and that isn’t naughty)
   const g = World.sceneSettle(S, 'spank', t + MIN); assert.ok(g.lights && g.place && g.profile);
   const d0 = S.rel.desire, f0 = S.needs.fun, out = World.sceneDone(S, res({ lights: { yellows: 0, heeded: 0, checks: 1, red: false, whys: [] }, implements: ['hand', 'hairbrush'] }), t + 9 * MIN);
   assert.ok(out.text && !out.called && !S.scene); assert.ok(S.rel.desire > d0 && S.needs.fun > f0); assert.ok(!S.pending.some(p => p.kind === 'aftercare'), 'a check-in, not aftercare');
+  assert.ok(!out.role && Lines.SCENE.want.check.includes(out.you), 'not “back to us”: ' + out.you);
   assert.equal(S.memory.log.filter(e => e.type === 'scene').pop().d.implement, 'hairbrush', 'what it was given with, for the ladder');
   const no = ready(10, Object.assign({}, WARM, { desire: 0.2 })); assert.equal(World.sceneStart(no, 'want', t).reason, 'guarded'); assert.equal(no.breaches.length, 0);
 });
@@ -216,6 +217,7 @@ test('a favourite role: each sub has one, found out in play; they ask for it in 
   const fa = A.needs.fun, fb = B.needs.fun, res = { outcome: 'done', hits: 40, peak: 0.6, marks: {}, forfeit: { counted: 10, total: 10, extra: 0 } };
   const oa = World.sceneDone(A, res, t + 9 * MIN), ob = World.sceneDone(B, res, t + 9 * MIN);
   assert.ok(oa.fav && !ob.fav); assert.ok(A.needs.fun - fa > B.needs.fun - fb, 'more fun');
+  assert.ok(oa.role && Lines.SCENE_OUT.you.includes(oa.you), 'a role play: back to us');
   // (asking in fun, now and then it's their favourite they're after: in its own terms; yes, and it's that scene)
   let roles = 0;
   for (let seed = 1; seed < 40 && roles < 2; seed++) {
@@ -275,6 +277,8 @@ test('you asked for it: from the urge to play, warm and fond, they ask, now and 
     World.sceneSettle(S, 'spank', S.clock.t + MIN);
     const out = World.sceneDone(S, res({ forfeit: { counted: 6, total: 7, extra: 1, forgot: 1, missed: 0, attitude: 0, called: false } }), S.clock.t + 3 * MIN);
     assert.ok(out.more && out.text); assert.equal(S.flags.playUrge, 0, 'what they were after');
+    // (no character to step out of: a check-in, in its own words)
+    assert.ok(!out.role && Lines.SCENE.asked.check.includes(out.you), out.you);
   }
   assert.ok(asked >= 6, 'they ask: ' + asked); assert.ok(more >= 1, 'some want more: ' + more); assert.ok(named >= 1, 'some name one: ' + named);
   // (one open for them, not theirs yet, named: their yes to it)

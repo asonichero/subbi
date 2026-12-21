@@ -1209,6 +1209,7 @@ const SCENE = {
     mid: ['Ow! I asked for this, didn’t I?', 'Mm— ow— okay—', 'Ow. Fair.'],
     edge: ['Okay— okay— I asked for this— I know—', 'Ow— point taken— point taken—'],
     after: ['Mm. That was exactly what I wanted.', 'Worth every one.', 'I’ll be good now. For a bit.'],
+    check: ['C’mere. Got what you were after?', 'There. Happy now? You okay?', 'Come here. All right, you?'],
   },
   // (because you want to: the dynamic allows that, and they can say no, as to any play)
   want: {
@@ -1219,6 +1220,7 @@ const SCENE = {
     mid: ['Ow— mm—', 'Oh— ow—', 'Mm— ow— okay—'],
     edge: ['Ow— okay— okay—', 'Oh— that’s— ow— mm—'],
     after: ['Mm. I didn’t see that coming.', 'Do you know, I think I needed that.', 'Any time you feel like it. Maybe.'],
+    check: ['C’mere. You okay?', 'How was that? Talk to me.', 'Come here. That came out of nowhere, didn’t it? All right?'],
   },
   // (a role play: the charge, with what they did; two exchanges, each theirs then your three ways of answering it (press: the role's own;
   // hear them out; call their bluff), with yours and theirs after; what it comes to (reckon: the warm-up, then the role's part; reckonHand,
@@ -1409,6 +1411,11 @@ const SCENE_OUT = {
   sour: ['Fine. Can I go now?', 'Whatever. Done.'],
   more: ['Worth it. You noticed.', 'Oops. Again.'], unnoticed: ['You didn’t notice I missed one, did you?'],
   fav: ['That one’s my favourite. You know that, right?', 'My favourite. Can we do that one again sometime?', 'Mm. That one. Every time.'],
+  // (an everyday one, yours or asked for: there was no character to step out of, so no "back to us"; still a check-in)
+  plain: {
+    tooHard: ['That was a lot. More than I wanted.', 'Ow. That got too much for a bit.', 'I said yellow. I needed you to hear it.'],
+    real: ['Okay. I felt every one of those. Thank you.', 'Mm. That landed. All of it.', 'Ow. Good ow, though.'],
+  },
 };
 // (a scene's line: its part, the variant's if it has them, the manner's if it's split by manner)
 // (part: a path, as 'beats.0.press.you')
@@ -1426,7 +1433,7 @@ function words(n, capital) {
   n = Math.round(n); const w = n < 0 || n > 99 ? String(n) : n < 20 ? ONES[n] : TENS[Math.floor(n / 10)] + (n % 10 ? '-' + ONES[n % 10] : '');
   return capital ? cap(w) : w;
 }
-const sceneOut = (part, ctx) => from(SCENE_OUT[part], ctx);
+const sceneOut = (part, ctx, plain) => from((plain && SCENE_OUT.plain[part]) || SCENE_OUT[part], ctx);
 const api = { SUB, YOU, APPROACH, AFTER, ASK, DID, BACK, SCENE, SCENE_OUT, SENTENCE, say, you, voice, terms, after, fill, did, deal, scene, sceneOut, sentence, words };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Lines = api;

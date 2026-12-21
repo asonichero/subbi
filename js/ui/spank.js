@@ -24,6 +24,7 @@
 //   most, usual], how many Count them offers)
 //   (set: { n, implement, position, label, button, title?, say, pre ('race_' | 'count_'), attitude, more?, bare?, owed? (in words, kept in
 //   sight all through), fade? (a role's own part: behind a fade to black, a card over the dark, and once they're past fighting it), receptive?,
+//   (implement and position null: what's in your hand, where they are: a role's count when its own implement isn't theirs yet),
 //   shh?, chef? }: the count that's set, opening once they're warm enough for its implement (and never before halfway): bare if it says so,
 //   up and where it's given, its implement in your hand, and their ache settled to leave room for it. The library's taken quietly: a count
 //   cried out, and Shh is one more. The kitchen's counted "Chef": a number without it, and What do we say? is that one again, and one more.)
@@ -113,7 +114,11 @@ function open(o) {
       if (!c.hits) return 'Warm up first, with your hand: steady and firm, then build. {They}’ll call yellow if something’s off, and red stops it.';
       if (D >= 1.5) return 'Near {their} limit: ease off, soothe, or bring it to an end.';
       if (D >= 1) return 'Past the edge: this is where it feels real. Check in now and then.';
-      if (SET && !setDone && c.warm >= SET_WARM) return !FADE ? 'Warm enough: settle what’s owed when you’re ready.' : c.receptive ? `Past fighting it: ${NAME[SET.implement]}, when you’re ready.` : `Warmed up. Keep on till {they} stop{s} fighting it; then ${NAME[SET.implement]}.`;
+      if (SET && !setDone && c.warm >= SET_WARM) {
+        const what = SET.implement ? NAME[SET.implement] : `the count of ${SET.n}`;
+        if (!FADE && !SET.receptive) return 'Warm enough: settle what’s owed when you’re ready.';
+        return c.receptive ? `Past fighting it: ${what}, when you’re ready.` : `Warmed up. Keep on till {they} stop{s} fighting it; then ${what}.`;
+      }
       if (c.warm < 0.5) return 'Warming up: keep it steady and firm for now.';
       if (c.warm < 1) return 'Warming up: you can build a little now.';
       return 'Warmed up: build as you like. The edge is the bar’s middle mark.';
@@ -287,7 +292,7 @@ function open(o) {
     const setB = SET ? btn(SET.button || 'Settle what’s owed', 'wide', () => goSet()) : null;
     if (setB) setB.title = pn(SET.title || (FADE ? 'Once {theyre} warmed up and past fighting it: up {they} get{s}, and a stroke at a time, {them} counting' : 'Once {theyre} warmed up: as it was owed, and {they} count{s} each one'));
     const setReady = () => SET && !setDone && free() && c.warm >= SET_WARM - 1e-9 && (!SET.receptive || c.receptive);
-    let switching = false, PF = null, setF = null;
+    let switching = false, PF = null, setF = null, setK = null;
     function goSet() {
       if (!setReady()) return;
       if (c.st.cream || c.st.creamNext) c.cream(false);
@@ -298,13 +303,15 @@ function open(o) {
     function owedStep() {
       const C = c.clothes, W = SET.bare ? { bottoms: 'down', under: 'down' } : null;
       if (W && (C.bottoms !== W.bottoms || C.under !== W.under) && c.dress(W)) return;
-      if ((SET.position !== c.st.position || SET.implement !== c.st.implement) && c.move(SET.position, SET.implement, { counted: false })) return;
+      const pos = SET.position || c.st.position, k = SET.implement || c.st.implement;
+      if ((pos !== c.st.position || k !== c.st.implement) && c.move(pos, k, { counted: false })) return;
       switching = false; startSet();
     }
     function startSet() {
-      if (!c.part(SET.position, SET.implement, SET.n, { quiet: true })) return false;
-      shownAt = c.st.position; setDone = true;
-      setF = startCount({ n: SET.n, attitude: SET.attitude | 0, more: SET.more | 0, say: SET.say || o.say, pre: SET.pre || 'race_', label: SET.label || IMPL[SET.implement], chef: SET.chef, shh: SET.shh });
+      const k = SET.implement || c.st.implement;
+      if (!c.part(SET.position || c.st.position, k, SET.n, { quiet: true })) return false;
+      shownAt = c.st.position; setDone = true; setK = k;
+      setF = startCount({ n: SET.n, attitude: SET.attitude | 0, more: SET.more | 0, say: SET.say || o.say, pre: SET.pre || 'race_', label: SET.label || IMPL[k], chef: SET.chef, shh: SET.shh });
       return true;
     }
     // (in the dark: there, with it, and the card; or, if that can't be now, back up as they were)
@@ -563,7 +570,7 @@ function open(o) {
       if (result) {
         if (all.length) result.forfeit = { counted: sum('counted'), total: sum('total'), extra: sum('extra'), forgot: sum('forgot'), missed: sum('missed'), lost: sum('lost'), attitude: sum('attitude'), shh: sum('shh'), called };
         result.called = called;
-        if (SET) result.set = { done: !!setF, n: SET.n, implement: SET.implement, counted: setF ? setF.counted : 0, total: setF ? setF.total : 0 };
+        if (SET) result.set = { done: !!setF, n: SET.n, implement: setK || SET.implement, counted: setF ? setF.counted : 0, total: setF ? setF.total : 0 };
         if (GATE) result.gate = gateRes;
       }
       resolve(result);

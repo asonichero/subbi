@@ -954,7 +954,8 @@ async function cuddleScene(o) {
   if (atWork()) return;
   const owed = !!(o && o.owed), asked = !!(o && o.asked), tv = !!(o && o.tv), ask = you(owed ? 'cuddle_owed' : asked ? 'cuddle_yes' : tv ? 'cuddle_askTv' : 'cuddle_ask'), r = World.cuddleStart(S, Clock.now(), { asked, whine: !!(o && o.whine), owed, tv }); save(); refresh();
   if (!r.ok) { if (r.text) { toast(`“${ask}”`, 1800); setTimeout(() => bubble(r.text, 'neutral'), 900); } else toast(CUDDLE_REFUSED[r.reason] || REFUSED[r.reason] || 'Not now.'); return; }
-  guideDone('care'); Sound.play('care');
+  // (the screen kept on while they're on your lap, as time together keeps it; let go after, unless something else still wants it)
+  guideDone('care'); Sound.play('care'); wakeLock(true);
   const m = World.localMin(Clock.now(), S.clock.tz), night = m < 6 * 60 || m >= 20 * 60;
   let lastT = performance.now(), focusOver = null;
   // (the sandbox, paused: brought up to the real time before anything you do, so kisses a few seconds apart are)
@@ -981,6 +982,7 @@ async function cuddleScene(o) {
         owed: C.owed ? { mins: C.owed.mins, kisses: C.owed.kisses, kissed, paid: !!C.owed.paid } : null,
         mood: C.mood ? Object.assign({}, C.mood) : null, open: C.open ? Object.assign({}, C.open) : null, on: C.on ? { hair: !!C.on.hair, hold: !!C.on.hold, deep: !!C.on.deep } : null } : null };
     } });
+  if (!S.focus && !S.illCuddle && S.activity.kind !== 'corner') wakeLock(false);
   save(); refresh();
   if (!res) return;
   const mins = res.mins || 0, kissed = res.kisses ? res.kisses.forehead + res.kisses.cheek + res.kisses.lips + (res.kisses.deep || 0) : 0;
@@ -2620,7 +2622,7 @@ function partSay(sc, address) {
   const fills = { you: address, You: address };
   return (k, f) => {
     const ctx = World.ctx(S, { rng: uiRng, fills: Object.assign({}, f, fills) });
-    return Lines.scene(sc.id, 'count.' + String(k).replace(/^count_/, ''), ctx, null, sc.manner) || (k === 'part' || k === 'move' ? Lines.scene(sc.id, k, ctx, null, sc.manner) : null) || Lines.say(k, ctx);
+    return Lines.scene(sc.id, 'count.' + String(k).replace(/^(count|race)_/, ''), ctx, null, sc.manner) || (k === 'part' || k === 'move' ? Lines.scene(sc.id, k, ctx, null, sc.manner) : null) || Lines.say(k, ctx);
   };
 }
 // (the spanking screen, as every one opens: them, as they are, and you)
@@ -2742,11 +2744,16 @@ async function sceneFlow(id, o) {
       await D.line({ who: 'you', text: g.you, react: face }); await D.line({ who: 'sub', text: g.text, expr: face });
     }
     D.close();
-    // (a role's own part: set, and once they're warm enough for it and past fighting it, behind a fade, as the role has it)
-    const P = r.role && g.part && !g.part.fallback ? g.part : null;
-    const set = P ? { n: P.n, implement: P.implement, position: P.position, bare: !!P.bare, label: P.implement === 'hand' ? 'Counted' : IMPL_LABEL[P.implement], button: `${P.where}: ${IMPL_NAME[P.implement]}, ${P.n}`,
-      say: partSay(sc, g.address), pre: 'count_', attitude: g.attitude, fade: true, receptive: true, shh: P.shh, chef: P.chef } : null;
-    res = await Spank.open(spankAt(g, { voice: sceneVoice(sc, g.place, g.address), lights: true, say: (k, f) => say(k === 'race_called' ? 'scene_called' : k, { fills: f }),
+    // (a role's own part: set, and once they're warm enough for it and past fighting it, behind a fade, as the role has it. Its implement not
+    // theirs yet: the count it's come to all the same, with whatever's in your hand, where they are)
+    const P = r.role && g.part ? g.part : null, own = P && !P.fallback;
+    const set = P ? own ? { n: P.n, implement: P.implement, position: P.position, bare: !!P.bare, label: P.implement === 'hand' ? 'Counted' : IMPL_LABEL[P.implement], button: `${P.where}: ${IMPL_NAME[P.implement]}, ${P.n}`,
+      say: partSay(sc, g.address), pre: 'count_', attitude: g.attitude, fade: true, receptive: true, shh: P.shh, chef: P.chef }
+      : { n: P.n, implement: null, position: null, label: 'Counted', button: `The count: ${P.n}`, title: 'Once {theyre} warmed up and past fighting it: what the scene came to, a stroke at a time, {them} counting',
+        say: partSay(sc, g.address), pre: 'count_', attitude: g.attitude, receptive: true, shh: P.shh, chef: P.chef } : null;
+    // (a count in a role play is in character: what they call you in it, not what they call you)
+    const roleSay = r.role ? partSay(sc, g.address) : null;
+    res = await Spank.open(spankAt(g, { voice: sceneVoice(sc, g.place, g.address), lights: true, say: (k, f) => (k === 'race_called' ? say('scene_called', { fills: f }) : roleSay ? roleSay(k, f) : say(k, { fills: f })),
       attitude: g.attitude, more: g.more, set, gate: gateOf(World.gateOpen(S, Clock.now())),
       real: Object.assign(realVoice(), { called: () => say('scene_called'), reply: () => say('scene_attitude') }) }));
     const out = World.sceneDone(S, res, Clock.now()); save(); refresh();
@@ -2757,12 +2764,12 @@ async function sceneFlow(id, o) {
       D.close(); toast(`That’s attitude, not play: “${ruleSaid(out.rule)}”, broken. Dealt with there and then, as a real correction.`, 4200);
       await correctedFlow(out, res); return;
     }
-    if (out.word) { toast('{They} used {their} word. It stopped, as it always will. The scene’s over.', 4200); await D.line({ who: 'you', text: 'All right. It’s stopped. Come here.', react: 'soft' }); return; }
+    if (out.word) { toast(`{They} used {their} word. It stopped, as it always will. ${out.role ? 'The scene’s over.' : 'That’s it for now.'}`, 4200); await D.line({ who: 'you', text: 'All right. It’s stopped. Come here.', react: 'soft' }); return; }
     if (out.red) await D.line({ who: 'you', text: 'Red. It’s stopped. Come here.', react: 'soft' });
-    toast('Out of the scene.', 1800);
+    if (out.role) toast('Out of the scene.', 1800);
     if (!out.red) await D.line({ who: 'you', text: out.you, react: 'soft' });
     await D.line({ who: 'sub', text: out.text, expr: out.tooHard ? 'hurt' : out.sour ? 'pout' : out.more || out.unnoticed ? 'smug' : 'tender' });
-    if (out.red) toast('{They} called red: that was more than a scene. Yellow’s the time to ease off, so it doesn’t get there.', 4200);
+    if (out.red) toast(`{They} called red: that was more than ${out.role ? 'a scene' : '{they} wanted'}. Yellow’s the time to ease off, so it doesn’t get there.`, 4200);
     else if (out.heeded && out.yellows) toast('{They} called yellow, and you put it right. That’s trust.', 3000);
     else if (out.unnoticed) toast('{They} missed a count, and you let it go: {they} wanted one more.', 3200);
     else if (out.sour) toast('{They} took it with attitude, and you let it go.', 3000);
@@ -3398,7 +3405,7 @@ document.addEventListener('visibilitychange', () => {
   if (S.snap && SnapView.active) { if (Date.now() - hiddenAt <= FOCUS_GRACE) return; SnapView.stop(); return; }
   if (S.puzzle && PuzzleView.active) { if (Date.now() - hiddenAt <= FOCUS_GRACE) return; PuzzleView.stop(); return; }
   if (S.race && RaceView.active) { if (Date.now() - hiddenAt <= FOCUS_GRACE) return; RaceView.stop(); return; }
-  if (S.cuddle && CuddleView.active && Date.now() - hiddenAt <= FOCUS_GRACE) return;
+  if (S.cuddle && CuddleView.active && Date.now() - hiddenAt <= FOCUS_GRACE) { wakeLock(true); return; }
   if (S.focus) {
     if (Date.now() - hiddenAt <= FOCUS_GRACE) { wakeLock(true); if (!SANDBOX) { const evs = World.tick(S, Clock.now()); if (evs.length) events(evs); save(); refresh(); } return; }
     const e = World.focusLeave(S, Clock.now(), S.clock.t); save(); refresh(); if (e) focusSaid(e);

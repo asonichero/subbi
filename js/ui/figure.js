@@ -150,6 +150,8 @@ function portraitHairBack(P, L, m) {
 }
 function portraitHair(P, L, m) {
   const s = L.hairStyle, H = ID.hair;
+  // (shaved: close to the head, the crown only; yours, in a cuddle (js/ui/cuddle.js))
+  if (s === 'shaved') { P.ellipse(24, 20.2, m ? 11 : 10.6, 11.6, H, { clip: [0, 0, 48, 13.6] }); P.rect(13.2, 13, 1.6, 4, H); P.rect(33.2, 13, 1.6, 4, H); return; }
   // the crown
   if (s !== 'ponytail') P.ellipse(24, 19.6, m ? 11.6 : 11.1, 11.4, H, { clip: [0, 0, 48, 15.6] });
   if (s === 'short') {

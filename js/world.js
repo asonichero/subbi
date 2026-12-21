@@ -1288,7 +1288,7 @@ function sceneFills(S, sc) {
   return F;
 }
 function sceneSay(S, sc, part, manner) { const r = lineRng(S); try { return Lines.scene(sc.id, part, ctx(S, { rng: r, fills: sceneFills(S, sc) }), null, manner || sc.manner); } finally { S.lineRng = r.state; } }
-function sceneOutSay(S, part) { const r = lineRng(S); try { return Lines.sceneOut(part, ctx(S, { rng: r })); } finally { S.lineRng = r.state; } }
+function sceneOutSay(S, part, plain) { const r = lineRng(S); try { return Lines.sceneOut(part, ctx(S, { rng: r }), plain); } finally { S.lineRng = r.state; } }
 // (how they'll play it; and, under that, how they really are: attitude, as a forfeit's, or wanting more than you said. A role play: innocent
 // and contrite, stubborn and reluctant, or cheeky; playful and in good spirits, cheekier, the more so in their favourite)
 function sceneManner(S, id, rng) {
@@ -1450,6 +1450,7 @@ function sceneDone(S, res, now) {
   if (res.salve && marked(S)) salveOn(S, now, { during: true });
   return withRng(S, rng => {
     const out = { id: sc.id, word, tooHard: false, called: false, sour: false, more: false, unnoticed: false, fav: false, breach: null, you: null, text: null };
+    out.role = role;
     if (word) { Memory.add(S.memory, now, 'word', { scene: sc.id }, 0.9); Memory.add(S.memory, now, 'scene', { id: sc.id, word: true }, 0.4); return out; }
     // (only red is more than a scene: past the edge, and no red, is what it's for; yellow, put right, is trust)
     const Lt = res.lights || {};
@@ -1470,9 +1471,11 @@ function sceneDone(S, res, now) {
       // (more: theirs, wanting it; a role play's extras (a Shh, a count without "Chef") are the play itself)
       out.more = x > 0 && !role; out.unnoticed = !x && F.forgot > 0 && F.missed > 0;
     }
-    out.you = sceneOutSay(S, 'you');
-    out.text = out.tooHard ? sceneOutSay(S, 'tooHard') : out.sour ? sceneOutSay(S, 'sour') : out.more ? sceneOutSay(S, 'more') : out.unnoticed ? sceneOutSay(S, 'unnoticed')
-      : out.heeded && out.yellows ? sceneOutSay(S, 'heeded') : out.fav && rng.chance(0.6) ? sceneOutSay(S, 'fav') : out.real ? sceneOutSay(S, 'real') : sceneSay(S, sc, 'after');
+    // (a role play: out of character, back to us. An everyday one had no character to leave: a check-in all the same, in its own words)
+    const plain = !role, O = part => sceneOutSay(S, part, plain);
+    out.you = role ? O('you') : sceneSay(S, sc, 'check');
+    out.text = out.tooHard ? O('tooHard') : out.sour ? O('sour') : out.more ? O('more') : out.unnoticed ? O('unnoticed')
+      : out.heeded && out.yellows ? O('heeded') : out.fav && rng.chance(0.6) ? O('fav') : out.real ? O('real') : sceneSay(S, sc, 'after');
     noteTaken(S, Memory.add(S.memory, now, 'scene', { id: sc.id, hits: res.hits, peak: res.peak, red: out.red, yellows: out.yellows, extra: x, attitude: F.attitude || 0,
       n: sc.n || undefined, implement: heaviestOf(res), fav: fav || undefined }, 0.4));
     return out;
