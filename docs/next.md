@@ -30,6 +30,9 @@ Your ideas, written down at the end of the session that built timed meals and ch
 ## Role play (built)
 - Talked through, then built: five roles (late for work, a speeding ticket, overdue library books, cheating at cards, a kitchen), each with its own implement and form of address, and a favourite role found out in play. See design.md and the README's scenes.
 
+## Intimacy (planned)
+- See `docs/intimacy-plan.md`: off screen, behind a fade to black, at any time of day; tiring, and by day it leaves the bed unmade; a hidden drive, going again, and going without.
+
 ## A possible order
 1. Lines not done as expected (engine, small).
 2. The paddle and belt counted (reuses the forfeit counting).
