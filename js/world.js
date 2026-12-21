@@ -1038,7 +1038,7 @@ function raceTerms(S) {
   return { swats, bare: (swats || corner) && L.bare !== false, implements: swats ? (L.implements || []).filter(k => k !== 'hand' && Sub.allows(S.sub, 'spanking', k)) : [], corner,
     kisses: Sub.allows(S.sub, 'kiss') };
 }
-// (what you owe them from a race: a cuddle, so many minutes on your lap; kisses in it; a compliment. An older save's list of them, read as
+// (what you owe them from a race: a cuddle, so many minutes cuddled up; kisses in it; a compliment. An older save's list of them, read as
 // it would be now: a cuddle five minutes, a compliment once)
 function raceOwed(S) {
   const O = S.raceOwed;
@@ -1810,7 +1810,7 @@ function illCuddleEnd(S, now, how, at) {
   return withRng(S, rng => endIllCuddle(S, when, how === 'getOn' ? 'getOn' : 'left', rng, null));
 }
 
-// ── Come and sit with me: a cuddle, on your lap on the sofa, for as long as you're there or till you end it ──
+// ── Come and sit with me: a cuddle, side by side on the sofa, for as long as you're there or till you end it ──
 // Asked, they come, unless they're sour or their feelings for you have worn thin: then they may not want to. Sulking, it reaches them, as a
 // cuddle does. While they're with you nothing of their own takes them off: no pastime, no chore, no nap, no bratting. It gives attention,
 // most at first; a little fun and rest; and some trust, up to so much a time. Stroking their hair and holding them close go on till you
@@ -1824,14 +1824,14 @@ function illCuddleEnd(S, now, how, at) {
 // They're not only on the receiving end. Warm with you, a kiss may be given back (on the cheek, the lips, lingering) or answered with a
 // nuzzle into your neck; and now and then, unasked, they nuzzle in, settled enough, or, wanting more, steal a kiss (C.stolen: theirs, not
 // yours, so not owed). Lean in and stop just short (tease): wanting more, they pout ("Tease."), and want more still; wanting it enough,
-// they close the gap themselves; not wanting anything much, they laugh at you; hurt with you, they look away. Talk, there on your lap:
+// they close the gap themselves; not wanting anything much, they laugh at you; hurt with you, they look away. Talk, there cuddled up:
 // praise (as Care's, a little more for being close), or "How was your day?", their day told, and anything they need to tell you likelier
 // to come out than it would be across the room (cuddleTalk).
-// Watching the telly together (the focus timer), you can have them on your lap for it (o.tv): their pastime carries on, the timer with it,
+// Watching the telly together (the focus timer), you can have them cuddled up for it (o.tv): their pastime carries on, the timer with it,
 // and up again, they're back to watching; they're slower to get restless with something on.
 // Tired, or late, they may doze off on you: then you can let them sleep, wake them gently, or carry them to bed (a nap by day; for the
 // night, tucked in). From their side: hungry, restless after a good while, or their bedtime come, they ask to get up. Let them, or ask for a
-// little longer (once more, and they'll stay; hungry, not twice). Their bedtime's deadline, passed on your lap, isn't theirs to answer for.
+// little longer (once more, and they'll stay; hungry, not twice). Their bedtime's deadline, passed cuddled up, isn't theirs to answer for.
 // Leaving the app ends it, at the time you went; and work, when it's time to go. Each minute's doing is worked out on its own generator.
 //   S.cuddle: { since, mins, dozing, wants: { why, t } | null, longer, quietUntil, kisses: { forehead, cheek, lips, deep }, recent: [t], comfort, hairAt,
 //     on: { hair, hold, deep } (since when, or 0), mood: { comfort, desire }, open: { lips, deep }, lastKiss, lastWhere, breathAt,
@@ -1899,7 +1899,7 @@ function cuddleStart(S, now, o) {
   const tv = !!(o && o.tv) && tvTogether(S);
   if (S.scene || (S.focus && !tv) || S.snap || S.puzzle || S.race) return { ok: false, reason: 'busy' };
   if (S.pending.some(p => p.kind === 'aftercare')) return { ok: false, reason: 'aftercare' };
-  // (they'd asked for one: it's that, however you came to it. Owed from a race: so many minutes on your lap, and kisses, and they won't say no)
+  // (they'd asked for one: it's that, however you came to it. Owed from a race: so many minutes cuddled up, and kisses, and they won't say no)
   const ask = S.pending.find(p => p.kind === 'request' && p.what === 'cuddle'), whined = ask ? !!ask.whine : !!(o && o.whine);
   const R = o && o.owed ? raceOwed(S) : null, owed = R && (R.cuddle > 0 || R.kisses > 0) ? { mins: R.cuddle || 0, kisses: R.kisses || 0, paid: 0 } : null, asked = !!(o && o.asked) || !!ask || !!owed;
   if (ask) cuddleAsked(S, ask);
@@ -1908,7 +1908,7 @@ function cuddleStart(S, now, o) {
     // (sour, or wary of you: they may not want to; not when they asked)
     const no = sulk || asked ? 0 : c01(1.5 * (sourness(S) - 0.25) + (f === 'guarded' ? 0.4 : f === 'hurt' ? 0.15 : 0));
     if (rng.chance(no)) { Memory.add(S.memory, now, 'cuddleNo', {}, 0.2); return { ok: false, reason: 'no', text: line(S, tv ? 'cuddle_noTv' : 'cuddle_no', rng) }; }
-    // (the telly: they carry on watching it, on your lap)
+    // (the telly: they carry on watching it, cuddled up)
     if (!tv) stopPastime(S, now);
     // (what a cuddle gives, as one does; a sulk reached; and just after aftercare, sitting with you)
     const since = S.last.cuddle != null ? (now - S.last.cuddle) / HOUR : Infinity;
@@ -1934,7 +1934,7 @@ function cuddlePaid(S, C, t, rng) {
   Memory.add(S.memory, t, 'raceCuddle', { mins: P.mins, kisses: P.kisses }, 0.3);
   return line(S, 'race_cuddlePaid', rng);
 }
-// (a minute or so on your lap: what it gives; dozing off, or waking; wanting to get up)
+// (a minute or so cuddled up: what it gives; dozing off, or waking; wanting to get up)
 function cuddleStep(S, t0, t1, present, rng, ev) {
   const C = cuddleOf(S.cuddle);
   if (!present) return endCuddle(S, Math.max(C.since, t0), 'left', rng, ev);
@@ -2089,7 +2089,7 @@ function cuddleTease(S, C, now) {
     return out;
   });
 }
-// (talking, there on your lap: praise, as Care's and a little more for being close; or their day, and anything they need to tell you,
+// (talking, there cuddled up: praise, as Care's and a little more for being close; or their day, and anything they need to tell you,
 // likelier to come out than across the room (confide, lap))
 function cuddleTalk(S, what, now) {
   advance(S, now, { present: true });
@@ -2325,7 +2325,7 @@ function step(S, t0, t1, present, rng, ev) {
     if (atWork(S, t1) && !S.ill && !S.scene && S.bond.status !== 'ended' && dayOf(t1, S.clock.tz) !== dayOf(S.created, S.clock.tz)) { if (S.cuddle) endCuddle(S, t1, 'work', rng, ev); goOut(S, t1, present, rng, ev); }
     // (turning in, at their time or worn out; still up at the rule's time, meaning to be or not, it's decided then)
     // (an early night you offered, and they finished what they were at first: now)
-    // (on your lap: bedtime comes as asking to get up (js/world.js's cuddleStep), and its deadline isn't theirs to answer for)
+    // (cuddled up: bedtime comes as asking to get up (js/world.js's cuddleStep), and its deadline isn't theirs to answer for)
     else if (S.cuddle) {}
     else if (S.flags.bedSoon != null && t1 >= S.flags.bedSoon && !S.focus) earlyTurnIn(S, t1, rng, ev);
     else if (!meaning && !S.focus && (crossed(m0, m1, bed) || tiredBed(S, m1, bed, hours, rng))) turnIn(S, t1, present, rng, ev);
@@ -2489,7 +2489,7 @@ function judge(S, rule, t, day, present, rng, ev) {
     const c = ruleCtx(S);
     switch (rule.type) {
       case 'checkin':
-        // (on your lap as it comes: they're checking in with you there and then)
+        // (cuddled up as it comes: they're checking in with you there and then)
         if (S.cuddle) { kept(S, rule, t, ev); break; }
         if (asleep(S) || rng.chance(Rules.chance(rule, c))) { outOfSight(S, rng, rule, t, false); ev.push({ t, type: 'breach', rule: rule.id }); }
         else { kept(S, rule, t, ev); S.inbox.push({ t, kind: 'checkin', text: line(S, 'greetMorning', rng) }); ev.push({ t, type: 'checkin' }); }
@@ -2507,7 +2507,7 @@ function judge(S, rule, t, day, present, rng, ev) {
           if (goesOver(S, present, rng)) { A.late = rule.id; ev.push({ t, type: 'goingOver', what }); break; }
           leaveChore(S, t); const b = outOfSight(S, rng, rule, t, present); ev.push({ t, type: 'breach', rule: rule.id, breach: b.id, left: what }); break;
         }
-        // (on your lap as its time comes: kept from starting, as below)
+        // (cuddled up as its time comes: kept from starting, as below)
         const broke = !S.cuddle && meant(S, rule, t, rng);
         if (broke) { outOfSight(S, rng, rule, t, present); ev.push({ t, type: 'breach', rule: rule.id }); break; }
         // (meaning to, and kept from starting (with you, at something, out): it isn't held against them; they see to it once they're free)
@@ -3018,7 +3018,7 @@ function confide(S, now, o) {
   if (bedtime ? !(T && T.done && !T.asked && asleep(S)) : !(D && !D.asked && now - D.at <= TALK_WINDOW)) return { ok: false, reason: 'notNow' };
   if (bedtime) T.asked = true; else D.asked = true;
   return withRng(S, rng => {
-    // (on your lap, it comes out more easily: more so the more settled they are)
+    // (cuddled up, it comes out more easily: more so the more settled they are)
     const lap = !!(o && o.lap) && S.cuddle, h = honesty(S), p = bedtime ? h + 0.15 + 0.02 * Math.min(7, S.flags.tuckStreak || 0) : h + (lap ? 0.25 + 0.1 * ((S.cuddle.mood && S.cuddle.mood.comfort) || 0) : 0.1), owned = [];
     for (const b of S.breaches.filter(x => x.status === 'unknown')) {
       const before = !!b.denied; if (before && !bedtime) continue;
@@ -4884,7 +4884,7 @@ function askBack(S, hours, t, present, ev) {
 }
 // ── Come and sit with me, asked for ──
 // Wanting your attention (S.needs.attention low), with you there and free, and not sour with you, they ask for a cuddle. Given, it's a
-// cuddle on your lap (World.cuddleStart), and a need met never spoils. Spoilt, they whine for one when they've had plenty: given in to, that
+// cuddle (World.cuddleStart), and a need met never spoils. Spoilt, they whine for one when they've had plenty: given in to, that
 // spoils them a little, and a no holds the line. A real need said no to, and they feel brushed off. Not again for a while; unanswered, it lapses.
 const ASK_CUDDLE_AT = 0.35, ASK_CUDDLE_AGAIN = 3 * HOUR, CUDDLE_ASK_LAPSE = HOUR;
 function askCuddle(S, hours, t, present, ev) {
@@ -4993,7 +4993,7 @@ function force(S, what, opts, now) {
         // (a cuddle or their privileges back, as a need, or earned; or whined for)
         if (w === 'cuddle' || w === 'privileges') {
           if (w === 'privileges' && !(S.flags.groundedUntil > t)) throw new Error('{Theyre} not grounded.');
-          if (w === 'cuddle' && (S.ill || S.cuddle)) throw new Error(S.ill ? '{Theyre} poorly: a cuddle in bed is on the Poorly menu.' : '{Theyre} on your lap already.');
+          if (w === 'cuddle' && (S.ill || S.cuddle)) throw new Error(S.ill ? '{Theyre} poorly: a cuddle in bed is on the Poorly menu.' : '{Theyre} cuddled up with you already.');
           const whine = o.whine ? true : undefined, p = { id: uid(S, 'p'), kind: 'request', what: w, t, whine,
             text: line(S, (w === 'cuddle' ? 'askCuddle' : 'askBack') + (whine ? '_whine' : ''), rng) };
           if (w === 'cuddle') S.flags.askedCuddle = t; else S.flags.askedBack = t;

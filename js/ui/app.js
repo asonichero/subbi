@@ -944,17 +944,17 @@ function marksCaption(R) {
   if (!R.tender) return R.level === 'trace' ? `${MARK_LEVEL.trace}${where}, and nothing to feel.` : `${MARK_LEVEL[R.level]}${where}. ${they} should have faded by ${seen}, ${R.light ? 'and it was light: nothing tender after' : 'and they’re not tender any more'}.`;
   return `${MARK_LEVEL[R.level]}${where}. ${R.salved ? 'With the cream still working, tender' : 'Tender'} to sit on till ${till}; they should have faded from sight by ${seen}.`;
 }
-// Come and sit with me (js/ui/cuddle.js): on your lap on the sofa, for as long as you're there or till you end it. Cuddle, on the Care sheet,
+// Come and sit with me (js/ui/cuddle.js): cuddled up on the sofa, for as long as you're there or till you end it. Cuddle, on the Care sheet,
 // asks; poorly, in bed, it's a cuddle where they are (careCuddle). They may not want to (sour, or wary of you). The world goes on ticking under it, the sandbox's clock too.
-// Watching the telly together, Cuddle up on the timer's bar has them on your lap for it (o.tv): the timer runs on, and up again, it's back
-// to the telly with it; the time up meanwhile, its ending's seen to once they're off your lap. Talk on your lap: praise, or their day
+// Watching the telly together, Cuddle up on the timer's bar has them cuddled up for it (o.tv): the timer runs on, and up again, it's back
+// to the telly with it; the time up meanwhile, its ending's seen to once they're up again. Talk cuddled up: praise, or their day
 // (anything owned up to is on the list, as when asked across the room).
-const CUDDLE_REFUSED = { busy: 'Not now: {theyre} busy with you already.', aftercare: 'Aftercare first.', already: '{Theyre} already on your lap.' };
+const CUDDLE_REFUSED = { busy: 'Not now: {theyre} busy with you already.', aftercare: 'Aftercare first.', already: '{Theyre} already cuddled up with you.' };
 async function cuddleScene(o) {
   if (atWork()) return;
   const owed = !!(o && o.owed), asked = !!(o && o.asked), tv = !!(o && o.tv), ask = you(owed ? 'cuddle_owed' : asked ? 'cuddle_yes' : tv ? 'cuddle_askTv' : 'cuddle_ask'), r = World.cuddleStart(S, Clock.now(), { asked, whine: !!(o && o.whine), owed, tv }); save(); refresh();
   if (!r.ok) { if (r.text) { toast(`“${ask}”`, 1800); setTimeout(() => bubble(r.text, 'neutral'), 900); } else toast(CUDDLE_REFUSED[r.reason] || REFUSED[r.reason] || 'Not now.'); return; }
-  // (the screen kept on while they're on your lap, as time together keeps it; let go after, unless something else still wants it)
+  // (the screen kept on while they're cuddled up, as time together keeps it; let go after, unless something else still wants it)
   guideDone('care'); Sound.play('care'); wakeLock(true);
   const m = World.localMin(Clock.now(), S.clock.tz), night = m < 6 * 60 || m >= 20 * 60;
   let lastT = performance.now(), focusOver = null;
@@ -971,7 +971,7 @@ async function cuddleScene(o) {
       // (the sandbox's clock runs on under it, at its speed, as it does in the room; paused, at the real time: a cuddle is time spent)
       const t = performance.now(); if (SANDBOX) SBX.t = Math.max(SBX.t, S.clock.t) + (t - lastT) * (SBX.speed || 1); lastT = t;
       const evs = World.tick(S, Clock.now()), mine = evs.filter(e => /^cuddle/.test(e.type)), rest = evs.filter(e => !/^cuddle/.test(e.type));
-      // (the telly's time up while they're on your lap: seen to once they're off it)
+      // (the telly's time up while they're cuddled up: seen to once they're off it)
       const fo = rest.find(e => e.type === 'focus' && e.how === 'done'); if (fo) focusOver = fo;
       const others = rest.filter(e => e !== fo);
       if (others.length) events(others);
@@ -990,11 +990,11 @@ async function cuddleScene(o) {
   else if (res.how === 'work') toast(`Time for work. ${name()}’s off.`, 3000);
   else if (res.how === 'theyUp') toast(`${name()} had to get up.`, 2600);
   else if (res.short) toast('Not all of what you owed {them}: {they} noticed.', 2800);
-  else if (res.tv && S.focus) toast(pn(`${mins >= 1 ? `${mins} minute${mins === 1 ? '' : 's'} on your lap. ` : ''}Back to the telly, the two of you.`), 2800);
-  else if (mins >= 1) toast(`${mins} minute${mins === 1 ? '' : 's'} on your lap${kissed ? `, and ${kissed === 1 ? 'a kiss' : kissed + ' kisses'}` : ''}${res.owed ? ': the forfeit’s paid' : ''}.`, 2800);
+  else if (res.tv && S.focus) toast(pn(`${mins >= 1 ? `${mins} minute${mins === 1 ? '' : 's'} cuddled up. ` : ''}Back to the telly, the two of you.`), 2800);
+  else if (mins >= 1) toast(`${mins} minute${mins === 1 ? '' : 's'} cuddled up${kissed ? `, and ${kissed === 1 ? 'a kiss' : kissed + ' kisses'}` : ''}${res.owed ? ': the forfeit’s paid' : ''}.`, 2800);
   if (focusOver) { await new Promise(r2 => setTimeout(r2, 600)); await focusDone(focusOver); }
 }
-// (talk, on your lap: praise; or their day, and anything they need to tell you, more easily said there. What's said, in turn, for the
+// (talk, cuddled up: praise; or their day, and anything they need to tell you, more easily said there. What's said, in turn, for the
 // cuddle to show; owned up, a note after)
 function lapTalk(what) {
   const x = World.cuddleTalk(S, what, Clock.now());
@@ -1009,7 +1009,7 @@ function lapTalk(what) {
   if (x.owned.length) { for (const y of x.owned) seq.push({ who: 'sub', text: y.text, expr: 'shy', blush: 1 }); seq.push({ who: 'you', text: you('cuddle_thanks') }); }
   else if (x.nothing) seq.push({ who: 'sub', text: x.nothing, expr: 'soft' });
   for (const t of x.todoText || []) seq.push({ who: 'sub', text: t, expr: 'neutral' });
-  return { seq, done: x.owned.length ? () => toast(`${x.owned.length === 1 ? 'Owned up' : `Owned up to ${x.owned.length} things`} on your lap: on the list to answer for, and it counts in ${pr().their} favour.`, 3600) : null };
+  return { seq, done: x.owned.length ? () => toast(`${x.owned.length === 1 ? 'Owned up' : `Owned up to ${x.owned.length} things`} while cuddled up: on the list to answer for, and it counts in ${pr().their} favour.`, 3600) : null };
 }
 const cuddleFlow = () => flow(cuddleScene);
 const careCuddle = () => (S.ill ? illCuddle() : cuddleFlow());
@@ -1672,7 +1672,7 @@ async function raceFlow(o) {
     cuddleNext = await raceYours(D);
   } finally { D.close(); save(); refresh(); if (cuddleNext) setTimeout(() => flow(() => cuddleScene({ owed: true })), 400); }
 }
-// (what you owe them from a race: something you like about them; then a cuddle, so many minutes on your lap, and the kisses, in it. After
+// (what you owe them from a race: something you like about them; then a cuddle, so many minutes cuddled up, and the kisses, in it. After
 // their corner time, if they had some. → true: the cuddle's to start, once this conversation's closed)
 async function raceYours(D) {
   let O = World.raceOwed(S); if (!O) return false;
@@ -1684,10 +1684,10 @@ async function raceYours(D) {
   }
   O = World.raceOwed(S);
   if (!O || !(O.cuddle > 0 || O.kisses > 0)) return false;
-  const what = [O.cuddle > 0 ? `${RaceView.NUM[O.cuddle] || O.cuddle} minutes on your lap` : null, O.kisses > 0 ? (O.kisses === 1 ? 'a kiss' : `${RaceView.NUM[O.kisses] || O.kisses} kisses`) : null].filter(Boolean).join(', and ');
+  const what = [O.cuddle > 0 ? `${RaceView.NUM[O.cuddle] || O.cuddle} minutes cuddled up` : null, O.kisses > 0 ? (O.kisses === 1 ? 'a kiss' : `${RaceView.NUM[O.kisses] || O.kisses} kisses`) : null].filter(Boolean).join(', and ');
   await D.line({ who: 'sub', text: O.cuddle > 0 ? `And you owe me a cuddle: ${what}.` : `And you owe me ${what}.`, expr: 'happy' }, 'choices');
   const c = await D.choose([{ label: 'Pay up: come here', v: 'cuddle' }, { label: 'Not now', v: 'skip' }], null,
-    `On your lap on the sofa${O.cuddle > 0 ? `, ${RaceView.NUM[O.cuddle] || O.cuddle} minutes at least` : ''}${O.kisses > 0 ? `, and ${O.kisses === 1 ? 'a kiss' : (RaceView.NUM[O.kisses] || O.kisses) + ' kisses'}: wherever {their} terms allow` : ''}. {They}’ll be counting.`);
+    `Cuddled up on the sofa${O.cuddle > 0 ? `, ${RaceView.NUM[O.cuddle] || O.cuddle} minutes at least` : ''}${O.kisses > 0 ? `, and ${O.kisses === 1 ? 'a kiss' : (RaceView.NUM[O.kisses] || O.kisses) + ' kisses'}: wherever {their} terms allow` : ''}. {They}’ll be counting.`);
   if (c.v === 'cuddle') return true;
   const l = World.raceSettle(S, 'cuddleSkip', Clock.now()); save(); if (l && l.text) await D.line({ who: 'sub', text: l.text, expr: 'pout' });
   return false;
@@ -2095,8 +2095,8 @@ function focusBar() {
     const top = el('div', 'row'), lab = el('span', 'lab'), left = el('span', 'left'), low = el('div', 'row low'), stop = btn(F ? 'Stop' : 'I need to get on', 'small', () => (F ? focusStop() : cuddleGetOn()));
     top.append(lab, left);
     if (F) { const meter = el('div', 'meter'); meter.appendChild(el('i')); low.appendChild(meter); }
-    // (watching the telly together: on your lap for it)
-    if (F) { const up = btn('Cuddle up', 'small cuddleup', () => { if (World.tvTogether(S) && World.canCuddle(S)) flow(() => cuddleScene({ tv: true })); }); up.title = pn('Have {them} on your lap for it: the timer runs on'); low.appendChild(up); }
+    // (watching the telly together: cuddled up for it)
+    if (F) { const up = btn('Cuddle up', 'small cuddleup', () => { if (World.tvTogether(S) && World.canCuddle(S)) flow(() => cuddleScene({ tv: true })); }); up.title = pn('Have {them} cuddle up with you for it: the timer runs on'); low.appendChild(up); }
     low.appendChild(stop); bar.append(top, low);
     stage.appendChild(bar);
   }
@@ -2286,7 +2286,7 @@ async function requestFlow(id) {
     if (o.v) room.act('treat');
   } finally { D.close(); }
 }
-// (asked for a cuddle: yes, and they're on your lap; not now, and a need goes unmet, or a whine gets nowhere)
+// (asked for a cuddle: yes, and they're cuddled up; not now, and a need goes unmet, or a whine gets nowhere)
 async function cuddleAskedFlow(p) {
   const D = talker(); let yes = false;
   try {
@@ -2483,7 +2483,7 @@ function careSheet() {
   // (cream while they're marked; worn out in the evening, an early night)
   const st = World.status(S), items = CARE.concat(st.marks ? [['salve', 'Cream']] : [], st.earlyNight ? [['night', 'Early night', 'rest']] : []);
   const sh = sheet('Look after {them}', body => {
-    // (a cuddle: on your lap on the sofa, for as long as you like (careCuddle))
+    // (a cuddle: cuddled up on the sofa, for as long as you like (careCuddle))
     grid(body, items, k => { sh.close(); if (k === 'salve') flow(() => checkFlow({ offer: true })); else if (k === 'night') flow(earlyNightFlow); else if (k === 'cuddle') careCuddle(); else doCare(k); });
     if (S.ill) body.appendChild(el('p', 'small', '{Theyre} poorly: a cuddle, or a talk, helps {them} get better. A bath can wait.'));
     if (st.earlyNight) body.appendChild(el('p', 'small', '{Theyre} worn out. An early night is a kindness, not a consequence: nothing’s owed, and {they}’ll be glad of it.'));
@@ -3131,7 +3131,7 @@ function diary(e) {
     together: e.d.action === 'meal' ? 'You ate together, after.' : 'You sat together, after.', book: `Finished ${e.d.title}.`,
     followUp: { lines: 'Lines, after a spanking.', corner: 'Corner time, after a spanking.', privileges: 'Privileges lost, after a spanking.', bed: 'Sent to bed, after a spanking.' }[e.d.kind],
     excused: `You let it go: ${rule(e.d.rule)}.`, ungrounded: e.d.earned ? 'Privileges back early: {they} earned it.' : 'Privileges back early.', spoilt: '{They} started taking things for granted.', unspoilt: '{They} stopped taking things for granted.', didAsked: `${cap(choreDid(e.d.what))}, as you asked.`, refused: '{They} refused a consequence.', brat: e.d.playful ? 'Cheeky, in fun.' : { sass: 'Answered back.', deliberate: 'Broke a rule on purpose.', mischief: 'Mischief.', sulk: 'Sulked.' }[e.d.act], playAnswered: 'Cheek, answered: just what {they} {was} after.', drawingPraised: 'You praised {their} drawing.', drawingGiven: '{They} gave you a drawing.', drawingFridge: `{Their} drawing went on the fridge.`,
-    talk: 'A serious talk. You listened.', cuddle: `On your lap${e.d.mins >= 1 ? `, ${e.d.mins} minute${e.d.mins === 1 ? '' : 's'}` : ''}${e.d.kisses ? `, ${e.d.kisses === 1 ? 'a kiss' : e.d.kisses + ' kisses'}` : ''}.`, firstKiss: 'A first kiss, on the lips.', cuddleNo: '{They} didn’t want a cuddle.', cuddleDozed: '{They} fell asleep on you.', talkRaised: '{They} asked for a serious talk.', awayStart: 'You went away.', awayEnd: null, ended: '{They} left.', lieWorked: null, unfair: null, harsh: null, kept: null, served: null, bratHandled: null, bratLater: null, snap: 'A game of Snap.', letWin: 'You let {them} win at Snap.', cheated: '{They} cheated at Snap, in fun.', puzzle: `A jigsaw: ${World.PUZZLE_PICS[e.d.picture] || 'a picture'}.`, hidPiece: '{They} hid a jigsaw piece, in fun.', race: `A race game${e.d.rules === 'house' ? ', house rules' : ''}.`, miscounted: '{They} miscounted at the race game, in fun.', forfeit: e.d.tooHard ? 'Forfeit swats: too hard for a forfeit.' : 'Forfeit swats, paid.', houseRules: null, laterLapsed: 'You said later, and later never came.', gotAway: null, slid: null, fended: e.d.food ? `Made {themself} ${e.d.food}.` : 'Fended for {themself}.',
+    talk: 'A serious talk. You listened.', cuddle: `Cuddled up${e.d.mins >= 1 ? `, ${e.d.mins} minute${e.d.mins === 1 ? '' : 's'}` : ''}${e.d.kisses ? `, ${e.d.kisses === 1 ? 'a kiss' : e.d.kisses + ' kisses'}` : ''}.`, firstKiss: 'A first kiss, on the lips.', cuddleNo: '{They} didn’t want a cuddle.', cuddleDozed: '{They} fell asleep on you.', talkRaised: '{They} asked for a serious talk.', awayStart: 'You went away.', awayEnd: null, ended: '{They} left.', lieWorked: null, unfair: null, harsh: null, kept: null, served: null, bratHandled: null, bratLater: null, snap: 'A game of Snap.', letWin: 'You let {them} win at Snap.', cheated: '{They} cheated at Snap, in fun.', puzzle: `A jigsaw: ${World.PUZZLE_PICS[e.d.picture] || 'a picture'}.`, hidPiece: '{They} hid a jigsaw piece, in fun.', race: `A race game${e.d.rules === 'house' ? ', house rules' : ''}.`, miscounted: '{They} miscounted at the race game, in fun.', forfeit: e.d.tooHard ? 'Forfeit swats: too hard for a forfeit.' : 'Forfeit swats, paid.', houseRules: null, laterLapsed: 'You said later, and later never came.', gotAway: null, slid: null, fended: e.d.food ? `Made {themself} ${e.d.food}.` : 'Fended for {themself}.',
   }[e.type];
   return t ? [t, ago] : null;
 }

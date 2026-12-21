@@ -1,4 +1,4 @@
-// Come and sit with me (js/world.js): a cuddle on your lap, for as long as you're there; kisses within their terms, on the lips only with
+// Come and sit with me (js/world.js): a cuddle side by side on the sofa, for as long as you're there; kisses within their terms, on the lips only with
 // the trust for it and once the cuddle's mood is far enough along; stroking, holding and kissing properly, going on till you stop; dozing
 // off on you, and carried to bed; asking to get up; and nothing of their own taking them off it meanwhile.
 const test = require('node:test'), assert = require('node:assert/strict');
@@ -10,7 +10,7 @@ const make = (seed, limits) => World.create({ now: T0, tz: 0, seed: seed || 3, t
   sub: { name: 'Robin', age: 27, pronouns: 'she', style: 'overt', word: 'Lantern', reasons: ['habits'], limits: Object.assign({ consequences: ['warning', 'lines', 'corner', 'spanking'], intimacy: true }, limits) } });
 // (warm, trusting, fond: the way in to a kiss on the lips)
 const close = S => Object.assign(S.rel, { comfort: 0.8, desire: 0.9, submission: 0.7, resentment: 0, defiance: 0.1 });
-// (a while on your lap, the app open, a couple of seconds at a time)
+// (a while cuddled up, the app open, a couple of seconds at a time)
 function sit(S, mins, from) { let t = from; const ev = []; for (; t < from + mins * MIN; t += 20000) ev.push(...World.tick(S, t)); return { t, ev }; }
 function start(S, at) { World.tick(S, at); S.pastime = null; const r = World.cuddleStart(S, at); assert.ok(r.ok, JSON.stringify(r)); return r; }
 
@@ -78,7 +78,7 @@ test('it gives attention and some trust while you stay; closing the app ends it,
   assert.equal(S.cuddle, null); const e = ev.find(x => x.type === 'cuddleEnded'); assert.ok(e && e.how === 'left'); assert.ok(Math.abs(e.mins - 20) <= 1, e.mins);
 });
 
-test('on your lap, nothing of their own takes them off: no pastime, no nap, no fending for themselves; hungry, they ask', () => {
+test('cuddled up, nothing of their own takes them off: no pastime, no nap, no fending for themselves; hungry, they ask', () => {
   const S = make(4); close(S); const t = T0 + 5 * HOUR; S.needs.fed = 0.5; S.needs.fun = 0.9; S.needs.rest = 0.9;
   start(S, t);
   const { ev } = sit(S, 25, t);
@@ -141,10 +141,10 @@ test('stopping just short: a laugh, wanting little; a pout, wanting more (and mo
   L.cuddle.mood.desire = 1; L.cuddle.mood.comfort = 1; assert.equal(World.cuddleDo(L, 'deep', t + 5000).reason, 'terms');
 });
 
-test('talk on your lap: praise; their day, and what they’ve not told you more likely to come out', () => {
+test('talk cuddled up: praise; their day, and what they’ve not told you more likely to come out', () => {
   const t = T0 + 3 * HOUR, S = make(); close(S); start(S, t);
   const pr = World.cuddleTalk(S, 'praise', t + 2000); assert.ok(pr.ok && pr.text); assert.ok(S.cuddle.mood.comfort > 0);
-  // (a rule broken that you don't know about: owned up to on your lap more often than across the room)
+  // (a rule broken that you don't know about: owned up to while cuddled up more often than across the room)
   let lap = 0, room = 0;
   for (let k = 1; k <= 30; k++) {
     for (const onLap of [true, false]) {
@@ -154,13 +154,13 @@ test('talk on your lap: praise; their day, and what they’ve not told you more 
       else { assert.ok(World.dayTalk(W, t + 2000).ok); if (World.confide(W, t + 3000).owned.length) room++; }
     }
   }
-  assert.ok(lap > room, `${lap} on the lap, ${room} across the room`);
+  assert.ok(lap > room, `${lap} cuddled up, ${room} across the room`);
   // (asked again too soon: the same day still)
   const Z = make(); close(Z); Z.created = t - 6 * HOUR; start(Z, t); assert.ok(World.cuddleTalk(Z, 'day', t + 1000).ok);
   const z = World.cuddleTalk(Z, 'day', t + 60000); assert.equal(z.ok, false); assert.equal(z.reason, 'soon'); assert.ok(z.text);
 });
 
-test('in front of the telly: on your lap for it, the timer running on; up again, it’s back to the telly', () => {
+test('in front of the telly: cuddled up for it, the timer running on; up again, it’s back to the telly', () => {
   const t = T0 + 10 * HOUR, S = make(2); close(S); World.advance(S, t, { present: true }); S.activity = { kind: 'idle', since: t }; S.pastime = null; S.pending = []; S.flags.sulkUntil = 0;
   for (const k in S.needs) S.needs[k] = 0.7;
   assert.ok(World.suggest(S, 'tv', t, { agreed: true }).ok); assert.ok(World.focusStart(S, 30, t).ok);
@@ -171,7 +171,7 @@ test('in front of the telly: on your lap for it, the timer running on; up again,
   sit(S, 5, t + 1000); assert.ok(S.cuddle && S.focus, 'both going on');
   const e = World.cuddleEnd(S, t + 6 * MIN, 'you'); assert.equal(e.tv, true); assert.ok(e.text);
   assert.ok(S.focus && S.pastime && S.pastime.what === 'tv', 'back to the telly, the timer with it');
-  // (the time up while on your lap: an ordinary cuddle from then on)
+  // (the time up while cuddled up: an ordinary cuddle from then on)
   assert.ok(World.cuddleStart(S, t + 7 * MIN, { tv: true }).ok);
   const ev = sit(S, 26, t + 7 * MIN).ev; assert.ok(ev.some(x => x.type === 'focus'), ev.map(x => x.type).join());
   if (S.cuddle) assert.equal(S.cuddle.tv, false);

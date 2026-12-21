@@ -7,7 +7,7 @@
 // their terms allow a spanking; bare, only if they allow bare); a turn missed, nose to the wall, back three, swapping places, asking
 // properly for every roll till the end, or five minutes in the corner, after, as play (if their terms allow corner time; up to fifteen;
 // bare, if bare was drawn). Bare is in their deck if their terms allow it and swats or corner.
-// Yours: a cuddle, after, five minutes on your lap (another, five more), kisses in it, as many as the die said or two more (as their swats,
+// Yours: a cuddle, after, five minutes cuddled up (another, five more), kisses in it, as many as the die said or two more (as their swats,
 // if their terms allow kisses), something you like about them (once: not while one's owed), letting them off two swats (owed, or the next
 // drawn), a turn missed, back three, or swapping places. Back three or five lands you again: a shortcut, a slip, another star (three cards
 // at most to a move). Swapping places only works from in front; level or behind, it's back five.
@@ -53,7 +53,7 @@ const FORFEITS = {
   miss: { text: 'Miss a turn: nose to the wall.' }, back: { text: 'Back three squares.' },
   swap: { text: 'In the lead? Swap places. If not, back five squares.' },
   manners: { who: 'them', text: 'Ask properly for every roll, till the end, or it’s a swat more.' },
-  cuddle: { who: 'you', text: 'A cuddle, after: five minutes on your lap.' }, praise: { who: 'you', text: 'Tell {them} something you like about {them}, after.' },
+  cuddle: { who: 'you', text: 'A cuddle, after: five minutes cuddled up.' }, praise: { who: 'you', text: 'Tell {them} something you like about {them}, after.' },
   kisses: { who: 'you', kisses: true, text: 'Kisses, after, in a cuddle: as many as the die said.' },
   moreKisses: { who: 'you', kisses: true, text: 'Two more kisses, after, for luck.' },
   letOff: { who: 'you', text: 'Let {them} off two swats, owed or to come.' },

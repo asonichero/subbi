@@ -584,14 +584,14 @@ const SUB = {
     corner_called_sat: ['I was only resting my legs.', 'Oh. How long were you there?', 'Sorry! Up. I’m up.'],
     corner_called_sour: ['Fine.', 'Whatever.', 'I wasn’t doing anything.', 'Tch.'],
     corner_left: ['It was long enough.', 'I was done standing there.', 'My legs hurt. So I stopped.'],
-    // (come and sit with me: on your lap on the sofa. Not wanting to; coming; coming out of a sulk. Warm, or less so (Cool))
+    // (come and sit with me: cuddled up on the sofa. Not wanting to; coming; coming out of a sulk. Warm, or less so (Cool))
     cuddle_no: ['Not right now.', 'I’d rather not.', '…I’m fine where I am.'],
-    cuddle_start: ['*climbs into your lap* Hi.', 'Mm. My favourite seat.', '*curls up against you* This is nice.', 'Room for me? …There’s always room for me.'],
+    cuddle_start: ['*tucks in against your side* Hi.', 'Mm. My favourite seat.', '*curls up against you* This is nice.', 'Room for me? …There’s always room for me.'],
     cuddle_startCool: ['…Okay.', '*sits, a little stiffly* Okay.', 'For a bit.'],
-    cuddle_startAsked: ['*climbs straight into your lap* Thank you.', 'Mm. That’s better.', '*burrows in* I needed this.'],
+    cuddle_startAsked: ['*snuggles straight in* Thank you.', 'Mm. That’s better.', '*burrows in* I needed this.'],
     cuddle_startWhined: ['Knew you would. *settles in*', 'Mm. Good. *wriggles in*', 'See? Easy.'],
-    cuddle_startOwed: ['*climbs onto your lap* Pay up, then.', '*settles in* I’ll be counting, you know.', 'Mm. Best forfeit. I win twice.'],
-    cuddle_startSulk: ['…Fine. *climbs into your lap anyway*', '*comes, slowly* …I’m still cross. *leans in*', '…Only because you asked.'],
+    cuddle_startOwed: ['*plonks down beside you* Pay up, then.', '*settles in* I’ll be counting, you know.', 'Mm. Best forfeit. I win twice.'],
+    cuddle_startSulk: ['…Fine. *snuggles in anyway*', '*comes, slowly* …I’m still cross. *leans in*', '…Only because you asked.'],
     // (kisses: the forehead, the cheek, the lips; the first on the lips; turned to the cheek, not yet; a flurry)
     cuddle_forehead: ['*eyes close* Mm.', '*a small, happy sigh*', '…I like it when you do that.'],
     cuddle_foreheadCool: ['…Mm.', '*lets you*', '…Thanks.'],
@@ -635,11 +635,11 @@ const SUB = {
     cuddle_carried: ['*mumbles* …thank you…', '*holds on, half asleep*', '*snuggles into the pillow*'],
     cuddle_end: ['Thank you. I needed that.', '*stretches* That was nice.', 'Again later?'],
     cuddle_endCool: ['…Okay.', 'Thanks.', '…That was okay.'],
-    // (in front of the telly, on your lap for it)
+    // (in front of the telly, cuddled up for it)
     cuddle_noTv: ['I’m fine here, thanks. *eyes on the screen*', '…I’m watching.', 'Maybe in a bit.'],
-    cuddle_startTv: ['*shuffles over onto your lap, eyes still on the screen*', 'Mm. Best seat in the house.', '*curls up against you* You’re comfier than the cushions.'],
+    cuddle_startTv: ['*shuffles over against you, eyes still on the screen*', 'Mm. Best seat in the house.', '*curls up against you* You’re comfier than the cushions.'],
     cuddle_startTvCool: ['…Okay. *sits, still watching*', '*settles, a little stiffly, eyes on the screen*'],
-    cuddle_endTv: ['*slides back onto the cushion, still watching* Thanks.', 'Mm. Back to it, then.', '*squeezes your hand, and back to the screen*'],
+    cuddle_endTv: ['*sits back up, still watching* Thanks.', 'Mm. Back to it, then.', '*squeezes your hand, and back to the screen*'],
     // (kissed back, nuzzled; unasked, a nuzzle, a kiss stolen)
     cuddle_back_nuzzle: ['*nuzzles into your neck*', '*burrows in closer* Mm.', '*nose in your collar, smiling*'],
     cuddle_back_cheek: ['*kisses your cheek back*', '*returns it, quick, on your cheek* There.', '*pecks your cheek* Fair’s fair.'],
@@ -652,7 +652,7 @@ const SUB = {
     cuddle_teaseSteal: ['*closes the gap {themself}* Ha.', '*grabs your collar and kisses you* Nice try.', '*doesn’t let you stop short* Got you.'],
     cuddle_teaseFlat: ['*laughs* What are you doing?', '*giggles* You’ve got a funny look on your face.', '…Hi? *amused*'],
     cuddle_teaseCool: ['*looks away*', '…Don’t.', '*turns {their} face away*'],
-    // (talking on your lap)
+    // (talking cuddled up)
     cuddle_praised: ['*glows* …You mean that?', '*hides {their} face in your shoulder, pleased*', 'Mm. Say it again.'],
     cuddle_daySoon: ['You asked me that earlier, silly. Nothing’s changed.', 'Same as when you asked before. Quiet.', '*smiles* Still the same day.'],
     // (a kiss in passing, from a tap: the forehead, the cheek, the lips, and cooler; the lips, turned to the cheek; the first on the lips;
@@ -920,10 +920,10 @@ const YOU = {
   term_ask: ['I’d like to add something to your terms: {term}. What do you think?', 'Something for your terms, {name}: {term}. How would you feel about that?'],
   term_yes: ['Thank you. It’s in your terms from now.', 'Good. Thank you for trusting me with it.'],
   term_notYet: ['That’s all right. I’ll ask again another time.', 'Okay. Not yet, then. Thank you for telling me.'],
-  cuddle_ask: ['Come and sit with me.', 'Come here, {name}. Sit with me.', 'Come here. On my lap.'],
+  cuddle_ask: ['Come and sit with me.', 'Come here, {name}. Sit with me.', 'Come here. Snuggle up.'],
   // (asked for one: yes; not now; and a whine, said no to)
-  cuddle_yes: ['Come here, then.', 'Of course. Come here.', 'Come on, then. On my lap.'],
-  cuddle_owed: ['Come here, then. I owe you.', 'Pay-up time. Come here.', 'Come on, then. On my lap: a debt’s a debt.'],
+  cuddle_yes: ['Come here, then.', 'Of course. Come here.', 'Come on, then. Snuggle in.'],
+  cuddle_owed: ['Come here, then. I owe you.', 'Pay-up time. Come here.', 'Come on, then. Snuggle in: a debt’s a debt.'],
   cuddle_no: ['Not just now, {name}. Later.', 'In a bit. Not now.'],
   cuddle_noWhine: ['You’ve had plenty of cuddles today.', 'Not for whining, no.'],
   // (grounded: their privileges back early; asked, and not yet; whined for, and no)
@@ -935,7 +935,7 @@ const YOU = {
   cuddle_end: ['That’s enough for now.', 'Up you get.', 'All right, sweetheart. Up you get.'],
   cuddle_wake: ['Hey, sleepyhead.', 'Wake up, {name}.', 'Time to wake up.'],
   cuddle_carry: ['Come on. Bed.', 'Up we go.', 'I’ve got you.'],
-  cuddle_askTv: ['Come here. Watch it on my lap.', 'Come and sit on me for this.', 'Come here, {name}. Cuddle up.'],
+  cuddle_askTv: ['Come here. Watch it with me.', 'Come and snuggle up for this.', 'Come here, {name}. Cuddle up.'],
   cuddle_praise: ['You know you’re lovely?', 'I’m lucky to have you.', 'You’re good to me, you know that?'],
   cuddle_day: ['How was your day, then?', 'Tell me about your day.'],
   cuddle_tell: ['Anything you need to tell me?', 'Is there anything you need to tell me?'],

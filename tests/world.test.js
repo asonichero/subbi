@@ -1044,7 +1044,7 @@ test('the race game with you: plain or house rules, asked for or kept plain; for
   assert.ok(World.raceSettle(W, 'swats', t + 4 * World.MIN).ok);
   const ww = World.raceSwatted(W, { outcome: 'word', hits: 1, peak: 0.2, marks: {} }, t + 5 * World.MIN); assert.ok(ww.word && !W.scene);
   assert.ok(W.raceOwed && W.raceOwed.cuddle === 5, 'your cuddle’s still owed');
-  // (paid on your lap: five minutes, and it's paid; nothing more owed)
+  // (paid cuddled up: five minutes, and it's paid; nothing more owed)
   W.activity = { kind: 'idle', since: W.clock.t }; W.pastime = null;
   const cu = World.cuddleStart(W, t + 6 * World.MIN, { owed: true }); assert.ok(cu.ok && cu.text && cu.owed && cu.owed.mins === 5 && !W.raceOwed && W.cuddle.from === 'race');
   const paid = World.advance(W, t + 12 * World.MIN, { present: true }).find(e => e.type === 'cuddlePaid'); assert.ok(paid && paid.text && W.cuddle.owed.paid);
