@@ -33,6 +33,9 @@ Your ideas, written down at the end of the session that built timed meals and ch
 ## Intimacy (planned)
 - See `docs/intimacy-plan.md`: off screen, behind a fade to black, at any time of day; tiring, and by day it leaves the bed unmade; a hidden drive, going again, and going without.
 
+## Well-being (planned)
+- See `docs/wellbeing-plan.md`: their schedule as the anchor, pages they always send, water and a proper lunch as rules, doing things together, and their week on a calendar that feeds maintenance.
+
 ## A possible order
 1. Lines not done as expected (engine, small).
 2. The paddle and belt counted (reuses the forfeit counting).
