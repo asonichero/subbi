@@ -54,6 +54,12 @@ const TYPES = {
       unmade: { kind: 'unmadeBed', text: 'The bed’s not made, and {theyve} been up a while.', proof: 1, hours: 14, hide: 0 },
       half: { kind: 'halfBed', text: 'The duvet’s been thrown over the bed and left. That isn’t made.', proof: 1, hours: 14, hide: 0 } }, obvious: true,
     why: 'It takes two minutes, and it starts the day right. If the first thing you do is let something slide, the rest of the day follows it.' },
+  // (the plant: kept watered, every few days. Each time the soil dries, they mean to see to it or they don't; let it go bone dry, and it's
+  // broken, once, the dry soil the evidence (js/world.js's plantStep))
+  plant: { label: 'Keep the plant watered', params: {}, when: 'plant', base: 0.2, forget: 0.45, severity: 1,
+    temptation: c => 0.5 + 0.6 * (1 - c.needs.rest) + 0.4 * (1 - c.needs.fun),
+    evidence: { kind: 'dryPlant', text: 'The plant’s soil is bone dry, and the leaves are starting to droop.', proof: 1, hours: 48, hide: 0 }, obvious: true,
+    why: 'It needs a drink every few days, that’s all. Looking after something small is practice for looking after yourself.' },
   manners: { label: 'No back-talk', params: {}, when: 'speech', base: 0, forget: 0, severity: 1.5, defiable: true,
     why: 'You can disagree with me. You can tell me I’m wrong. You don’t speak to me like that, and you don’t speak to yourself like that either.' },
   telly: { label: 'No telly at meals', params: {}, when: 'meal', base: 0.25, forget: 0.4, severity: 1, defiable: true,
@@ -81,14 +87,15 @@ const GROUNDED = { id: 'grounded', type: 'grounded', label: 'No telly or games w
     tv: { kind: 'remote', text: 'The remote’s down the side of the sofa, and the telly’s still warm: {they} had it on, grounded or not.', proof: 0.85, hours: 12, hide: 0.5 },
     games: { kind: 'joystick', text: 'The joystick’s been moved, and the computer’s still warm: {they} played, grounded or not.', proof: 0.85, hours: 12, hide: 0.5 } },
   why: 'When I take something away, it stays away till I give it back. Sneaking it back is the same as walking out of the corner.' };
-// (and doing what you've asked: the bed made, the mess tidied, the washing-up done, now, as asked; the plant kept watered, once you've
-// reminded them. Said they would and didn't, or did half of it, and what's left undone is the evidence.)
+// (and doing what you've asked: the bed made, the mess tidied, the washing-up done, the plant watered, now, as asked; the plant kept
+// watered, once you've reminded them. Said they would and didn't, or did half of it, and what's left undone is the evidence.)
 const TOLD = { id: 'told', type: 'told', label: 'When you’re asked, you do it', severity: 1, builtIn: true,
   evidence: {
     tidy: { kind: 'toldTidy', text: 'The mess is still there, and you asked {them} to tidy it.', proof: 1, hours: 24, hide: 0 },
     dishes: { kind: 'toldDishes', text: 'The washing-up’s still in the sink, and you asked {them} to do it.', proof: 1, hours: 24, hide: 0 },
     bed: { kind: 'toldBed', text: 'The bed’s still not made properly, and you asked {them} to make it.', proof: 1, hours: 24, hide: 0 },
-    plant: { kind: 'toldPlant', text: 'The plant’s dry again, after you reminded {them} to keep it watered.', proof: 1, hours: 72, hide: 0 },
+    plant: { kind: 'toldPlant', text: 'The plant’s still dry, and you asked {them} to water it.', proof: 1, hours: 24, hide: 0 },
+    plantReminded: { kind: 'toldPlant', text: 'The plant’s dry again, after you reminded {them} to keep it watered.', proof: 1, hours: 72, hide: 0 },
     shower: { kind: 'toldShower', text: 'The towel’s still dry, and you asked {them} to have a shower.', proof: 1, hours: 16, hide: 0 } },
   why: 'When I ask you to do something, you do it. Not later, not half of it. If I have to ask twice, it isn’t yours any more.' };
 // (and at a game with you: playing fair. Broken in fun, it's cheek to be caught; in earnest, it's cheating to win, and they deny it)

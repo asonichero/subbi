@@ -838,7 +838,7 @@ test('their drawings: only the newest one unshown is brought up, for a day; one 
   assert.ok(waiting > 100, `waiting a good while: ${waiting}`); assert.equal(drew, 0, 'no drawing while one waits');
 });
 
-test('their drawings: they get better at it; one they’re proud of is brought to you; what they say is of the drawing; the fridge holds three', () => {
+test('their drawings: they get better at it; one they’re proud of is brought to you; what they say is of the drawing; the fridge holds four', () => {
   const MIN = World.MIN, t = T0 + 9 * HOUR, Lines = require('../js/lines.js');
   const ready = seed => { const S = make({}, seed); World.advance(S, t, { present: true }); S.activity = { kind: 'idle', since: t }; S.pastime = null; S.pending = []; S.flags.sulkUntil = 0; for (const k in S.needs) S.needs[k] = 0.6; return S; };
   // (drawing a while: their skill grows, and the drawing on the go with it)
@@ -856,17 +856,17 @@ test('their drawings: they get better at it; one they’re proud of is brought t
   assert.ok(r.ok && r.text); assert.ok(!S.pending.some(x => x.kind === 'drawing'), 'shown, it’s done with');
   const Q = ready(2); World.force(Q, 'drawing', { proud: false, subject: 'cat' }, t); assert.ok(!Q.pending.some(x => x.kind === 'drawing'));
   assert.equal(World.drawingToShow(Q).mode, 'shy');
-  // (the fridge: three, and a fourth only with one taken down, the one you choose)
+  // (the fridge: four, and a fifth only with one taken down, the one you choose)
   const F = ready(3), up = [];
-  for (const s of ['plant', 'cat', 'house', 'flowers']) {
+  for (const s of ['plant', 'cat', 'house', 'flowers', 'window']) {
     World.force(F, 'drawing', { proud: true, subject: s }, t + up.length * HOUR); const d = World.drawingToShow(F).d; up.push(d.id);
     const x = World.drawingShown(F, d.id, 'fridge', t + up.length * HOUR);
     if (up.length <= World.FRIDGE) assert.ok(x.ok); else assert.equal(x.reason, 'full');
   }
-  assert.equal(World.art(F).fridge.length, 3);
-  const y = World.drawingShown(F, up[3], 'fridge', t + 5 * HOUR, { replace: up[1] });
-  assert.ok(y.ok); assert.equal(y.down, 'cat'); assert.deepEqual(World.art(F).fridge.map(d => d.subject).sort(), ['flowers', 'house', 'plant']);
-  World.fridgeDown(F, up[0]); assert.equal(World.art(F).fridge.length, 2);
+  assert.equal(World.art(F).fridge.length, 4);
+  const y = World.drawingShown(F, up[4], 'fridge', t + 5 * HOUR + 5 * MIN, { replace: up[1] });
+  assert.ok(y.ok, y.reason); assert.equal(y.down, 'cat'); assert.deepEqual(World.art(F).fridge.map(d => d.subject).sort(), ['flowers', 'house', 'plant', 'window']);
+  World.fridgeDown(F, up[0]); assert.equal(World.art(F).fridge.length, 3);
   // (not now is allowed, and nothing worse than a pout)
   const N = ready(4); World.force(N, 'drawing', { proud: true }, t); const b = N.breaches.length;
   assert.ok(World.drawingShown(N, World.drawingToShow(N).d.id, 'later', t).ok); assert.equal(N.breaches.length, b);
@@ -1415,7 +1415,7 @@ test('the race’s stake and costs: swats and kisses cards at stake, a slide, th
     if (stake > 1) assert.match(sr.forfeit.text, stake === 2 ? /doubled/ : /trebled/);
     const xr = onStar(G, 'them', 'extra'); assert.equal(xr.forfeit.n, 2 * stake);
     const kr = onStar(G, 'you', 'kisses'); assert.equal(kr.forfeit.n, kr.roll * stake);
-    const lr = onStar(G, 'you', 'letOff'); assert.equal(lr.forfeit.n + lr.forfeit.credit, 2 * stake);
+    const lr = onStar(G, 'you', 'letOff'); assert.equal(lr.forfeit.n + lr.forfeit.credit, 2, 'two, whatever’s at stake'); assert.match(lr.forfeit.text, /off two swats/);
   }
   assert.equal(Race.create({ seed: 1, stake: 7 }).stake, 1, 'one, two or three');
   // (down a slip: a swat; yours, a kiss, or with no kisses in their terms a minute of the cuddle; plain rules, nothing)
@@ -1502,4 +1502,58 @@ test('an early night: its time said, and they go at it; its time already past, b
   assert.equal(D.r.bedNow.answer, 'later'); assert.notEqual(D.S.activity.kind, 'asleep');
   World.bedLater(D.S, false, at(22 * 60 + 31)); World.tick(D.S, at(22 * 60 + 36));
   assert.equal(D.S.activity.kind, 'asleep', '"No. Now.", and they go');
+});
+
+test('a kiss in passing: where their terms allow; the lips turned to the cheek with a grudge; through a sulk, softer; many count for less; asleep, the forehead and they sleep on', () => {
+  const t = T0 + 9 * HOUR;
+  const ready = seed => { const S = make({}, seed); World.advance(S, t, { present: true }); S.activity = { kind: 'idle', since: t }; S.pastime = null; S.pending = []; S.flags.sulkUntil = 0; for (const k in S.needs) S.needs[k] = 0.5; Object.assign(S.rel, { comfort: 0.7, desire: 0.7, submission: 0.6, resentment: 0 }); return S; };
+  const S = ready(1); assert.equal(World.canKiss(S, t), 'awake');
+  const a0 = S.needs.attention, f = World.kiss(S, 'forehead', t);
+  assert.ok(f.ok && f.text && f.kissed === 'forehead'); assert.ok(S.needs.attention > a0, 'a little attention');
+  // (a good many in an hour: less each, then nothing, and they laugh)
+  let last = null; for (let i = 0; i < 5; i++) last = World.kiss(S, 'cheek', t + (i + 1) * MIN);
+  assert.ok(last.lots, 'past five in an hour'); const a1 = S.needs.attention; World.kiss(S, 'cheek', t + 7 * MIN); assert.ok(S.needs.attention <= a1 + 1e-9);
+  // (the lips, with a grudge: their cheek; their terms without the lips: not at all)
+  const G = ready(2); G.rel.resentment = 0.3; const g = World.kiss(G, 'lips', t); assert.ok(g.turned && g.kissed === 'cheek');
+  const N = ready(3); N.sub.limits.kisses = ['forehead']; assert.equal(World.kiss(N, 'lips', t).reason, 'terms');
+  N.sub.limits.kisses = []; assert.equal(World.canKiss(N, t), null, 'no kisses in their terms: no kiss');
+  // (sulking: the forehead gets through, and the sulk's half as long; the lips, they turn away from)
+  const K = ready(4); K.flags.sulkUntil = t + 40 * MIN;
+  const ks = World.kiss(K, 'forehead', t); assert.ok(ks.softened); assert.ok(Math.abs(K.flags.sulkUntil - (t + 20 * MIN)) < MIN);
+  const kl = World.kiss(K, 'lips', t + 1000); assert.ok(kl.refused && kl.text);
+  // (asleep: only the forehead, and they don't wake)
+  const Z = ready(5); World.force(Z, 'sleep', {}, t); Z.flags.tuck.done = true;
+  assert.equal(World.canKiss(Z, t), 'asleep'); assert.equal(World.kiss(Z, 'cheek', t).reason, 'asleep');
+  const z = World.kiss(Z, 'forehead', t + MIN); assert.ok(z.ok && z.asleep); assert.equal(Z.activity.kind, 'asleep', 'they sleep on');
+  // (still to be tucked in: that first)
+  const U = ready(6); World.force(U, 'sleep', {}, t); assert.equal(World.canKiss(U, t), null);
+});
+
+test('reading together: on the sofa from a tap; in bed for the night, tucked in with the book open, and they may drop off before your time’s up', () => {
+  const t = T0 + 15 * HOUR;
+  const ready = seed => { const S = make({ rules: [{ type: 'manners' }] }, seed); World.advance(S, t, { present: true }); S.activity = { kind: 'idle', since: t }; S.pastime = null; S.pending = []; S.flags.sulkUntil = 0; for (const k in S.needs) S.needs[k] = 0.5; return S; };
+  // (on the sofa)
+  const A = ready(1); assert.ok(World.suggest(A, 'reading', t, { book: 1, agreed: true }).ok);
+  assert.ok(World.readJoinable(A, t)); A.flags.sulkUntil = t + HOUR; assert.ok(!World.readJoinable(A, t), 'sulking: no'); A.flags.sulkUntil = 0;
+  // (in bed for the night, reading)
+  const inBed = (seed, mins) => {
+    const S = ready(seed); World.force(S, 'sleep', {}, t);
+    S.room.book = { slot: 2, read: 0, of: 999, at: 'reading' }; S.pastime = { what: 'reading', at: 'inBed', since: t, until: t + mins * MIN };
+    return S;
+  };
+  const B = inBed(2, 12); assert.ok(World.readingInBed(B) && World.readJoinable(B, t));
+  const tk = World.tuckIn(B, t, { reading: true }); assert.ok(tk.ok && tk.reading && tk.text); assert.ok(World.readingInBed(B), 'tucked in, the book still open');
+  const st = World.focusStart(B, 60, t + MIN, { joined: true }); assert.ok(st.ok); assert.ok(B.focus.bed);
+  assert.ok(B.pastime.until <= t + MIN + 31 * MIN, 'they read till they drop off, not to your time');
+  let e = null; for (let x = t + MIN; x < t + 61 * MIN && !e; x += MIN) e = World.tick(B, x + MIN).find(v => v.type === 'focus') || null;
+  assert.ok(e && e.how === 'ended' && e.asleep, 'dropped off'); assert.equal(e.f, 1, 'you stayed till they slept'); assert.ok(e.mins < 60);
+  assert.ok(!B.pastime && B.activity.kind === 'asleep' && B.room.book.at === 'bedside');
+  // (a short while, and they read on after)
+  const C = inBed(3, 40); assert.ok(World.tuckIn(C, t, { reading: true }).ok); assert.ok(World.focusStart(C, 15, t).ok);
+  let d = null; for (let x = t; x < t + 16 * MIN && !d; x += MIN) d = World.tick(C, x + MIN).find(v => v.type === 'focus') || null;
+  assert.equal(d && d.how, 'done'); assert.ok(World.readingInBed(C), 'reading on, on their own');
+  // (the book down: sleep)
+  const bd = World.bookDown(C, t + 17 * MIN); assert.ok(bd.ok && bd.text); assert.ok(!World.readingInBed(C) && C.activity.kind === 'asleep');
+  // (tucked in the usual way: the book's put down)
+  const D = inBed(4, 30); assert.ok(World.tuckIn(D, t).ok); assert.ok(!World.readingInBed(D));
 });

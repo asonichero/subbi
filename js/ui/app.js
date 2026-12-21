@@ -630,13 +630,17 @@ function poke() {
   // (in bed for the night: their first while, to be tucked in; from their usual time up, to be woken)
   if (a === 'asleep' && !S.activity.nap) {
     const st = World.status(S);
+    // (a few pages before sleep: sit with them while they read (tucked in first, if they're still to be), or the book down)
+    if (World.readingInBed(S) && World.readJoinable(S, Clock.now())) return flow(bedReadFlow);
     if (st.tuck) return flow(tuckFlow);
     if (S.pastime && S.pastime.at === 'inBed') return bubble(say('busy_readingBed'), 'soft');
     if (st.wakeAt && Clock.now() >= st.wakeAt) return flow(wakeFlow);
+    const said = `${name()}’s asleep. ${cap(theyre())} usually up at ${hhmm(World.localMin(st.wakeAt, S.clock.tz))}.`;
+    if (World.canKiss(S, Clock.now()) === 'asleep') return flow(() => sleepKissFlow(said));
     room.emote('e_zzz', 1.6, 'Asleep.');
-    return toast(`${name()}’s asleep. ${cap(theyre())} usually up at ${hhmm(World.localMin(st.wakeAt, S.clock.tz))}.`);
+    return toast(said);
   }
-  if (a === 'asleep') { room.emote('e_zzz', 1.6, 'Napping.'); return toast(`${name()}’s having a nap.`); }
+  if (a === 'asleep') { if (World.canKiss(S, Clock.now()) === 'asleep') return flow(() => sleepKissFlow(`${name()}’s having a nap.`)); room.emote('e_zzz', 1.6, 'Napping.'); return toast(`${name()}’s having a nap.`); }
   if (a === 'corner') return cornerTap();
   if (a === 'lines') { room.emote('e_dots', 1.4, 'Working through {their} lines.'); return; }
   if (a === 'eating' || a === 'chore') { room.emote(a === 'eating' ? 'e_munch' : 'e_sweat', 1.6, a === 'eating' ? 'Eating.' : S.activity.what === 'tidy' ? 'Tidying up.' : 'Washing up.'); return toast(taskSaid(), 3000); }
@@ -647,8 +651,8 @@ function poke() {
   if (!sulk && a === 'idle' && World.drawingToShow(S)) return flow(drawingFlow);
   // (at a game or the telly: they ask you to join; with you already, there's nothing to join, so it's as any other time)
   if (P && JOIN[P.what] && World.joinable(S, Clock.now())) return flow(joinFlow);
-  const st = World.status(S);
-  if ((st.dayTalk || st.talkThrough || st.ownUp || st.checkIn || st.choose || st.grounded || marksOpen()) && !(P && P.at === 'inBed')) return flow(talkMenu);
+  const st = World.status(S), kissy = World.canKiss(S, Clock.now()) === 'awake', read = World.readJoinable(S, Clock.now());
+  if ((st.dayTalk || st.talkThrough || st.ownUp || st.checkIn || st.choose || st.grounded || marksOpen() || kissy || read) && !(P && P.at === 'inBed')) return flow(talkMenu);
   talkTo();
 }
 // (a playful swat, in passing: a tap on their seat or legs while their back's to you. It's on no menu. Where it can't be one (World.swat
@@ -687,6 +691,7 @@ async function upLateFlow() {
 async function talkMenu() {
   guideDone('talk');
   const st = World.status(S), opts = [];
+  if (World.readJoinable(S, Clock.now())) opts.push({ label: 'Sit with {them} while {they} read{s}', v: 'read' });
   if (st.ownUp) opts.push({ label: 'I got that wrong', v: 'own' });
   if (st.talkThrough) opts.push({ label: 'Talk it through', v: 'through' });
   if (st.checkIn) opts.push({ label: st.checkIn === 'yesterday' ? 'How are you feeling about yesterday?' : 'How are you feeling about the other day?', v: 'checkin' });
@@ -694,14 +699,70 @@ async function talkMenu() {
   if (st.choose) opts.push({ label: 'What would you like to do?', v: 'choose' });
   if (st.grounded) opts.push({ label: 'You can have your privileges back', v: 'back' });
   if (marksOpen()) opts.push(MARKS_OPT);
+  if (World.canKiss(S, Clock.now()) === 'awake') opts.push({ label: 'A kiss', v: 'kiss' });
   opts.push({ label: 'Just a chat', v: 'chat' });
   const D = talker(); let v = null, play = null;
   try {
     v = (await D.choose(opts)).v;
-    if (v === 'day') await dayFlow(D); else if (v === 'through') await throughFlow(D); else if (v === 'own') await ownFlow(D);
+    if (v === 'read') await readJoin(D); else if (v === 'kiss') await kissFlow(D);
+    else if (v === 'day') await dayFlow(D); else if (v === 'through') await throughFlow(D); else if (v === 'own') await ownFlow(D);
     else if (v === 'checkin') await checkInFlow(D); else if (v === 'choose') play = await chooseFlow(D); else if (v === 'back') await backFlow(D);
   } finally { D.close(); }
   if (v === 'chat') talkTo(); else if (v === 'marks') await checkFlow({}); else if (play) await playWith(play, { chosen: true });
+}
+// A kiss, in passing (World.kiss): where, as their terms allow; asleep, only the forehead, and they don't wake.
+const KISS_SAID = { forehead: 'On the forehead', cheek: 'On the cheek', lips: 'On the lips' };
+async function kissFlow(D) {
+  const can = World.canKiss(S, Clock.now()); if (!can) return;
+  const ways = Sub.KISSES.filter(k => Sub.allows(S.sub, 'kiss', k) && (can === 'awake' || k === 'forehead'));
+  const c = await D.choose(ways.map(k => ({ label: KISS_SAID[k], v: k })).concat([{ label: 'Never mind', v: null }]));
+  if (!c.v) return;
+  const r = World.kiss(S, c.v, Clock.now()); save(); refresh();
+  if (!r.ok) return toast(r.reason === 'terms' ? pn('Not in {their} terms.') : 'Not now.');
+  const P = S.pastime;
+  if (!r.asleep) { if (P && P.at !== 'inBed') room.act('talk', 5, { at: room.st.spot }); else if (S.activity.kind === 'idle') room.act('talk', 5); }
+  room.emote(r.refused ? 'e_cloud' : 'e_heart', 1.6, r.refused ? 'Still cross with you.' : r.asleep ? 'Kissed goodnight, fast asleep.' : 'Kissed.');
+  if (!r.refused) Sound.play('care');
+  await D.line({ who: 'sub', text: r.text, expr: r.expr });
+}
+async function sleepKissFlow(said) {
+  const D = talker();
+  try {
+    const c = await D.choose([{ label: 'A kiss on the forehead', v: true }, { label: 'Let {them} sleep', v: false }], null, said);
+    if (!c.v) return;
+    const r = World.kiss(S, 'forehead', Clock.now()); save(); refresh();
+    if (!r.ok) return;
+    Sound.play('care'); room.emote('e_heart', 1.6, 'Kissed goodnight, fast asleep.');
+    await D.line({ who: 'sub', text: r.text, expr: 'sleepy' });
+  } finally { D.close(); }
+}
+// Reading: sit with them while they read, as long as you choose (on the sofa; in bed for the night, where they are)
+async function readJoin(D) {
+  await D.line({ who: 'you', text: 'Can I sit with you while you read?', react: 'soft' });
+  await D.line({ who: 'sub', text: say('focus_join'), expr: 'happy' });
+  return await howLong(D, 'reading', true);
+}
+// (reading in bed for the night: sit with them while they read, tucked in first if they're still to be, and they may drop off before
+// your time's up; the book down and sleep (tucked in, if they're still to be); a kiss; or leave them to it)
+async function bedReadFlow() {
+  const st = World.status(S), kissy = World.canKiss(S, Clock.now()) === 'awake', D = talker();
+  try {
+    await D.line({ who: 'sub', text: say('busy_readingBed'), expr: 'sleepy' }, 'choices');
+    const o = await D.choose([{ label: 'Sit with {them} while {they} read{s}', v: 'sit' }, { label: st.tuck ? 'Tuck {them} in' : 'Book down: time to sleep', v: 'down' }]
+      .concat(kissy ? [{ label: 'A kiss', v: 'kiss' }] : []).concat([{ label: 'Leave {them} to it', v: null }]));
+    if (o.v === 'kiss') return await kissFlow(D);
+    if (o.v === 'down' && st.tuck) { D.close(); return await tuckFlow(); }
+    if (o.v === 'down') {
+      await D.line({ who: 'you', text: 'Book down. Time to sleep.', react: 'soft' });
+      const r = World.bookDown(S, Clock.now()); save(); refresh();
+      if (r.ok) { await D.line({ who: 'sub', text: r.text, expr: 'sleepy' }); Sound.play('goodnight'); toast('The book on the bedside table, and the lamp off.', 2400); }
+      return;
+    }
+    if (!o.v) return;
+    if (st.tuck) { if (!(await tuckTalk(D, { reading: true }))) return; }
+    else { await D.line({ who: 'you', text: 'Can I sit with you while you read?', react: 'soft' }); await D.line({ who: 'sub', text: say('focus_join'), expr: 'happy' }); }
+    return await howLong(D, 'reading', true);
+  } finally { D.close(); save(); refresh(); }
 }
 // Privileges back before their grounding's up (World.unground): earned, a kindness; not, and they learn a grounding needn't hold.
 async function backFlow(D) {
@@ -883,7 +944,7 @@ async function checkFlow(o) {
 }
 // How's your day been: what they've done, anything they need to tell you, and what's still to do (do it now, or make sure they do).
 const NOW = { tidy: ['Tidy up now', 'Tidy up now, please.'], dishes: ['Wash up now', 'Do the washing-up now, please.'], shower: ['Shower now', 'Go and have your shower now, please.'],
-  bed: ['Make the bed now', 'Make the bed now, please.'] };
+  bed: ['Make the bed now', 'Make the bed now, please.'], plant: ['Water the plant now', 'Water the plant now, please.'] };
 async function dayFlow(D) {
   await D.line({ who: 'you', text: 'How’s your day been?', react: 'soft' });
   const r = World.dayTalk(S, Clock.now());
@@ -938,30 +999,34 @@ const nursedNote = () => toast(`Looked after, ${pr().they}’ll be over it soone
 // Bedtime: tucked in, the book put down and the lamp off; goodnight.
 async function tuckFlow() {
   const D = talker();
-  try {
-    const reading = !!(S.pastime && S.pastime.at === 'inBed');
-    await D.line({ who: 'you', text: reading ? 'Book down. Time to sleep.' : S.ill ? 'Let’s get you settled. Warm enough?' : 'Come on, let’s get you tucked in.', react: 'soft' });
-    const r = World.tuckIn(S, Clock.now());
-    if (!r.ok) return toast(`${name()}’s already asleep.`);
-    // (kept up past their bedtime by something you asked them to do: you say it doesn't count against them)
-    if (r.lateChore) await D.line({ who: 'you', text: `You were up past your bedtime doing ${CHORE_NAME[r.lateChore] || 'what I asked'}. That doesn’t count against you.`, react: 'soft' });
-    // (before they sleep: anything to tell you about today. Owned up, it's on the list for the morning.)
-    const o = await D.choose([{ label: 'Anything to tell me about today?', v: 'ask' }, { label: 'Goodnight', v: 'night' }]);
-    let owned = 0;
-    if (o.v === 'ask') {
-      await D.line({ who: 'you', text: 'Anything you want to tell me about today?', react: 'soft' });
-      const c = World.confide(S, Clock.now(), { bedtime: true });
-      if (c.ok && c.owned.length) {
-        for (const x of c.owned) await D.line({ who: 'sub', text: x.text, expr: 'shy' });
-        await D.line({ who: 'you', text: 'Thank you for telling me. We’ll talk about it in the morning.', react: 'soft' });
-        owned = c.owned.length;
-      } else if (c.ok) await D.line({ who: 'sub', text: c.text, expr: 'sleepy' });
-    }
-    await D.line({ who: 'sub', text: r.text, expr: 'sleepy' });
-    Sound.play('goodnight'); room.emote('e_heart', 1.6, 'Tucked in.');
-    toast((r.streak >= 3 ? `Tucked in, and the lamp off. ${r.streak} nights running.` : 'Tucked in, and the lamp off.')
-      + (owned ? ` ${owned === 1 ? 'Owned up' : `Owned up to ${owned} things`} before sleeping: on the list for the morning, and it counts in ${pr().their} favour.` : ''), owned ? 4200 : 2400);
-  } finally { D.close(); }
+  try { await tuckTalk(D, {}); } finally { D.close(); }
+}
+// (o.reading: tucked in with the book still open, and the lamp left on, for you to sit with them while they read. True if they were)
+async function tuckTalk(D, o) {
+  const reading = !!(S.pastime && S.pastime.at === 'inBed'), stay = !!o.reading && reading;
+  await D.line({ who: 'you', text: stay ? 'Let’s get you tucked in. Read a bit, and I’ll sit with you.' : reading ? 'Book down. Time to sleep.' : S.ill ? 'Let’s get you settled. Warm enough?' : 'Come on, let’s get you tucked in.', react: 'soft' });
+  const r = World.tuckIn(S, Clock.now(), { reading: stay });
+  if (!r.ok) { toast(`${name()}’s already asleep.`); return false; }
+  // (kept up past their bedtime by something you asked them to do: you say it doesn't count against them)
+  if (r.lateChore) await D.line({ who: 'you', text: `You were up past your bedtime doing ${CHORE_NAME[r.lateChore] || 'what I asked'}. That doesn’t count against you.`, react: 'soft' });
+  // (before they sleep: anything to tell you about today. Owned up, it's on the list for the morning.)
+  const c0 = await D.choose([{ label: 'Anything to tell me about today?', v: 'ask' }, { label: r.reading ? 'Read your book' : 'Goodnight', v: 'night' }]);
+  let owned = 0;
+  if (c0.v === 'ask') {
+    await D.line({ who: 'you', text: 'Anything you want to tell me about today?', react: 'soft' });
+    const c = World.confide(S, Clock.now(), { bedtime: true });
+    if (c.ok && c.owned.length) {
+      for (const x of c.owned) await D.line({ who: 'sub', text: x.text, expr: 'shy' });
+      await D.line({ who: 'you', text: 'Thank you for telling me. We’ll talk about it in the morning.', react: 'soft' });
+      owned = c.owned.length;
+    } else if (c.ok) await D.line({ who: 'sub', text: c.text, expr: 'sleepy' });
+  }
+  await D.line({ who: 'sub', text: r.text, expr: 'sleepy' });
+  Sound.play(r.reading ? 'care' : 'goodnight'); room.emote('e_heart', 1.6, 'Tucked in.');
+  const lamp = r.reading ? pn('the lamp left on for {their} book') : 'the lamp off';
+  toast((r.streak >= 3 ? `Tucked in, and ${lamp}. ${r.streak} nights running.` : `Tucked in, and ${lamp}.`)
+    + (owned ? ` ${owned === 1 ? 'Owned up' : `Owned up to ${owned} things`} before sleeping: on the list for the morning, and it counts in ${pr().their} favour.` : ''), owned ? 4200 : 2400);
+  return true;
 }
 // An early night, kindly: worn out in the evening, you suggest they turn in. Glad of it; at something, the end of it first; sulking, they go,
 // but not with good grace. Then it's bed as any night, and yours to tuck them in. From a tap on the bed (o.ask), asked first: a tap's
@@ -1289,7 +1354,7 @@ async function drawingFlow(o) {
     if (o.v === 'fridge' && World.art(S).fridge.length >= World.FRIDGE) {
       const up = World.art(S).fridge.slice().sort((a, b) => a.up - b.up);
       const c = await D.choose(up.map((x, i) => ({ label: `Take down ${World.DRAW[x.subject].thing}, up ${Memory.ago(Clock.now() - x.up)}${i === 0 ? ' (the oldest)' : ''}`, v: x.id }))
-        .concat([{ label: 'Leave the fridge as it is', v: null }]), null, 'The fridge is full: three drawings. Which comes down?');
+        .concat([{ label: 'Leave the fridge as it is', v: null }]), null, 'The fridge is full: four drawings. Which comes down?');
       if (!c.v) { o.v = 'praise'; } else replace = c.v;
     }
     if (o.v !== 'later') await D.line({ who: 'you', text: { praise: mode === 'wip' ? 'That’s coming on really well.' : 'That’s really good. I mean it.', thanks: 'Thank you. I love it.', fridge: 'This is going on the fridge.' }[o.v], react: 'shy' });
@@ -1671,7 +1736,7 @@ async function answerBrat(D, p, note) {
 // ═══ The chores, tapped in the room ═══
 // (a rule kept, said as what they did: in the summary, the Lately list, and the chip to praise them)
 const KEPT = { bedtime: () => 'in bed on time', checkin: () => 'checked in on time', treats: () => 'asked before a treat', tidy: () => 'kept the room tidy', bed: () => 'made the bed',
-  telly: () => 'kept the telly off at dinner', chores: () => 'kept on top of the washing-up', shower: () => `had ${pr().their} shower` };
+  telly: () => 'kept the telly off at dinner', chores: () => 'kept on top of the washing-up', shower: () => `had ${pr().their} shower`, plant: () => 'kept the plant watered' };
 const andList = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
 // (a race's forfeits, settled: what's owed, both ways, for the top of the spanking's controls)
 function owedSaid(O, how) {
@@ -1979,6 +2044,7 @@ function focusSaid(e) {
   if (e.extra) return;
   if (e.how === 'done') return;
   const pct = Math.round(e.f * 100);
+  if (e.asleep) { room.emote('e_zzz', 2, 'Asleep, the book still open.'); return toast(`${name()} dropped off with the book still open, after ${e.mins} minute${e.mins === 1 ? '' : 's'}. You put it on the bedside table and turn off the lamp.`, 3800); }
   if (e.how === 'ended') toast(`${name()} had to stop, after ${e.mins} minutes: ${pct}% of the time.`, 3200);
   else toast(`${e.how === 'stopped' ? 'Stopped' : 'You left'} after ${e.mins} minute${e.mins === 1 ? '' : 's'}: ${pct}% of the time, and that much of what it gives ${pr().them}. Leaving early isn’t naughty.`, 3600);
 }
@@ -2053,6 +2119,7 @@ function plantSheet() {
     if (S.room.plant.reminded && P !== 'dead') body.appendChild(el('p', 'small', 'You’ve reminded {them} to keep it watered.'));
     const l = el('div', 'list'), add = (label, fn) => l.appendChild(btn(label, 'wide', () => { sh.close(); flow(fn); }));
     if (P !== 'fine' && free()) add('Ask {them} about it', plantAsk);
+    if (P !== 'fine' && P !== 'dead' && free()) add('Ask {them} to water it now', plantTell);
     if (P !== 'fine' && P !== 'dead' && free()) add('Remind {them} to keep it watered', plantRemind);
     if (P !== 'fine' && P !== 'dead') add('Water it yourself', async () => { World.chore(S, 'plant', 'water', Clock.now()); toast('You water the plant.'); });
     if (C.replaceable) add('Get a new plant', async () => { World.chore(S, 'plant', 'replace', Clock.now()); toast('A new plant, in the corner by the desk.'); });
@@ -2072,6 +2139,13 @@ async function plantAsk() {
     const p = World.chore(S, 'plant', 'press', Clock.now());
     await D.line({ who: 'you', text: 'The soil’s bone dry. Try again.', react: 'wince' });
     if (p.shown) { await D.line({ who: 'sub', text: p.text, expr: 'teary' }); toast('Caught in a lie. That’s a breach of its own.', 3200); }
+  } finally { D.close(); }
+}
+async function plantTell() {
+  const D = talker();
+  try {
+    await D.line({ who: 'you', text: 'The plant needs watering. Now, please.', react: 'pout' });
+    await answer(D, 'plant', World.chore(S, 'plant', 'tell', Clock.now()));
   } finally { D.close(); }
 }
 async function plantRemind() {

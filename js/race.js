@@ -11,7 +11,8 @@
 // if their terms allow kisses), something you like about them (once: not while one's owed), letting them off two swats (owed, or the next
 // drawn), a turn missed, back three, or swapping places. Back three or five lands you again: a shortcut, a slip, another star (three cards
 // at most to a move). Swapping places only works from in front; level or behind, it's back five.
-// The stake, chosen before the game (1, 2 or 3): their swats cards and your kisses cards, and letting off, count that many times over.
+// The stake, chosen before the game (1, 2 or 3): their swats cards and your kisses cards count that many times over. Letting off doesn't:
+// it's two, whatever's at stake.
 // And outside the cards, house rules only (Race.pay: theirs a swat, or with no swats in their terms a minute in the corner; yours a kiss,
 // or with no kisses in their terms a minute of the cuddle): down a slip, one; a miscount caught, two; and the loser pays, one for every
 // row of the board they're short of home. Not at stake: these are what they are.
@@ -141,9 +142,9 @@ function draw(G, who, r, roll) {
     Object.assign(G.owed, { implement: k, arm }); out.implement = k; out.arm = arm;
     out.text = `${IMPL[k][0].toUpperCase() + IMPL[k].slice(1)}, for whatever’s owed${arm ? ', over the arm of the sofa' : ''}.`;
   }
-  // (let off two (at stake, four or six): from what's owed, and what isn't yet, from the next swats drawn)
+  // (let off two, whatever's at stake: from what's owed, and what isn't yet, from the next swats drawn)
   else if (kind === 'letOff') {
-    const k = 2 * G.stake, now = Math.min(k, G.owed.swats); G.owed.swats -= now; G.owed.credit = (G.owed.credit || 0) + k - now; out.n = now; out.credit = k - now;
+    const k = 2, now = Math.min(k, G.owed.swats); G.owed.swats -= now; G.owed.credit = (G.owed.credit || 0) + k - now; out.n = now; out.credit = k - now;
     out.text = `Let {them} off ${num(k)} swats, owed or to come.`;
   }
   // (swap: only from in front; behind or level, it's back five)

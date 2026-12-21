@@ -28,7 +28,7 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 // ── What they did, in their own words (for {did}) ──
 const DID = {
   bedtime: 'I stayed up', checkin: 'I didn’t check in', treats: 'I took a treat without asking', tidy: 'I left the room in a state',
-  manners: 'I spoke to you like that', telly: 'I had the telly on at a meal', chores: 'I didn’t do the {chore}', shower: 'I skipped my shower',
+  manners: 'I spoke to you like that', telly: 'I had the telly on at a meal', chores: 'I didn’t do the {chore}', shower: 'I skipped my shower', plant: 'I let the plant go dry',
   honesty: 'I lied to you', defied: 'I walked out of my consequence', defiedCorner: 'I came out of the corner before my time was up', bed: 'I didn’t make my bed', told: 'I didn’t do what you asked',
   grounded: 'I had the telly or a game on while I was grounded', playfair: 'I didn’t play fair',
 };
@@ -181,6 +181,7 @@ const SUB = {
     tell_does_tidy: ['Okay. Okay, I’m doing it.', 'Fine. It is a bit of a tip.', 'Right. Where do I even start.'],
     tell_does_dishes: ['Okay. Rubber gloves on.', 'Fine. I’ll wash, nobody dries.', 'On it.'],
     tell_does_bed: ['Okay. Properly. Corners and everything.', 'Fine. I’ll make it.', '…Yes, {you}. Doing it now.'],
+    tell_does_plant: ['Okay. Poor thing. Watering can.', 'Fine. I was going to.', '…Yes, {you}. Doing it now.'],
     tell_deal: ['Deal. Don’t forget.', 'You promise? Okay. Doing it.', 'Shake on it. Right. Off I go.'],
     tell_attitude: ['Fine. FINE.', 'Oh my god. Okay. I’m doing it, aren’t I?', '*sighs, loudly* There. Happy?', 'Yes, your majesty.'],
     tell_later: ['In a minute.', 'I will. Just not this second.', 'Yeah, yeah. After this.', 'Five minutes. I promise.'],
@@ -624,6 +625,25 @@ const SUB = {
     // (talking on your lap)
     cuddle_praised: ['*glows* …You mean that?', '*hides {their} face in your shoulder, pleased*', 'Mm. Say it again.'],
     cuddle_daySoon: ['You asked me that earlier, silly. Nothing’s changed.', 'Same as when you asked before. Quiet.', '*smiles* Still the same day.'],
+    // (a kiss in passing, from a tap: the forehead, the cheek, the lips, and cooler; the lips, turned to the cheek; the first on the lips;
+    // kissed back, or nuzzled; through a sulk; the lips, sulking; a good many in an hour; asleep)
+    kiss_forehead: ['*leans into it* Mm. What was that for?', '*eyes close for a moment* …Hi.', '*smiles up at you*'],
+    kiss_foreheadCool: ['…Mm.', '*lets you*', '…Thanks.'],
+    kiss_cheek: ['*goes pink* …Hi yourself.', '*giggles* What’s that for?', '*touches {their} cheek after, smiling*'],
+    kiss_cheekCool: ['…Okay.', '*doesn’t pull away*'],
+    kiss_lips: ['*kisses you back* …Mm. Hello.', '*a dazed smile* …Again?', '*catches your sleeve as you go* …One more.'],
+    kiss_lipsCool: ['…Mm.', '*a small smile, despite {themself}*'],
+    kiss_lipsFirst: ['*very still, then a smile* …Oh.', '…Out of nowhere, like that?', '*pink to the ears* …Hi.'],
+    kiss_turnCheek: ['*turns {their} cheek to it* …Not just now.', '*ducks, so it lands on {their} cheek*'],
+    kiss_back_nuzzle: ['*nuzzles into you* Mm.', '*tips {their} face up, smiling* More of those, please.'],
+    kiss_back_cheek: ['*kisses your cheek back* There.', '*returns it, quick* Fair’s fair.'],
+    kiss_back_lips: ['*kisses you back, and lingers*', '*follows you as you pull away* …Mm.'],
+    kiss_sulk: ['…I’m still cross. *leans in a little anyway*', '*grumbles, but doesn’t pull away*', '…Hmph. *the corner of {their} mouth twitches*'],
+    kiss_sulkLips: ['*turns {their} face away* Don’t.', '…No. I’m cross with you.', '*pulls back* Not now.'],
+    kiss_lots: ['*laughing* What’s got into you?', 'Okay, okay! *giggles* You’re very kissy today.', '*squirms, grinning* I get it. You like me.'],
+    kiss_asleep: ['*a little smile, still asleep*', '*sighs in {their} sleep, and settles*', '*mumbles something, and sleeps on*'],
+    // (tucked in with the book still open, and you staying while they read)
+    goodnight_read: ['Mm. Just till I get sleepy.', 'Tucked in, and a book, and you. Perfect.', '*shuffles over to make room* Okay.'],
     corner_done_contrite: ['…Can I come out? I’m sorry.', 'I’ve had a think. I’m sorry.', '…I’m ready to say sorry properly.'],
     corner_done_sour: ['Can I come out now, or what?', 'That was pointless.', '…Satisfied?'],
     corner_done_cheeky: ['I know every crack in that wall now. Intimately.', 'Done. I counted the dots on the wallpaper. Twice.'],
@@ -1061,7 +1081,7 @@ const SENTENCE = {
   treats: ['I will ask before I help myself.', 'I will ask before I get caught helping myself.'], tidy: ['I will keep my room tidy.', 'I will keep my room tidy-ish.'],
   bed: ['I will make my bed every morning.', 'I will make my bed most mornings.'], manners: ['I will not answer back.', 'I will not answer back out loud.'],
   telly: ['I will not watch telly at meals.', 'I will not get caught watching telly at meals.'], chores: ['I will do the washing-up on time.', 'I will do the washing-up eventually.'],
-  shower: ['I will shower every day.', 'I will shower most days.'], honesty: ['I will tell the truth.', 'I will tell the truth, mostly.'],
+  shower: ['I will shower every day.', 'I will shower most days.'], plant: ['I will water the plant.', 'I will water the plant before it dies.'], honesty: ['I will tell the truth.', 'I will tell the truth, mostly.'],
   defied: ['I will take what I’m given.', 'I will take what I’m given, under protest.'], grounded: ['I will keep to my grounding.', 'I will keep to my grounding when you’re looking.'],
   told: ['I will do as I’m asked.', 'I will do as I’m asked, eventually.'], playfair: ['I will play fair.', 'I will play fair when I’m winning.'],
   any: ['I will behave.', 'I will behave. Probably.'],

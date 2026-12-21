@@ -358,9 +358,9 @@ const PICK = [[49, 134, 'bed'], [153, 186, 'desk'], [83, 199, 'fore'], [43, 148,
 const EVIDENCE_AT = { wrapper: [34, 198], dryTowel: null, lateTelly: [22, 171], lateGame: [170, 116], lateBook: [110, 83], remote: [20, 142], joystick: [177, 131],
   lateCards: [79, 85], lateDrawing: [80, 88], latePuzzle: [80, 85], piece: [15, 166],
   chore: [140, 36], mess: [46, 128], noCheckin: null,
-  unmadeBed: [24, 70], halfBed: [24, 70], toldBed: [24, 70], toldPlant: [176, 180], toldDishes: [140, 36], toldTidy: [46, 128], toldShower: null };
+  unmadeBed: [24, 70], halfBed: [24, 70], toldBed: [24, 70], toldPlant: [176, 180], dryPlant: [176, 180], toldDishes: [140, 36], toldTidy: [46, 128], toldShower: null };
 // (the evidence a chore leaves: found by tapping the chore itself)
-const THING_OF = { unmadeBed: 'bed', halfBed: 'bed', toldBed: 'bed', toldPlant: 'plant', chore: 'sink', toldDishes: 'sink', mess: 'mess', toldTidy: 'mess' };
+const THING_OF = { unmadeBed: 'bed', halfBed: 'bed', toldBed: 'bed', toldPlant: 'plant', dryPlant: 'plant', chore: 'sink', toldDishes: 'sink', mess: 'mess', toldTidy: 'mess' };
 // (where the chores are, to be tapped: the bed, the plant, the sink and the worktop by it)
 const THINGS = { bed: [8, 28, 42, 104], plant: [166, 166, 189, 205], sink: [136, 22, 156, 48],
   // (and what there is to do: the telly, the computer, the shelf of books, the table)
@@ -371,8 +371,8 @@ const BEDSIDE_BOOK = [43, 44, 57, 57];
 // (the used tissues, a few an hour while they're poorly: by the bedside table, then on the floor round the bed; and the box)
 const MUG_AT = [51, 48];
 const TISSUE_AT = [[53, 79], [38, 106], [48, 84], [57, 89], [44, 108], [51, 97], [60, 108], [58, 100]], TISSUE_BOX = [44, 72, 52, 78];
-// (where their drawings go on the fridge: the top of the door, by the freezer's edge, low on the door)
-const FRIDGE_AT = [[175, 25], [180, 45], [174, 59]];
+// (where their drawings go on the fridge: the top of the door, by the freezer's edge, low on the door, and at the foot of it)
+const FRIDGE_AT = [[175, 25], [180, 45], [174, 59], [181, 67]];
 // (where each pastime happens; a book's read on the sofa, the bed, or at the table) and how it shows, now and then, over their head
 const DO_AT = { tv: () => 'sofa', games: () => 'desk', reading: at => (at === 'bed' ? 'bedSit' : at === 'table' ? 'table' : 'sofa'),
   cards: () => 'table', drawing: () => 'table', puzzle: () => 'table' };

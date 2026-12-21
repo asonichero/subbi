@@ -196,8 +196,10 @@ test('told to do it now: they do it, with attitude, in a minute, by half, for so
   assert.ok(r.brat); const p = S.pending.find(x => x.id === r.brat); assert.equal(p.chore, 'dishes');
   assert.equal(S.breaches.find(b => b.id === p.breach).rule, 'told');
   const h = World.handleBrat(S, r.brat, 'firm', t); assert.equal(h.started, 'dishes'); assert.equal(h.did, null); assert.equal(S.activity.kind, 'chore'); done(); assert.equal(S.room.dishes, 0);
-  // (you can't tell them to see to the plant; the bed's theirs to make)
-  assert.throws(() => World.chore(S, 'plant', 'tell', t), /remind {them}/);
+  // (the plant, told: watered there and then; there's no half of watering it. The bed's theirs to make)
+  S.room.plant.water = 0.2; r = tell('plant', 'does'); assert.ok(r.did); assert.equal(S.room.plant.water, 1); assert.ok(r.text);
+  S.room.plant.water = 0.2; r = tell('plant', 'half'); assert.equal(r.answer, 'later'); assert.ok(S.told.some(x => x.what === 'plant'));
+  S.room.plant.water = 1; World.advance(S, t + MIN); assert.ok(!S.told.some(x => x.what === 'plant'), 'watered by someone: nothing owed');
   assert.throws(() => World.chore(S, 'bed', 'help', t), /theirs/);
   World.force(S, 'chores', { mess: 0.8 }); r = World.chore(S, 'tidy', 'help', t); assert.ok(r.ok && S.room.mess < 0.2);
   World.force(S, 'sleep', {}, t); assert.deepEqual(World.chore(S, 'dishes', 'tell', t), { ok: false, reason: 'asleep' });
@@ -470,4 +472,42 @@ test('the bed rule’s morning: meaning to keep it, they don’t sit down to any
   assert.ok(ev.some(e => e.type === 'breach' && e.rule === rule.id && e.unmade === 'tv'));
   World.force(F, 'pastime', { what: 'games' }, T0 + 3 * MIN);
   assert.equal(F.breaches.filter(b => b.type === 'bed').length, 1, 'once');
+});
+
+test('the plant as a house rule: bone dry, it’s broken once till it’s watered; meaning to keep it, they water it before it gets there; told to water it and not, it’s a thing you asked', () => {
+  // (not meaning to this time: the soil goes bone dry, and that's the evidence, once)
+  let broke = 0;
+  for (let seed = 1; seed <= 8; seed++) {
+    const S = make(tidy(0.1), seed), rule = World.addRule(S, 'plant'); World.advance(S, T0 + HOUR);
+    const P = S.room.plant; P.water = 0.02; P.keep = false;
+    for (let x = T0 + 2 * HOUR; x <= T0 + DAY; x += HOUR) { S.needs.structure = 0.1; World.advance(S, x); }
+    const b = S.breaches.filter(v => v.rule === rule.id);
+    assert.ok(b.length <= 1, 'broken once, not every hour it stays dry'); if (!b.length) continue;
+    broke++;
+    const e = S.evidence.find(v => v.breach === b[0].id); assert.ok(e); assert.equal(e.kind, 'dryPlant');
+    // (watered, it can be let go dry again, and that's another time)
+    assert.ok(World.chore(S, 'plant', 'water', S.clock.t).ok); World.advance(S, S.clock.t + 5 * MIN); assert.equal(P.broke, false, 'watered: a fresh start');
+  }
+  assert.ok(broke >= 6, `let go dry: ${broke} of 8`);
+  // (meaning to: watered while the soil's only drying, and kept)
+  let kept = 0;
+  for (let seed = 1; seed <= 8; seed++) {
+    const S = make(tidy(0.1), seed), rule = World.addRule(S, 'plant'); World.advance(S, T0 + HOUR);
+    const P = S.room.plant; P.water = 0.35; P.keep = true; const k = rule.kept;
+    for (let x = T0 + 2 * HOUR; x <= T0 + 14 * HOUR; x += HOUR) World.advance(S, x);
+    assert.ok(!S.breaches.some(v => v.rule === rule.id), 'no breach');
+    if (rule.kept > k) kept++;
+  }
+  assert.ok(kept >= 7, `watered before it was dry, and kept: ${kept} of 8`);
+  // (told to water it now, said later, and not done in the half hour: the soil's the evidence of a thing you asked)
+  let told = 0;
+  for (let seed = 1; seed <= 8; seed++) {
+    const S = make(tidy(0.1), seed); World.advance(S, T0 + HOUR); S.room.plant.water = 0.2;
+    World.force(S, 'answer', { next: 'later' }); const r = World.chore(S, 'plant', 'tell', T0 + HOUR); assert.equal(r.answer, 'later');
+    for (let x = T0 + HOUR + 10 * MIN; x <= T0 + 2 * HOUR; x += 10 * MIN) World.advance(S, x);
+    const e = S.evidence.find(v => v.kind === 'toldPlant');
+    if (e) { told++; assert.equal(S.breaches.find(b => b.id === e.breach).rule, 'told'); assert.match(e.text, /asked/); }
+    else assert.ok(S.room.plant.water > 0.9, 'or they did it');
+  }
+  assert.ok(told > 0, `not done when told: ${told} of 8`);
 });
