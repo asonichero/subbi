@@ -9,7 +9,7 @@ const profile = o => Sub.create(Object.assign({ name: 'Robin', age: 25, word: 'L
 const DT = 1 / 30;
 function scene(o) {
   const p = (o && o.profile) || profile(), said = [], events = [];
-  const c = Correction.create(Object.assign({ profile: p, rel: Sub.startRel(p), rng: Rng.create(11), voice: Lines.voice({ profile: p, title: 'Sir', rng: Rng.create(5) }) }, o || {}));
+  const c = Correction.create(Object.assign({ profile: p, rel: Sub.startRel(p), rng: Rng.create(11), voice: Lines.voice({ profile: p, title: 'Sir', rng: Rng.create(5) }), warm: 1 }, o || {}));
   c.on((type, d) => { events.push(type); if (type === 'say') said.push(d); });
   return { c, said, events, p };
 }
@@ -112,7 +112,7 @@ test('(Subbi) the pace: at a steady pace, firm, the hand over clothes reaches th
 test('in play, their colours: yellow when it’s too fast, too hard or the implement, green once it’s put right, red if it isn’t', () => {
   const play = (o, each, secs) => {
     const p = profile(); p.limits.implements = ['hand', 'hairbrush'];
-    const x = scene(Object.assign({ profile: p, lights: true, covers: false, clothes: { bottoms: 'down', under: 'down' } }, o)), L = [];
+    const x = scene(Object.assign({ profile: p, lights: true, covers: false, clothes: { bottoms: 'down', under: 'down' }, warm: 0 }, o)), L = [];
     x.c.on((t, d) => { if (t === 'light') L.push(d.color + (d.why ? ':' + d.why : '')); });
     x.c.run(true);
     run(x.c, secs || 60, c => { if (each) each(c); if (!c.st.running && !c.st.swing && !c.st.ending && c.lights.color !== 'yellow') c.run(true); });
@@ -125,10 +125,10 @@ test('in play, their colours: yellow when it’s too fast, too hard or the imple
   assert.equal(f.c.result.outcome, 'red'); assert.ok(f.c.result.lights.red && f.events.includes('red')); assert.equal(f.c.phase().key, 'red');
   const g = play({}, c => { if (c.hits === 0) c.set({ pace: 2 }); if (c.lights.color === 'yellow') c.set({ pace: 1 }); }, 30);
   assert.deepEqual(g.L.slice(0, 2), ['yellow:fast', 'green']); assert.ok(!g.c.result); assert.ok(g.said.some(s => /Green/.test(s.text)));
-  // (the hairbrush from cold: yellow for it; the hand back, green. Once warm, it's fine)
-  const b = play({ implement: 'hairbrush' }, c => { if (c.lights.color === 'yellow') c.implement('hand'); }, 20);
-  assert.deepEqual(b.L.slice(0, 2), ['yellow:implement', 'green']);
-  const w = play({}, c => { if (c.lights.warm >= 0.8 && c.st.implement === 'hand' && !c.st.swing) c.implement('hairbrush'); }, 60);
+  // (the hairbrush from cold: not to hand at all, only your hand. Halfway warm, it's fine, unless it's one they've gone off today)
+  const b = play({ implement: 'hairbrush' }, null, 2); assert.equal(b.c.st.implement, 'hand'); assert.equal(b.c.implement('hairbrush'), false);
+  const w = play({}, c => { if (c.warm >= 0.5 && c.st.implement === 'hand') { c.run(false); if (!c.st.swing) assert.ok(c.implement('hairbrush')); } }, 60);
+  assert.ok(w.c.st.implement === 'hairbrush' || w.c.result, 'in hand once warm');
   assert.ok(!w.L.includes('yellow:implement') || w.c.lights.off === 'hairbrush', w.L.join(' '));
   // (near their limit, too much: yellow, and a moment's rest is green; the third time, for the same thing, unasked, it's red)
   const m = play({}, c => { if (c.lights.warm >= 1) c.set({ pace: 2, strength: 1.5 }); }, 200);
@@ -138,6 +138,30 @@ test('in play, their colours: yellow when it’s too fast, too hard or the imple
   let a1 = false; const a = play({}, c => { if (c.hits >= 3 && !a1) { a1 = true; c.checkIn(); } }, 6);
   assert.ok(a.said.some(s => s.who === 'you' && /[Cc]olour/.test(s.text)) && a.said.some(s => /Green/.test(s.text)), a.said.map(s => s.text).join(' / '));
   const plain = scene({ clothes: { bottoms: 'down', under: 'down' } }); assert.equal(plain.c.lights, null); assert.equal(plain.c.checkIn(), false);
+});
+
+test('(Subbi) warmed up first, in every spanking: your hand only till they’re warm; the hairbrush and the spoon from halfway, the paddle and the belt from three-quarters', () => {
+  const p = profile({ limits: { consequences: Sub.CONSEQUENCES, implements: ['hairbrush', 'spoon', 'paddle', 'belt'] } });
+  const { c } = scene({ profile: p, warm: 0, implement: 'paddle', covers: false, clothes: { bottoms: 'down', under: 'down' } });
+  assert.equal(c.st.implement, 'hand', 'not warm: it starts with your hand'); assert.equal(c.warm, 0);
+  assert.equal(c.implement('hairbrush'), false); assert.equal(c.move('arm', 'belt', { counted: false }), false);
+  const smack = n => { for (let i = 0; i < n; i++) { assert.ok(c.strike()); run(c, 1.6); } };
+  smack(12); assert.ok(Math.abs(c.warm - 0.5) < 1e-9, `a dozen: ${c.warm}`);
+  assert.ok(c.warmFor('spoon') && !c.warmFor('paddle'));
+  assert.ok(c.implement('spoon')); assert.equal(c.implement('paddle'), false);
+  assert.ok(c.implement('hand')); smack(6); assert.ok(c.warmFor('paddle')); assert.ok(c.implement('paddle'));
+  // (warm already: the correction test's, straight in with it)
+  assert.equal(scene({ profile: p, warm: 0.75, implement: 'paddle' }).c.st.implement, 'paddle');
+  c.end(); run(c, 10); assert.equal(c.result.warm, 0.75);
+});
+
+// (their attitude, called, in play: their colours go, and it carries on as a correction, their word alone stopping it)
+test('(Subbi) play no more: their colours go, and their word alone stops it', () => {
+  const { c } = scene({ lights: true, covers: false, clothes: { bottoms: 'down', under: 'down' } });
+  c.run(true); run(c, 4); c.run(false); run(c, 1);
+  assert.ok(c.lights); assert.ok(c.unlight()); assert.equal(c.lights, null); assert.equal(c.checkIn(), false); assert.equal(c.unlight(), false);
+  c.set({ strength: 1.5, pace: 2 }); c.run(true); run(c, 400);
+  assert.equal(c.result.outcome, 'word', 'too much is their word now, not red'); assert.ok(c.result.lights && c.result.lights.off);
 });
 
 test('(Subbi) the wooden spoon: more than the hand, less than the hairbrush; across your knee or over the arm, as it comes, or counted', () => {

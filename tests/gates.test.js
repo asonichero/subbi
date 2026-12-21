@@ -18,7 +18,7 @@ const failing = (S, k) => ahead(S, k).steps.filter(x => !x.ok).map(x => x.what);
 const breachNow = S => { World.tick(S, S.clock.t + 2 * HOUR); S.activity = { kind: 'idle', since: S.clock.t }; World.force(S, 'breach', { type: 'manners', how: 'caught' }, S.clock.t); return World.known(S).map(b => b.id); };
 // (a spanking played out: a few, and that's enough)
 function played(g, seed, word) {
-  const c = Correction.create(Object.assign({}, g.scene, { rng: Rng.create(seed || 2), voice: Lines.voice({}), clothes: { top: 'down', bottoms: 'down', under: 'down' }, covers: false }));
+  const c = Correction.create(Object.assign({}, g.scene, { rng: Rng.create(seed || 2), voice: Lines.voice({}), clothes: { top: 'down', bottoms: 'down', under: 'down' }, covers: false, warm: 1 }));
   let k = 0; for (let t = 0; t < 30 && !c.result && k < 6; t += 1 / 30) { if (!c.swing && !c.st.act && c.strike()) k++; c.update(1 / 30); }
   if (word) c.callWord(); else c.end();
   for (let i = 0; i < 600 && !c.result; i++) c.update(1 / 30);

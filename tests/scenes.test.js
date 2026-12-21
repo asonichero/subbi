@@ -1,4 +1,5 @@
-// Scenes, as play (js/world.js's SCENES): a spanking that isn't a correction. Maintenance and "you asked for it", counted; five role plays.
+// The dynamic, and role play (js/world.js's SCENES): maintenance, a correction for a modest something, yours to call; "you asked for it" and
+// "because I want to", as play; five role plays.
 const test = require('node:test'), assert = require('node:assert/strict');
 globalThis.window = globalThis;
 const World = require('../js/world.js'), Lines = require('../js/lines.js');
@@ -13,11 +14,12 @@ const ready = (seed, rel, needs) => {
   return S;
 };
 
-test('seven scenes, each with its lines: in character, out of it, every manner, and however strangers call you', () => {
-  assert.deepEqual(Object.keys(World.SCENES), ['maintenance', 'asked', 'late', 'speeding', 'library', 'cards', 'chef']);
+test('eight, each with its lines: in character, out of it, every manner, and however strangers call you', () => {
+  assert.deepEqual(Object.keys(World.SCENES), ['maintenance', 'asked', 'want', 'late', 'speeding', 'library', 'cards', 'chef']);
+  assert.deepEqual(Object.keys(World.SCENES).filter(k => World.SCENES[k].group === 'dynamic'), ['maintenance', 'asked', 'want']);
   assert.deepEqual(World.ROLES, ['late', 'speeding', 'library', 'cards', 'chef']);
   const S = ready(1), rng = require('../js/rng.js').create(3);
-  for (const id of ['maintenance', 'asked']) for (const m of ['cheeky', 'sorry', 'sulky']) for (const p of ['open', 'reply', 'place', 'start', 'end', 'edge', 'after']) {
+  for (const id of ['maintenance', 'asked', 'want']) for (const m of ['cheeky', 'sorry', 'sulky']) for (const p of ['open', 'reply', 'place', 'start', 'end', 'edge', 'after'].concat(id === 'maintenance' ? [] : ['mid'])) {
     const l = Lines.scene(id, p, World.ctx(S, { rng }), null, m); assert.ok(l && !/[{}]/.test(l), `${id} ${p} ${m}: ${l}`);
   }
   // (every line of every role, as each part they play, with you called Sir, Ma'am or nothing at all)
@@ -42,6 +44,7 @@ test('seven scenes, each with its lines: in character, out of it, every manner, 
   S.player.address = 'sir';
   for (const p of ['you', 'tooHard', 'sour', 'more', 'unnoticed', 'real', 'heeded', 'fav']) assert.ok(Lines.sceneOut(p, World.ctx(S, { rng })));
   for (const k of ['light_yellow_fast', 'light_yellow_hard', 'light_yellow_implement', 'light_yellow_much', 'light_green', 'light_greenAsked', 'light_red', 'scene_no_red', 'scene_yesFav']) assert.ok(Lines.say(k, World.ctx(S, { rng })), k);
+  assert.ok(/the hairbrush/.test(Lines.say('askSceneImpl', World.ctx(S, { rng, fills: { impl: 'the hairbrush' } }))));
   for (const id of World.ROLES) assert.ok(Lines.say('askRole_' + id, World.ctx(S, { rng, fills: { you: World.roleAddress(S, id), You: World.roleAddress(S, id) } })), id);
   assert.ok(Lines.you('light_ask', World.ctx(S, { rng })));
   assert.equal(Lines.words(0), 'zero'); assert.equal(Lines.words(42), 'forty-two'); assert.equal(Lines.words(30, true), 'Thirty');
@@ -55,28 +58,61 @@ test('what strangers call you: Sir, Ma’am or neither; an older save’s, from 
   World.editYou(O, { address: 'sir' }, T0 + MIN); assert.equal(O.player.address, 'sir'); assert.equal(World.roleAddress(O, 'cards'), 'Sir'); assert.equal(World.roleAddress(O, 'chef'), 'Chef');
 });
 
-test('maintenance: counted, nothing on the list, no verdict; it steadies them, and once it’s weekly they ask for it', () => {
-  const S = ready(2); S.needs.structure = 0.3;
-  const r = World.sceneStart(S, 'maintenance', t); assert.ok(r.ok, r.reason); assert.deepEqual(r.counted, [10, 20, 30]); assert.ok(r.open && r.reply && !r.charge);
-  assert.ok(S.scene && S.scene.kind === 'play');
-  const g = World.sceneSettle(S, 'count', t + MIN, { n: 20 }); assert.equal(g.n, 20); assert.ok(g.place && g.profile && g.rel);
-  const b0 = S.breaches.length, out = World.sceneDone(S, { outcome: 'done', hits: 20, peak: 0.4, marks: { cheek: 0.2 }, forfeit: { counted: 20, total: 20, extra: 0, forgot: 0, missed: 0, attitude: 0, called: false } }, t + 6 * MIN);
-  assert.ok(out.you && out.text && !out.called && !S.scene); assert.equal(S.breaches.length, b0, 'nothing on the list');
-  assert.ok(!S.pending.some(p => p.kind === 'aftercare'), 'a check-in, not aftercare'); assert.ok(S.needs.structure > 0.5, 'steadier'); assert.equal(S.flags.lastMaintenance, t + 6 * MIN);
-  // (straight after: not again so soon, and that isn't naughty)
-  const no = World.sceneStart(S, 'late', t + 30 * MIN); assert.equal(no.reason, 'again'); assert.ok(no.text); assert.equal(S.breaches.length, b0);
-  // (a week on, things slack, and with you there: they ask; yes is the scene, not now is fine)
+// (a correction's result, as js/correction.js gives it)
+const res = (o) => Object.assign({ outcome: 'done', hits: 30, peak: 0.9, band: 'struggling', defiance: { from: 0.2, to: 0.05 }, compliance: 0.1, resentment: 0, implements: ['hand'], marks: { cheekL: 0.3, cheekR: 0.3 }, moves: [], salve: false }, o);
+test('maintenance: yours to call, never refused; played as a correction, a verdict, then aftercare and nothing after it; more than twice a week is harsh', () => {
+  const S = ready(2);
+  // (still marked, and it isn't refused: part of the dynamic)
+  S.marks = { cheekL: 0.5, cheekR: 0.5 }; S.flags.markedAt = t - HOUR; S.flags.tender = true;
+  assert.equal(World.sceneNo(S, t), 'sore');
+  const r = World.maintain(S, t); assert.ok(r.ok, r.reason); assert.ok(r.you && r.text && r.profile && r.rel); assert.equal(S.scene.kind, 'maintenance');
+  assert.ok(r.sev > 1.3 && r.sev <= World.MAINT_SEV); assert.equal(World.sceneStart(ready(2), 'maintenance', t).reason, 'none', 'not as play');
+  const b0 = S.breaches.length, out = World.spanked(S, res(), t + 6 * MIN);
+  assert.equal(out.verdict, 'fair'); assert.ok(out.maintenance); assert.equal(S.breaches.length, b0, 'nothing on the list');
+  assert.equal(S.flags.lastMaintenance, t + 6 * MIN); assert.ok(S.memory.log.some(e => e.type === 'maintenance'));
+  const p = S.pending.find(x => x.id === out.aftercare); assert.ok(p && p.maintenance); assert.deepEqual(World.followUps(S, p.id, t + 7 * MIN), ['end'], 'aftercare, nothing after it');
+  // (light is fine: how much is yours to say)
+  const L = ready(3); World.maintain(L, t); assert.equal(World.spanked(L, res({ hits: 6, peak: 0.2 }), t + MIN).verdict, 'fair');
+  // (too much for what it is: harsh, and it costs; the more so after a recent spanking, when it stands for less)
+  const H = ready(4), h = World.maintain(H, t); const ho = World.spanked(H, res({ peak: 1.5, implements: ['hand', 'paddle'] }), t + MIN); assert.equal(ho.verdict, 'harsh');
+  assert.ok(H.memory.log.some(e => e.type === 'harsh'), 'and the ladder’s calm starts again');
+  const N = ready(5); N.memory.log.push({ t: t - 6 * HOUR, type: 'spanking', d: { verdict: 'fair', hits: 30 }, s: 0.7 }); assert.ok(World.maintain(N, t).sev < h.sev, 'lately spanked: it stands for less');
+  // (a third in a week: harsh, however light)
+  const W = ready(6);
+  for (let i = 0; i < 3; i++) {
+    const at = t + i * DAY; W.activity = { kind: 'idle', since: at }; W.pastime = null; const m = World.maintain(W, at); assert.ok(m.ok, m.reason); assert.equal(m.often, i >= 2);
+    const o = World.spanked(W, res({ hits: 8, peak: 0.25 }), at + MIN); assert.equal(o.verdict, i >= 2 ? 'harsh' : 'fair', 'maintenance ' + (i + 1)); if (i >= 2) assert.ok(o.often);
+    W.pending = [];
+  }
+  // (their word: it stops, as it always does; aftercare all the same)
+  const X = ready(7); World.maintain(X, t); const xo = World.spanked(X, res({ outcome: 'word' }), t + MIN); assert.equal(xo.verdict, 'word'); assert.ok(X.pending.some(q => q.id === xo.aftercare));
+  // (not in their terms: no)
+  const T = ready(8); T.sub.limits.consequences = T.sub.limits.consequences.filter(k => k !== 'spanking'); assert.equal(World.maintain(T, t).reason, 'terms');
+});
+
+test('maintenance expected: had two weeks running, they ask once a week’s gone by; yes is maintenance', () => {
+  const had = (S, ...days) => { for (const d of days) S.memory.log.push({ t: t - d * DAY, type: 'maintenance', d: { verdict: 'fair' }, s: 0.5 }); S.flags.lastMaintenance = t - Math.min(...days) * DAY; };
+  const E = ready(3); had(E, 15, 8); assert.ok(World.maintExpected(E, t)); const O = ready(3); had(O, 8); assert.ok(!World.maintExpected(O, t), 'once isn’t a habit');
   let asked = 0;
   for (let seed = 3; seed < 13; seed++) {
-    const A = ready(seed); A.flags.lastMaintenance = t - 8 * DAY; A.needs.structure = 0.35;
-    for (let h = 1; h <= 4 && !A.pending.some(p => p.what === 'maintenance'); h++) { World.advance(A, t + h * HOUR, { present: true }); A.pending = A.pending.filter(p => p.kind === 'request'); A.activity = { kind: 'idle', since: A.clock.t }; A.pastime = null; A.needs.structure = 0.35; }
+    const A = ready(seed); had(A, 15, 8); A.needs.structure = 0.45;
+    for (let h = 1; h <= 4 && !A.pending.some(p => p.what === 'maintenance'); h++) { World.advance(A, t + h * HOUR, { present: true }); A.pending = A.pending.filter(p => p.kind === 'request'); A.activity = { kind: 'idle', since: A.clock.t }; A.pastime = null; A.needs.structure = 0.45; }
     const p = A.pending.find(x => x.what === 'maintenance'); if (!p) continue;
     asked++; assert.ok(p.text);
     const a = World.answer(A, p.id, asked % 2 === 0, A.clock.t);
     if (asked % 2 === 0) assert.equal(a.scene, 'maintenance'); else { assert.ok(a.text && !a.scene); assert.equal(A.flags.askedScene, A.clock.t); }
   }
   assert.ok(asked >= 4, 'they ask: ' + asked);
-  const N = ready(20); N.needs.structure = 0.35; World.advance(N, t + 4 * HOUR, { present: true }); assert.ok(!N.pending.some(p => p.what === 'maintenance'), 'not before it’s a habit');
+  const N = ready(20); N.flags.lastMaintenance = t - 8 * DAY; N.needs.structure = 0.35; World.advance(N, t + 4 * HOUR, { present: true }); assert.ok(!N.pending.some(p => p.what === 'maintenance'), 'not before it’s a habit');
+});
+
+test('because I want to: as play, theirs to say no to (and that isn’t naughty); closer for it, and it counts towards what’s next', () => {
+  const S = ready(9); const r = World.sceneStart(S, 'want', t); assert.ok(r.ok, r.reason); assert.ok(r.open && r.reply && !r.charge && !r.counted);
+  const g = World.sceneSettle(S, 'spank', t + MIN); assert.ok(g.lights && g.place && g.profile);
+  const d0 = S.rel.desire, f0 = S.needs.fun, out = World.sceneDone(S, res({ lights: { yellows: 0, heeded: 0, checks: 1, red: false, whys: [] }, implements: ['hand', 'hairbrush'] }), t + 9 * MIN);
+  assert.ok(out.text && !out.called && !S.scene); assert.ok(S.rel.desire > d0 && S.needs.fun > f0); assert.ok(!S.pending.some(p => p.kind === 'aftercare'), 'a check-in, not aftercare');
+  assert.equal(S.memory.log.filter(e => e.type === 'scene').pop().d.implement, 'hairbrush', 'what it was given with, for the ladder');
+  const no = ready(10, Object.assign({}, WARM, { desire: 0.2 })); assert.equal(World.sceneStart(no, 'want', t).reason, 'guarded'); assert.equal(no.breaches.length, 0);
 });
 
 test('a role play: the charge, two exchanges that build the count, nobody let off; warmed up across your knee, then the role’s own part', () => {
@@ -199,45 +235,54 @@ test('they can say no, and it isn’t naughty: sore, guarded, sour, low; or not 
   const s = ready(10, Object.assign({}, WARM, { resentment: 0.4 })); s.needs.structure = 0.9; assert.equal(World.sceneStart(s, 'late', t).reason, 'sour');
   const l = ready(11, WARM, 0.25); const lr = World.sceneStart(l, 'late', t); assert.equal(lr.reason, 'low'); assert.ok(lr.text);
   for (const S of [sore, g, s, l]) assert.equal(S.breaches.length, 0, 'not naughty');
-  const n = ready(12); n.sub.limits.consequences = n.sub.limits.consequences.filter(k => k !== 'spanking'); assert.equal(World.sceneStart(n, 'maintenance', t).reason, 'terms');
+  const n = ready(12); n.sub.limits.consequences = n.sub.limits.consequences.filter(k => k !== 'spanking'); assert.equal(World.sceneStart(n, 'want', t).reason, 'terms');
 });
 
-test('real attitude isn’t play: counted, called as a forfeit’s is; in a role play, shown before it starts, and yours to call. Either way, a real correction.', () => {
+test('real attitude isn’t play: called partway, it goes on as a real correction, settled as one; in a role play, shown before it starts, it’s on the list', () => {
   // (sour but hoping a spanking will set them right: they'll play, with attitude underneath)
-  let counted = null, role = null;
-  for (let seed = 1; seed < 60 && (!counted || !role); seed++) {
+  let sour = null, role = null;
+  for (let seed = 1; seed < 60 && (!sour || !role); seed++) {
     const S = ready(seed, Object.assign({}, WARM, { resentment: 0.3, desire: 0.7 })); S.needs.structure = 0.3;
-    const id = counted ? 'cards' : 'maintenance', r = World.sceneStart(S, id, t); if (!r.ok) continue;
-    if (r.attitude >= 2) { if (id === 'maintenance') counted = S; else { assert.ok(r.aside && !r.yes, 'it shows, in place of a yes'); assert.ok(Lines.SUB.any.scene_greenSour.includes(r.green)); role = S; } } else World.sceneSettle(S, 'stop', t);
+    const id = sour ? 'cards' : 'asked', r = World.sceneStart(S, id, t); if (!r.ok) continue;
+    if (r.attitude >= 2) { if (id === 'asked') sour = S; else { assert.ok(r.aside && !r.yes, 'it shows, in place of a yes'); assert.ok(Lines.SUB.any.scene_greenSour.includes(r.green)); role = S; } } else World.sceneSettle(S, 'stop', t);
   }
-  assert.ok(counted && role, 'attitude, sometimes');
-  World.sceneSettle(counted, 'count', t + MIN, { n: 10 });
-  const c = World.sceneDone(counted, { outcome: 'stopped', hits: 5, peak: 0.3, marks: {}, forfeit: { counted: 4, total: 10, extra: 0, forgot: 0, missed: 1, attitude: 2, called: true } }, t + 3 * MIN);
-  assert.ok(c.called && c.text); const b = counted.breaches.find(x => x.id === c.breach); assert.ok(b && b.status === 'known' && b.rule === counted.rules.find(r => r.type === 'manners').id && b.forfeit);
-  assert.ok(!counted.flags.lastMaintenance, 'it wasn’t maintenance');
+  assert.ok(sour && role, 'attitude, sometimes');
+  World.sceneSettle(sour, 'spank', t + MIN);
+  const c = World.sceneDone(sour, res({ called: true, forfeit: { counted: 4, total: 10, extra: 0, forgot: 0, missed: 1, attitude: 2, called: true } }), t + 6 * MIN);
+  assert.ok(c.called && c.verdict && c.aftercare); const b = sour.breaches.find(x => x.id === c.breach);
+  assert.ok(b && b.status === 'dealt' && b.rule === sour.rules.find(r => r.type === 'manners').id && b.forfeit, 'answered for, there and then');
+  assert.ok(!sour.scene); assert.ok(sour.pending.some(p => p.id === c.aftercare)); assert.ok(World.followUps(sour, c.aftercare, t + 7 * MIN).length > 1, 'follow-ups, as any correction');
   const a = World.sceneSettle(role, 'attitude', t + MIN); assert.ok(a.called && a.text && !role.scene);
   assert.equal(role.breaches.find(x => x.id === a.breach).status, 'known');
-  // (let go by, counted: they got away with it, a little)
-  const L = ready(30, Object.assign({}, WARM, { resentment: 0.3 })); L.needs.structure = 0.3; World.sceneStart(L, 'maintenance', t); World.sceneSettle(L, 'count', t + MIN, { n: 10 });
-  const d0 = L.rel.defiance, lo = World.sceneDone(L, { outcome: 'done', hits: 10, peak: 0.3, marks: {}, forfeit: { counted: 10, total: 10, extra: 0, forgot: 0, missed: 0, attitude: 3, called: false } }, t + 3 * MIN);
+  // (let go by: they got away with it, a little)
+  const L = ready(30, Object.assign({}, WARM, { resentment: 0.3 })); L.needs.structure = 0.3; L.flags.playUrge = 0.5; World.sceneStart(L, 'asked', t); World.sceneSettle(L, 'spank', t + MIN);
+  const d0 = L.rel.defiance, lo = World.sceneDone(L, res({ forfeit: { counted: 10, total: 10, extra: 0, forgot: 0, missed: 0, attitude: 3, called: false } }), t + 3 * MIN);
   assert.ok(lo.sour && lo.text && L.rel.defiance > d0); assert.equal(L.breaches.length, 0);
 });
 
-test('you asked for it: from the urge to play, warm and fond, they ask; yes and it’s counted, with more if they want it', () => {
-  let asked = 0, more = 0;
-  for (let seed = 1; seed < 15; seed++) {
+test('you asked for it: from the urge to play, warm and fond, they ask, now and then for an implement; how it’s played is yours, with more if they want it', () => {
+  let asked = 0, more = 0, named = 0;
+  for (let seed = 1; seed < 30; seed++) {
     const S = ready(seed); S.sub.traits.playful = 0.8; S.flags.playUrge = 0.58;
     for (let h = 1; h <= 3 && !S.pending.some(p => p.what === 'scene'); h++) { World.advance(S, t + h * HOUR, { present: true }); S.pending = S.pending.filter(p => p.kind === 'request'); S.activity = { kind: 'idle', since: S.clock.t }; S.pastime = null; S.flags.playUrge = 0.58; }
     const p = S.pending.find(x => x.what === 'scene'); if (!p) continue;
     if (p.role) continue;
-    asked++; const a = World.answer(S, p.id, true, S.clock.t); assert.equal(a.scene, 'asked');
-    const r = World.sceneStart(S, 'asked', S.clock.t, { asked: true }); assert.ok(r.ok, r.reason); assert.deepEqual(r.counted, [6, 12]); assert.ok(!r.yes, 'they asked: no need to agree');
+    asked++; if (p.implement) { named++; assert.ok(S.sub.limits.implements.includes(p.implement)); }
+    assert.ok(World.askedFor(S, S.clock.t));
+    const a = World.answer(S, p.id, true, S.clock.t); assert.equal(a.scene, 'asked');
+    const r = World.sceneStart(S, 'asked', S.clock.t, { asked: true }); assert.ok(r.ok, r.reason); assert.ok(!r.counted, 'no count set'); assert.ok(!r.yes, 'they asked: no need to agree');
     if (r.more) more++;
-    World.sceneSettle(S, 'count', S.clock.t + MIN, { n: 6 });
-    const out = World.sceneDone(S, { outcome: 'done', hits: 7, peak: 0.3, marks: {}, forfeit: { counted: 6, total: 7, extra: 1, forgot: 1, missed: 0, attitude: 0, called: false } }, S.clock.t + 3 * MIN);
+    World.sceneSettle(S, 'spank', S.clock.t + MIN);
+    const out = World.sceneDone(S, res({ forfeit: { counted: 6, total: 7, extra: 1, forgot: 1, missed: 0, attitude: 0, called: false } }), S.clock.t + 3 * MIN);
     assert.ok(out.more && out.text); assert.equal(S.flags.playUrge, 0, 'what they were after');
   }
-  assert.ok(asked >= 4, 'they ask: ' + asked); assert.ok(more >= 1, 'some want more: ' + more);
+  assert.ok(asked >= 6, 'they ask: ' + asked); assert.ok(more >= 1, 'some want more: ' + more); assert.ok(named >= 1, 'some name one: ' + named);
+  // (one open for them, not theirs yet, named: their yes to it)
+  const G = ready(31); G.sub.limits.later = ['paddle']; G.flags.gateForce = 'paddle';
+  G.pending.push({ id: 'pg', kind: 'request', what: 'scene', t, implement: 'paddle', text: 'The paddle?' });
+  const ga = World.answer(G, 'pg', true, t + MIN); assert.ok(ga.bid); assert.equal(ga.implement, 'paddle'); assert.ok(G.sub.limits.implements.includes('paddle'));
+  // (not asked, and not angling for it: no)
+  const Q = ready(32); Q.flags.playUrge = 0; assert.ok(!World.askedFor(Q, t));
 });
 
 test('still tender under the cream: they don’t ask for one in fun; and a request that can’t be now is taken back, not refused', () => {

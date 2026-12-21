@@ -34,7 +34,7 @@ test('counted, each stroke is a full one: a dozen or so at Firm, bare, to the ed
   const edge = counted => {
     const S = make(2); World.tick(S, T0 + 2 * World.HOUR);
     const rng = Rng.create(2), c = Correction.create({ profile: S.sub, rel: S.rel, position: 'otk', implement: 'paddle', clothes: { top: 'down', bottoms: 'down', under: 'down' },
-      marks: {}, rng, voice: Lines.voice(World.ctx(S, { rng })), covers: false, counted });
+      marks: {}, rng, voice: Lines.voice(World.ctx(S, { rng })), covers: false, counted, warm: 1 });
     let n = 0;
     for (let t = 0; t < 300 && n < 80 && c.distress() < 1 && !c.st.word; t += 1 / 30) { if (!c.swing && c.st.phase === 'turn' && !c.st.ending && c.strike()) n++; c.update(1 / 30); }
     return n;
@@ -49,14 +49,14 @@ test('over the arm of the sofa: the belt always, anything else if you’d rather
   assert.equal(give(make(), { implement: 'paddle' }).scene.position, 'otk');
   assert.equal(give(make(), { implement: 'hand', position: 'arm' }).scene.position, 'otk');
   assert.ok(!Correction.WHERE.belt.includes('otk') && Correction.WHERE.paddle.includes('arm') && Correction.WHERE.hand.includes('arm') && Correction.WHERE.spoon.includes('arm'));
-  const g = give(make(), { implement: 'belt' }), c = Correction.create(Object.assign({}, g.scene, { rng: Rng.create(1), voice: Lines.voice({}) }));
+  const g = give(make(), { implement: 'belt' }), c = Correction.create(Object.assign({}, g.scene, { rng: Rng.create(1), voice: Lines.voice({}), warm: 1 }));
   assert.equal(c.st.position, 'arm'); assert.equal(c.st.implement, 'belt');
 });
 
 test('the belt lands across both at once: as much on each, whichever side', () => {
   const S = make(4); World.tick(S, T0 + 2 * World.HOUR);
   const c = Correction.create({ profile: S.sub, rel: S.rel, position: 'arm', implement: 'belt', clothes: { top: 'down', bottoms: 'down', under: 'down' }, marks: {},
-    rng: Rng.create(4), voice: Lines.voice({}), covers: false, counted: true, side: 'R' });
+    rng: Rng.create(4), voice: Lines.voice({}), covers: false, counted: true, side: 'R', warm: 1 });
   c.set({ side: 'R' });
   for (let t = 0, n = 0; t < 60 && n < 3; t += 1 / 30) { if (!c.swing && c.st.phase === 'turn' && !c.st.ending && c.strike()) n++; c.update(1 / 30); }
   for (let i = 0; i < 30; i++) c.update(1 / 30);

@@ -1154,16 +1154,19 @@ test('forfeit swats: as many as the die said; how they take it (playful, wanting
     World.raceSwatted(S, { outcome: 'done', hits: 4, peak: 0.3, marks: {} }, t + 5 * World.MIN);
   }
   assert.ok(tipped > 5, 'sour and lost: attitude worth calling, often: ' + tipped);
-  // (attitude let go: they got away with it, a little; called: the forfeit's off, what's owed with it, and a rule broken, known, to answer for)
+  // (attitude let go: they got away with it, a little; called: the forfeit's off, what's owed with it, and a rule broken, answered for there and
+  // then by what it went on to be, a real correction: its verdict, and aftercare)
   const G = owed(91, SOURREL, 0.8, { winner: 'you' }); G.needs.structure = 0.3; World.raceSettle(G, 'swats', t + 4 * World.MIN);
   const d0 = G.rel.defiance, gw = World.raceSwatted(G, { outcome: 'done', hits: 4, peak: 0.3, marks: {}, forfeit: { counted: 4, total: 4, extra: 0, forgot: 0, missed: 1, attitude: 2, called: false } }, t + 5 * World.MIN);
   assert.ok(gw.sour && !gw.called && !gw.breach); assert.ok(G.rel.defiance > d0);
   const C = owed(92, SOURREL, 0.8, { winner: 'you' }); C.needs.structure = 0.3; C.rules = C.rules.filter(r => r.type !== 'manners'); World.raceSettle(C, 'swats', t + 4 * World.MIN);
-  const cw = World.raceSwatted(C, { outcome: 'stopped', hits: 2, peak: 0.3, marks: {}, forfeit: { counted: 1, total: 4, extra: 0, forgot: 0, missed: 0, attitude: 2, called: true } }, t + 5 * World.MIN);
-  assert.ok(cw.called && cw.breach && cw.text); assert.ok(!C.raceOwed, 'the forfeit’s off, and the cuddle with it');
-  const b = C.breaches.find(x => x.id === cw.breach); assert.ok(b && b.status === 'known' && b.forfeit && b.deliberate); assert.equal(b.type, 'playfair', 'no back-talk rule: playing fair');
+  const done = o => Object.assign({ outcome: 'done', hits: 30, peak: 0.9, marks: {}, defiance: { from: 0.5, to: 0.1 }, compliance: 0.1, resentment: 0, implements: ['hand'], moves: [] }, o);
+  const cw = World.raceSwatted(C, done({ called: true, forfeit: { counted: 1, total: 4, extra: 0, forgot: 0, missed: 0, attitude: 2, called: true } }), t + 9 * World.MIN);
+  assert.ok(cw.called && cw.breach && cw.verdict && cw.aftercare); assert.ok(!C.raceOwed, 'the forfeit’s off, and the cuddle with it'); assert.ok(!C.scene);
+  const b = C.breaches.find(x => x.id === cw.breach); assert.ok(b && b.status === 'dealt' && b.forfeit && b.deliberate); assert.equal(b.type, 'playfair', 'no back-talk rule: playing fair');
+  assert.ok(C.pending.some(x => x.id === cw.aftercare), 'aftercare, as any correction');
   const K = owed(93, SOURREL, 0.8, { winner: 'you' }); if (!K.rules.some(r => r.type === 'manners')) K.rules.push(Rules.make('manners', {})); World.raceSettle(K, 'swats', t + 4 * World.MIN);
-  const kw = World.raceSwatted(K, { outcome: 'stopped', hits: 2, peak: 0.3, marks: {}, forfeit: { counted: 1, total: 4, attitude: 2, called: true } }, t + 5 * World.MIN);
+  const kw = World.raceSwatted(K, done({ forfeit: { counted: 1, total: 4, attitude: 2, called: true } }), t + 9 * World.MIN);
   assert.equal(K.breaches.find(x => x.id === kw.breach).type, 'manners', 'with no back-talk among the rules: that one');
 });
 

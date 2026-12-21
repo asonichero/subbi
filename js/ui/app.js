@@ -149,7 +149,7 @@ function begin() {
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   S.clock.tz = tz();
   notifyBack(); pushRefresh();
-  if (S.scene) { const k = S.scene.kind; World.cancelScene(S); setTimeout(() => toast(k === 'forfeit' ? 'The forfeit didn’t finish. Call it square.' : k === 'play' ? 'The scene didn’t finish. That’s all right: it was only play.' : 'The spanking didn’t finish. It’s still to be dealt with.'), 800); }
+  if (S.scene) { const k = S.scene.kind; World.cancelScene(S); setTimeout(() => toast(k === 'forfeit' ? 'The forfeit didn’t finish. Call it square.' : k === 'play' ? 'The scene didn’t finish. That’s all right: it was only play.' : k === 'maintenance' ? 'Maintenance didn’t finish. Another time.' : 'The spanking didn’t finish. It’s still to be dealt with.'), 800); }
   if (TEST) return testSetup();
   if (!S.termsDone) return terms();
   enter(true);
@@ -1461,8 +1461,8 @@ async function puzzleFlow(o) {
 }
 // The race game, on the rug with you (js/ui/race.js): asked, as Snap. Then the rules, yours to choose (they may ask for house rules; they
 // may ask to keep it plain, and that's not naughty). Then the game; then what they say, and a miscount as Snap's cheating; then settling
-// up: their swats over your knee, as play (one smack a tap, and they count; their word stops it, as ever), or let off; yours, paid or not.
-// Sour, and they pay with attitude; call it, and it's a real correction: the Correct sheet, with it on the list.
+// up: their swats, as play, their colours all through (warmed up across your knee, then what's owed, and they count), or let off; yours,
+// paid or not. Sour, and they pay with attitude; call it, and it's a real correction there and then, aftercare and all.
 const RACE_FACE = { race_won: 'happy', race_gloat: 'smug', race_lost: 'happy', race_sore: 'pout', race_caughtMean: 'defiant', race_againWon: 'smug', race_againLost: 'pout', race_againDecider: 'smug' };
 const PRAISE_SAID = ['You’re clever, you know that?', 'I like the way you laugh.', 'You make the evenings better.'];
 function forfeitVoice(n, sour, warm) {
@@ -1478,7 +1478,7 @@ async function raceFlow(o) {
     save(); refresh(); return;
   }
   room.act('play', null, PLAY_AT['a board game']); save(); refresh();
-  let D = talker(), rules = 'plain', stake = 1, correctNext = false, cuddleNext = false;
+  let D = talker(), rules = 'plain', stake = 1, cuddleNext = false;
   try {
     await D.line({ who: 'sub', text: r.text, expr: r.sour ? 'pout' : r.ask ? 'smug' : 'happy' }, 'choices');
     const note = (r.game.swats ? 'House rules: forfeit squares. {Their} swats are paid after, over your knee, as play; {their} word stops it, as ever.' : 'House rules: forfeit squares. {Their} terms don’t include a spanking, so there are no swats among {them}.')
@@ -1528,26 +1528,28 @@ async function raceFlow(o) {
       const how = [O.bare ? 'bare' : null, impl !== 'hand' ? `with ${Sub.IMPL_NAME[impl]}` : null, arm ? 'over the arm of the sofa' : null].filter(Boolean).join(', ');
       await D.line({ who: 'you', text: `Settling up. That’s ${words} swats you owe me${how ? ', ' + how : ''}.`, react: 'shy' });
       await D.line({ who: 'sub', text: say(impl !== 'hand' ? 'race_oweImpl' : O.bare ? 'race_oweBare' : 'race_owe'), expr: 'shy' }, 'choices');
-      const c = await D.choose([{ label: arm ? 'Over the arm, then' : 'Over my knee, then', v: 'swats' }, { label: 'I’ll let you off', v: 'letOff' }], null,
-        `A warm-up across your knee first, as long as you like; then ${words} swats, one at a time ${impl === 'hand' ? 'with the hand' : `with ${Sub.IMPL_NAME[impl]}`}${O.bare ? ', bare' : ''}${arm ? ', over the arm of the sofa' : ''}, and {they} count{s} them. As play: nothing on the list. {Their} word stops it, as ever.`);
+      const c = await D.choose([{ label: 'Over my knee, then', v: 'swats' }, { label: 'I’ll let you off', v: 'letOff' }], null,
+        `A warm-up across your knee first, as long as you like; then ${words} swats, one at a time ${impl === 'hand' ? 'with the hand' : `with ${Sub.IMPL_NAME[impl]}`}${O.bare ? ', bare' : ''}${arm ? ', over the arm of the sofa' : ''}, and {they} count{s} them. As play, with {their} colours: nothing on the list.`);
       if (c.v === 'letOff') { const l = World.raceSettle(S, 'letOff', Clock.now()); save(); await D.line({ who: 'you', text: 'Go on. I’ll let you off.', react: 'happy' }); if (l && l.text) await D.line({ who: 'sub', text: l.text, expr: 'smug' }); }
       else {
         const sc = World.raceSettle(S, 'swats', Clock.now()); save();
         if (sc && sc.ok) {
           D.close();
-          const sres = await Spank.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: sc.profile, rel: sc.rel, marks: sc.marks, implement: sc.implement,
-            position: sc.position, clothes: sc.bare ? { bottoms: 'down', under: 'down' } : undefined, rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: forfeitVoice(sc.n, sc.attitude > 0, true), name: name(), word: S.sub.word, scale: roomK, lights: false,
-            forfeit: { n: sc.n, more: sc.more, attitude: sc.attitude, warmup: true, say: (k, f) => say(k, { fills: f }), owed: owedSaid(O, how), bare: !!sc.bare } });
+          // (as play, their colours all through: warmed up first, across your knee, then what's owed, settled when you say (bare, up and
+          // over the arm, the implement in your hand, as it was owed), and they count; then as it comes, till you end it)
+          const sres = await Spank.open(spankAt(sc, { voice: forfeitVoice(sc.n, sc.attitude > 0, true), lights: true, covers: false, say: sayF, attitude: sc.attitude,
+            set: { n: sc.n, implement: sc.implement, position: sc.position, bare: !!sc.bare, label: 'Forfeit', button: 'Settle what’s owed', owed: owedSaid(O, how), say: sayF, pre: 'race_', attitude: sc.attitude, more: sc.more },
+            real: Object.assign(realVoice(), { called: () => say('race_called'), reply: () => say('race_attitude') }) }));
           const sw = World.raceSwatted(S, sres, Clock.now()); save(); refresh();
           D = talker();
-          if (sw && sw.word) { toast('{They} used {their} word. It stopped, as it always will. Nothing more is owed.', 4200); await D.line({ who: 'you', text: 'All right. It’s stopped. Come here.', react: 'soft' }); }
-          else if (sw && sw.called) {
-            // (their attitude, called: the forfeit's off, and it's on the list; the Correct sheet next)
-            await D.line({ who: 'sub', text: sw.text, expr: 'defiant' });
+          if (sw && sw.called) {
+            // (their attitude, called: play no more. A real correction there and then, settled as one, and nothing more's owed)
+            D.close();
             const R = S.rules.find(x => x.id === sw.rule) || Rules.BUILT_IN[sw.rule];
-            toast(`That’s attitude, not a forfeit: “${R ? Rules.label(R) : 'a rule'}”, broken. It’s on the list: a real correction now.`, 4200);
-            correctNext = true;
-          } else if (sw) {
+            toast(`That’s attitude, not a forfeit: “${R ? Rules.label(R) : 'a rule'}”, broken. Dealt with there and then, as a real correction.`, 4200);
+            await correctedFlow(sw, sres); return;
+          } else if (sw && sw.word) { toast('{They} used {their} word. It stopped, as it always will. Nothing more is owed.', 4200); await D.line({ who: 'you', text: 'All right. It’s stopped. Come here.', react: 'soft' }); }
+          else if (sw) {
             await D.line({ who: 'you', text: 'All right?', react: 'soft' });
             await D.line({ who: 'sub', text: sw.text, expr: sw.tooHard ? 'hurt' : sw.more ? 'smug' : sw.unnoticed || sw.sour ? 'pout' : 'shy' });
             if (sw.tooHard) toast('{They} called red: that was more than a forfeit. Yellow’s the time to ease off, so it doesn’t get there.', 4200);
@@ -1577,7 +1579,7 @@ async function raceFlow(o) {
     }
     // (then yours: something you like about them, and the cuddle, last)
     cuddleNext = await raceYours(D);
-  } finally { D.close(); save(); refresh(); if (correctNext) setTimeout(correctSheet, 300); else if (cuddleNext) setTimeout(() => flow(() => cuddleScene({ owed: true })), 400); }
+  } finally { D.close(); save(); refresh(); if (cuddleNext) setTimeout(() => flow(() => cuddleScene({ owed: true })), 400); }
 }
 // (what you owe them from a race: something you like about them; then a cuddle, so many minutes on your lap, and the kisses, in it. After
 // their corner time, if they had some. → true: the cuddle's to start, once this conversation's closed)
@@ -2450,8 +2452,9 @@ function doCare(k, what) {
     toast(`The telly’s on through ${meal}. That’s a rule broken.`, 3000); }
   save(); refresh();
 }
-// Correct: something to answer for, or a scene, as play (js/world.js's SCENES). Nothing to answer for, and the first's greyed, saying so;
-// a spanking not in their terms, and so's the second. A request (maintenance, or a spanking in fun) goes straight to its scene.
+// Correct: something to answer for; the dynamic (maintenance, a spanking they asked for, or one because you want to); or a role play
+// (js/world.js's SCENES). Nothing to answer for, and the first's greyed, saying so; a spanking not in their terms, and so are the others. A
+// request (maintenance, or a spanking in fun) goes straight to it.
 function correctChoice() {
   if (modal || atWork()) return;
   const n = S.breaches.filter(b => b.status === 'known').length, can = Sub.allows(S.sub, 'spanking');
@@ -2462,13 +2465,15 @@ function correctChoice() {
       body.appendChild(c);
     };
     card('rule', n ? `Something to answer for (${n})` : 'Something to answer for', n ? `What ${pr().they} ${pr().has} done, and what you give for it.` : 'Nothing to answer for right now.', n > 0, correctSheet);
-    card('spanking', 'A scene, as play', can ? 'Maintenance, or a role play. Nothing goes on the list, and there’s no verdict.' : 'A spanking isn’t in {their} terms.', can, scenesSheet);
+    card('spanking', 'Dynamic', can ? 'Maintenance; a spanking {they} asked for; or one because you want to.' : 'A spanking isn’t in {their} terms.', can, dynamicSheet);
+    card('e_sparkle', 'Role play', can ? 'In character, as play: nothing goes on the list, and there’s no verdict.' : 'A spanking isn’t in {their} terms.', can, rolesSheet);
   }, { centred: true });
 }
-const SCENE_LIST = ['maintenance', 'asked', 'late', 'speeding', 'library', 'cards', 'chef'];
+const SCENE_LIST = ['maintenance', 'asked', 'want', 'late', 'speeding', 'library', 'cards', 'chef'];
 const SCENE_ABOUT = {
-  maintenance: 'An agreed ritual, counted. Nothing to answer for: it keeps things steady. Make it weekly, and {theyll} come to expect it.',
-  asked: 'For when {theyve} been angling for it, in fun. Counted, and {they} may want more.',
+  maintenance: 'Yours to call, and how much. Part of the dynamic: {they} won’t say no to it, even with marks still fresh. Given as a correction is, {their} word stopping it; then aftercare. Make a habit of it, and {theyll} come to expect it.',
+  asked: '{They} asked for it, or {theyve} been angling for it. How you play it is yours. {They} may want more.',
+  want: 'You feel like it, and the dynamic allows that. As play: {they} can say no, and that isn’t naughty.',
   late: 'You’re the boss, and {theyre} late for the third time this week. Then over the desk, with the hairbrush {they} keep{s} in {their} work bag.',
   speeding: 'You’re the officer, and {theyve} been pulled over. Then over the bonnet, with your belt.',
   library: 'You’re the librarian, and {their} books are overdue. Then the paddle you keep for persistent late-returners, across your knee, quietly.',
@@ -2479,35 +2484,46 @@ const COUNT_WORD = { 6: 'Six', 10: 'Ten', 12: 'Twelve', 20: 'Twenty', 30: 'Thirt
 const sceneTitle = id => World.SCENES[id].label;
 // (what the role's part is with, if it's in their terms: the hand, if not)
 const partNote = id => { const P = World.SCENES[id].part; return P && P.implement !== 'hand' && !Sub.allows(S.sub, 'spanking', P.implement) ? ` ${cap(IMPL_NAME[P.implement])} isn’t in {their} terms, so it’s an ordinary spanking across your knee.` : ''; };
-function scenesSheet() {
+// (the dynamic: maintenance, yours to call; asked for, once they have; because you want to)
+function dynamicSheet() {
+  if (modal || atWork()) return;
+  sheet('Dynamic', (body, sh) => {
+    const l = el('div', 'list');
+    for (const id of SCENE_LIST.filter(id => World.SCENES[id].group === 'dynamic')) {
+      const on = id !== 'asked' || World.askedFor(S, Clock.now());
+      const b = btn('', 'wide scenepick', () => { sh.close(); flow(() => (id === 'maintenance' ? maintenanceFlow() : sceneFlow(id))); });
+      b.append(el('b', null, sceneTitle(id)), el('small', null, on ? SCENE_ABOUT[id] : 'Once {theyve} asked for one.')); b.disabled = !on; l.appendChild(b);
+    }
+    body.appendChild(l);
+    body.appendChild(el('p', 'small', 'Maintenance is a correction: {their} word stops it, and aftercare follows. The other two are play, with {their} colours: nothing goes on the list, and there’s no verdict. Going past what {they} can take counts against you, in either.'));
+  });
+}
+function rolesSheet() {
   if (modal || atWork()) return;
   const fav = S.memory.known.role;
-  sheet('A scene, as play', (body, sh) => {
-    for (const [g, title] of [['everyday', 'Everyday'], ['role', 'Role play']]) {
-      body.appendChild(el('div', 'group', title));
-      const l = el('div', 'list');
-      for (const id of SCENE_LIST.filter(id => World.SCENES[id].group === g)) {
-        const b = btn('', 'wide scenepick', () => { sh.close(); flow(() => sceneFlow(id)); });
-        const t = el('b', null, sceneTitle(id)); if (id === fav) t.append(el('span', 'fav', ' · {their} favourite'));
-        b.append(t, el('small', null, SCENE_ABOUT[id] + (g === 'role' ? partNote(id) : ''))); l.appendChild(b);
-      }
-      body.appendChild(l);
+  sheet('Role play', (body, sh) => {
+    const l = el('div', 'list');
+    for (const id of World.ROLES) {
+      const b = btn('', 'wide scenepick', () => { sh.close(); flow(() => sceneFlow(id)); });
+      const t = el('b', null, sceneTitle(id)); if (id === fav) t.append(el('span', 'fav', ' · {their} favourite'));
+      b.append(t, el('small', null, SCENE_ABOUT[id] + partNote(id))); l.appendChild(b);
     }
+    body.appendChild(l);
     body.appendChild(el('p', 'small', 'As play: nothing goes on the list, and there’s no verdict. {They} can say no, and that isn’t naughty. {Their} word stops it, as ever.'));
   });
 }
-// (in the scene, they speak in character: its lines at the start and the end, and, in a role play, between, calling you as the role would;
-// as they go over for its part, yours and theirs; the count, in the role's voice where it has one. Their real distress, and their word, as
-// themselves)
-function sceneVoice(sc, counted, place, address) {
-  const fills = address !== undefined ? { you: address, You: address } : {};
+// (in the scene, they speak in character: its lines at the start and the end, and between; in a role play, calling you as the role would,
+// and as they go over for its part, yours and theirs. Their real distress, and their word, as themselves; and, but for a role play, the rest
+// of it too)
+function sceneVoice(sc, place, address) {
+  const fills = address != null ? { you: address, You: address } : {};
   const ctx = World.ctx(S, { rng: uiRng, fills }), base = Lines.voice(World.ctx(S, { rng: uiRng })), L = part => Lines.scene(sc.id, part, ctx, null, sc.manner);
-  const MID = counted ? [] : ['first', 'flinching', 'struggling', 'plead', 'defy'], IMPL = ['hairbrush', 'spoon', 'paddle', 'belt'];
+  const D = World.SCENES[sc.id], role = D.group === 'role', PK = role ? D.part.implement : null, MID = ['first', 'flinching', 'struggling', 'plead', 'defy'];
   // (past the edge, still in character: it's feeling real, and that's the point. Their colours, as themselves)
   return {
-    react: k => (k === 'start' || k === 'end' ? L(k) : MID.includes(k) ? L('mid') : k === 'edge' || k === 'past' ? L('edge') || L('mid') : IMPL.includes(k) ? L('there') || base.react(k)
-      : String(k).startsWith('light_') || ['word', 'soothe', 'salve_cool', 'flushed'].includes(k) ? base.react(k) : null),
-    you: k => (String(k).startsWith('place') ? place || L('place') : String(k).startsWith('move:') ? L('move') || base.you(k) : IMPL.includes(k) ? L('part') || base.you(k) : base.you(k)),
+    react: k => (k === 'start' || k === 'end' ? L(k) || base.react(k) : MID.includes(k) ? L('mid') || base.react(k) : k === 'edge' || k === 'past' ? L('edge') || L('mid') || base.react(k)
+      : k === PK ? L('there') || base.react(k) : !role || String(k).startsWith('light_') || ['word', 'soothe', 'salve_cool', 'flushed'].includes(k) ? base.react(k) : null),
+    you: k => (String(k).startsWith('place') ? place || L('place') || base.you(k) : String(k).startsWith('move:') ? (role && L('move')) || base.you(k) : k === PK ? L('part') || base.you(k) : base.you(k)),
   };
 }
 // (a role play's count, in its voice: its own lines where it has them, calling you as the role would; the everyday count's otherwise)
@@ -2518,15 +2534,57 @@ function partSay(sc, address) {
     return Lines.scene(sc.id, 'count.' + String(k).replace(/^count_/, ''), ctx, null, sc.manner) || (k === 'part' || k === 'move' ? Lines.scene(sc.id, k, ctx, null, sc.manner) : null) || Lines.say(k, ctx);
   };
 }
+// (the spanking screen, as every one opens: them, as they are, and you)
+const spankAt = (g, x) => Object.assign({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: g.profile, rel: g.rel, marks: g.marks,
+  rng: Rng.create((S.seed ^ Date.now()) >>> 0), name: name(), word: S.sub.word, scale: roomK, strokes: Discipline.DETAILS.spanking.strokes }, x);
+const sayF = (k, f) => say(k, { fills: f });
+// (open for them, not theirs yet: asked first, picked partway; and their offer, in a correction, if this one's taking them past one)
+function gateOf(open, offer) {
+  open = (open || []).filter(k => !Sub.allows(S.sub, 'spanking', k)); offer = offer && !Sub.allows(S.sub, 'spanking', offer.implement) ? offer : null;
+  return open.length || offer ? { open, offer, ask: k => askGate(k), take: k => { World.consent(S, k, Clock.now(), { by: 'offer', force: true }); save(); } } : null;
+}
+// (play, gone over to a correction partway, as themselves: what they say to it, and their word, alone, stopping it)
+const realVoice = () => ({ voice: Lines.voice(World.ctx(S, { rng: uiRng })), say: sayF });
+// A correction's done (something to answer for, maintenance, or play gone over to one): what's to say about it; then what follows (lines,
+// corner time, privileges, bed, or end it there), unless their word ended it or it was maintenance; then aftercare, always.
+async function correctedFlow(out, res) {
+  const G = res.gate || {}, newly = G.taken || out.opened || Object.keys(G.asked || {}).find(k => G.asked[k]);
+  if (out.word) toast(`{They} used {their} word. It stopped, as it always will.`, 4200);
+  else if (newly) toast(`${cap(IMPL_NAME[newly])}: ${G.taken || out.opened ? '{they} offered it' : '{they} said yes'}. It’s in your terms with {them} now.`, 3400);
+  else if (out.often) toast('That’s more maintenance than {they} can take in a week. It felt like too much.', 3400);
+  else if (out.verdict === 'harsh') toast(out.maintenance ? 'That was harsh, even for maintenance.' : 'That was harsh for what {theyd} done.', 3000);
+  else if (res.salve) toast('Cream on as it ended: for a few hours, sitting down is easier, and {they} heal{s} faster, the marks and the tenderness both.', 3400);
+  else if (out.maintenance) toast('Maintenance done: things feel steadier.', 2800);
+  if (!out.word && !out.maintenance && !(await followFlow(out.aftercare))) return;
+  await aftercareFlow(out.aftercare);
+}
+// Maintenance: yours to call, and how much. Part of the dynamic, so they don't say no to it (only to what can't be: asleep, out, poorly,
+// busy), even with marks still fresh. Your line and their answer, then across your knee, as a correction is, their word alone stopping it:
+// warmed up first, and the rest, Count them included, is yours. Then its verdict (light is fine; more than twice in a week is too much,
+// however light) and aftercare, always: nothing follows it.
+async function maintenanceFlow() {
+  const r = World.maintain(S, Clock.now()); save(); refresh();
+  if (!r.ok) { if (r.text) bubble(r.text, 'shy'); else toast(r.reason === 'terms' ? 'A spanking isn’t in {their} terms.' : REFUSED[r.reason] || 'Not now.'); return; }
+  const sc = S.scene, D = talker();
+  try {
+    await D.line({ who: 'you', text: r.you, react: 'shy' });
+    await D.line({ who: 'sub', text: r.text, expr: ROLE_FACE[r.manner] || 'shy' });
+  } finally { D.close(); }
+  const res = await Spank.open(spankAt(r, { voice: sceneVoice(sc, r.place), say: sayF, attitude: r.attitude, gate: gateOf(r.open, r.offer) }));
+  const out = World.spanked(S, res, Clock.now()); save(); refresh();
+  await correctedFlow(out, res);
+}
 const SCENE_NO = { red: 'Not so soon after red.', sore: '{Theyre} still sore.', again: 'You’ve only just had one.', word: 'Not so soon after {their} word.', guarded: '{Theyre} guarded with you just now.', sour: '{Theyre} not in the mood for play.', low: '{Theyre} feeling low.' };
 const ROLE_FACE = { cheeky: 'smug', sorry: 'shy', contrite: 'shy', sulky: 'pout', stubborn: 'pout' };
 // (in character: how they'll play it, said as you go in, so a contrite or stubborn face reads as the part)
 const PLAY_AS = { cheeky: 'cheeky', contrite: 'sorry for {themself}', stubborn: 'stubborn' };
-// A scene: asked, and they may say no (not naughty). Into character, clearly: your opening. Counted (maintenance, asked): their answer, how
-// many, then over your knee, one smack a tap, and they count, as a forfeit. A role play: the charge, then two exchanges, each theirs, then
-// your answer (press them, hear them out, or call their bluff), and the count builds; what it comes to, then the warm-up across your knee
-// with the full controls, and the role's own part, counted. Then out of character: a check-in, not aftercare. Their real attitude, called,
-// and it's a real correction: the Correct sheet, with it on the list.
+// A scene, as play: asked, and they may say no (not naughty). Into character, clearly: your opening. "You asked for it", "because I want
+// to": their answer, then across your knee, and how it's played is yours: warmed up first, then the rest, Count them included, as you like.
+// A role play: the charge, then two exchanges, each theirs, then your answer (press them, hear them out, or call their bluff), and the count
+// builds; what it comes to, then the warm-up across your knee, and the role's own part, counted, once they're warm and past fighting it;
+// then back to as it comes, till you end it. Their colours all through. Then out of character: a check-in, not aftercare. Their real
+// attitude, called: before it starts, it's on the list (the Correct sheet next); partway, it's a real correction there and then, settled as
+// one (World.calledOut), aftercare and all.
 async function sceneFlow(id, o) {
   o = o || {};
   const r = World.sceneStart(S, id, Clock.now(), o); save(); refresh();
@@ -2537,12 +2595,8 @@ async function sceneFlow(id, o) {
     return;
   }
   const sc = S.scene, title = sceneTitle(id), face = ROLE_FACE[r.manner] || 'shy';
-  let D = talker(), correctNext = false, res = null;
-  const called = async text => {
-    const R = S.rules.find(x => x.id === text.rule) || Rules.BUILT_IN[text.rule];
-    await D.line({ who: 'sub', text: text.text, expr: 'defiant' });
-    toast(`That’s attitude, not play: “${R ? Rules.label(R) : 'a rule'}”, broken. It’s on the list: a real correction now.`, 4200); correctNext = true;
-  };
+  let D = talker(), correctNext = false, res = null, g = null;
+  const ruleSaid = id => { const R = S.rules.find(x => x.id === id) || Rules.BUILT_IN[id]; return R ? Rules.label(R) : 'a rule'; };
   try {
     // (yes, clearly, out of character: it's play, and {they} want{s} it. Sour underneath, a role play: that's {their} answer instead, yours to
     // call, or carry on)
@@ -2552,9 +2606,12 @@ async function sceneFlow(id, o) {
         'That’s not a yes to play: that’s {them}, sour. Call it, and it’s a rule broken, to answer for for real; or carry on.');
       if (c.v === 'attitude') {
         const x = World.sceneSettle(S, 'attitude', Clock.now()); save();
-        await D.line({ who: 'you', text: say('scene_called'), react: 'defiant' }); await called(x); return;
+        await D.line({ who: 'you', text: say('scene_called'), react: 'defiant' });
+        await D.line({ who: 'sub', text: x.text, expr: 'defiant' });
+        toast(`That’s attitude, not play: “${ruleSaid(x.rule)}”, broken. It’s on the list: a real correction now.`, 4200); correctNext = true;
+        return;
       }
-    } else if (r.yes) await D.line({ who: 'sub', text: r.yes, expr: r.role || r.fav || id !== 'maintenance' ? 'happy' : 'soft' });
+    } else if (r.yes) await D.line({ who: 'sub', text: r.yes, expr: 'happy' });
     if (r.fav && !o.asked) toast('{Their} favourite role. Now you know.', 2600);
     if (r.waiting) await D.line({ who: 'sub', text: r.waiting, expr: 'smug' });
     // (their colours, before it starts: for in it, not their word; and their answer)
@@ -2562,16 +2619,10 @@ async function sceneFlow(id, o) {
     await D.line({ who: 'sub', text: r.green, expr: r.aside ? 'pout' : 'happy' });
     toast(`Into the scene: ${title}.` + (r.role ? ` {They}’ll play it ${PLAY_AS[r.manner] || r.manner}.` : ''), 2600);
     await D.line({ who: 'you', text: r.open, react: face });
-    if (r.counted) {
-      await D.line({ who: 'sub', text: r.reply, expr: face }, 'choices');
-      const c = await D.choose(r.counted.map(n => ({ label: COUNT_WORD[n] || String(n), v: n })).concat([{ label: 'Not now, after all', v: 0 }]), null,
-        `How many? A warm-up first, as long as you like; then one smack a tap, with the hand, and {they} count{s} them.${id === 'asked' ? ' {They} may want more than you say.' : ''} {They}’ll call yellow if something’s off; red, or {their} word, stops it.`);
-      if (!c.v) { World.sceneSettle(S, 'stop', Clock.now()); save(); await D.line({ who: 'you', text: 'Actually, not now. Another time.', react: 'pout' }); return; }
-      const g = World.sceneSettle(S, 'count', Clock.now(), { n: c.v }); save();
-      D.close();
-      res = await Spank.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: g.profile, rel: g.rel, marks: g.marks, implement: 'hand',
-        rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: sceneVoice(sc, true, g.place), name: name(), word: S.sub.word, scale: roomK,
-        lights: true, forfeit: { n: g.n, more: g.more, attitude: g.attitude, label: title, warmup: true, say: (k, f) => say(k === 'race_called' ? 'scene_called' : k, { fills: f }) } });
+    if (!r.role) {
+      await D.line({ who: 'sub', text: r.reply, expr: face });
+      g = World.sceneSettle(S, 'spank', Clock.now()); save();
+      if (o.implement && Sub.allows(S.sub, 'spanking', o.implement)) toast(`{They} asked for ${IMPL_NAME[o.implement]}. It’s to hand once {theyre} warmed up.`, 3000);
     } else {
       await D.line({ who: 'you', text: r.charge, react: face });
       // (the back-and-forth: theirs, then yours, and the count as it builds)
@@ -2588,7 +2639,7 @@ async function sceneFlow(id, o) {
         if (x.d) toast(`${x.d > 0 ? '+' : '−'}${Math.abs(x.d)}: the count’s ${x.n}.`, 1800);
         n = x.n; b = x.next;
       }
-      let g = World.sceneSettle(S, 'spank', Clock.now()); save();
+      g = World.sceneSettle(S, 'spank', Clock.now()); save();
       // (its implement open for them, not theirs yet: they may say so, out of character, before it's given; it's their yes either way)
       if (g.bid) {
         const k = g.bid.implement;
@@ -2600,17 +2651,25 @@ async function sceneFlow(id, o) {
         toast(`${cap(IMPL_NAME[k])}: {they} asked for it. It’s in your terms with {them} now.`, 3400);
       }
       await D.line({ who: 'you', text: g.you, react: face }); await D.line({ who: 'sub', text: g.text, expr: face });
-      D.close();
-      const P = Object.assign({}, g.part, { attitude: g.attitude, say: partSay(sc, g.address), label: g.part.implement === 'hand' ? 'Counted' : IMPL_LABEL[g.part.implement] });
-      res = await Spank.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: g.profile, rel: g.rel, marks: g.marks, implement: 'hand',
-        rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: sceneVoice(sc, false, null, g.address), name: name(), word: S.sub.word, scale: roomK, lights: true, part: g.part.fallback ? null : P });
     }
+    D.close();
+    // (a role's own part: set, and once they're warm enough for it and past fighting it, behind a fade, as the role has it)
+    const P = r.role && g.part && !g.part.fallback ? g.part : null;
+    const set = P ? { n: P.n, implement: P.implement, position: P.position, bare: !!P.bare, label: P.implement === 'hand' ? 'Counted' : IMPL_LABEL[P.implement], button: `${P.where}: ${IMPL_NAME[P.implement]}, ${P.n}`,
+      say: partSay(sc, g.address), pre: 'count_', attitude: g.attitude, fade: true, receptive: true, shh: P.shh, chef: P.chef } : null;
+    res = await Spank.open(spankAt(g, { voice: sceneVoice(sc, g.place, g.address), lights: true, say: (k, f) => say(k === 'race_called' ? 'scene_called' : k, { fills: f }),
+      attitude: g.attitude, more: g.more, set, gate: gateOf(World.gateOpen(S, Clock.now())),
+      real: Object.assign(realVoice(), { called: () => say('scene_called'), reply: () => say('scene_attitude') }) }));
     const out = World.sceneDone(S, res, Clock.now()); save(); refresh();
     D = talker();
     if (!out) return;
+    // (their attitude, called partway: a real correction there and then, settled as one)
+    if (out.called) {
+      D.close(); toast(`That’s attitude, not play: “${ruleSaid(out.rule)}”, broken. Dealt with there and then, as a real correction.`, 4200);
+      await correctedFlow(out, res); return;
+    }
     if (out.word) { toast('{They} used {their} word. It stopped, as it always will. The scene’s over.', 4200); await D.line({ who: 'you', text: 'All right. It’s stopped. Come here.', react: 'soft' }); return; }
     if (out.red) await D.line({ who: 'you', text: 'Red. It’s stopped. Come here.', react: 'soft' });
-    if (out.called) return await called(out);
     toast('Out of the scene.', 1800);
     if (!out.red) await D.line({ who: 'you', text: out.you, react: 'soft' });
     await D.line({ who: 'sub', text: out.text, expr: out.tooHard ? 'hurt' : out.sour ? 'pout' : out.more || out.unnoticed ? 'smug' : 'tender' });
@@ -2620,7 +2679,6 @@ async function sceneFlow(id, o) {
     else if (out.sour) toast('{They} took it with attitude, and you let it go.', 3000);
     else if (out.fav) toast('{Their} favourite: it shows.', 2600);
     else if (out.more) toast('{They} wanted more, and you noticed.', 2600);
-    else if (id === 'maintenance') toast('Maintenance done: things feel steadier.', 2800);
   } finally { D.close(); save(); refresh(); if (correctNext) setTimeout(correctSheet, 300); }
 }
 // (their lines, handed over: the page as it is, rows of the line they were set (js/lines.js sentence), as many as they wrote, neat or not, the
@@ -2652,20 +2710,23 @@ async function linesFlow(id) {
     else if (r.until) toast(`Again: about ${Math.max(1, Math.round((r.until - Clock.now()) / World.MIN))} minutes. Aftercare when ${theyre()} done.`, 3000);
   } finally { D.close(); save(); refresh(); }
 }
-// (they asked: maintenance, or a spanking in fun. Yes, and it's the scene; not now, and that's fine, if a little flat)
+// (they asked: maintenance, or a spanking in fun, maybe with an implement (one open for them is their yes to it). Yes, and it's that; not
+// now, and that's fine, if a little flat)
 async function sceneAsked(p) {
-  const D = talker(); let go = null;
+  const D = talker(); let go = null, a = null;
   try {
     await D.line({ who: 'sub', text: p.text, expr: p.what === 'scene' ? 'smug' : 'shy' }, 'choices');
     const yes = (await D.choose([{ label: p.what === 'scene' ? 'Come here, then' : 'Yes, it’s time', v: true }, { label: 'Not now', v: false }], null,
-      'As play: nothing goes on the list. Not now is fine: {theyll} ask another time.')).v;
-    const a = World.answer(S, p.id, yes, Clock.now()); save(); refresh();
+      p.what === 'scene' ? 'As play: nothing goes on the list. Not now is fine: {theyll} ask another time.' : 'Maintenance: yours to say when. Not now is fine: {theyll} ask another time.')).v;
+    a = World.answer(S, p.id, yes, Clock.now()); save(); refresh();
     if (!yes) { await D.line({ who: 'sub', text: (a && a.text) || 'Okay.', expr: 'pout' }); return; }
     if (a && a.withdrawn) { await D.line({ who: 'sub', text: a.text || 'Actually… another time?', expr: 'shy' }); toast('{They} took it back: not now, after all. That’s fine.', 2800); return; }
     go = a && a.scene;
     if (p.role && go === p.role) toast(`${World.SCENES[p.role].label}: {their} favourite role, it seems.`, 2800);
+    if (a && a.bid && a.implement) toast(`${cap(IMPL_NAME[a.implement])}: {they} asked for it. It’s in your terms with {them} now.`, 3400);
   } finally { D.close(); }
-  if (go) await sceneFlow(go, { asked: true });
+  if (go === 'maintenance') await maintenanceFlow();
+  else if (go) await sceneFlow(go, { asked: true, implement: a.implement });
 }
 // Correcting them: what they're answering for, how serious it is together, and what you give.
 const HOW = { caught: 'caught at it', confessed: 'owned up', owned: 'admitted it when asked', evidence: 'shown by the evidence' };
@@ -2716,9 +2777,8 @@ function correctSheet() {
         opts.appendChild(btn('Hand', !chosen && C.kind === k ? 'on' : '', e => { e.stopPropagation(); C.implement = 'hand'; C.kind = k; sh.redraw(); }));
         if (others.length) opts.appendChild(btn(chosen ? IMPL_LABEL[C.implement] : 'Implement…', chosen && C.kind === k ? 'on' : '', e => { e.stopPropagation(); implPicker(others, C.implement, i => { C.implement = i; C.kind = k; sh.redraw(); }); }));
       }
-      // (where: the paddle across your knee or over the arm of the sofa; the belt over the arm, always)
-      if (k === 'spanking' && C.implement === 'paddle') for (const [v, l] of [['otk', 'Across my knee'], ['arm', 'Over the sofa arm']]) opts.appendChild(btn(l, C.position === v && C.kind === k ? 'on' : '', e => { e.stopPropagation(); C.position = v; C.kind = k; sh.redraw(); }));
-      if (k === 'spanking' && C.implement === 'belt') opts.appendChild(el('span', 'small', 'Over the arm of the sofa.'));
+      // (across your knee, with your hand, to begin with: an implement's to hand once they're warmed up, and where's yours then)
+      if (k === 'spanking' && C.implement !== 'hand') opts.appendChild(el('span', 'small', 'Once {theyre} warmed up.'));
       if (k === 'warning') opts.appendChild(el('span', 'small', 'Say it, and leave it there.'));
       card.appendChild(opts);
       card.addEventListener('click', () => { C.kind = k; sh.redraw(); });
@@ -2727,7 +2787,7 @@ function correctSheet() {
     const go = btn(C.kind ? `Give ${Discipline.LABELS[C.kind].toLowerCase().replace(/^an? /, m => m)}` : 'Choose a consequence', 'go big wide', () => { const k = C.kind, o = optsOf(), ids = [...sel]; sh.close(); flow(() => give(k, ids, o)); });
     go.disabled = !C.kind; body.appendChild(go);
   }, { centred: true });
-  function optsOf() { const k = C.kind; return k === 'lines' ? { count: C.count } : k === 'corner' ? { minutes: C.minutes, bare: C.bare && Sub.allows(S.sub, 'corner', 'bare') } : k === 'privileges' ? { hours: C.hours } : k === 'earlyBed' ? { hours: C.bedHours } : k === 'spanking' ? { implement: C.implement, position: World.positionFor(C.implement, C.position) } : {}; }
+  function optsOf() { const k = C.kind; return k === 'lines' ? { count: C.count } : k === 'corner' ? { minutes: C.minutes, bare: C.bare && Sub.allows(S.sub, 'corner', 'bare') } : k === 'privileges' ? { hours: C.hours } : k === 'earlyBed' ? { hours: C.bedHours } : k === 'spanking' ? { implement: C.implement, position: World.positionFor(C.implement, 'otk') } : {}; }
 }
 // (an implement, picked from a list over the sheet: each with its picture, and how it's had)
 function implPicker(list, cur, done) {
@@ -2771,24 +2831,12 @@ async function give(kind, ids, opts) {
         if (Sub.allows(S.sub, 'spanking', k)) toast(`${cap(IMPL_NAME[k])}: {they} asked for it. It’s in your terms with {them} now.`, 3400);
       } else await D.line({ who: 'sub', text: say('spankBefore', { rule: sc.rule, implement: sc.implement }) || say(S.rel.defiance > 0.5 ? 'plead' : 'first') || '…', expr: 'shy' });
       D.close();
-      const open = (sc.open || []).filter(k => !Sub.allows(S.sub, 'spanking', k));
-      const res = await Spank.open({ look: S.sub.look, body: S.sub.body, hideMarks: !prefs.marks, still: !!prefs.still, profile: sc.profile, rel: sc.rel, marks: sc.marks, implement: sc.implement, position: sc.position,
-        rng: Rng.create((S.seed ^ Date.now()) >>> 0), voice: Lines.voice(World.ctx(S, { rng: uiRng, rule: sc.rule })), name: name(), word: S.sub.word, scale: roomK,
-        // (with whatever's in your hand, as it comes; Count them, for a stroke at a time, as many as you say, and {they} count{s} them; over the
-        // sofa or over your lap, as you like, the belt over the sofa only)
-        moves: { attitude: sc.attitude, say: (k, f) => say(k, { fills: f }), strokes: Discipline.DETAILS.spanking.strokes },
-        // (open for them, not theirs yet: asked first, picked partway; and their offer, if this one's taking them past one)
-        gate: open.length || sc.offer ? { open, offer: sc.offer && !Sub.allows(S.sub, 'spanking', sc.offer.implement) ? sc.offer : null, ask: k => askGate(k),
-          take: k => { World.consent(S, k, Clock.now(), { by: 'offer', force: true }); save(); } } : null });
+      // (warmed up first, across your knee, with your hand: what you chose is to hand once they're warm; then as it comes, Count them
+      // included, the rest yours, their word alone stopping it)
+      const res = await Spank.open(spankAt(sc, { implement: sc.implement, position: sc.position, voice: Lines.voice(World.ctx(S, { rng: uiRng, rule: sc.rule })),
+        say: sayF, attitude: sc.attitude, gate: gateOf(sc.open, sc.offer) }));
       const out = World.spanked(S, res, Clock.now()); save(); refresh();
-      const G = res.gate || {}, newly = G.taken || out.opened || Object.keys(G.asked || {}).find(k => G.asked[k]);
-      if (res.outcome === 'word') toast(`{They} used {their} word. It stopped, as it always will.`, 4200);
-      else if (newly) toast(`${cap(IMPL_NAME[newly])}: ${G.taken || out.opened ? '{they} offered it' : '{they} said yes'}. It’s in your terms with {them} now.`, 3400);
-      else if (out.verdict === 'harsh') toast('That was harsh for what {theyd} done.', 3000);
-      else if (res.salve) toast('Cream on as it ended: for a few hours, sitting down is easier, and {they} heal{s} faster, the marks and the tenderness both.', 3400);
-      // (before aftercare, unless their word ended it: lines, corner time, privileges, bed, or end it there)
-      if (res.outcome !== 'word' && !(await followFlow(out.aftercare))) return;
-      await aftercareFlow(out.aftercare);
+      await correctedFlow(out, res);
       return;
     }
     await D.line({ who: 'sub', text: r.text || 'Yes.', expr: r.verdict === 'harsh' || r.verdict === 'unwarranted' ? 'hurt' : 'sad' });
@@ -3045,7 +3093,7 @@ function helpSheet() {
       ['away', 'Time together', `The telly, a game, a book or a drawing, started or joined, is time with ${P.them} for as long as you choose: a bar fills while you keep the app open (a focus timer: get on with your own thing alongside ${P.them}). Stay the whole time and it means the most; leave early and it’s only less.`],
       ['rule', 'Rules', `Your rules are the list at the top of the room. ${cap(P.they)}’ll keep some and break some. You might catch ${P.them} at it, ${P.they} might own up, or there’ll be something to find (Look around: the magnifying glass beside {them}). Ask about it, and see if ${P.they}’${P.is === 'are' ? 're' : 's'} honest.`],
       ['warning', 'Correcting', `Anything to answer for is listed under Correct. Fit matters: too harsh, or for nothing, and ${P.they} resent${P.s} it; too soft, and it doesn’t land. Afterwards, aftercare.`],
-      ['spanking', 'Scenes, as play', `Correct also has scenes: maintenance, or a role play. Nothing goes on the list. Warm up first, steady and firm, then build: past the edge it feels real, and that’s the point. ${cap(P.they)}’ll call yellow if it’s too fast, too hard, or the implement isn’t feeling good: put it right and ${P.they}’ll say green. Ignore it and it’s red, and red stops it. Ask ${P.their} colour any time.`],
+      ['spanking', 'The dynamic, and role play', `Correct also has the dynamic (maintenance, yours to call; a spanking ${P.they} asked for; one because you want to) and role play. Any spanking starts with your hand: implements are to hand once {theyre} warm. Count them when you like. Maintenance is a correction, ${P.their} word stopping it. The rest is play: ${P.they} can say no, and nothing goes on the list. Warm up first, steady and firm, then build: past the edge it feels real, and that’s the point. ${cap(P.they)}’ll call yellow if it’s too fast, too hard, or the implement isn’t feeling good: put it right and ${P.they}’ll say green. Ignore it and it’s red, and red stops it. Ask ${P.their} colour any time.`],
       ['salve', '{Their} marks', `While there are any, tap ${name()} to look at them: yours to see, as much as to give. Cream (from Care, or as the spanking ends) eases sitting on them for a few hours, and they heal twice as fast while it’s working: the marks go sooner, and so does the tenderness after them. Looking tells you when each will be gone. ${cap(P.they)} might ask for it.`],
       ['e_heart', '{Their} word', 'It stops anything, at once. Nothing you do can override it. Needed too often, {theyll} want to talk.'],
       ['e_exclaim', 'What needs you', 'Notes over the room: something to deal with, or to answer. Tap one to see to it.'],
@@ -3489,10 +3537,10 @@ async function runTest() {
   const profile = Sub.create(Object.assign({}, S.sub, { style: TST.style, pain: { tolerance: TST.tolerance, resilience: S.sub.pain.resilience } }));
   const rel = Object.assign({}, S.rel, { defiance: TST.defiance, submission: TST.submission, comfort: TST.comfort, resentment: TST.resentment });
   const mk = TST.marks === 'none' ? {} : TST.marks === 'some' ? { cheekL: 0.3, cheekR: 0.3, sitspotL: 0.35, sitspotR: 0.35, thighsL: 0.1, thighsR: 0.1 } : { cheekL: 0.75, cheekR: 0.75, sitspotL: 0.85, sitspotR: 0.85, thighsL: 0.4, thighsR: 0.4 };
+  // (straight in with what you chose, warm enough for it already; the paddle and the belt counted from the start)
   const res = await Spank.open({ look: S.sub.look, body: S.sub.body, profile, rel, marks: mk, implement: TST.implement, position: World.positionFor(TST.implement, TST.position), clothes: Object.assign({ top: 'down' }, CLOTHES[TST.clothes]),
-    rng: Rng.create((Date.now() ^ 0x5bd1e995) >>> 0), voice: Lines.voice(World.ctx(S, { rng: uiRng, profile })), name: name(), word: S.sub.word, scale: roomK,
-    counted: World.COUNTED_WITH.includes(TST.implement) ? { n: TST.strokes, attitude: tstAttitude(), label: IMPL_LABEL[TST.implement], say: (k, f) => say(k, { fills: f }) } : null,
-    moves: { attitude: tstAttitude(), say: (k, f) => say(k, { fills: f }), strokes: Discipline.DETAILS.spanking.strokes } });
+    warm: root.Correction.WARM_FOR[TST.implement] || 0, rng: Rng.create((Date.now() ^ 0x5bd1e995) >>> 0), voice: Lines.voice(World.ctx(S, { rng: uiRng, profile })), name: name(), word: S.sub.word, scale: roomK,
+    count0: World.COUNTED_WITH.includes(TST.implement) ? TST.strokes : 0, say: sayF, attitude: tstAttitude(), strokes: Discipline.DETAILS.spanking.strokes });
   TST.last = Object.assign({}, res, { from: { implement: TST.implement, clothes: TST.clothes } });
   testSetup();
 }

@@ -12,7 +12,7 @@ const give = (S, o) => {
   World.tick(S, S.clock.t + 2 * World.HOUR); World.force(S, 'breach', { type: 'manners', how: 'caught' }, S.clock.t);
   return World.consequence(S, World.known(S).map(b => b.id), 'spanking', o, S.clock.t);
 };
-const open = (g, seed) => Correction.create(Object.assign({}, g.scene, { rng: Rng.create(seed || 1), voice: Lines.voice({}), clothes: { top: 'down', bottoms: 'down', under: 'down' }, counted: !!g.scene.counted, covers: false }));
+const open = (g, seed) => Correction.create(Object.assign({}, g.scene, { rng: Rng.create(seed || 1), voice: Lines.voice({}), clothes: { top: 'down', bottoms: 'down', under: 'down' }, counted: !!g.scene.counted, covers: false, warm: 1 }));
 const run = (c, secs, each) => { for (let t = 0; t < secs && !c.result; t += DT) { if (each) each(c); c.update(DT); } };
 const strikes = (c, n) => { let k = 0; run(c, 60, x => { if (k < n && !x.swing && !x.st.act && x.strike()) k++; }); return k; };
 

@@ -374,6 +374,7 @@ const SUB = {
     scene_waiting: ['Aren’t we dealing with the other thing first?', 'What about… you know. The other thing?', 'Is this instead of the other thing? Because I’m not complaining.'],
     askMaintenance: ['It’s been a week. Isn’t it time?', 'Are we… doing my maintenance this week?', 'You haven’t forgotten what day it is, have you?'],
     askScene: ['Don’t you think I’m due one? In fun.', 'I’ve been very naughty today. Probably.', 'I think I could do with a spanking. Just for fun.'],
+    askSceneImpl: ['I think I could do with {impl} today. In fun.', 'Don’t you think I’m due one? With {impl}, maybe.', 'I’ve been naughty enough for {impl} today. Probably.'],
     askScene_withdrawSore: ['Ow— actually, I’m still a bit sore. Can I take a raincheck?', 'Hm. On second thoughts, my seat says not today. Later?'],
     askScene_withdraw: ['Actually… not now. I’ve gone off the idea. Another time?', 'Hm. Can we leave it? I’m not feeling it now.'],
     // (in fun, their favourite role, hinted at in its own terms)
@@ -394,7 +395,7 @@ const SUB = {
     scene_no_red: ['Not yet. Last time was too much.', 'Can we leave it a bit? After last time.'],
     scene_aside: ['Can we just get this over with?', 'This is stupid. I don’t want to play.', 'Whatever. Do what you want.'],
     scene_attitude: ['What? I was playing along.', 'Fine. Whatever.', 'It’s a stupid game anyway.'],
-    scene_called: ['Up. That’s not play any more. That’s attitude.', 'Right. Stop. We’re out of the game: that’s real attitude.', 'Up you get. We’re done playing.'],
+    scene_called: ['That’s not play any more. That’s attitude.', 'Right. We’re out of the game: that’s real attitude.', 'We’re done playing. That’s attitude, and you’ll answer for it.'],
     race_againWon: ['Best of three? So I can win again?', 'Again. I’m on a roll.', 'Another? I’m feeling lucky.'],
     race_againLost: ['Rematch. Now.', 'Best of three. That one was a warm-up.', 'Again. I want my revenge.'],
     race_againDecider: ['One each. Decider?', 'Decider. Come on.', 'We can’t leave it at one each.'],
@@ -423,7 +424,7 @@ const SUB = {
     race_swatStartSour: ['Fine. Get it over with.', 'Whatever.', 'Go on, then.'],
     // (the count, a smack at a time; a missed one caught up as the next lands, or on their own after a moment; called out, it doesn't count)
     race_count: ['{Num}.', '{Num}, {You}.', '{Num}!', '{Num}. Ow.'],
-    race_countLast: ['{Num}. That’s all of them.', '{Num}! Paid.', '{Num}. Done.'],
+    race_countLast: ['{Num}. That’s all of them.', '{Num}! All of them.', '{Num}. Done.'],
     race_countLate: ['…{Missed}. {Num}.', 'Oh! {Missed}. {Num}.', '{Missed}— {num}!'],
     race_countSelf: ['…{Num}. Sorry.', 'Oh. {Num}.', '{Num}. I was counting. Honest.'],
     race_reminded: ['Oops. That one doesn’t count, then.', 'Did I forget? Silly me.', '…Sorry. I’ll count the next one.', 'Must have slipped my mind.'],
@@ -435,7 +436,7 @@ const SUB = {
     race_remindedSour: ['Fine. Whatever.', 'Oh, for— fine.', 'Yes, {You}. Sorry, {You}.'],
     // (yours: a missed count, called out; their attitude, called)
     race_remind: ['I didn’t hear a count. That one doesn’t count.', 'No count, no swat. That one’s again.', 'Forgot to count? Then it didn’t happen.'],
-    race_called: ['Up. That’s not a forfeit any more. That’s attitude.', 'Right. Stop. That’s enough attitude.', 'Up you get. We’re done playing.'],
+    race_called: ['That’s not a forfeit any more. That’s attitude.', 'Right. That’s enough attitude. This is for real now.', 'We’re done playing. That’s attitude, and you’ll answer for it.'],
     race_attitude: ['What? I counted.', 'Fine. Whatever.', 'It’s a stupid game anyway.'],
     // (the paddle and the belt, counted for real: a stroke at a time. A count goes missing when it's too much to keep track of, or with attitude;
     // called out, it doesn't count, and it's one more)
@@ -1152,21 +1153,33 @@ function after(ctx, outcome, mood) {
 // start, between (mid), past the edge (edge: it's feeling real, and that's the point, not a stop) and at the end; and after, out of
 // character. A role play's manners are the parts they play: contrite (innocent and sorry), stubborn (reluctant) or cheeky. ──
 const SCENE = {
+  // (maintenance: not play, and not refused: part of the dynamic, as yours to call. Their answer's how they take it, never a no)
   maintenance: {
-    open: ['It’s time, {name}. Maintenance.', 'Come here. You know what day it is.', 'Maintenance. Over my knee, please.'],
-    reply: { cheeky: ['Already? Has it been a week?', 'I was hoping you’d forget. I wasn’t really.'], sorry: ['Yes, {You}.', 'I know. I’ve been waiting for it.'], sulky: ['Do we have to, today?', 'Fine. It’s maintenance.'] },
-    place: ['Across my knee. Count them for me.', 'Over you go. And count.'],
-    start: ['Yes, {You}.', 'Ready.', 'Okay. I’m ready.'], end: ['Thank you, {You}.', '…Thank you.', 'Done. Thank you.'],
+    open: ['It’s time, {name}. Maintenance.', 'Come here. You know what this is.', 'Maintenance. Over my knee, please.', 'Come here, {name}. It’s been a while.'],
+    reply: { cheeky: ['Already? I was hoping you’d forget. I wasn’t really.', 'Oh. Today? Okay.'], sorry: ['Yes, {You}.', 'I know. I’ve been waiting for it.'], sulky: ['Today? …Fine.', 'I know. I know.'] },
+    place: ['Across my knee.', 'Over you go.'],
+    start: ['Yes, {You}.', 'Ready.', 'Okay. I’m ready.'], end: ['Thank you, {You}.', '…Thank you.', 'Thank you.'],
     edge: ['Ow— ow— okay— okay—', 'Ohh— that’s— mm— okay—'],
-    after: ['I feel… settled. Like the week’s been put back where it goes.', 'Thank you. I needed that, I think.', 'Same time next week?'],
+    after: ['I feel… settled. Like the week’s been put back where it goes.', 'Thank you. I needed that, I think.'],
   },
   asked: {
     open: ['You’ve been asking for this all day.', 'Is this what you’ve been angling for?', 'Right. You asked for it.'],
     reply: { cheeky: ['Have I? Maybe I have.', 'Finally. I thought you’d never notice.'], sorry: ['…Maybe a bit.', 'Is it that obvious?'], sulky: ['I didn’t ask for anything.', 'Whatever you say.'] },
     place: ['Over my knee, then, since you asked so nicely.', 'Come on. Over you go.'],
     start: ['Finally.', 'Oh, it’s happening.', 'Be gentle. Or don’t.'], end: ['Okay. Okay. Point made.', 'Worth it.', 'Message received.'],
+    mid: ['Ow! I asked for this, didn’t I?', 'Mm— ow— okay—', 'Ow. Fair.'],
     edge: ['Okay— okay— I asked for this— I know—', 'Ow— point taken— point taken—'],
     after: ['Mm. That was exactly what I wanted.', 'Worth every one.', 'I’ll be good now. For a bit.'],
+  },
+  // (because you want to: the dynamic allows that, and they can say no, as to any play)
+  want: {
+    open: ['Come here. Over my knee.', 'I feel like putting you over my knee. Come here.', 'Come here, you. No reason. I just want to.'],
+    reply: { cheeky: ['What did I do? …Nothing? Oh.', 'Just because? Okay.'], sorry: ['Oh. Yes, {You}.', '…Okay.'], sulky: ['Right now? …Fine.', 'Just like that?'] },
+    place: ['Across my knee.', 'Over you go. Just because.'],
+    start: ['Just because, then.', 'Mm. Okay.', 'Oh. Okay.'], end: ['Well. That was… something.', '…Thank you, {You}.', 'Mm.'],
+    mid: ['Ow— mm—', 'Oh— ow—', 'Mm— ow— okay—'],
+    edge: ['Ow— okay— okay—', 'Oh— that’s— ow— mm—'],
+    after: ['Mm. I didn’t see that coming.', 'Do you know, I think I needed that.', 'Any time you feel like it. Maybe.'],
   },
   // (a role play: the charge, with what they did; two exchanges, each theirs then your three ways of answering it (press: the role's own;
   // hear them out; call their bluff), with yours and theirs after; what it comes to (reckon: the warm-up, then the role's part; reckonHand,

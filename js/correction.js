@@ -17,18 +17,22 @@
 // rather than respond (no sexual content).
 //
 //   const c = Correction.create({ profile, rel, position: 'otk' | 'arm' | 'table' | 'worktop', implement, clothes: { top, bottoms, under }, marks, rng, keep? (play: an implement they won't have gone off today: a role play's own),
-//     voice: { react(key) → line | null, you(key) → line | null }, coverWaits, covers (false: no hand back over their seat), lights (play: their colours) })
+//     voice: { react(key) → line | null, you(key) → line | null }, coverWaits, covers (false: no hand back over their seat), lights (play: their colours),
+//     warm? (how warmed up they start: the correction test's) })
 //   c.run(on?) · c.strike() (one smack) · c.stop() (up they get, as it is) · c.checkIn() (play: "Colour?") · c.set({ pace, strength, side, area, soothe }) · c.cream(on) (lowering what's in the way first) · c.implement(k) · c.implements() · c.dress({ top, bottoms, under })
 //   · c.move(position, implement, { counted }) (up, and over the arm of the sofa, or back across your knee) · c.count(on) (counted where they are, or not) · c.counts()
 //   · c.part(position, implement, n) (a role play's own part, behind a fade: in place at once, counted, slow, the bar settled to leave room for n)
 //   · c.handDown() · c.takeHand() · c.end() · c.callWord() · c.update(dt) · c.on(fn)
+//   · c.unlight() (play no more: their attitude, called, and it's a correction now; their word alone stops it) · c.voice({ react, you }) (as themselves, from then on)
 //   events: 'say' { who: 'you' | 'sub', key, text } · 'hit' {…} · 'cover' · 'pin' · 'break' · 'word' · 'light' { color, why } · 'red' · 'end' (the result)
 //   read: c.distress() · c.band() · c.phase() → { key, label } · c.face() · c.fight() · c.agitation() · c.squirm() · c.defiance() · c.receptive
-//   · c.covering · c.pinned · c.swing · c.clothes · c.marks · c.blush · c.st · c.result · c.lights (play: { color, why, warm })
+//   · c.covering · c.pinned · c.swing · c.clothes · c.marks · c.blush · c.st · c.result · c.lights (play: { color, why, warm }) · c.warm · c.warmFor(k)
+//
+// Warmed up first, in every spanking: they warm up over the first couple of dozen smacks (WARM_HITS), and nothing but your hand is to hand
+// till they are: the hairbrush and the wooden spoon from halfway warm, the paddle and the belt from three-quarters (WARM_FOR).
 //
 // Their colours (opts.lights: a scene, or a forfeit, as play). It's meant to feel real, so going past the edge is fine; what isn't is how
-// you get there. They warm up over the first couple of dozen smacks, and as they do, more pace, more strength and an implement other than
-// the hand sit comfortably. Ahead of that, each smack over what's comfortable builds a strain; enough of it, and they call yellow, with why:
+// you get there. As they warm up, more pace, more strength and an implement other than the hand sit comfortably. Ahead of that, each smack over what's comfortable builds a strain; enough of it, and they call yellow, with why:
 // too fast, too hard, the implement (not yet, or just not today: one they've gone off, now and then), or, near their limit, too much. It
 // pauses there. Put it right (the pace, the strength, the hand, or a moment's rest) and they say green; carry on as you were, and a few
 // smacks on they call red: it stops at once, as their word does, and nothing overrides it. Ask them their colour any time ("Colour?"), and
@@ -69,6 +73,8 @@ const DRESS_TIME = 0.9;
 const MOVE_TIME = 2.4;
 // (a role play's part: its pace, the wait between its strokes as tried out, and where its count is meant to end, about the edge)
 const PART_PACE = 0.75, PART_GAP = 3, PART_END = 1.15;
+// (warmed up: a smack's worth each, a couple of dozen to be warm; half as much where it's too much at once. And what's to hand from when)
+const WARM_HITS = 24, WARM_FOR = { hand: 0, hairbrush: 0.5, spoon: 0.5, paddle: 0.75, belt: 0.75 };
 
 function create(opts) {
   const Pain = use('Pain', './pain.js'), Sub = use('Sub', './sub.js'), Rng = use('Rng', './rng.js');
@@ -95,7 +101,10 @@ function create(opts) {
   const marks = {}; for (const k of SPOTS) marks[k] = c01(o.marks && o.marks[k]);
   const used = new Set();
   // (their colours, in play: how warmed up they are, the strain building on each count, and an implement they've gone off today, maybe)
-  const LT = o.lights ? { color: 'green', why: null, warm: 0, strain: { fast: 0, hard: 0, implement: 0, much: 0 }, over: 0, yellows: 0, heeded: 0, checks: 0, whys: [], off: null } : null;
+  let LT = o.lights ? { color: 'green', why: null, strain: { fast: 0, hard: 0, implement: 0, much: 0 }, over: 0, yellows: 0, heeded: 0, checks: 0, whys: [], off: null } : null;
+  let LTwas = null;
+  P.warm = c01(o.warm);
+  const warmFor = k => P.warm >= (WARM_FOR[k] || 0) - 1e-9;
   if (LT) { const others = ['hairbrush', 'spoon', 'paddle', 'belt'].filter(k => Sub.allows(profile, 'spanking', k) && k !== o.keep); if (others.length && rng.chance(0.25)) LT.off = rng.pick(others); }
 
   // ── Delays, counted in update() ──
@@ -109,7 +118,7 @@ function create(opts) {
   // ── What it's given with, within their terms and the position ──
   const allowed = k => !!(WHERE[k] && WHERE[k].includes(st.position) && Sub.allows(profile, 'spanking', k));
   function implement(k, quiet) {
-    if (!allowed(k) || st.implement === k || st.phase !== 'turn' || st.ending || st.word) return false;
+    if (!allowed(k) || !warmFor(k) || st.implement === k || st.phase !== 'turn' || st.ending || st.word) return false;
     st.implement = k;
     if (!quiet) { sayYou(k); if (k !== 'hand') later(1.5, () => { if (st.phase === 'turn' && !st.word) saySub(k); }); }
     emit('state'); return true;
@@ -123,7 +132,7 @@ function create(opts) {
   function move(position, k, opts) {
     const counted = !!(opts && opts.counted) && k in COUNTED;
     if (st.phase !== 'turn' || st.ending || st.word || st.red || st.act || st.swing || P.rx.cover) return false;
-    if (!POSITIONS.includes(position) || !(WHERE[k] || []).includes(position) || !Sub.allows(profile, 'spanking', k)) return false;
+    if (!POSITIONS.includes(position) || !(WHERE[k] || []).includes(position) || !Sub.allows(profile, 'spanking', k) || !warmFor(k)) return false;
     if (position === st.position && k === st.implement && counted === st.counted) return false;
     const moving = position !== st.position;
     st.running = false; st.soothe = false; st.cream = false; st.creamNext = false; P.rx.pinOn = false;
@@ -254,6 +263,7 @@ function create(opts) {
     for (const a of AREAS) if (a !== st.area) { mark(a + sw.side, imp === 'hand' ? mk[2] * st.strength : mk[2] * km); if (mk[3]) mark(a + other, mk[3] * km); }
     P.hits++; P.peak = Math.max(P.peak, P.pain.distress()); P.rx.flick = 0.45; P.cream *= 0.4; P.creamT = 0;
     P.blush = Math.min(1, P.blush + 0.01 * st.strength * (0.5 + P.rel.desire) * (1 - 0.5 * cu));
+    P.warm = Math.min(1, P.warm + (P.pain.distress() < 1.2 ? 1 : 0.5) / WARM_HITS);
     const broke = drain(hit.reaction);
     emit('hit', { side: sw.side, area: st.area, implement: imp, strength: st.strength, pain: hit.pain, reaction: hit.reaction, cushion: cu, distress: P.pain.distress(), band: BANDS[bandIndex()], hits: P.hits, broke });
     if (LT && lightHit()) return;
@@ -278,16 +288,15 @@ function create(opts) {
   // (comfortable, as warmed up as they are: Steady, a touch brisker, and Firm from the start, up to Fast and Very hard once warm; tougher, a little more. The
   // hairbrush and the wooden spoon from halfway warm, the paddle and the belt from three-quarters; one they've gone off today, never)
   const tolr = () => (profile.pain && profile.pain.tolerance != null ? profile.pain.tolerance : 0.5);
-  const okPace = () => 1.25 + 0.75 * LT.warm + 0.25 * (tolr() - 0.5), okStrength = () => 1 + 0.5 * LT.warm + 0.2 * (tolr() - 0.5);
-  const implOk = () => st.implement === 'hand' || (st.implement !== LT.off && LT.warm >= (st.implement === 'hairbrush' || st.implement === 'spoon' ? 0.5 : 0.75));
-  const MUCH = 1.75, MUCH_OK = 1.5, WARM_HITS = 24, OVER_RED = 3;
+  const okPace = () => 1.25 + 0.75 * P.warm + 0.25 * (tolr() - 0.5), okStrength = () => 1 + 0.5 * P.warm + 0.2 * (tolr() - 0.5);
+  const implOk = () => st.implement === 'hand' || (st.implement !== LT.off && warmFor(st.implement));
+  const MUCH = 1.75, MUCH_OK = 1.5, OVER_RED = 3;
   // (too fast is the pace: how soon strokes come, a stroke at a time, isn't a colour, only what it does to them)
   const excess = k => (k === 'fast' ? Math.max(0, st.pace - okPace()) : k === 'hard' ? Math.max(0, st.strength - okStrength()) : k === 'implement' ? (implOk() ? 0 : st.implement === LT.off ? 0.35 : 0.3)
     : P.pain.distress() >= MUCH_OK ? 1 : 0);
   // (each smack: warmer, if it wasn't too much at once; strain where it's over, eased where it isn't; yellow when it's built, or near their
   // limit; after yellow, put right and it's green, carried on and it's red)
   function lightHit() {
-    LT.warm = Math.min(1, LT.warm + (P.pain.distress() < 1.2 ? 1 / WARM_HITS : 0.5 / WARM_HITS));
     if (LT.color === 'yellow') {
       if (excess(LT.why) > 0) { if (++LT.over >= OVER_RED) { red(); return true; } }
       else green();
@@ -321,6 +330,12 @@ function create(opts) {
     return true;
   }
   // (asked, with a pause to ask it: green, or yellow now, before it's built, on whatever's closest; asking counts, now and then)
+  // (play no more: their attitude, called. Their colours go, and it's a correction: their word stops it, as ever, and the too-harsh bar)
+  function unlight() {
+    if (!LT || st.red || st.word || st.phase !== 'turn') return false;
+    if (LT.color === 'yellow') { LT.heeded++; LT.color = 'green'; LT.why = null; }
+    LTwas = LT; LT = null; emit('light', { color: null }); emit('state'); return true;
+  }
   function checkIn() {
     if (!LT || st.phase !== 'turn' || st.word || st.red || st.ending) return false;
     st.running = false; sayYou('light_ask'); LT.checks++;
@@ -410,7 +425,9 @@ function create(opts) {
       // (what was in your hand when it stopped (their word, with the paddle: it's the paddle that goes back to later), and where it moved to)
       implement: st.ending && st.ending.stage !== 'put' ? 'hand' : st.implement, moves: moves.slice() };
     // (play: their colours, as it went. Ended while they were at yellow is heeding it too)
-    if (LT) result.lights = { yellows: LT.yellows, heeded: LT.heeded + (LT.color === 'yellow' && outcome !== 'red' ? 1 : 0), checks: LT.checks, red: outcome === 'red', whys: LT.whys.slice(), warm: r2(LT.warm) };
+    result.warm = r2(P.warm);
+    const L0 = LT || LTwas;
+    if (L0) result.lights = { yellows: L0.yellows, heeded: L0.heeded + (L0.color === 'yellow' && outcome !== 'red' ? 1 : 0), checks: L0.checks, red: outcome === 'red', whys: L0.whys.slice(), warm: r2(P.warm), off: !LT || undefined };
     emit('end', result);
   }
 
@@ -469,8 +486,10 @@ function create(opts) {
   }
 
   return {
-    st, on: f => listeners.push(f), update, end, callWord, checkIn, implement: k => implement(k), dress, handDown, takeHand, move, part, counts, count,
-    get lights() { return LT ? { color: LT.color, why: LT.why, warm: LT.warm, off: LT.off } : null; },
+    st, on: f => listeners.push(f), update, end, callWord, checkIn, implement: k => implement(k), dress, handDown, takeHand, move, part, counts, count, unlight,
+    voice(v) { Object.assign(V, v || {}); },
+    get lights() { return LT ? { color: LT.color, why: LT.why, warm: P.warm, off: LT.off } : null; },
+    get warm() { return P.warm; }, warmFor,
     implements: () => Object.keys(WHERE).filter(allowed),
     run(on) { if (on == null) on = !st.running; if (on && (!canRun() || st.soothe || st.cream || st.creamNext)) return false; st.running = !!on; emit('state'); return true; },
     // (one smack, on its own: lifted, held, and brought down, then the hand back)
@@ -496,7 +515,7 @@ function create(opts) {
   };
 }
 
-const api = { create, TIMES, BANDS, AREAS, SPOTS, POSITIONS, WHERE, MARKS, BOTH, CUSHION, COVER_GAP, COUNTED, COUNTS, MOVE_TIME };
+const api = { create, TIMES, BANDS, AREAS, SPOTS, POSITIONS, WHERE, MARKS, BOTH, CUSHION, COVER_GAP, COUNTED, COUNTS, MOVE_TIME, WARM_HITS, WARM_FOR };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Correction = api;
 })(typeof window !== 'undefined' ? window : globalThis);

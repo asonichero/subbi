@@ -1,36 +1,40 @@
 // Subbi: the spanking, played: js/correction.js (Thorn's session, in 2D) with the close-up from above (js/ui/scene.js), their face beside it
 // (we can't see it from up here), what's said, and your controls: start and stop, soothe, the cream, the pace and how hard, which side, where, the hand
 // or an implement (a row of icons, as many as fit, and … for all of them; one agreed for later greyed, till it's open: then picked, you ask
-// them first), over the sofa or over your lap (the belt
-// over the sofa only), their clothes, Count them, and ending it. A hand back over their seat waits for you: tell them to move it, or hold the
-// wrist. Their word stops everything at once, and nothing here can override it.
+// them first), over the sofa or over your lap (the belt over the sofa only), their clothes, Count them, and ending it. A hand back over their
+// seat waits for you: tell them to move it, or hold the wrist. Their word stops everything at once, and nothing here can override it.
 //
-//   Spank.open({ look, body, profile, rel, marks, implement, position? ('otk', or 'arm': over the arm of the sofa), clothes?, rng, voice, name, word, forfeit?, counted? })
-//   → Promise<result> (js/correction.js's result)
-//   (forfeit { n, more, attitude, say(key, fills) → line, label?, warmup?, owed? }: a forfeit from the race game, or a counted scene (label: its name),
-//   as play: one smack a tap, and they count each one aloud. More than the die said, and they may "forget" one (more: how many times); it only
-//   sticks if you call it out, and then that one doesn't count, and it's one more. Sour, and they count with attitude, or mutter instead of
-//   counting (attitude: how many times); after two, you can call that, and stop: it's a real correction now. The result has forfeit { counted,
-//   total, extra, forgot, missed, attitude, called }. warmup: a warm-up first, across your knee with the hand and the full controls; once
-//   they're warm (a dozen smacks), Count them, when you like: up, and over the arm, or the implement in your hand, as the forfeit said, and the
-//   count; never of itself. Without it, the count from the start. owed: what's owed, in words, kept at the top of the controls all through)
-//   (counted { n, attitude, say, label }: a real correction counted from the start, the same way: a stroke a tap, and their count, but with how
-//   hard, where, which side and their clothes still yours, and a hand back still to deal with. No "forgetting" for more: a count goes missing
-//   when it's too much to keep track of, or with attitude, when they're sour. The result has forfeit, as above. The correction test's)
-//   (moves { attitude, say, strokes: [fewest, most, usual] }: a real correction, as it comes, with Count them for a counted stretch, as many as
-//   you say, where they are with what's in your hand; the count done, back to as it comes. What's built stays built. The result has forfeit for
-//   the counts, together, and moves)
-//   (part { n, implement, position, where, label, say(key, fills), attitude, shh?, chef?, fallback? }: a role play's own part, once they're
-//   warmed up across your knee: up, and its implement where it's had (or the hand, counted), as many as the back-and-forth came to, a stroke
-//   at a time, and they count. The library's taken quietly: a count cried out, and Shh is one more. The kitchen's counted "Chef": a number
-//   without it, and What do we say? is that one again, and one more. The count done, back across your knee, or that's enough. With lights.)
-//   (clothes: how they start; dressed unless it says otherwise: the correction test's)
-//   (lights: play (a scene, a forfeit): their colours (js/correction.js), shown beside where it's got to, with Colour? to check in; a line of
-//   guidance under it, for warming up and building; yellow, with why, and what would put it right; red, and it stops, as their word does)
+// One screen, two ways. A correction (and maintenance): their word alone, Red, stops it. Play (a race's forfeit, a role play, "you asked for
+// it", "because I want to"): their colours too (lights), with Colour? to check in, a line of guidance, yellow with why and what'd put it
+// right, and red, which stops it as their word does. In both, everything's yours: it's warmed up first, with your hand (an implement's to hand
+// once they're warm: js/correction.js), and a count, a stroke at a time with them counting, comes when you say: as many as you like (Count
+// them), or what's set (a race's owed, a role's own part). The count done, it's back to as it comes. Only their word, or red, ends it before
+// you do.
+//
+//   Spank.open({ look, body, profile, rel, marks, implement?, position?, clothes?, warm?, rng, voice, name, word, scale, hideMarks, still,
+//     lights?, say, attitude?, more?, strokes?, set?, count0?, real?, gate?, covers? })
+//   → Promise<result> (js/correction.js's result, and forfeit: the counts in it, together { counted, total, extra, forgot, missed, lost,
+//     attitude, shh, called }; called (their attitude, called: play no more); set { done, n, implement, counted }; gate)
+//
+//   (implement, position: what's in your hand and where they are to begin with, if they're warm enough for it (warm: how warm they start, the
+//   correction test's); else your hand, across your knee, and it's to hand once they're warm)
+//   (say(key, fills) → line: the count's lines for Count them; attitude: how much attitude there'd be in a count, sour; more: play, how many
+//   counts they may "forget", wanting more: they "forget", and it only sticks if you call it out, then that one doesn't count, and it's one
+//   more. A count goes missing in a correction when it's too much to keep track of, or with attitude, when they're sour. strokes: [fewest,
+//   most, usual], how many Count them offers)
+//   (set: { n, implement, position, label, button, title?, say, pre ('race_' | 'count_'), attitude, more?, bare?, owed? (in words, kept in
+//   sight all through), fade? (a role's own part: behind a fade to black, a card over the dark, and once they're past fighting it), receptive?,
+//   shh?, chef? }: the count that's set, opening once they're warm enough for its implement (and never before halfway): bare if it says so,
+//   up and where it's given, its implement in your hand, and their ache settled to leave room for it. The library's taken quietly: a count
+//   cried out, and Shh is one more. The kitchen's counted "Chef": a number without it, and What do we say? is that one again, and one more.)
+//   (count0: counted from the start, as many, with what's in your hand: the correction test's)
+//   (play, sour: their attitude in the count, twice or more, and That's attitude is yours to call. Called, it's play no more: their colours
+//   go, what's set is dropped, and it's a correction from there, their word alone stopping it. real: { voice, say, called() → your line, reply() → theirs }:
+//   as themselves, from then on)
 //   (gate { open: [k], ask(k) → { you, text, yes }, offer?: { implement, on: [k], text }, take(k) }: implements open for them (js/world.js's
 //   gates), not theirs yet. Picked, you ask them first (ask: your line, their answer); yes, it's in your hand, not yet, it's greyed again.
-//   Their offer: once they're into it with the rung below (on) and taking it well, they say they could take it; take it up (take), and it's
-//   in your hand. The result has gate { asked: { k: yes }, offered, taken })
+//   Their offer, in a correction: once they're into it with the rung below (on) and taking it well, they say they could take it; take it
+//   up (take), and it's in your hand. The result has gate { asked: { k: yes }, offered, taken })
 (function (root) {
 'use strict';
 const { Correction, SceneView, Figure, Pix, Icons, Sub } = root;
@@ -40,32 +44,20 @@ const pn = t => (root.Sub && root.Sub.pn ? root.Sub.pn(t) : t);
 const btn = (label, cls, fn) => { const b = el('button', 'btn' + (cls ? ' ' + cls : ''), label); b.type = 'button'; if (fn) b.addEventListener('click', fn); return b; };
 const AREAS = [['cheek', 'Cheeks'], ['sitspot', 'Sit spots'], ['thighs', 'Thighs']];
 const SIDES = [['alt', 'Both'], ['L', 'Left'], ['R', 'Right']];
-const IMPL = root.Sub.IMPL_LABEL, NAME = root.Sub.IMPL_NAME, COUNTED = ['paddle', 'belt'];
+const IMPL = root.Sub.IMPL_LABEL, NAME = root.Sub.IMPL_NAME;
 // (under the bar, what the band's called: short enough to sit on one line beside their colour)
 const BAND_SHORT = { composed: 'Composed', flinching: 'Flinching', struggling: 'Struggling', 'close to the edge of resistance': 'Close to the edge', 'past the edge of resistance': 'Past the edge', 'too harsh': 'Too harsh' };
+// (a count: from halfway warm, the race's dozen)
+const COUNT_WARM = 0.5;
 
 function open(o) {
   return new Promise(resolve => {
-    // (play: a forfeit, or a counted scene, with the hand. Otherwise a real correction, counted (the paddle, the belt) or not, and maybe moved
-    // partway from one to the other)
-    const PLAY = !!o.forfeit, MOVES = !PLAY && !o.lights && o.moves ? o.moves : null, PART = !PLAY && o.lights && o.part ? o.part : null;
-    // (a warm-up first, for a forfeit or a counted scene: across your knee, with the hand, as it comes; then, once they're warm, the count,
-    // when you say so (Now the six owed), and never of itself: up, if it's over the arm, the implement in your hand, and a stroke at a time,
-    // their ache settled to leave room for the count, as a role play's part is)
-    // (owed: where, with what, and bare if it said so (forfeit.bare, or how they started))
-    const bareOwed = o.forfeit && (o.forfeit.bare != null ? !!o.forfeit.bare : !!(o.clothes && o.clothes.under === 'down'));
-    const WARM = PLAY && !!o.forfeit.warmup, READY_HITS = 12, OWED = WARM ? { position: o.position || 'otk', implement: o.implement || 'hand', clothes: bareOwed ? { bottoms: 'down', under: 'down' } : null } : null;
-    // (a race's forfeit settled: Settle what's owed, at once, as it was owed: no choosing)
-    const SETTLE = WARM && !!o.forfeit.owed;
-    let FF = o.forfeit || o.counted || null, counting = !!FF && !WARM, warmHits = 0, switching = false;
-    const newF = ff => ({ total: Math.max(1, ff.n | 0), counted: 0, extra: 0, forgot: 0, missed: 0, lost: 0, attitude: 0, called: false, done: false, pending: null, since: 9, q: [],
-      attLeft: ff.attitude | 0, moreLeft: PLAY ? ff.more | 0 : 0, face: null, faceT: 0, loud: false, shh: 0 });
-    // (the count under way; and those done before it, in the same spanking)
-    let F = FF && !WARM ? newF(FF) : null; const rounds = [];
-    // (their lines: a forfeit's, or a correction's)
-    const K = k => (PLAY ? 'race_' : 'count_') + k;
-    const c = Correction.create({ profile: o.profile, rel: o.rel, position: WARM ? 'otk' : o.position || 'otk', implement: WARM ? 'hand' : o.implement || 'hand', clothes: Object.assign({ top: 'down', bottoms: 'up', under: 'up' }, o.clothes),
-      marks: o.marks, rng: o.rng, voice: o.voice, coverWaits: true, covers: !PLAY, lights: !!o.lights, counted: !!o.counted, keep: PART ? PART.implement : null });
+    const SET = o.set || null, FADE = !!(SET && SET.fade);
+    // (play: their colours, till their attitude's called)
+    let lights = !!o.lights, called = false;
+    const WF = Correction.WARM_FOR, startK = o.implement || 'hand', ready0 = (o.warm || 0) >= (WF[startK] || 0) - 1e-9;
+    const c = Correction.create({ profile: o.profile, rel: o.rel, position: ready0 ? o.position || 'otk' : 'otk', implement: ready0 ? startK : 'hand', clothes: Object.assign({ top: 'down', bottoms: 'up', under: 'up' }, o.clothes),
+      marks: o.marks, rng: o.rng, voice: o.voice, coverWaits: true, covers: o.covers !== false, lights, warm: o.warm, keep: SET ? SET.implement : null });
     const skirt = (o.look && o.look.bottomsStyle) === 'skirt';
     // ── The view ──
     const wrap = el('div'); wrap.id = 'scene';
@@ -84,8 +76,8 @@ function open(o) {
     const V = SceneView.create(cv, { look: o.look, body: o.body, hideMarks: !!o.hideMarks, still: !!o.still });
     // ── The controls ──
     const ctl = el('div', 'ctl');
-    // (a forfeit settled: what's owed, kept in sight all through it)
-    const owedL = o.forfeit && o.forfeit.owed ? el('div', 'owed', o.forfeit.owed) : null;
+    // (what's owed, kept in sight all through; or, their attitude called, what it is now)
+    const noteL = el('div', 'owed', SET && SET.owed ? SET.owed : '');
     const dist = el('div', 'dist'), bar = el('div', 'bar'), fill = el('i'), bandLab = el('span', null, '');
     const MAX = c.harshAt * 1.05;
     for (const at of [0.3, 0.6, 0.9, 1]) { const b = el('b'); b.style.left = (at / MAX * 100) + '%'; bar.appendChild(b); }
@@ -99,7 +91,7 @@ function open(o) {
     askB.title = pn('Ask {them} {their} colour: green, or yellow before it builds');
     const yel = el('div', 'yellow panel hide'), yelT = el('b'), yelS = el('small'), yelB = el('div', 'fixes');
     yel.append(yelT, yelS, yelB);
-    if (o.lights) { bandRow.classList.add('lights'); bandRow.append(lightL, askB); }
+    if (lights) { bandRow.classList.add('lights'); bandRow.append(lightL, askB); }
     function drawYellow(why) {
       const fix0 = counting && why === 'much' ? 'Give {them} a moment, and {they}’ll say green.' : FIX[why];
       yelT.textContent = pn(`Yellow: ${WHY[why] || 'yellow'}.`); yelS.textContent = pn(fix0 + ' Carry on as you were, and it’s red.'); yelB.innerHTML = '';
@@ -111,16 +103,19 @@ function open(o) {
         if (why === 'much') { fix('Soothe', () => c.set({ soothe: true })); fix('That’s enough', () => c.end()); }
       }
     }
+    // (when what's set opens: warm enough for its implement, and never before halfway)
+    const SET_WARM = SET ? Math.max(COUNT_WARM, WF[SET.implement] || 0) : 0;
+    let setDone = false;
     function guideText() {
       const L = c.lights, D = c.distress(), k = c.phase().key;
       // (counting: no tips; the count's enough to be going on with)
       if (!L || L.color !== 'green' || counting || ['ending', 'over', 'word', 'red'].includes(k)) return '';
-      if (!c.hits) return 'Warm up first: steady and firm, then build. {They}’ll call yellow if something’s off, and red stops it.';
+      if (!c.hits) return 'Warm up first, with your hand: steady and firm, then build. {They}’ll call yellow if something’s off, and red stops it.';
       if (D >= 1.5) return 'Near {their} limit: ease off, soothe, or bring it to an end.';
       if (D >= 1) return 'Past the edge: this is where it feels real. Check in now and then.';
-      if (PART && !partDone && L.warm >= WARMED) return c.receptive ? `Past fighting it: ${NAME[PART.implement]}, when you’re ready.` : `Warmed up. Keep on till {they} stop{s} fighting it; then ${NAME[PART.implement]}.`;
-      if (L.warm < 0.5) return 'Warming up: keep it steady and firm for now.';
-      if (L.warm < 1) return 'Warming up: you can build a little now.';
+      if (SET && !setDone && c.warm >= SET_WARM) return !FADE ? 'Warm enough: settle what’s owed when you’re ready.' : c.receptive ? `Past fighting it: ${NAME[SET.implement]}, when you’re ready.` : `Warmed up. Keep on till {they} stop{s} fighting it; then ${NAME[SET.implement]}.`;
+      if (c.warm < 0.5) return 'Warming up: keep it steady and firm for now.';
+      if (c.warm < 1) return 'Warming up: you can build a little now.';
       return 'Warmed up: build as you like. The edge is the bar’s middle mark.';
     }
     const runB = btn('Spank', 'go big run', () => { if (c.st.soothe) c.set({ soothe: false }); if (c.st.cream) c.cream(false); c.run(); sync(); });
@@ -148,25 +143,28 @@ function open(o) {
     const areaS = seg('Where', () => AREAS, () => c.st.area, v => c.set({ area: v }));
     const sideS = seg('Which side', () => SIDES, () => c.st.side, v => c.set({ side: v }), true);
     // ── With: your hand, or an implement, an icon each, as many as fit the row, and … for all of them; one agreed for later, not yet
-    // theirs, greyed. And where, beside them: over the sofa, or over your lap, whichever they're not. The belt's over the sofa only: picked
-    // across your lap, up they get; back over your lap with it, it's the hand. A move asked for mid-swing goes once that one's landed.
-    // Nothing's counted of itself: Count them, for that. A role play has its own, so none here ──
+    // theirs, greyed, and any of them till they're warm enough for it. And where, beside them: over the sofa, or over your lap, whichever
+    // they're not. The belt's over the sofa only: picked across your lap, up they get; back over your lap with it, it's the hand. A move
+    // asked for mid-swing goes once that one's landed. Nothing's counted of itself: Count them, for that ──
     const LATER = o.profile.limits.later || [], GATE = o.gate || null, OPEN = new Set((GATE && GATE.open) || []), opened = new Set(), refused = new Set();
     const allowed = k => k === 'hand' || Sub.allows(o.profile, 'spanking', k) || opened.has(k);
-    // (open for them, not theirs yet: picked, you ask first. Not yet, and it's greyed again)
-    const askable = k => !allowed(k) && OPEN.has(k) && !refused.has(k), locked = k => !allowed(k) && !askable(k);
+    // (open for them, not theirs yet: picked, you ask first. Not yet, and it's greyed again. And not till they're warm enough for it)
+    const askable = k => !allowed(k) && OPEN.has(k) && !refused.has(k), locked = k => !allowed(k) && !askable(k), cold = k => !c.warmFor(k);
     const gateRes = { asked: {}, offered: null, taken: null };
-    const TOOLS = PART ? [] : Object.keys(IMPL).filter(k => allowed(k) || LATER.includes(k));
+    const TOOLS = Object.keys(IMPL).filter(k => allowed(k) || LATER.includes(k));
     const icon = k => { const i = el('img'); i.src = Icons.url(k === 'hand' ? 'spanking' : k, 1); i.alt = ''; return i; };
-    const toolRow = PART ? null : el('div', 'tools'), toolB = {};
-    for (const k of TOOLS) { const b = btn('', 'tool', () => tool(k)); b.append(icon(k)); b.title = pn(IMPL[k] + (locked(k) ? ': not yet' : '')); b.setAttribute('aria-label', b.title); toolB[k] = b; }
+    const toolRow = el('div', 'tools'), toolB = {};
+    for (const k of TOOLS) { const b = btn('', 'tool', () => tool(k)); b.append(icon(k)); b.title = pn(IMPL[k]); b.setAttribute('aria-label', b.title); toolB[k] = b; }
     const moreB = btn('…', 'tool more', () => openTools()); moreB.title = 'Everything to hand'; moreB.setAttribute('aria-label', 'Everything to hand');
     const posB = btn('Over the sofa', 'pos', () => flip());
-    if (toolRow) toolRow.append(...TOOLS.map(k => toolB[k]), moreB, posB);
+    toolRow.append(...TOOLS.map(k => toolB[k]), moreB, posB);
+    const toolNote = k => (askable(k) ? (cold(k) ? 'New to {them}: once {theyre} warm, ask first' : 'New: ask {them} first') : locked(k) ? 'Not yet' : cold(k) ? 'Once {theyre} warm' : c.st.implement === k ? 'In your hand'
+      : k === 'belt' && c.st.position !== 'arm' ? 'Over the sofa for it' : 'Into your hand');
     let want = null, fitKey = '';
     function tool(k) {
-      if (askable(k) && !c.st.act) return openAsk(k);
-      if (locked(k) || c.st.act) return;
+      if (c.st.act || cold(k)) return;
+      if (askable(k)) return openAsk(k);
+      if (locked(k)) return;
       if (k !== c.st.implement) { if (k === 'belt' && c.st.position !== 'arm') { want = ['arm', 'belt']; goWant(); } else c.implement(k); }
       sync();
     }
@@ -178,7 +176,7 @@ function open(o) {
     function goWant() { if (want && !c.st.swing) { c.move(want[0], want[1], { counted: false }); want = null; } }
     // (as many as fit: the one in your hand always among them)
     function fitTools() {
-      if (!toolRow || !toolRow.isConnected || !toolRow.clientWidth) return;
+      if (!toolRow.isConnected || !toolRow.clientWidth) return;
       const key = c.st.implement + posB.textContent + toolRow.clientWidth; if (key === fitKey) return; fitKey = key;
       for (const k of TOOLS) toolB[k].style.display = '';
       const shown = TOOLS.slice();
@@ -197,13 +195,13 @@ function open(o) {
       toolBox.append(el('b', null, 'What with'));
       for (const k of TOOLS) {
         const b = btn('', 'wide item' + (c.st.implement === k ? ' on' : ''), () => { toolsOpen = false; tool(k); }), t = el('span', 'grow');
-        t.append(el('span', null, IMPL[k]), el('small', null, askable(k) ? 'New: ask {them} first' : locked(k) ? 'Not yet' : c.st.implement === k ? 'In your hand' : k === 'belt' && c.st.position !== 'arm' ? 'Over the sofa for it' : 'Into your hand'));
-        b.append(icon(k), t); b.disabled = locked(k); toolBox.appendChild(b);
+        t.append(el('span', null, IMPL[k]), el('small', null, toolNote(k)));
+        b.append(icon(k), t); b.disabled = locked(k) || cold(k); toolBox.appendChild(b);
       }
       toolBox.appendChild(btn('Not now', 'big wide', () => { toolsOpen = false; sync(); }));
     }
-    // ── New to them: asked first. And their offer, partway through: what's next up, once they're into it with the rung below it and
-    // taking it well ──
+    // ── New to them: asked first. And their offer, partway through a correction: what's next up, once they're into it with the rung
+    // below it and taking it well ──
     const askBox = el('div', 'cover panel move pick hide'); let askOpen = null, askWait = false;
     const Cap = k => NAME[k][0].toUpperCase() + NAME[k].slice(1);
     function openAsk(k) {
@@ -223,7 +221,7 @@ function open(o) {
         drawTools(); sync();
       }, 1500);
     }
-    const OFFER = GATE && GATE.offer && !PART && !PLAY ? GATE.offer : null, offerAt = 10 + Math.floor((o.rng ? o.rng.next() : Math.random()) * 6);
+    const OFFER = GATE && GATE.offer && !o.lights && !SET ? GATE.offer : null, offerAt = 10 + Math.floor((o.rng ? o.rng.next() : Math.random()) * 6);
     const offerBox = el('div', 'cover panel move pick hide'); let offerHits = 0, offerState = null;
     const offerReady = () => OFFER && !offerState && !result && !counting && offerHits >= offerAt && OFFER.on.includes(c.st.implement) && c.st.phase === 'turn' && !c.st.ending
       && !c.st.word && !c.st.red && !c.covering && !c.st.act && ['composed', 'flinching', 'struggling'].includes(c.band());
@@ -246,26 +244,22 @@ function open(o) {
       cl.appendChild(u);
     };
     const endB = btn('That’s enough', 'good wide', () => { c.end(); sync(); });
-    // (a forfeit: one smack a tap, and their count; calling out a missed one; their attitude, once it's more than a grumble; and enough)
-    const countL = el('div', 'count'), smackB = btn(PLAY && (o.implement || 'hand') === 'hand' ? 'Smack' : 'Stroke', 'go big wide', () => { if (c.strike()) sync(); else if (PART && partDone && F && c.swing) F.next = true; });
-    const callB = btn(PART && PART.chef ? 'What do we say?' : 'Call out the count', 'big wide', () => callOut()), attB = btn('That’s attitude', 'big wide', () => callAttitude());
-    if (PART && PART.chef) callB.title = '“Chef” with every count: a number without it doesn’t count, and it’s one more';
-    // (the library: a count cried out, and Shh is one more)
-    const shhB = PART && PART.shh ? btn('Shh!', 'big wide', () => shh()) : null; if (shhB) shhB.title = pn('Too loud: this is a library. One more');
-    if (!(PART && PART.chef)) callB.title = !PLAY ? 'No count: it doesn’t count, and it’s one more' : 'No count, no swat: it doesn’t count, and it’s one more'; attB.title = pn('Stop the forfeit there: {their} attitude is a real correction now');
-    const attBox = el('div', 'att hide'); attBox.append(attB, el('small', null, 'Stop the forfeit there. It’s a real correction now.'));
-    // (counted, for real: a stroke and the call side by side, and how hard, where, which side and their clothes as ever)
-    const strokeRow = el('div', 'two'); if (!PLAY) strokeRow.append(smackB, callB);
-    // ── Count them: a stroke a tap, and they count each one, where they are, with what's in your hand; how many, yours to say. A forfeit's
-    // or a counted scene's is as it was set, and how, and comes once they're warm (a dozen smacks): up, and over the arm, or the implement in
-    // your hand, as the forfeit said. The count done, it's back to as it comes (a forfeit's ends there) ──
-    const SR = (MOVES && MOVES.strokes) || [4, 30, 12];
-    const M = { n: SR[2] };
+    // ── A count: a stroke a tap, and their count; calling out a missed one; in play, their attitude, once it's more than a grumble; and
+    // enough. Nothing's greyed out between strokes: one pressed mid-swing goes as soon as the last is done, and how soon is yours to judge ──
+    const countL = el('div', 'count'), smackB = btn('Stroke', 'go big', () => { if (!F || F.done || F.counted >= F.total) return; if (c.strike()) sync(); else if (c.swing) F.next = true; });
+    const callB = btn(SET && SET.chef ? 'What do we say?' : 'Call out the count', 'big', () => callOut()), attB = btn('That’s attitude', 'big wide', () => callAttitude());
+    const shhB = SET && SET.shh ? btn('Shh!', 'big wide', () => shh()) : null; if (shhB) shhB.title = pn('Too loud: this is a library. One more');
+    attB.title = pn('Play no more: {their} attitude makes it a real correction');
+    callB.title = SET && SET.chef ? '“Chef” with every count: a number without it doesn’t count, and it’s one more' : 'No count: it doesn’t count, and it’s one more';
+    const attBox = el('div', 'att hide'); attBox.append(attB, el('small', null, 'No more play: it’s a real correction from here.'));
+    const strokeRow = el('div', 'two'); strokeRow.append(smackB, callB);
+    // ── Count them: as many as you say, where they are, with what's in your hand. Or what's set: the race's owed, or the role's own part ──
+    const SR = o.strokes || [4, 30, 12], M = { n: SR[2] };
     let cntOpen = false;
-    const countB = PART || !(PLAY || MOVES) ? null : SETTLE ? btn('Settle what’s owed', 'wide', () => goOwed()) : btn('Count them', 'wide', () => openCount());
-    if (countB) countB.title = pn(SETTLE ? 'Once {theyre} warmed up: as it was owed, and {they} count{s} each one' : PLAY ? 'Once {theyre} warmed up: a stroke at a time, and {they} count{s} each one' : 'A stroke at a time, and {they} count{s} each one');
+    const countB = btn('Count them', 'wide', () => openCount()); countB.title = pn('Once {theyre} warmed up: a stroke at a time, and {they} count{s} each one');
     const cntBox = el('div', 'cover panel move hide');
-    const countReady = () => !counting && !switching && c.st.phase === 'turn' && !c.st.ending && !c.st.word && !c.st.red && !c.covering && !c.st.act && (!WARM || warmHits >= READY_HITS) && (!c.lights || c.lights.color === 'green');
+    const free = () => !counting && !switching && !PF && c.st.phase === 'turn' && !c.st.ending && !c.st.word && !c.st.red && !c.covering && !c.st.act && (!c.lights || c.lights.color === 'green');
+    const countReady = () => free() && c.warm >= COUNT_WARM - 1e-9;
     function openCount() {
       if (!countReady()) return;
       if (c.st.cream || c.st.creamNext) c.cream(false);
@@ -273,53 +267,54 @@ function open(o) {
     }
     function drawCount() {
       cntBox.innerHTML = '';
-      const no = btn('Not now', 'big wide', () => { cntOpen = false; sync(); });
-      if (PLAY) {
-        const k = OWED.implement, how = `${NAME[k][0].toUpperCase() + NAME[k].slice(1)}, ${OWED.position === 'arm' ? 'over the arm of the sofa' : 'across your knee'}`;
-        cntBox.append(el('b', null, `${FF.label || 'The forfeit'}: ${num(FF.n)}, counted`), el('small', null, `${how}: a stroke at a time, and {they} count{s} each one.`),
-          btn('Go on', 'go big wide', () => { cntOpen = false; goOwed(); }), no);
-        return;
-      }
       cntBox.append(el('b', null, `${IMPL[c.st.implement]}: counted, a stroke at a time`), el('small', null, '{They} count{s} each one. What’s built stays built.'));
       const n = el('div', 'step');
       n.append(btn('−', '', () => { M.n = Math.max(SR[0], M.n - 2); drawCount(); }), el('span', 'v', String(M.n)), btn('+', '', () => { M.n = Math.min(SR[1], M.n + 2); drawCount(); }));
-      cntBox.append(el('div', 'lab', 'How many'), n, btn('Go on', 'go big wide', () => goCount()), no);
+      cntBox.append(el('div', 'lab', 'How many'), n, btn('Go on', 'go big wide', () => goCount()), btn('Not now', 'big wide', () => { cntOpen = false; sync(); }));
     }
-    // (counted, as they are now: broken, there's no attitude in it)
-    function goCount() {
+    // (yours, as they are now: broken, there's no attitude in it; in play, a playful count, and maybe "forgetting" one)
+    let moreLeft = o.more | 0;
+    function goCount(n) {
       if (!c.count(true)) return;
-      cntOpen = false; if (F) rounds.push(F);
-      FF = { n: M.n, attitude: c.receptive ? 0 : MOVES.attitude | 0, say: MOVES.say, label: IMPL[c.st.implement] };
-      F = newF(FF); counting = true; layout(); sync();
+      cntOpen = false;
+      startCount({ n: n || M.n, attitude: c.receptive ? 0 : o.attitude | 0, more: lights ? moreLeft : 0, say: (called && o.real && o.real.say) || o.say, pre: lights ? 'race_' : 'count_', label: IMPL[c.st.implement] });
     }
-    // (the count done: back to as it comes, what's in your hand still in it)
-    function uncount() { rounds.push(F); F = null; counting = false; c.count(false); layout(); sync(); }
-    // ── A role play's own part: once they're warmed up and past fighting it, the view fades to black; in the dark, a card over it, read at
-    // your own pace (the role's word as they get up for it, its implement in your hand, and how they take it), all of it held still till
-    // you've read it; then it comes up again with them where it's given, their bar settled to leave room for the count (js/correction.js's
-    // part), as many as it came to: slow, a stroke at a time. Nothing's greyed out between strokes: the wait between them is yours to give, and
-    // too little of it shows only in how it builds ──
-    const WARMED = 0.75; let partDone = false, PF = null;
-    const partB = PART ? btn(`${PART.where}: ${NAME[PART.implement]}, ${PART.n}`, 'wide', () => goPart()) : null;
-    if (partB) partB.title = pn('Once {they}’re warmed up and past fighting it: up {they} get{s}, and a stroke at a time, {them} counting');
-    const partReady = () => !partDone && !PF && c.lights && c.lights.warm >= WARMED && c.receptive && c.lights.color === 'green' && !c.covering && !c.st.act;
-    function goPart() {
-      if (!partReady()) return;
+    // ── What's set: the race's owed (bare, if it's owed bare; up, and over the arm, or the implement in your hand; then the count), or a
+    // role's own part. Once they're warm enough for it, and (the role's) past fighting it: the view fades to black; in the dark, a card over
+    // it, read at your own pace (the role's word as they get up for it, its implement in your hand, and how they take it), all of it held
+    // still till you've read it; then it comes up again with them where it's given, their bar settled to leave room for the count
+    // (js/correction.js's part) ──
+    const setB = SET ? btn(SET.button || 'Settle what’s owed', 'wide', () => goSet()) : null;
+    if (setB) setB.title = pn(SET.title || (FADE ? 'Once {theyre} warmed up and past fighting it: up {they} get{s}, and a stroke at a time, {them} counting' : 'Once {theyre} warmed up: as it was owed, and {they} count{s} each one'));
+    const setReady = () => SET && !setDone && free() && c.warm >= SET_WARM - 1e-9 && (!SET.receptive || c.receptive);
+    let switching = false, PF = null, setF = null;
+    function goSet() {
+      if (!setReady()) return;
       if (c.st.cream || c.st.creamNext) c.cream(false);
-      c.run(false); c.set({ soothe: false });
-      PF = { stage: 'out', t: 0, op: 1, from: c.st.position }; sync();
+      c.run(false); c.set({ soothe: false }); cntOpen = false;
+      if (FADE) { PF = { stage: 'out', t: 0, op: 1, from: c.st.position }; sync(); return; }
+      switching = true; owedStep(); sync();
+    }
+    function owedStep() {
+      const C = c.clothes, W = SET.bare ? { bottoms: 'down', under: 'down' } : null;
+      if (W && (C.bottoms !== W.bottoms || C.under !== W.under) && c.dress(W)) return;
+      if ((SET.position !== c.st.position || SET.implement !== c.st.implement) && c.move(SET.position, SET.implement, { counted: false })) return;
+      switching = false; startSet();
+    }
+    function startSet() {
+      if (!c.part(SET.position, SET.implement, SET.n, { quiet: true })) return false;
+      shownAt = c.st.position; setDone = true;
+      setF = startCount({ n: SET.n, attitude: SET.attitude | 0, more: SET.more | 0, say: SET.say || o.say, pre: SET.pre || 'race_', label: SET.label || IMPL[SET.implement], chef: SET.chef, shh: SET.shh });
+      return true;
     }
     // (in the dark: there, with it, and the card; or, if that can't be now, back up as they were)
     function partIn() {
-      if (!c.part(PART.position, PART.implement, PART.n, { quiet: true })) { PF.stage = 'in'; PF.t = 0; sync(); return; }
-      shownAt = c.st.position; partDone = true; if (F) rounds.push(F);
-      FF = { n: PART.n, attitude: PART.attitude | 0, say: PART.say, label: PART.label || IMPL[PART.implement] };
-      F = newF(FF); counting = true; layout(); sync();
+      if (!startSet()) { PF.stage = 'in'; PF.t = 0; sync(); return; }
       PF.stage = 'talk'; partTalk(PF.from);
     }
     async function partTalk(from) {
-      const k = PART.implement, f = c.face(), L = [];
-      const move = PART.position !== from && PART.say('move'); if (move) L.push({ who: 'you', text: move, react: f });
+      const k = SET.implement, f = c.face(), L = [];
+      const move = SET.position !== from && SET.say && SET.say('move'); if (move) L.push({ who: 'you', text: move, react: f });
       const you = o.voice && o.voice.you(k); if (you) L.push({ who: 'you', text: you, react: f });
       const her = o.voice && o.voice.react(k); if (her) L.push({ who: 'sub', text: her, expr: f });
       if (L.length && root.Dialogue && wrap.isConnected) {
@@ -335,42 +330,17 @@ function open(o) {
       else if (PF.stage === 'dark') { if (PF.t >= 0.3) { PF.stage = 'in'; PF.t = 0; } }
       else { PF.op = Math.min(1, PF.t / 0.9); if (PF.t >= 0.9) { PF = null; sync(); } }
     }
-    function goOwed() {
-      if (!countReady()) return;
-      if (c.st.cream || c.st.creamNext) c.cream(false);
-      c.run(false); c.set({ soothe: false }); cntOpen = false;
-      switching = true; owedStep(); sync();
-    }
-    // (bare, if it's owed bare; up, and over the arm, or the implement in your hand; once that's all done, the count)
-    function owedStep() {
-      const C = c.clothes, W = OWED.clothes;
-      if (W && (C.bottoms !== W.bottoms || C.under !== W.under) && c.dress(W)) return;
-      if ((OWED.position !== c.st.position || OWED.implement !== c.st.implement) && c.move(OWED.position, OWED.implement, { counted: false })) return;
-      startOwed();
-    }
-    function startOwed() {
-      switching = false;
-      c.part(OWED.position, OWED.implement, FF.n, { quiet: true });
-      F = newF(FF); counting = true; layout(); sync();
-    }
-    const afterBox = el('div', 'after hide'), backB = btn('Back across my knee', 'big wide', () => goBack());
-    afterBox.append(el('small', null, 'That’s the count.'), backB);
-    function goBack() {
-      if ((c.st.position !== 'otk' || c.st.implement !== 'hand') && !c.move('otk', 'hand', { counted: false })) return;
-      rounds.push(F); F = null; counting = false; layout(); sync();
-    }
-    // (the controls for what it is now: counted for real, a forfeit, or as it comes; the belt lands across both at once, so no side to choose)
+    // (the controls for what it is now: a count, or as it comes; the belt lands across both at once, so no side to choose)
     function layout() {
       ctl.innerHTML = '';
-      smackB.textContent = c.st.implement === 'hand' && !(OWED && OWED.implement !== 'hand' && counting) ? 'Smack' : 'Stroke';
-      if (counting && !PLAY) ctl.append(...[dist, bandRow, guide, yel, countL, strokeRow, shhB, hard.box, areaS, c.st.implement === 'belt' || (c.st.act && c.st.act.move && c.st.act.move.implement === 'belt') ? null : sideS, clothes, PART ? afterBox : null, endB].filter(Boolean));
-      else if (counting) ctl.append(...[owedL, dist, bandRow, guide, yel, countL, smackB, callB, attBox, clothes, endB].filter(Boolean));
-      // (How hard was lent to the count: back beside the pace. Count them just above That's enough. Their clothes are yours in all of it: a
-      // forfeit's start as the cards said, and a scene's as they came)
-      else { two2.append(pace.box, hard.box); ctl.append(...[owedL, dist, bandRow, guide, yel, two, two2, areaS, sideS, toolRow, partDone ? null : partB, clothes, countB, endB].filter(Boolean)); }
-      if (!o.lights) { guide.remove(); yel.remove(); }
+      smackB.textContent = c.st.implement === 'hand' ? 'Smack' : 'Stroke';
+      const belt = c.st.implement === 'belt' || !!(c.st.act && c.st.act.move && c.st.act.move.implement === 'belt');
+      const note = noteL.textContent ? noteL : null;
+      if (counting) ctl.append(...[note, dist, bandRow, guide, yel, countL, strokeRow, shhB, attBox, hard.box, areaS, belt ? null : sideS, clothes, endB].filter(Boolean));
+      // (How hard was lent to the count: back beside the pace. What's set, or Count them, just above That's enough)
+      else { two2.append(pace.box, hard.box); ctl.append(...[note, dist, bandRow, guide, yel, two, two2, areaS, sideS, toolRow, SET && !setDone ? setB : countB, clothes, endB].filter(Boolean)); }
+      if (!lights) { guide.remove(); yel.remove(); }
     }
-    layout();
     // ── A hand back over their seat: the choice covers the controls (it's all you can do till it's dealt with), and leaves the view clear
     // to see it; their word, over the view ──
     const cover = el('div', 'cover panel hide');
@@ -385,6 +355,7 @@ function open(o) {
     // ── What's said ──
     let saidT = 0;
     function showSaid(who, text) { said.textContent = pn(text); said.className = 'said panel' + (who === 'you' ? ' you' : ''); saidT = 2.6 + text.length / 40; }
+    let result = null, raf = 0, last = performance.now(), faceKey = '', T = 0, lightsT = 0, shownAt = c.st.position, fadeIn = 0, lastImpl = c.st.implement, warmWas = c.warm;
     c.on((type, d) => {
       if (type === 'say') { said.textContent = pn(d.text); said.className = 'said panel' + (d.who === 'you' ? ' you' : ''); saidT = 2.6 + d.text.length / 40; }
       if (type === 'word') { word.innerHTML = ''; word.append(el('div', null, `“${o.word}.”`), el('small', null, 'Everything stops.')); word.classList.remove('hide'); }
@@ -393,30 +364,42 @@ function open(o) {
       if (type === 'end') { result = d; setTimeout(close, d.outcome === 'word' || d.outcome === 'red' ? 2600 : 1400); }
       if (type === 'hit' && root.Sound) root.Sound.impact(d.implement, { strength: d.strength, cushion: d.cushion });
       if (type === 'hit' && F) counted();
-      if (type === 'hit' && WARM && !counting) warmHits++;
       if (type === 'hit' && OFFER && OFFER.on.includes(d.implement)) offerHits++;
-      if (type === 'state' || type === 'cover' || type === 'pin' || (type === 'hit' && d.hits === 1)) sync();
+      // (warm enough, now, for what's to hand: halfway, and three-quarters)
+      const crossed = type === 'hit' && [COUNT_WARM, 0.75].some(x => (warmWas < x - 1e-9) !== (c.warm < x - 1e-9)); if (type === 'hit') warmWas = c.warm;
+      if (type === 'state' || type === 'cover' || type === 'pin' || (type === 'hit' && d.hits === 1) || crossed) sync();
     });
-    let result = null, raf = 0, last = performance.now(), faceKey = '', T = 0, lightsT = 0, shownAt = c.st.position, fadeIn = 0;
     // ── The count ──
     const NUM = ['nought', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen',
       'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'].concat(['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'].map(w => 'twenty-' + w), ['thirty']);
     const num = n => NUM[n] || String(n);
     const R = () => (o.rng ? o.rng.next() : Math.random());
+    // (the count under way, and those done before it, in the same spanking)
+    let F = null, counting = false; const rounds = [];
+    function startCount(ff) {
+      if (F) rounds.push(F);
+      F = { ff, total: Math.max(1, ff.n | 0), counted: 0, extra: 0, forgot: 0, missed: 0, lost: 0, attitude: 0, called: false, done: false, pending: null, since: 9, q: [],
+        attLeft: ff.attitude | 0, moreLeft: ff.more | 0, face: null, faceT: 0, loud: false, shh: 0 };
+      counting = true; layout(); sync(); return F;
+    }
+    // (the count done: back to as it comes, what's in your hand still in it, and where they are)
+    function uncount() { rounds.push(F); F = null; counting = false; c.count(false); layout(); sync(); }
+    const K = k => F.ff.pre + k;
     // (a line, a beat after: theirs or yours; and the face it's said with, for a moment)
     const speak = (who, key, fills, after, face) => F.q.push({ who, key, fills, t: after == null ? 0.35 : after, face });
     function show(x) {
-      const text = x.text || FF.say(x.key, x.fills || {}); if (!text) return;
+      const text = x.text || (F && F.ff.say ? F.ff.say(x.key, x.fills || {}) : null); if (!text) return;
       said.textContent = pn(text); said.className = 'said panel' + (x.who === 'you' ? ' you' : ''); saidT = 2.2 + text.length / 40;
-      if (x.face) { F.face = x.face; F.faceT = 1.8; }
+      if (x.face && F) { F.face = x.face; F.faceT = 1.8; }
     }
     function sour() { F.attitude++; }
-    // (counted, for real: how likely a count goes missing, as it gets to be too much: none short of the edge, then more, to about one in four)
+    // (counted for real: how likely a count goes missing, as it gets to be too much: none short of the edge, then more, to about one in four)
     const LOSE = d => Math.min(0.25, Math.max(0, (d - 0.9) * 0.4));
+    const CHEF_MISS = d => Math.min(0.35, 0.12 + 0.2 * Math.max(0, d - 0.5)), SHH_MAX = 6;
     // (each smack as it lands: their count; or the one before, caught up, if it went uncounted and you let it; or attitude; or, wanting more, nothing)
     function counted() {
       F.since = 0;
-      const left = F.total - F.counted;
+      const left = F.total - F.counted, real = F.ff.pre === 'count_';
       if (F.pending) {
         const m = F.pending; F.pending = null; F.missed++; F.counted = Math.min(F.total, F.counted + 2);
         speak('sub', K(m.sour ? 'countLateSour' : 'countLate'), { missed: num(F.counted - 1), num: num(F.counted) }, null, m.sour ? 'defiant' : null);
@@ -426,20 +409,19 @@ function open(o) {
         if (left > 1 && R() < 0.5) { F.pending = { sour: true }; speak('sub', K('skipSour'), {}, null, 'defiant'); }
         else { F.counted++; speak('sub', K('countSour'), { num: num(F.counted) }, null, 'defiant'); }
       } else if (F.moreLeft > 0 && (F.counted > 0 || F.total === 1) && c.distress() < 0.6 && R() < F.moreLeft / left) {
-        F.moreLeft--; F.forgot++; F.pending = { sour: false }; F.face = 'smug'; F.faceT = 2.5;
-      } else if (!PLAY && left > 1 && R() < LOSE(c.distress())) {
+        F.moreLeft--; F.forgot++; if (F !== setF) moreLeft = Math.max(0, moreLeft - 1); F.pending = { sour: false }; F.face = 'smug'; F.faceT = 2.5;
+      } else if (real && left > 1 && R() < LOSE(c.distress())) {
         // (too much to keep track of: no number, only the sound of it)
         F.lost++; F.pending = { sour: false, lost: true }; speak('sub', 'count_lost', {}, null, 'hurt');
-      } else if (PART && PART.chef && left > 1 && R() < CHEF_MISS(c.distress())) {
+      } else if (F.ff.chef && left > 1 && R() < CHEF_MISS(c.distress())) {
         // (the kitchen: a number, and no "Chef")
         F.pending = { sour: false, chef: true }; speak('sub', 'count_noChef', { num: num(F.counted + 1) });
-      } else if (PART && PART.shh && F.shh < SHH_MAX && c.distress() >= 0.9 && R() < 0.5) {
+      } else if (F.ff.shh && F.shh < SHH_MAX && c.distress() >= 0.9 && R() < 0.5) {
         // (the library: counted, but cried out)
-        F.counted++; F.loud = true; F.loudAt = F.since; speak('sub', 'loud', { num: num(F.counted) }, null, 'hurt');
+        F.counted++; F.loud = true; speak('sub', 'loud', { num: num(F.counted) }, null, 'hurt');
       } else { F.counted++; speak('sub', F.counted >= F.total ? K('countLast') : K('count'), { num: num(F.counted) }); }
       sync();
     }
-    const CHEF_MISS = d => Math.min(0.35, 0.12 + 0.2 * Math.max(0, d - 0.5)), SHH_MAX = 6;
     // (Shh: it's a library. One more)
     function shh() {
       if (!F || !F.loud || F.done) return;
@@ -448,21 +430,30 @@ function open(o) {
     }
     // (you call out the missed count: that one doesn't count, so it's one more; in fun they grin at it, sour they mutter)
     function callOut() {
-      if (!F.pending || F.since < 0.6 || F.done) return;
+      if (!F || !F.pending || F.since < 0.6 || F.done) return;
       const m = F.pending; F.pending = null; F.total++; F.extra++;
-      speak('you', m.chef ? 'count_remindChef' : K('remind'), {}, 0); speak('sub', m.chef ? 'count_remindedChef' : K(m.sour ? 'remindedSour' : 'reminded'), {}, 1.1, m.sour ? 'defiant' : !PLAY ? 'hurt' : 'smug');
+      speak('you', m.chef ? 'count_remindChef' : K('remind'), {}, 0); speak('sub', m.chef ? 'count_remindedChef' : K(m.sour ? 'remindedSour' : 'reminded'), {}, 1.1, m.sour ? 'defiant' : F.ff.pre === 'count_' ? 'hurt' : 'smug');
       if (m.sour) sour();
       sync();
     }
-    // (their attitude, called: it stops there, as it is, and it's a real correction now)
+    // (their attitude, called: play no more. Their colours go, the count's dropped (and what was set with it), and it carries on as a
+    // correction, as themselves; their word alone stops it now)
     function callAttitude() {
-      if (F.attitude < 2 || F.called || F.done) return;
-      F.called = true; F.q = []; show({ who: 'you', key: 'race_called' });
-      setTimeout(() => { c.stop(); sync(); }, 900); sync();
+      if (!F || F.attitude < 2 || F.called || F.done || !lights) return;
+      const text = (o.real && o.real.called && o.real.called()) || (F.ff.say && F.ff.say('race_called', {}));
+      F.called = true; called = true; F.q = []; if (text) showSaid('you', text);
+      // (and theirs, a moment later, as themselves)
+      const reply = o.real && o.real.reply && o.real.reply();
+      if (reply) setTimeout(() => { if (!result && wrap.isConnected) showSaid('sub', reply); }, text ? 1600 : 0);
+      lights = false; c.unlight(); if (o.real && o.real.voice) c.voice(o.real.voice);
+      lightL.remove(); askB.remove(); bandRow.classList.remove('lights');
+      setDone = true; noteL.textContent = pn('That’s attitude: a real correction now. {Their} word stops it, as ever.');
+      uncount();
     }
     function forfeitStep(dt) {
       F.since += dt; if (F.faceT > 0 && (F.faceT -= dt) <= 0) F.face = null;
-      if (F.next && !c.swing) { F.next = false; if (!F.done && c.strike()) sync(); }
+      // (a press mid-swing: the next one, as soon as it's done; not once they've counted them all)
+      if (F.next && !c.swing) { F.next = false; if (!F.done && F.counted < F.total && c.strike()) sync(); }
       if (F.loud && F.since > 3) { F.loud = false; sync(); }
       if (F.q.length && (F.q[0].t -= dt) <= 0) { show(F.q.shift()); sync(); }
       // (a missed count you let go by: they catch up on their own, after a moment)
@@ -470,8 +461,10 @@ function open(o) {
         const m = F.pending; F.pending = null; F.missed++; F.counted++;
         speak('sub', K(m.sour ? 'countSelfSour' : 'countSelf'), { num: num(F.counted) }, 0, m.sour ? 'defiant' : null); sync();
       }
-      // (the count done: that's it; or, where it can move, yours to say: back across your knee, or that's enough)
-      if (!F.done && !F.called && !c.st.red && F.counted >= F.total && !F.pending && !F.loud && !F.q.length && !c.swing) { F.done = true; if (PART) sync(); else if (MOVES) setTimeout(() => { if (F && F.done && !result) uncount(); }, 900); else setTimeout(() => { c.end(); sync(); }, 600); }
+      // (the count done: back to as it comes, a moment after)
+      if (!F.done && !F.called && !c.st.red && F.counted >= F.total && !F.pending && !F.loud && !F.q.length && !c.swing) {
+        F.done = true; const was = F; sync(); setTimeout(() => { if (F === was && !result) uncount(); }, 900);
+      }
     }
     function syncLights() {
       const L = c.lights; if (!L) return;
@@ -482,23 +475,16 @@ function open(o) {
     }
     function sync() {
       syncLights();
-      if (counting && !PLAY) {
+      if (counting) {
         syncF(); hard.draw(); segs.forEach(f => f()); drawClothes();
         const off = c.st.phase !== 'turn' || !!c.st.ending || c.st.word || c.st.red || F.done || !!(c.st.act && c.st.act.move) || !!PF;
         // (how hard keeps its buttons, so it's set as it is now, not left as it was; the rest are drawn afresh, with their own reasons to be off)
         for (const b of hard.box.querySelectorAll('button')) b.disabled = off;
         for (const b of [areaS, sideS, clothes].filter(x => x.isConnected).flatMap(x => [...x.querySelectorAll('button')])) b.disabled = b.disabled || off;
-        const after = !!(MOVES || PART) && F.done && !F.called && c.st.phase === 'turn' && !c.st.ending && !c.st.word && !c.st.red;
-        afterBox.classList.toggle('hide', !after); backB.textContent = c.st.position !== 'otk' ? 'Back across my knee' : c.st.implement !== 'hand' ? 'Finish with my hand' : 'Carry on with my hand';
         cntBox.classList.add('hide'); toolBox.classList.add('hide');
         return;
       }
-      if (counting) {
-        drawClothes();
-        const off = c.st.phase !== 'turn' || !!c.st.ending || c.st.word || c.st.red || F.done || F.called || !!c.st.act;
-        for (const b of cl.querySelectorAll('button')) b.disabled = b.disabled || off;
-        return syncF();
-      }
+      if (c.st.implement !== lastImpl) { lastImpl = c.st.implement; smackB.textContent = lastImpl === 'hand' ? 'Smack' : 'Stroke'; }
       runB.textContent = c.st.running ? 'Stop' : 'Spank'; runB.classList.toggle('on', c.st.running);
       sootheB.classList.toggle('on', !!c.st.soothe); creamB.classList.toggle('on', !!(c.st.cream || c.st.creamNext));
       const busy = c.st.phase !== 'turn' || !!c.st.ending || c.st.word || c.st.red;
@@ -507,21 +493,21 @@ function open(o) {
       pace.draw(); hard.draw(); segs.forEach(f => f()); drawClothes();
       if (!c.hits) creamB.disabled = true;
       if (busy || (c.st.act && c.st.act.move)) for (const b of ctl.querySelectorAll('button')) b.disabled = true;
-      if (toolRow) {
-        const off = busy || c.covering || !!c.st.act;
-        for (const k of TOOLS) {
-          toolB[k].classList.toggle('on', c.st.implement === k); toolB[k].classList.toggle('locked', locked(k)); toolB[k].disabled = off || locked(k);
-          const tt = pn(IMPL[k] + (askable(k) ? ': new, ask first' : locked(k) ? ': not yet' : '')); if (toolB[k].title !== tt) { toolB[k].title = tt; toolB[k].setAttribute('aria-label', tt); }
-        }
-        posB.textContent = c.st.position === 'arm' ? 'Over your lap' : 'Over the sofa'; posB.disabled = moreB.disabled = off;
-        fitTools();
+      const off = busy || c.covering || !!c.st.act;
+      for (const k of TOOLS) {
+        const lk = locked(k) || cold(k);
+        toolB[k].classList.toggle('on', c.st.implement === k); toolB[k].classList.toggle('locked', lk); toolB[k].disabled = off || lk;
+        const tt = pn(IMPL[k] + (askable(k) && !cold(k) ? ': new, ask first' : locked(k) ? ': not yet' : cold(k) ? ': once {theyre} warm' : '')); if (toolB[k].title !== tt) { toolB[k].title = tt; toolB[k].setAttribute('aria-label', tt); }
       }
-      if (partB) partB.disabled = busy || !partReady();
-      if (countB) countB.disabled = busy || !countReady();
+      posB.textContent = c.st.position === 'arm' ? 'Over your lap' : 'Over the sofa'; posB.disabled = moreB.disabled = off;
+      fitTools();
+      if (setB) setB.disabled = busy || !setReady();
+      countB.disabled = busy || !countReady();
       if (PF) for (const b of ctl.querySelectorAll('button')) b.disabled = true;
       if (cntOpen && (busy || c.covering)) cntOpen = false;
       cntBox.classList.toggle('hide', !cntOpen);
       if (toolsOpen && (busy || c.covering || c.st.act)) toolsOpen = false;
+      if (toolsOpen) drawTools();
       toolBox.classList.toggle('hide', !toolsOpen);
       if (askOpen && (busy || c.covering || c.st.act)) askOpen = null;
       askBox.classList.toggle('hide', !askOpen);
@@ -532,30 +518,31 @@ function open(o) {
     }
     function syncF() {
       const busy = c.st.phase !== 'turn' || !!c.st.ending || c.st.word || c.st.red, off = busy || F.done || F.called;
-      // (Smack: one at a time, when the last has landed and been counted; calling out the count: only for one they didn't count)
-      // (the role's part: never greyed between strokes; one pressed mid-swing goes as soon as the last is done. How soon is yours to judge)
-      smackB.disabled = off || !!c.st.act || !!PF || (!(PART && partDone) && (!!c.swing || F.q.length > 0 || (!!F.pending && F.since < 0.6)));
+      smackB.disabled = off || !!c.st.act || !!PF;
       callB.disabled = off || !F.pending || F.since < 0.6;
       if (shhB) shhB.disabled = off || !F.loud;
-      attBox.classList.toggle('hide', F.attitude < 2); attB.disabled = off;
+      attBox.classList.toggle('hide', !lights || F.attitude < 2); attB.disabled = off;
       endB.disabled = busy || F.called;
       const t = `Counted ${F.counted} of ${F.total}` + (F.extra ? ` · ${F.extra === 1 ? 'one' : num(F.extra)} added back` : '');
       if (countL.textContent !== t) countL.textContent = t;
       cover.classList.toggle('hide', !c.covering);
     }
+    layout();
+    // (counted from the start, as many, with what's in your hand: the correction test's)
+    if (o.count0) goCount(o.count0);
     function frame(now) {
       const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
       // (the card over the dark, before the role's part: held still till it's read)
       if (!result && !(PF && PF.stage === 'talk')) { c.update(dt); if (counting) forfeitStep(dt); }
       if (switching && !c.st.act && !result) { owedStep(); sync(); }
       if (want && !c.st.swing && !result) { goWant(); sync(); }
-      if (countB && !counting && !switching && !cntOpen && countB.disabled === countReady()) sync();
+      if (!counting && !switching && !cntOpen && (countB.disabled === countReady() || (setB && !setDone && setB.disabled === setReady()))) sync();
       if (offerReady()) offerNow();
       if (counting && !result) syncF();
-      if (o.lights && !result && (lightsT -= dt) <= 0) { lightsT = 0.25; syncLights(); }
+      if (lights && !result && (lightsT -= dt) <= 0) { lightsT = 0.25; syncLights(); }
       const D = c.distress(); fill.style.width = Math.min(100, D / MAX * 100) + '%'; const bt = BAND_SHORT[c.band()] || c.band(); if (bandLab.textContent !== bt) bandLab.textContent = bt;
       const ph = c.phase(), live = !['over', 'word', 'ending', 'red', 'moving'].includes(ph.key);
-      phase.textContent = pn(counting && live ? (F.called ? 'Attitude' : `${FF.label || 'Forfeit'}: ${F.counted} of ${F.total}`) : WARM && live && !counting ? `${FF.label || 'Forfeit'}: warming up` : ph.label);
+      phase.textContent = pn(counting && live ? `${F.ff.label || 'Counted'}: ${F.counted} of ${F.total}` : lights && live && c.hits && c.warm < COUNT_WARM && ['settling', 'receptive', 'defiance', 'pride'].includes(ph.key) ? 'Warming up' : ph.label);
       const f = counting && F.face && !c.st.word && !c.st.red ? F.face : c.face(), bl = c.blush > 0.3 ? 1 : 0, key = f + bl;
       // (moved: the view goes dark as they get up, and comes up again with them where they're going)
       const A = c.st.act, away = A && A.move && A.move.from !== A.move.position;
@@ -573,9 +560,12 @@ function open(o) {
       cancelAnimationFrame(raf); unsteady(); window.removeEventListener('resize', refit); wrap.remove();
       // (every count in it, together)
       const all = rounds.concat(F ? [F] : []), sum = k => all.reduce((a, x) => a + (x[k] || 0), 0);
-      if (all.length && result) result.forfeit = { counted: sum('counted'), total: sum('total'), extra: sum('extra'), forgot: sum('forgot'), missed: sum('missed'), lost: sum('lost'), attitude: sum('attitude'), shh: sum('shh'), called: all.some(x => x.called) };
-      if (result && PART) result.part = { done: partDone, n: PART.n, implement: PART.implement };
-      if (result && GATE) result.gate = gateRes;
+      if (result) {
+        if (all.length) result.forfeit = { counted: sum('counted'), total: sum('total'), extra: sum('extra'), forgot: sum('forgot'), missed: sum('missed'), lost: sum('lost'), attitude: sum('attitude'), shh: sum('shh'), called };
+        result.called = called;
+        if (SET) result.set = { done: !!setF, n: SET.n, implement: SET.implement, counted: setF ? setF.counted : 0, total: setF ? setF.total : 0 };
+        if (GATE) result.gate = gateRes;
+      }
       resolve(result);
     }
     sync(); raf = requestAnimationFrame(frame);
