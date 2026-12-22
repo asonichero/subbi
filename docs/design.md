@@ -417,6 +417,14 @@ Tap them or the chip ("A glow under their covers"):
 
 The sandbox has *Up at 2am* to try it.
 
+### Doing it together
+- **Play → Doing it together:** real things done side by side, on the same timer as time together, with the app kept open. Whether you joined in for real is never checked; what you get is their thanks.
+  - **Tidy up:** ten minutes. The floor clears thing by thing as you go, or the washing-up if the floor's clear. It counts as their chore, done with you. If there's nothing to tidy, it says so.
+  - **At the desk:** their own things (letters, forms, a course). 25 minutes, or two blocks of 25 with a five-minute break between; the bar says *Break: stretch your legs*. It gives steadiness and your company, not play, and there's no "five more minutes".
+  - **Wind down:** in their winding-down time, or the last hour before bed. Read together (the usual reading timer) or a cuddle on the sofa.
+  - **A walk:** you both go out for half an hour and the room's empty. Close the app and go; nothing checks it. When you're back they're refreshed (fun, attention, a little steadiness). Not after dark (an hour or less before bed), and not when they're worn out.
+- **Leaving early** gives that share of it and isn't naughty, as with any time together. Sulking, they say no.
+
 ### The calendar
 - **On the fridge's top door**, a calendar with this week: a dot a day for the rows with most on them. Her drawings go on the bottom door.
 - **Tapped, the week in full:** up on time, to bed on time (when there's no bedtime rule; with one, the rule's row says it), each house rule, and the rules everyone has, such as owning up, in a week they come up. The days run Monday to Sunday.

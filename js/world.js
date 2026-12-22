@@ -514,6 +514,8 @@ const PASTIMES = {
   cards: { at: ['table'], mins: [20, 50] },
   drawing: { at: ['table'], mins: [30, 60] },     // (a sitting of their own: about as long as a drawing takes)
   puzzle: { at: ['table'], mins: [40, 120] },
+  // (at the desk with you: their own things, letters and forms and a course; only ever started with you, never of their own accord)
+  desk: { at: ['desk'], mins: [25, 55], together: true },
 };
 // (which of their pastimes is the favourite they told you, as you'd play it with them; and back)
 const AS_PLAYED = { tv: 'a film', games: 'video games', cards: 'cards', drawing: 'drawing', puzzle: 'a puzzle' };
@@ -878,7 +880,73 @@ function suggest(S, what, now, opts) {
 // Poorly, at a book or the telly in bed, you can sit with them there: it's looking after them, as soup or a cuddle is (nurse), and it doesn't
 // tire them as a game would. Better while you're with them, they get up and carry on on the sofa.
 //   S.focus: { what, since, until, mins, joined?, extra?, ill? } (extra: the five more minutes; ill: with them in bed, poorly)
-const FOCUS = ['tv', 'games', 'reading', 'drawing'], FOCUS_MINS = [15, 25, 45, 60], MORE_MINS = 5;
+const FOCUS = ['tv', 'games', 'reading', 'drawing', 'desk'], FOCUS_MINS = [15, 25, 45, 60], MORE_MINS = 5;
+// ── Doing it together: tidying, the desk, winding down, a walk ──
+// Real-world things done side by side on the focus timer, the app left open; whether you joined in for real is never checked, and what you
+// get is their thanks. Tidying: ten minutes, the floor (or the washing-up, if the floor's clear) done thing by thing as you go; it counts as
+// theirs, done with you. The desk: their own things at the desk, 25 minutes, or two blocks of 25 with a five-minute break between. Winding
+// down, in their last hour: reading together, or a cuddle on the sofa (the app's), and it's noted. A walk: you both go out, the room empty
+// for half an hour; back, they're refreshed. Nothing checks it, and the app's closed while you walk, which is the point.
+//   World.togetherStart(S, what, mins, now) → { ok, what, until, chore? } | { ok: false, reason } (what: 'tidy' | 'desk')
+//   · World.walk(S, now) → { ok, until, text } · World.woundDown(S, now) · World.DESK_MINS
+const TIDY_TOGETHER = 10, DESK_MINS = [25, 55], DESK_BLOCK = 25, DESK_BREAK = 5, WALK_MINS = 30;
+const GIVES = { tidy: { structure: 0.05, attention: 0.06 }, desk: { structure: 0.08, attention: 0.05 } };
+function togetherRefused(S, now) {
+  if (S.bond.status !== 'together') return { ok: false, reason: 'gone' };
+  if (asleep(S)) return { ok: false, reason: 'asleep' };
+  if (isOut(S)) return { ok: false, reason: 'out' };
+  if (S.ill) return { ok: false, reason: 'ill' };
+  if (S.focus || S.scene || S.cuddle || S.snap || S.puzzle || S.race || S.illCuddle) return { ok: false, reason: 'busy' };
+  if (S.activity.kind !== 'idle') return { ok: false, reason: 'busy' };
+  if (sulking(S)) return withRng(S, rng => ({ ok: false, reason: 'sulking', text: line(S, 'care_refuse', rng) }));
+  return null;
+}
+function togetherStart(S, what, mins, now) {
+  advance(S, now, { present: true });
+  const no = togetherRefused(S, now); if (no) return no;
+  if (what === 'tidy') {
+    const chore = choreCount(S, 'tidy') ? 'tidy' : choreCount(S, 'dishes') ? 'dishes' : null;
+    if (!chore) return { ok: false, reason: 'tidy' };
+    startChore(S, chore, now, {});
+    const A = S.activity, m = TIDY_TOGETHER; A.until = now + m * MIN; A.per = m / Math.max(1, A.goal); A.with = true;
+    S.focus = { what: 'tidy', own: true, chore, since: now, until: A.until, mins: m, joined: true };
+    return withRng(S, rng => ({ ok: true, what, chore, until: A.until, mins: m, text: line(S, 'together_tidy', rng) }));
+  }
+  if (what === 'desk') {
+    const m = DESK_MINS.includes(mins) ? mins : DESK_MINS[0];
+    stopPastime(S, now);
+    S.pastime = { what: 'desk', at: 'desk', since: now, until: now + m * MIN };
+    const r = focusStart(S, m, now, { joined: true });
+    if (!r.ok) { S.pastime = null; return r; }
+    S.focus.blocks = m > DESK_BLOCK ? 2 : 1;
+    return withRng(S, rng => Object.assign(r, { text: line(S, 'together_desk', rng) }));
+  }
+  throw new Error('Nothing to do together called ' + what);
+}
+// (the desk's break, between two blocks: where it is, from the start)
+const deskBreak = F => F && F.what === 'desk' && F.blocks === 2 ? [F.since + DESK_BLOCK * MIN, F.since + (DESK_BLOCK + DESK_BREAK) * MIN] : null;
+function walk(S, now) {
+  advance(S, now, { present: true });
+  const no = togetherRefused(S, now); if (no) return no;
+  // (not after dark, an hour or less before bed, or worn out)
+  const m = localMin(now, S.clock.tz), bed = intendedBed(S, now), toBed = (bed - m + 1440) % 1440;
+  if (toBed < 60 || toBed > 20 * 60 || m < 6 * 60) return withRng(S, rng => ({ ok: false, reason: 'late', text: line(S, 'walk_late', rng) }));
+  if (S.needs.rest < 0.2) return withRng(S, rng => ({ ok: false, reason: 'mood', text: line(S, 'walk_tired', rng) }));
+  stopPastime(S, now);
+  S.activity = { kind: 'out', since: now, until: now + WALK_MINS * MIN, walk: true };
+  Memory.add(S.memory, now, 'walk', {}, 0.35);
+  return withRng(S, rng => ({ ok: true, until: S.activity.until, text: line(S, 'walk_go', rng) }));
+}
+// (winding down: their winding-down time to bed, or, without one, the last hour before bed)
+function windTime(S, t) { if (windingDown(S, t)) return true; const to = (intendedBed(S, t) - localMin(t, S.clock.tz) + 1440) % 1440; return to <= 60 && !asleep(S); }
+function woundDown(S, now) {
+  advance(S, now, { present: true });
+  if (!windTime(S, now)) return { ok: false, reason: 'notNow' };
+  S.flags.woundDown = dayOf(now - 6 * HOUR, S.clock.tz);
+  applyNeeds(S, { structure: 0.03, attention: 0.03 });
+  Memory.add(S.memory, now, 'woundDown', {}, 0.3);
+  return { ok: true };
+}
 // (poorly, and at a book or the telly in bed)
 const inBedIll = S => !!(S.ill && S.activity.kind === 'poorly' && S.pastime && S.pastime.ill);
 // (in bed for the night, the lamp on, with a few pages of their book before sleep)
@@ -913,6 +981,13 @@ function focusStart(S, mins, now, o) {
 function focusGive(S, F, f, t) {
   const as = AS_PLAYED[F.what], out = { fav: false, owed: false };
   if (f < 0.02) return out;
+  // (doing it together: steadiness and your company, not play)
+  if (GIVES[F.what]) {
+    applyNeeds(S, GIVES[F.what], f);
+    if (F.what === 'tidy' && f >= 0.9) noteChore(S, F.chore, true);
+    Memory.add(S.memory, t, 'focus', { what: F.what, mins: Math.round(f * F.mins) }, 0.25);
+    return out;
+  }
   const since = S.last.play != null ? (t - S.last.play) / HOUR : Infinity;
   // (poorly, sat with in bed, or a book at bedtime: it doesn't tire them)
   const gives = F.ill || F.bed ? Object.assign({}, Needs.CARE.play.gives, { rest: 0 }) : Needs.CARE.play.gives;
@@ -935,12 +1010,14 @@ function endFocus(S, t, how, rng, ev) {
   if (!F.extra) Object.assign(e, focusGive(S, F, f, t));
   if (how === 'done' && !F.extra) {
     const play = S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful;
-    e.more = !!(S.pastime && F.what !== 'drawing' && rng.chance(Math.min(0.7, 0.15 + (e.fav ? 0.3 : 0) + 0.25 * play + 0.2 * (1 - S.needs.attention))));
+    e.more = !!(S.pastime && F.what !== 'drawing' && !GIVES[F.what] && rng.chance(Math.min(0.7, 0.15 + (e.fav ? 0.3 : 0) + 0.25 * play + 0.2 * (1 - S.needs.attention))));
     e.text = line(S, e.more ? 'focus_more' : F.ill ? 'focus_done_ill' : 'focus_done_' + F.what, rng);
     // (wanting five more minutes: a little longer at it, in case you say yes)
     if (e.more) S.pastime.until = Math.max(S.pastime.until, t + MORE_MINS * MIN);
   }
   if (S.pastime && S.pastime.together && how !== 'left') delete S.pastime.together;
+  // (the desk: done, stopped or left, they put it away)
+  if (F.what === 'desk' && S.pastime && S.pastime.what === 'desk') stopPastime(S, t, null);
   // (drawing: with you beside them, they come on twice as fast. Done, or stopped, the sitting's over with it, and what they've drawn is theirs
   // to hold up for you, however far it's got; you gone, they carry on to the end of it, and bring it you then)
   if (F.what === 'drawing' && !F.extra) {
@@ -1752,6 +1829,12 @@ function swat(S, now) {
 }
 function focusStep(S, t0, t1, present, rng, ev) {
   const F = S.focus;
+  if (F.own) {
+    if (!present) endFocus(S, Math.max(F.since, t0), 'left', rng, ev);
+    else if (!['idle', 'chore'].includes(S.activity.kind)) endFocus(S, t0, 'ended', rng, ev);
+    else if (t1 >= F.until) endFocus(S, F.until, 'done', rng, ev);
+    return;
+  }
   if (!present) endFocus(S, Math.max(F.since, t0), 'left', rng, ev);
   else if (!S.pastime || S.pastime.what !== F.what || (S.activity.kind !== 'idle' && !inBedIll(S) && !(F.bed && readingInBed(S)))) endFocus(S, t0, 'ended', rng, ev);
   else if (t1 >= F.until) endFocus(S, F.until, 'done', rng, ev);
@@ -2435,7 +2518,7 @@ const canCook = S => (S.activity.kind === 'idle' || S.activity.kind === 'working
 const endMeal = S => { S.flags.meal = null; S.pending = S.pending.filter(p => !(p.kind === 'page' && p.what === 'meal')); };
 function mealRng(S, fn) { const r = Rng.create(1); r.state = S.mealRng || (S.seed ^ 0x3c6ef372); try { return fn(r); } finally { S.mealRng = r.state; } }
 function mealDue(S, k, t) {
-  if (S.bond.status === 'together' && k === 'lunch' && S.activity.kind === 'out' && !S.ill) { workLunch(S, t); return; }
+  if (S.bond.status === 'together' && k === 'lunch' && S.activity.kind === 'out' && !S.activity.walk && !S.ill) { workLunch(S, t); return; }
   if (S.bond.status !== 'together' || isOut(S) || S.ill) return;
   if (asleep(S)) { if (k === 'breakfast' && !S.activity.nap) S.flags.mealWake = k; return; }
   if (t - lastAte(S) < ATE_RECENT * MIN) return;
@@ -3055,8 +3138,11 @@ function workDone(S, t, present, rng, ev) {
 }
 // (home: and what came due while they were out is seen to now, as it would have been)
 function comeHome(S, t, present, rng, ev) {
+  const walked = !!S.activity.walk;
   S.activity = { kind: 'idle', since: t };
-  ev.push({ t, type: 'home', text: present ? line(S, 'home_back', rng) : null });
+  // (back from a walk with you: refreshed, and glad of it)
+  if (walked) { applyNeeds(S, { fun: 0.15, attention: 0.1, structure: 0.02 }); ev.push({ t, type: 'walkBack', text: line(S, 'walk_back', rng) }); }
+  else ev.push({ t, type: 'home', text: present ? line(S, 'home_back', rng) : null });
   cameHomeHungry(S, t, present, ev);
   const due = S.flags.dueOut || []; S.flags.dueOut = null;
   for (const id of due) { const r = ruleById(S, id); if (r && !S.ill) judge(S, r, t, dayOf(t, S.clock.tz), present, rng, ev); }
@@ -5752,7 +5838,7 @@ function status(S) {
     wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, dayTalk: canDayTalk(S, S.clock.t), earlyNight: canEarlyNight(S, S.clock.t), bedSoon: S.flags.bedSoon || null, feeling: feeling(S) };
 }
 
-const api = { weekReport, reviewOpen, reviewAnswer, weekPattern, weekTalk, calendar, CAL_MARKS, defer, answerPage, nightOpen, nightTalk, water, drinkNow, askHabit, canAsk, HEADACHE, WATER, PAGES, UP_LAPSE, MEAL_PAGE, MEAL_SELF, COMING_MINS, windingDown, unground, groundServed, BACK_HALF, ASK_BACK_AGAIN, ASK_CUDDLE_AT, ASK_CUDDLE_AGAIN, illDrink, illFeel, illUp, onTheMend, illHas, MEND_HOURS, DRINK_GAP, DRINK_MINS, clearUp, TISSUE_RATE, TISSUE_MAX, illTalk, illWant, illMood, creamSoon, ILL_WANT_GAP, CREAM_SOON, illCuddleStart, illCuddleEnd, ILL_CUDDLE, canTalkThrough, talkThrough, RESENT, MEND_RATE, MEND_TO, KEPT_WORD, canOwnUp, ownUp, OWN_WITHIN, canCheckIn, checkIn, standBy, canChoose, letChoose, strictWeek, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, tvTogether, readingInBed, readJoinable, bookDown, canKiss, kiss, KISS_TAP, KISS_HOUR, cuddleStart, cuddleDo, cuddleTalk, cuddleAnswer, cuddleEnd, KISS, CUDDLE, MOOD, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceStake, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, raceOwed, youOwe, raceOwes, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, calledOut, maintain, maintSev, maintWeek, maintExpected, askedFor, MAINT_SEV, MAINT_WEEK, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+const api = { windTime, togetherStart, walk, woundDown, deskBreak, DESK_MINS, WALK_MINS, weekReport, reviewOpen, reviewAnswer, weekPattern, weekTalk, calendar, CAL_MARKS, defer, answerPage, nightOpen, nightTalk, water, drinkNow, askHabit, canAsk, HEADACHE, WATER, PAGES, UP_LAPSE, MEAL_PAGE, MEAL_SELF, COMING_MINS, windingDown, unground, groundServed, BACK_HALF, ASK_BACK_AGAIN, ASK_CUDDLE_AT, ASK_CUDDLE_AGAIN, illDrink, illFeel, illUp, onTheMend, illHas, MEND_HOURS, DRINK_GAP, DRINK_MINS, clearUp, TISSUE_RATE, TISSUE_MAX, illTalk, illWant, illMood, creamSoon, ILL_WANT_GAP, CREAM_SOON, illCuddleStart, illCuddleEnd, ILL_CUDDLE, canTalkThrough, talkThrough, RESENT, MEND_RATE, MEND_TO, KEPT_WORD, canOwnUp, ownUp, OWN_WITHIN, canCheckIn, checkIn, standBy, canChoose, letChoose, strictWeek, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, tvTogether, readingInBed, readJoinable, bookDown, canKiss, kiss, KISS_TAP, KISS_HOUR, cuddleStart, cuddleDo, cuddleTalk, cuddleAnswer, cuddleEnd, KISS, CUDDLE, MOOD, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceStake, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, raceOwed, youOwe, raceOwes, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, calledOut, maintain, maintSev, maintWeek, maintExpected, askedFor, MAINT_SEV, MAINT_WEEK, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSchedule, dayDefaults, fromHome, editTerms, askTerm, termWait, TERM_AGAIN, TERM_TRUST, editYou, youLook, IDENTITY, PRESENTS, YOU_LOOK, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, consent, gates, gateOpen, bidAnswer, GATE, TIER, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, cornerCheck, cornerChoose, cornerBack, cornerStrain, cornerCan, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_FADE, TENDER_MIN, tenderFor, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;

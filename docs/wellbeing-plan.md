@@ -151,7 +151,7 @@ Your idea: a poor week opens maintenance as an option at the review, and tapping
 2. Pages (up, mealtime, winding down, tuck me in), the check-in rule taken out, and meals by who's home. **Built** (design.md, "Pages" and "Meals by who's home"); "Having my lunch" too, off to start with as a notification.
 3. Night: lights out, stirring, and 2am on the phone. **Built** (design.md, "Night"); with no phones in the nineties, theirs is a handheld game glowing under the covers, and you're the one on a phone.
 4. Water in place of cleanliness, with the bottle and the rule; a proper lunch; no screens in bed. **Built** (design.md, "Habits"); the bottle stands on the table, the crisp packet's left on the table where it can be seen, the screen is the same handheld as at night, and lunch only changes with the rule set.
-5. Doing it together: tidying, the desk, winding down, and the walk.
+5. Doing it together: tidying, the desk, winding down, and the walk. **Built** (design.md, "Doing it together"): in the Play menu; winding down shows in their winding-down time, or the last hour before bed.
 6. They ask about you.
 7. Their week: the calendar, the review, and the maintenance change. **Built** (design.md, "The calendar" and "The review"): the calendar on the fridge's top door, the drawings moved to the bottom door; the review on the review day; maintenance through the calendar only.
 

@@ -587,6 +587,17 @@ const SUB = {
     // (consequences, given)
     warned: ['Yes, {you}.', 'Okay. I hear you.', 'I know. Sorry.'],
     excused: ['Thank you.', 'Oh. Okay. Thank you.'],
+    // (doing it together: tidying, the desk, a walk)
+    together_tidy: ['Okay. You do that side, I’ll do this side.', '*rolls up sleeves* Right. Ten minutes.', 'Race you to the last sock.', 'Tidying’s better with two.'],
+    together_desk: ['Okay. Heads down.', '*opens the folder* Right. Letters first.', 'Twenty-five minutes. No talking. …Mostly.', '*sits down at the desk, pen ready*'],
+    focus_ask_desk: ['How long are we going for?', 'One block, or two?'],
+    focus_done_tidy: ['*looks round* That’s so much better. Thank you.', 'Done! It looks like a different room.', '*flops on the sofa* Tidy. Finally.'],
+    focus_done_desk: ['*stretches* Done. I actually got through it.', 'That’s the pile gone. Thank you for sitting with me.', '*closes the folder* I feel so much better.'],
+    walk_go: ['*already pulling a coat on* Yes! Let’s go.', 'A walk? Okay! Let me get my shoes.', '*grabs a scarf* Ready.'],
+    walk_late: ['It’s getting dark. Tomorrow?', 'Bit late for a walk now, isn’t it?'],
+    walk_tired: ['*yawns* I’m too tired for a walk.', 'Not now. My legs are done in.'],
+    walk_back: ['*pink-cheeked* That was lovely. I needed that.', '*shaking off the cold* Better. Much better.', 'We should do that more.', '*hangs up the coat, smiling*'],
+    wind_together: ['*settles in* This is nice.', 'Okay. Slowing down.', '*sighs happily* Just us.'],
     // (the review: their week, looked over together)
     review_ask: ['How was our week?', 'Can we look at the week? …How did I do?', '*hovering by the fridge* How was our week?', '*taps the calendar* Week’s up. How did I do?'],
     review_good: ['*beaming* Not bad, was it?', 'I tried really hard this week.', 'Look. Nearly all green.', '*trying not to look too pleased*'],

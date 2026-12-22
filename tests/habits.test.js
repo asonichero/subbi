@@ -252,3 +252,33 @@ test('review: on the review day they ask; graded on what wasn’t answered; main
   const L = make({ rules: [{ type: 'water' }] }); runTo(L, at(12, 0, 1), true); World.force(L, 'review', {}, L.clock.t);
   const lev = runTo(L, L.clock.t + 7 * HOUR, true); assert.ok(lev.some(e => e.type === 'reviewLapsed')); assert.ok(!L.pending.some(p => p.kind === 'review'));
 });
+
+test('together: ten minutes tidying, the desk in blocks, a walk, winding down; leaving early gives less, and nothing checks it', () => {
+  const S = make({ rules: [{ type: 'bedtime', params: { time: '23:00' } }] }); runTo(S, at(17, 0), true);
+  S.activity = { kind: 'idle', since: S.clock.t }; S.pastime = null; S.flags.sulkUntil = 0; S.focus = null;
+  // (tidying: the mess cleared thing by thing, done with you)
+  S.room.mess = 0.8;
+  const r = World.togetherStart(S, 'tidy', 10, S.clock.t); assert.ok(r.ok, JSON.stringify(r)); assert.ok(said('together_tidy', r.text));
+  assert.equal(S.activity.kind, 'chore'); assert.equal(S.focus.what, 'tidy');
+  const att = S.needs.attention, ev = runTo(S, S.clock.t + 10 * MIN, true);
+  assert.ok(!S.focus); assert.ok(S.room.mess < 0.2); assert.ok(ev.some(e => e.type === 'focus' && e.what === 'tidy' && e.how === 'done'));
+  assert.ok(S.today.chores.some(c => c.what === 'tidy' && c.with));
+  // (nothing to tidy)
+  S.room.dishes = 0; S.room.mess = 0; S.activity = { kind: 'idle', since: S.clock.t };
+  assert.equal(World.togetherStart(S, 'tidy', 10, S.clock.t).reason, 'tidy');
+  // (the desk: two blocks with a break; leave halfway, half of it)
+  const d = World.togetherStart(S, 'desk', 55, S.clock.t); assert.ok(d.ok, JSON.stringify(d)); assert.equal(S.focus.blocks, 2);
+  const br = World.deskBreak(S.focus); assert.equal(br[1] - br[0], 5 * MIN);
+  runTo(S, S.clock.t + 20 * MIN, true); const e = World.focusLeave(S, S.clock.t, null, false);
+  assert.ok(e.f > 0.3 && e.f < 0.45, String(e.f)); assert.ok(!S.pastime);
+  // (a walk: out for half an hour, back refreshed)
+  S.activity = { kind: 'idle', since: S.clock.t }; S.needs.fun = 0.3;
+  const w = World.walk(S, S.clock.t); assert.ok(w.ok, JSON.stringify(w)); assert.equal(S.activity.kind, 'out');
+  const wev = runTo(S, S.clock.t + 35 * MIN, false); assert.equal(S.activity.kind === 'out', false);
+  assert.ok(wev.some(x => x.type === 'walkBack')); assert.ok(S.needs.fun > 0.3);
+  // (too late for one)
+  runTo(S, at(22, 30), true); S.activity = { kind: 'idle', since: S.clock.t }; S.focus = null;
+  assert.equal(World.walk(S, S.clock.t).reason, 'late');
+  // (winding down: only in their last hour)
+  assert.ok(World.woundDown(S, S.clock.t).ok);
+});
