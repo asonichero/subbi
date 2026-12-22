@@ -46,7 +46,7 @@ Who makes the food depends on who's home:
 
 Being hungry still sends them to the fridge between meals, as now, but only once they're really hungry.
 
-*My addition:* when you're at work, a page as they sit down to eat ("Having my lunch."). It's a cue for yours. You can switch it off like any other.
+**When you're at work,** they page you as they sit down to eat ("Having my lunch."). It's a cue for yours. You can switch it off like any other.
 
 ### Night
 - **Lights out means lights out.** Once they're tucked in the app has nothing to do. Open it in the night and they're asleep. Tap them and they stir: "Go to sleep."
@@ -74,7 +74,7 @@ How it's kept depends on who's home:
 - **You're home:**
   - They wait and page you.
   - If you ignore the page, at 30 minutes they make their own, proper or scrappy by their traits.
-  - Scrappy breaks the rule. Since you didn't answer, they'll say so ("I paged you…"), and a correction for it counts as partly your doing (see Still to decide).
+  - Scrappy breaks the rule, but it counts for less: you didn't answer, and they'll say so ("I paged you…"). A correction for it is weighed as partly your doing.
 - **You're at work and they're home:**
   - They make their own, proper or scrappy.
   - Evidence:
@@ -82,10 +82,8 @@ How it's kept depends on who's home:
     - what's gone from the fridge;
     - a proud page ("Made a proper lunch!").
 - **You're both out at work:**
-  - *A packed lunch* (my suggestion): under Feed in the morning, you or they pack one. It comes home empty or still full.
-  - Without a packed lunch:
-    - in the evening, ask what they had: they own up or fib;
-    - home starving and raiding the snacks is evidence.
+  - In the evening, ask what they had: they own up or fib.
+  - Home starving and raiding the snacks is evidence.
 
 ### No screens in bed
 - The rule covers the time between getting into bed and being tucked in, and no later.
@@ -101,7 +99,7 @@ The shower rule stays as it is.
   - **Working at the desk together** in short blocks, about 25 minutes with a break.
   - **Winding down together** in the last hour: reading, or a cuddle on the sofa.
 - **What you get is their thanks.** Whether you joined in for real is never checked.
-- *My suggestion:* **a walk together.** You both go out, as you do for work, and the room's empty for about half an hour. When you come back they're refreshed. It isn't checked, and the app is closed while you walk, which is the point.
+- **A walk together.** You both go out, as you do for work, and the room's empty for about half an hour. When you come back they're refreshed. It isn't checked, and the app is closed while you walk, which is the point.
 
 ## 4. They care back
 - **Now and then** at the up page or a mealtime, they ask about you: "Have you eaten?"
@@ -145,7 +143,7 @@ Your idea: a poor week opens maintenance as an option at the review, and tapping
   - **A mixed week:** a talk, and maintenance if you choose, light.
   - **A poor week:** maintenance, firmer the poorer the week. It counts only what wasn't dealt with, so the fairness engine weighs the pattern, not each break again.
 - **Mid-week:** tapping the calendar when a pattern shows (the same habit missed three times, or several missed in two days) offers a talk or maintenance now. Maintenance now counts as that week's.
-- **Taken off Correct as a free call.** Maintenance is reached through the calendar. Correct can point you to it ("See {their} week").
+- **Only through the calendar.** Maintenance comes off Correct as a free call. Correct points you to it ("See {their} week").
 - **The existing limit stays:** more than twice in seven days is harsh.
 
 ## Build order
@@ -153,11 +151,11 @@ Your idea: a poor week opens maintenance as an option at the review, and tapping
 2. Pages (up, mealtime, winding down, tuck me in), the check-in rule taken out, and meals by who's home.
 3. Night: lights out, stirring, and 2am on the phone.
 4. Water in place of cleanliness, with the bottle and the rule; a proper lunch; no screens in bed.
-5. Doing it together: tidying, the desk, winding down, and the walk if wanted.
+5. Doing it together: tidying, the desk, winding down, and the walk.
 6. They ask about you.
 7. Their week: the calendar, the review, and the maintenance change.
 
-## Still to decide
-1. **Maintenance:** only through the calendar, as suggested; or the calendar as well as a free call from Correct, as now.
-2. **Ignoring a lunch page:** a breach that counts for less ("I paged you…"), as suggested; or not correctable at all, like 2am.
-3. **My additions:** "Having my lunch" when you're at work; the packed lunch; the walk together.
+## Decided
+1. **Maintenance** only through the calendar.
+2. **Ignoring a lunch page:** the breach counts for less.
+3. **Additions:** "Having my lunch" when you're at work, yes; a packed lunch, no; a walk together, yes.
