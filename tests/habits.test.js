@@ -184,3 +184,23 @@ test('the new rules are in the library, with their whys', () => {
   for (const k of ['water', 'lunch', 'screens']) { const T = Rules.TYPES[k]; assert.ok(T && T.label && T.why && T.evidence); }
   assert.equal(Rules.label(Rules.make('screens', {}, 0)), 'No screens in bed');
 });
+
+test('owed: caught out while still tender, a spanking once they’ve healed; it keeps till then, then it’s back to answer for, a day to give it', () => {
+  const S = make({ rules: [{ type: 'bedtime', params: { time: '23:00' } }] }); runTo(S, at(21, 30), true);
+  // (just spanked: marked and tender for some hours)
+  S.marks = { cheekL: 0.7, cheekR: 0.7 }; S.flags.markedAt = S.clock.t; S.flags.tender = true; S.flags.tenderH = 6;
+  const b = World.force(S, 'breach', { type: 'bedtime', how: 'caught' }, S.clock.t + MIN) && S.breaches[S.breaches.length - 1];
+  assert.equal(b.status, 'known');
+  const r = World.defer(S, [b.id], S.clock.t + 2 * MIN);
+  assert.ok(r.ok && Lines.YOU.defer.includes(r.say)); assert.ok(said('deferred', r.text)); assert.equal(b.status, 'owed');
+  assert.equal(World.status(S).owed, 1);
+  // (overnight: still owed while tender, never slid; healed, back on the list)
+  const ev = runTo(S, at(10, 0, 1), true);
+  assert.equal(b.status, 'known', b.status); assert.ok(b.owed && b.dueAt); assert.ok(ev.some(e => e.type === 'owedDue' && e.breach === b.id));
+  // (given: a spanking, as any)
+  S.activity = { kind: 'idle', since: S.clock.t }; S.pastime = null;
+  const c = World.consequence(S, [b.id], 'spanking', { implement: 'hand' }, S.clock.t); assert.ok(c.scene && S.scene.ids.includes(b.id));
+  // (not tender: nothing to defer)
+  const N = make(); runTo(N, at(20), true); World.addRule(N, 'bedtime', { params: { time: '23:00' } }); World.force(N, 'breach', { type: 'bedtime', how: 'caught' }, N.clock.t);
+  assert.equal(World.defer(N, [N.breaches[N.breaches.length - 1].id], N.clock.t).reason, 'notTender');
+});

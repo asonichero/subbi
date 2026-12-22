@@ -2776,6 +2776,8 @@ function step(S, t0, t1, present, rng, ev) {
   }
   S.evidence = S.evidence.filter(e => !e.gone);
   for (const b of S.breaches) if (b.status === 'unknown' && b.how === 'hidden' && t1 - b.t > 2 * DAY) gotAway(S, b, t1, ev);
+  // (owed a spanking once they've healed (World.defer): healed, it's back on the list to answer for, a day to give it from then)
+  if (!tender(S)) for (const b of S.breaches) if (b.status === 'owed') { b.status = 'known'; b.knownAt = t1; b.dueAt = t1; ev.push({ t: t1, type: 'owedDue', breach: b.id }); }
   // (known, and left without an answer for a day: let slide)
   for (const b of S.breaches) if (b.status === 'known' && !S.ill && t1 - (b.knownAt || b.t) > DAY) { b.status = 'slid'; const r = ruleById(S, b.rule); if (r && !r.builtIn) Rules.slid(r); applyNeeds(S, { structure: -0.08 }); applyRel(S, { defiance: 0.03 }); Memory.add(S.memory, t1, 'slid', { rule: b.rule }, 0.4); }
   // (a brat act never answered, an hour after you've seen it: ignored. What they got up to while you were away waits for you.)
@@ -5078,6 +5080,20 @@ function cancelScene(S) {
   const A = S.activity; if (S.scene.topUp && A.kind === 'corner' && A.held) { A.until = Math.min(A.until, A.held); A.held = null; }
   S.scene = null; return true;
 }
+// Owed: caught out while still tender from a spanking, a spanking for it once they've healed, said to them now. It doesn't slide while they're
+// sore; healed, it's back on the list to answer for (b.owed), with a day to give it, as anything known has. Holding the line, not letting it
+// go: they know it's coming, and the waiting is part of it.
+//   World.defer(S, ids, now) → { ok, say, text } | { ok: false, reason: 'notTender' | 'nothing' }
+function defer(S, ids, now) {
+  advance(S, now, { present: true });
+  if (!tender(S)) return { ok: false, reason: 'notTender' };
+  const bs = (ids || []).map(id => S.breaches.find(b => b.id === id && b.status === 'known')).filter(Boolean);
+  if (!bs.length) return { ok: false, reason: 'nothing' };
+  for (const b of bs) { b.status = 'owed'; b.owed = now; }
+  applyNeeds(S, { structure: 0.04, attention: 0.02 });
+  Memory.add(S.memory, now, 'deferred', { n: bs.length }, 0.4);
+  return withRng(S, rng => ({ ok: true, n: bs.length, say: youLine(S, 'defer'), text: line(S, 'deferred', rng) }));
+}
 function letGo(S, id, now) {
   const b = S.breaches.find(x => x.id === id && x.status === 'known'); if (!b) return null;
   const E = Discipline.excuse(b); applyNeeds(S, E.needs); applyRel(S, E.rel);
@@ -5571,7 +5587,7 @@ function status(S) {
   return { t: S.clock.t, away: !!S.clock.away, bond: S.bond.status, activity: S.activity.kind, sulking: sulking(S), talkThrough: canTalkThrough(S, S.clock.t), mending: !!S.flags.mend, ownUp: canOwnUp(S, S.clock.t), checkIn: canCheckIn(S, S.clock.t), choose: canChoose(S, S.clock.t),
     grounded: S.flags.groundedUntil > S.clock.t, needs: Object.assign({}, S.needs), mood: r3(Needs.mood(S.needs)), pressure: r3(P), bratty: P > Brat.THRESHOLD,
     rel: Object.assign({}, S.rel), known: known(S).map(b => b.id), evidence: S.evidence.filter(e => !e.gone).map(e => ({ id: e.id, kind: e.kind, found: e.found })),
-    pending: S.pending.map(p => ({ id: p.id, kind: p.kind, act: p.act, what: p.what })), marks: marked(S), sore: sore(S, S.clock.t), salved: marked(S) && salved(S, S.clock.t), room: Object.assign({}, S.room),
+    pending: S.pending.map(p => ({ id: p.id, kind: p.kind, act: p.act, what: p.what })), marks: marked(S), sore: sore(S, S.clock.t), tender: tender(S), owed: S.breaches.filter(b => b.status === 'owed').length, salved: marked(S) && salved(S, S.clock.t), room: Object.assign({}, S.room),
     pastime: S.pastime ? { what: S.pastime.what, at: S.pastime.at, until: S.pastime.until } : null, task: task(S),
     book: S.room.book ? { slot: S.room.book.slot, at: S.room.book.at, title: BOOKS[S.room.book.slot], read: S.room.book.read / S.room.book.of } : null,
     ill: !!S.ill, tuck: !!(S.flags.tuck && !S.flags.tuck.done && asleep(S) && S.clock.t <= S.flags.tuck.until), nightOwl: !!S.flags.nightOwl,
@@ -5580,7 +5596,7 @@ function status(S) {
     wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, dayTalk: canDayTalk(S, S.clock.t), earlyNight: canEarlyNight(S, S.clock.t), bedSoon: S.flags.bedSoon || null, feeling: feeling(S) };
 }
 
-const api = { answerPage, nightOpen, nightTalk, water, drinkNow, askHabit, canAsk, HEADACHE, WATER, PAGES, UP_LAPSE, MEAL_PAGE, MEAL_SELF, COMING_MINS, windingDown, unground, groundServed, BACK_HALF, ASK_BACK_AGAIN, ASK_CUDDLE_AT, ASK_CUDDLE_AGAIN, illDrink, illFeel, illUp, onTheMend, illHas, MEND_HOURS, DRINK_GAP, DRINK_MINS, clearUp, TISSUE_RATE, TISSUE_MAX, illTalk, illWant, illMood, creamSoon, ILL_WANT_GAP, CREAM_SOON, illCuddleStart, illCuddleEnd, ILL_CUDDLE, canTalkThrough, talkThrough, RESENT, MEND_RATE, MEND_TO, KEPT_WORD, canOwnUp, ownUp, OWN_WITHIN, canCheckIn, checkIn, standBy, canChoose, letChoose, strictWeek, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, tvTogether, readingInBed, readJoinable, bookDown, canKiss, kiss, KISS_TAP, KISS_HOUR, cuddleStart, cuddleDo, cuddleTalk, cuddleAnswer, cuddleEnd, KISS, CUDDLE, MOOD, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceStake, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, raceOwed, youOwe, raceOwes, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, calledOut, maintain, maintSev, maintWeek, maintExpected, askedFor, MAINT_SEV, MAINT_WEEK, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+const api = { defer, answerPage, nightOpen, nightTalk, water, drinkNow, askHabit, canAsk, HEADACHE, WATER, PAGES, UP_LAPSE, MEAL_PAGE, MEAL_SELF, COMING_MINS, windingDown, unground, groundServed, BACK_HALF, ASK_BACK_AGAIN, ASK_CUDDLE_AT, ASK_CUDDLE_AGAIN, illDrink, illFeel, illUp, onTheMend, illHas, MEND_HOURS, DRINK_GAP, DRINK_MINS, clearUp, TISSUE_RATE, TISSUE_MAX, illTalk, illWant, illMood, creamSoon, ILL_WANT_GAP, CREAM_SOON, illCuddleStart, illCuddleEnd, ILL_CUDDLE, canTalkThrough, talkThrough, RESENT, MEND_RATE, MEND_TO, KEPT_WORD, canOwnUp, ownUp, OWN_WITHIN, canCheckIn, checkIn, standBy, canChoose, letChoose, strictWeek, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, tvTogether, readingInBed, readJoinable, bookDown, canKiss, kiss, KISS_TAP, KISS_HOUR, cuddleStart, cuddleDo, cuddleTalk, cuddleAnswer, cuddleEnd, KISS, CUDDLE, MOOD, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceStake, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, raceOwed, youOwe, raceOwes, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, calledOut, maintain, maintSev, maintWeek, maintExpected, askedFor, MAINT_SEV, MAINT_WEEK, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSchedule, dayDefaults, fromHome, editTerms, askTerm, termWait, TERM_AGAIN, TERM_TRUST, editYou, youLook, IDENTITY, PRESENTS, YOU_LOOK, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, consent, gates, gateOpen, bidAnswer, GATE, TIER, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, cornerCheck, cornerChoose, cornerBack, cornerStrain, cornerCan, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_FADE, TENDER_MIN, tenderFor, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;

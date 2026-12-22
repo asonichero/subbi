@@ -298,6 +298,7 @@ function digest(evs, back, title, all) {
     if (e.type === 'snap' && !e.finished) notes.push(['play', `You left the game of Snap unfinished. Half a game with ${pr().them} still counts for something.`]);
     if (e.type === 'puzzle' && !e.finished) notes.push(['play', `You left the jigsaw unfinished. Half a jigsaw with ${pr().them} still counts for something.`]);
     if (e.type === 'race' && !e.finished) notes.push(['play', `You left the race game unfinished. Half a game with ${pr().them} still counts for something.`]);
+    if (e.type === 'owedDue') notes.push(['spanking', `${name()}’s healed. The spanking ${pr().they} ${pr().was} owed is on the list to answer for: a day to give it.`]);
     if (e.type === 'laterLapsed') notes.push(['e_cloud', `You said later, and didn’t come back to it. “${e.text}”`]);
     if (e.type === 'brat' && e.text) notes.push([e.act === 'sulk' ? 'e_cloud' : 'e_anger', `“${e.text}”`]);
     if (e.type === 'request') notes.push([REQ_ICON[e.what] || 'treat', `${name()} asked: “${e.text}”`]);
@@ -370,7 +371,7 @@ function view() {
     doing: S.activity.kind === 'working' ? 'work' : P ? P.what : null, doingAt: P ? P.at : null, readingInBed: !!(P && P.at === 'inBed' && P.what === 'reading'), book: B ? { slot: B.slot, at: B.at } : null, tvBed: S.room.tv === 'bed',
     illUp: !!(S.ill && S.ill.up), tvOn: !!S.room.tvOn, mug: !!S.room.mug,
     evidence: S.evidence.filter(e => !e.gone), localMin: World.localMin(Clock.now(), S.clock.tz), gone: S.bond.status === 'ended', scene: !!S.scene,
-    mood: st.mood, low: Needs.low(S.needs)[0] || null, feeling: st.feeling, blush: false, ill: st.ill, tuckWait: st.tuck, nightOwl: st.nightOwl, handheld: st.handheld, headache: st.headache, bottle: st.bottle,
+    mood: st.mood, low: Needs.low(S.needs)[0] || null, feeling: st.feeling, blush: false, ill: st.ill, owed: st.owed, tuckWait: st.tuck, nightOwl: st.nightOwl, handheld: st.handheld, headache: st.headache, bottle: st.bottle,
     fridge: (S.art ? S.art.fridge : []).map(d => Drawing.swatch(d)), task: taskView(st.task), paused: SANDBOX && !SBX.speed, corner: cornerView() };
 }
 // (in the corner: what they're doing just now, and bare, how red (none shown if you've hidden the marks))
@@ -2928,6 +2929,8 @@ function correctSheet() {
   const known = () => S.breaches.filter(b => b.status === 'known');
   const sel = new Set(known().map(b => b.id));
   const C = { kind: null, count: 20, minutes: 10, hours: 24, bedHours: 1, implement: 'hand', strokes: Discipline.DETAILS.spanking.strokes[2], position: 'otk', bare: false };
+  // (a spanking owed from before, now they've healed: that's what's lined up)
+  if (known().some(b => b.owed) && S.sub.limits.consequences.includes('spanking')) C.kind = 'spanking';
   const sh = sheet('Correct {them}', body => {
     const ks = known();
     for (const id of [...sel]) if (!ks.some(b => b.id === id)) sel.delete(id);
@@ -2940,7 +2943,7 @@ function correctSheet() {
         const r = ruleOf(b.rule);
         const row = el('div', 'li'), c = el('span', 'check' + (sel.has(b.id) ? ' on' : ''));
         c.addEventListener('click', () => { sel.has(b.id) ? sel.delete(b.id) : sel.add(b.id); sh.redraw(); });
-        const t = el('div', 'grow'); t.append(el('div', null, r ? Rules.label(r) : 'A rule'), el('small', null, [b.forfeit ? 'attitude, paying a forfeit' : null, World.again(S, b.id) ? 'again, within a day of being dealt with for it' : null, b.playful ? 'in fun, to see what you’d do' : null, b.late ? 'done, but late' : null, b.unmade ? `${UNMADE[b.unmade] || 'something on'} before the bed was made` : null, b.deliberate ? 'on purpose' : null, b.ownedAsked ? 'owned up when you asked' : HOW[b.how] || b.how, Memory.ago(Clock.now() - (b.knownAt || b.t))].filter(Boolean).join(' · ')));
+        const t = el('div', 'grow'); t.append(el('div', null, r ? Rules.label(r) : 'A rule'), el('small', null, [b.owed ? 'a spanking owed, now {theyve} healed' : null, b.forfeit ? 'attitude, paying a forfeit' : null, World.again(S, b.id) ? 'again, within a day of being dealt with for it' : null, b.playful ? 'in fun, to see what you’d do' : null, b.late ? 'done, but late' : null, b.unmade ? `${UNMADE[b.unmade] || 'something on'} before the bed was made` : null, b.deliberate ? 'on purpose' : null, b.ownedAsked ? 'owned up when you asked' : HOW[b.how] || b.how, Memory.ago(Clock.now() - (b.knownAt || b.t))].filter(Boolean).join(' · ')));
         row.append(c, t, btn('Let it go', 'quiet', () => flow(async () => { const x = World.letGo(S, b.id, Clock.now()); sh.close(); if (x) bubble(x.text, 'shy'); })));
         l.appendChild(row);
       }
@@ -2979,8 +2982,27 @@ function correctSheet() {
     }
     const go = btn(C.kind ? `Give ${Discipline.LABELS[C.kind].toLowerCase().replace(/^an? /, m => m)}` : 'Choose a consequence', 'go big wide', () => { const k = C.kind, o = optsOf(), ids = [...sel]; sh.close(); flow(() => give(k, ids, o)); });
     go.disabled = !C.kind; body.appendChild(go);
+    // (still tender from a spanking: one for this once they've healed, said now, and it keeps till then)
+    const st = World.status(S);
+    if (st.tender && sel.size) {
+      const later = btn('A spanking, once {theyve} healed', 'wide', () => { const ids = [...sel]; sh.close(); flow(() => deferFlow(ids)); });
+      later.style.marginTop = 'calc(var(--u) * 4)'; body.appendChild(later);
+      body.appendChild(el('p', 'small', '{Theyre} still tender. Said now, it keeps till {theyve} healed, and then it’s back on the list to answer for.'));
+    }
+    if (st.owed) body.appendChild(el('p', 'small', st.owed === 1 ? 'One thing owed a spanking once {theyve} healed.' : `${st.owed} things owed a spanking once {theyve} healed.`));
   }, { centred: true });
   function optsOf() { const k = C.kind; return k === 'lines' ? { count: C.count } : k === 'corner' ? { minutes: C.minutes, bare: C.bare && Sub.allows(S.sub, 'corner', 'bare') } : k === 'privileges' ? { hours: C.hours } : k === 'earlyBed' ? { hours: C.bedHours } : k === 'spanking' ? { implement: C.implement, position: World.positionFor(C.implement, 'otk') } : {}; }
+}
+// (told it's a spanking owed, once they've healed: World.defer)
+async function deferFlow(ids) {
+  const r = World.defer(S, ids, Clock.now()); save(); refresh();
+  if (!r.ok) return toast(r.reason === 'notTender' ? '{Theyve} healed already. It can be answered now.' : 'Nothing to answer for.');
+  const D = talker();
+  try {
+    await D.line({ who: 'you', text: r.say, react: 'shy' });
+    await D.line({ who: 'sub', text: r.text, expr: 'shy' });
+  } finally { D.close(); }
+  toast('Owed: a spanking once {theyve} healed. It won’t slide till then.', 3400);
 }
 // (an implement, picked from a list over the sheet: each with its picture, and how it's had)
 function implPicker(list, cur, done) {

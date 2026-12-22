@@ -628,6 +628,7 @@ function create(cv) {
       else if (V.sulking) emote('e_cloud', 2.2, 'Sulking: {they} want{s} you to notice.');
       else if (V.sore && st.pose === 'sit') emote('e_ouch', 1.2, 'Still sore from {their} spanking, sitting down. Some cream would ease it.');
       else if (V.headache && Math.random() < 0.5) emote('e_cloud', 1.8, 'A headache.');
+      else if (V.owed && Math.random() < 0.25) emote('e_sweat', 1.8, 'A spanking still owed, once {theyve} healed.');
       else if (V.activity === 'corner') { /* (in the corner, what they're up to shows on them, not in a thought) */ }
       else if (V.activity === 'lines') emote(coin ? 'e_dots' : 'e_sweat', 1.8, coin ? 'Working through {their} lines.' : '{Their} hand’s getting tired.');
       else if (V.activity === 'eating' && st.spot === 'table') emote('e_munch', 1.6, 'Eating.');

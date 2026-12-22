@@ -587,6 +587,8 @@ const SUB = {
     // (consequences, given)
     warned: ['Yes, {you}.', 'Okay. I hear you.', 'I know. Sorry.'],
     excused: ['Thank you.', 'Oh. Okay. Thank you.'],
+    // (told it's a spanking owed, once they've healed)
+    deferred: ['*swallows* …Okay.', '…Waiting’s worse, you know.', '*small voice* I know. I’m sorry.', '*nods, not looking at you*'],
     take_lines: ['Fine. Pen and paper.', 'How many?'],
     take_corner: ['…Yes, {you}.', 'Fine.'],
     take_earlyBed: ['But it’s so early.', '…Yes, {you}.'],
@@ -1037,6 +1039,7 @@ const YOU = {
   give_earlyBed: ['Early night for you. Bed at {bedAt}.', 'You’re going to bed early tonight: {bedAt}, and not a minute later.', 'An early night. In bed by {bedAt}.'],
   give_earlyBedNow: ['Early night for you, and it’s already past it. Bed, now.', 'You’re going to bed early tonight. That’s now. Bed.'],
   give_privileges: ['The remote. Hand it over. You’ll get it back when I say.', 'No telly, no games, no treats. Until I say.'],
+  defer: ['You’re too sore for another one tonight. You’ll get it once you’ve healed.', 'That’s a spanking owed. Once you’ve healed, you’re getting it.', 'Not tonight, you’ve had enough for one day. But it’s owed, and you’ll get it when you’ve healed.'],
   give_spanking: ['Come here.', 'You know what happens now.', 'Right. Come here, {name}.'],
   // (after a spanking, before its aftercare)
   follow_lines: ['Up you get. Table. Twenty lines, neatly, and then we’ll talk.', 'On your feet. Twenty lines, your best handwriting. Then we’re done.'],
