@@ -7,6 +7,7 @@
 //   hazard: any time they're tempted, at a rate per hour (a treat without asking).
 //   speech: in what they say to you (no back-talk: js/brat.js's sass).
 //   wake: once they're up, within half an hour (the bed made; js/world.js keeps the time).
+//   water: a bottle by lunch, another by dinner. lunch: at lunch, a proper one. bed: from getting into bed till tucked in (js/world.js).
 // When it's broken out of your sight, it leaves evidence (or nothing, if they cover it up). `obvious`: the evidence is plain to see. Staying
 // up leaves what they stayed up at: the telly on standby, the computer left on, a cold mug by a book (`evidence` by pastime: Rules.evidence).
 // `defiable`: a rule they can break in front of you on purpose, to see what you'll do (js/brat.js).
@@ -66,6 +67,28 @@ const TYPES = {
     temptation: c => 0.5 + 0.7 * (1 - c.needs.rest) + 0.4 * (1 - c.needs.fun),
     evidence: { kind: 'chore', text: 'The {chore}’s still in the sink.', proof: 1, hours: 24, hide: 0 }, obvious: true,
     why: 'You said you’d do it, so you do it. That’s how you start trusting yourself again.' },
+  // (water: a bottle by lunch, another by dinner, checked at each (js/world.js's waterCheck). Short, the bottle on the table's the evidence,
+  // unless they pour it away first)
+  water: { label: 'Drink water through the day', params: {}, when: 'water', base: 0.2, forget: 0.5, severity: 1,
+    temptation: c => 0.5 + 0.5 * (1 - c.needs.rest) + 0.3 * (1 - c.needs.fun),
+    evidence: {
+      lunch: { kind: 'fullBottle', text: 'The water bottle’s barely been touched, and it’s gone lunchtime.', proof: 1, hours: 8, hide: 0.3 },
+      dinner: { kind: 'fullBottle', text: 'Still on the day’s first bottle of water, and it’s dinnertime.', proof: 1, hours: 8, hide: 0.3 } },
+    why: 'Half your headaches are water. It’s a bottle by lunch and another by dinner, that’s all. You asked me to hold you to the little things.' },
+  // (lunch: a proper one, not crisps. Paged for and left waiting, scrappy counts for less (js/world.js's fend); both out at work, it's
+  // only found out if they come home starving and raid the snacks)
+  lunch: { label: 'A proper lunch', params: {}, when: 'lunch', base: 0.22, forget: 0.3, severity: 1,
+    temptation: c => 0.5 + 0.7 * (1 - c.needs.rest) + 0.3 * (1 - c.needs.fun),
+    evidence: {
+      crisps: { kind: 'crisps', text: 'An empty crisp packet by the sink, and no plate: that was lunch.', proof: 0.9, hours: 10, hide: 0.4 },
+      snacks: { kind: 'snacks', text: 'The biscuits are open and half gone: someone came home starving, and that’s not after a proper lunch.', proof: 0.7, hours: 6, hide: 0.3 } },
+    why: 'Crisps aren’t lunch. You go flat by three and wonder why. Feeding yourself properly is part of looking after yourself.' },
+  // (screens in bed: from getting into bed till they're tucked in, no later. The glow under the covers gives them away; asleep before you
+  // come, the handheld's left on the pillow)
+  screens: { label: 'No screens in bed', params: {}, when: 'bed', base: 0.22, forget: 0.15, severity: 1,
+    temptation: c => 0.5 + 0.6 * (1 - c.needs.fun) + 0.3 * c.needs.rest,
+    evidence: { handheld: { kind: 'handheld', text: 'The handheld’s on the pillow, still switched on, its batteries flat: {they} fell asleep playing it.', proof: 1, hours: 12, hide: 0.35 } },
+    why: 'Bed’s for sleep. Five more minutes on a game is an hour, and tomorrow pays for it. Lights out means lights out.' },
   shower: { label: 'Shower every day by {time}', params: { time: '22:00' }, when: 'daily', base: 0.15, forget: 0.35, severity: 1,
     temptation: c => 0.5 + 0.8 * (1 - c.needs.rest) + 0.3 * (1 - c.needs.fun),
     evidence: { kind: 'dryTowel', text: 'The towel’s bone dry.', proof: 0.8, hours: 16, hide: 0.3 },

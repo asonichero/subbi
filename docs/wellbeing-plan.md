@@ -150,7 +150,7 @@ Your idea: a poor week opens maintenance as an option at the review, and tapping
 1. Their schedule: the creator, the new button, meal times, working from home, the review day. **Built** (design.md, "Their schedule" and "Working from home"); "at home" is a third choice while you're at work.
 2. Pages (up, mealtime, winding down, tuck me in), the check-in rule taken out, and meals by who's home. **Built** (design.md, "Pages" and "Meals by who's home"); "Having my lunch" too, off to start with as a notification.
 3. Night: lights out, stirring, and 2am on the phone. **Built** (design.md, "Night"); with no phones in the nineties, theirs is a handheld game glowing under the covers, and you're the one on a phone.
-4. Water in place of cleanliness, with the bottle and the rule; a proper lunch; no screens in bed.
+4. Water in place of cleanliness, with the bottle and the rule; a proper lunch; no screens in bed. **Built** (design.md, "Habits"); the bottle stands on the table, the crisp packet's left on the table where it can be seen, the screen is the same handheld as at night, and lunch only changes with the rule set.
 5. Doing it together: tidying, the desk, winding down, and the walk.
 6. They ask about you.
 7. Their week: the calendar, the review, and the maintenance change.

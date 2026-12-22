@@ -416,6 +416,31 @@ Tap them or the chip ("A glow under their covers"):
 
 The sandbox has *Up at 2am* to try it.
 
+### Habits
+Three house rules for looking after themselves: water, a proper lunch, and no screens in bed. Each is a rule like any other: off unless you set it, broken out of sight, and given away by what's left lying about.
+
+**Water** takes cleanliness's place among what you see. Cleanliness is still there under the hood, for the shower rule and for colds, but it's off the bar of needs, which now shows five.
+- **Hidden:** how well they're keeping up (`S.water.h`) has no meter. It falls while they're awake (more slowly at work, hardly at all asleep), and they sip from their bottle when they think to: more the more mindful they are, more once they're thirsty, more if they mean to keep a rule that day, and more once you've reminded them. An empty bottle gets refilled.
+- **The bottle** stands on the table while they're home, full, half or empty. Tap it to see how it's going.
+- **Short of water:** under the headache line they're a little more tired and a little brattier, and "A headache." shows in their thoughts.
+- **The rule** ("Drink water through the day") is checked at lunch and at dinner: a bottle by lunch, two by dinner, near enough. Short, it's broken. Usually the untouched bottle is the evidence; sometimes they pour it away first. The first day is taken as on track, so a new sub isn't held to water they'd no chance to drink.
+- **Proud of it:** the second bottle done, they sometimes page you ("Second bottle done!"), the needier the likelier. *Well done* means a lot more than *Good*.
+- **Feed** has *Water*: a glass, gulped down gratefully if they needed it.
+- **Talk**, once a day from eleven: "Have you been drinking water?" With the rule broken today and not yet known, they own up or fib, by how honest they are. A fib the bottle then shows up is a lie. With nothing to hide, it's the truth, and if they're short you can tell them to drink some now.
+
+**A proper lunch** only matters with the rule; without it, lunch is whatever they'd make.
+- **You home:** they wait and page you as for any meal. Left unanswered, they make their own at half an hour, and if it's crisps and a biscuit it breaks the rule but counts for less: they paged you ("I paged you… so it’s crisps."), and a correction for it is lighter.
+- **You at work, them home:** a proper lunch or crisps, as the rule decides. Crisps leave the empty packet on the table. A proper one sometimes earns a proud page ("Made a proper lunch! Soup.").
+- **Both out at work:** had at work. If it was crisps from the machine, they come home starving, and most often the open biscuits on the table give it away.
+- **Talk:** "What did you have for lunch?", once a day after lunch. Owning up, fibbing and the truth work as for water.
+
+**No screens in bed** covers getting into bed until you tuck them in, and no later (2am is Night's).
+- **On it or not:** once they're in bed waiting for you, they're on their handheld under the covers or not, as the rule decides (without the rule, now and then, the more playful the likelier). The glow shows in the room.
+- **Tucked in:** the glow gives them away. With the rule, that's it broken in front of you ("What’s that glow under the covers?" … "What handheld?"); without, they just switch it off.
+- **Asleep before you come:** with the rule, it's broken out of sight. In the morning the handheld's on the pillow, switched on and flat, unless they put it away first.
+
+The sandbox has *Thirsty* and *Handheld in bed* to try them.
+
 ### Working from home
 While you're at work, at the desk with the computer on, the screen pale, till you're both done ("Right. Work."; "Done for the day!"). The status line says "Working till 17:00", and Feed, Care, Play and Correct say it'll keep till they're done. Their rules come due as on any day at home; hungry, they have a quick bite at the desk; a wash or a chore can be fitted round it. They miss you more slowly (attention at about a third of the rate), get bored at half the rate, and a working day is a routine of its own (structure at 0.7), but lunch is theirs to make. Thoughts at the desk: busy with work, a tricky bit, getting through it, a long afternoon of it.
 

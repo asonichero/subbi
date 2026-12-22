@@ -59,6 +59,8 @@ function severity(b, rule, history) {
   if (A) s = Math.max(s + AGAIN.more, (A.weight || 0) + AGAIN.step);
   // (done, but late: they saw it through past its time, which is most of the way to keeping it)
   if (b.late) s -= 0.4;
+  // (partly your doing: they paged you for it, and you didn't answer)
+  if (b.light) s -= 0.5;
   if (b.how === 'confessed') s -= 0.5;
   else if (b.ownedAsked) s -= 0.3;      // (owned up when you asked if there was anything to tell you)
   return Math.max(0.5, s);

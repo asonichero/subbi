@@ -144,7 +144,7 @@ function lineRng(S) { const r = Rng.create(1); r.state = S.lineRng || (S.seed ^ 
 function line(S, key, _rng, extra) { const r = lineRng(S); try { return Lines.say(key, ctx(S, Object.assign({}, extra, { rng: r }))); } finally { S.lineRng = r.state; } }
 const ruleById = (S, id) => S.rules.find(r => r.id === id) || Rules.BUILT_IN[id] || null;
 const ruleOfType = (S, type) => S.rules.find(r => r.type === type);
-const pressure = S => Math.min(1.2, Brat.pressure(S.needs, S.rel, S.sub) + 0.2 * (S.flags.spoil || 0));
+const pressure = S => Math.min(1.2, Brat.pressure(S.needs, S.rel, S.sub) + 0.2 * (S.flags.spoil || 0) + (S.water && S.water.h < HEADACHE ? 0.1 * (HEADACHE - S.water.h) / HEADACHE : 0));
 const asleep = S => S.activity.kind === 'asleep';
 const busy = S => ['corner', 'lines', 'eating', 'chore'].includes(S.activity.kind);
 // (at a meal, or a chore under way: it plays out as long as it takes, and nothing else is taken up, or given, till it's done)
@@ -2227,10 +2227,10 @@ function spoilFade(S, hours, t) { if (S.flags.spoil > 0) spoil(S, spoilt(S) * (M
 //   World.answerPage(S, id, how, now) → { ok, say, text } how: 'morning' | 'overslept' (the morning's); 'coming' | 'self' (a meal's)
 // (a day kept to its times is a routine: up on time (late, half), your answer to it, and winding down at its time, each settle them a
 // little (ROUTINE, structure), as a check-in kept used to)
-const PAGES = ['up', 'meal', 'wind', 'tuck', 'eating'], UP_LAPSE = 3 * HOUR, UNPAGED = 0.03, LATE_UP = 30, COMING_MINS = 20, ROUTINE = 0.025;
+const PAGES = ['up', 'meal', 'wind', 'tuck', 'eating', 'proud'], UP_LAPSE = 3 * HOUR, UNPAGED = 0.03, LATE_UP = 30, COMING_MINS = 20, ROUTINE = 0.025;
 function page(S, what, t, text, ev, o) {
   S.inbox.push({ t, kind: what, text });
-  if (what === 'up' || what === 'meal') {
+  if (what === 'up' || what === 'meal' || what === 'proud') {
     S.pending = S.pending.filter(p => !(p.kind === 'page' && p.what === what));
     S.pending.push(Object.assign({ id: uid(S, 'p'), kind: 'page', what, t, text }, o));
   }
@@ -2251,6 +2251,13 @@ function answerPage(S, id, how, now) {
     applyNeeds(S, { attention: 0.08, structure: ROUTINE }); applyRel(S, { comfort: 0.005 });
     const late = how === 'overslept' && p.late;
     return { ok: true, say: youLine(S, late ? 'page_overslept' : 'page_morning'), text: line(S, late ? 'page_upLateReply' : 'page_upReply') };
+  }
+  // (proud of themselves: a well done means a lot; a nod, a little)
+  if (p.what === 'proud') {
+    const well = how === 'praise';
+    applyNeeds(S, well ? { attention: 0.08, structure: 0.02 } : { attention: 0.02 }); if (well) applyRel(S, { comfort: 0.005 });
+    if (well) Memory.add(S.memory, now, 'praisedHabit', { about: p.about }, 0.3);
+    return { ok: true, say: youLine(S, well ? 'page_proudPraise' : 'page_proudNod'), text: line(S, well ? 'page_proudThanks' : 'page_proudOk') };
   }
   const W = S.flags.meal;
   // (their own, now: told to, they get on with it; not free to, they will be)
@@ -2281,6 +2288,7 @@ const canCook = S => (S.activity.kind === 'idle' || S.activity.kind === 'working
 const endMeal = S => { S.flags.meal = null; S.pending = S.pending.filter(p => !(p.kind === 'page' && p.what === 'meal')); };
 function mealRng(S, fn) { const r = Rng.create(1); r.state = S.mealRng || (S.seed ^ 0x3c6ef372); try { return fn(r); } finally { S.mealRng = r.state; } }
 function mealDue(S, k, t) {
+  if (S.bond.status === 'together' && k === 'lunch' && S.activity.kind === 'out' && !S.ill) { workLunch(S, t); return; }
   if (S.bond.status !== 'together' || isOut(S) || S.ill) return;
   if (asleep(S)) { if (k === 'breakfast' && !S.activity.nap) S.flags.mealWake = k; return; }
   if (t - lastAte(S) < ATE_RECENT * MIN) return;
@@ -2297,8 +2305,9 @@ function mealtimes(S, m0, m1, t, present, ev) {
   if (!W.wait || (mins >= MEAL_SELF && !(W.coming > t))) {
     const wait = W.wait;
     mealRng(S, r => {
-      const D = fend(S, t, present, r, ev, W.k, { waited: wait && W.paged });
-      if (!wait) page(S, 'eating', t, line(S, 'page_eating', null, { fills: { meal: MEAL_WORD[W.k], dish: D.name } }), ev, { meal: W.k });
+      const info = {}, D = fend(S, t, present, r, ev, W.k, { waited: wait && W.paged, info });
+      if (info.proud) page(S, 'proud', t, line(S, 'page_proudLunch', null, { fills: { dish: D.name } }), ev, { about: 'lunch' });
+      else if (!wait) page(S, 'eating', t, line(S, 'page_eating', null, { fills: { meal: MEAL_WORD[W.k], dish: D.name } }), ev, { meal: W.k });
     });
     endMeal(S);
   }
@@ -2308,17 +2317,27 @@ function mealtimes(S, m0, m1, t, present, ev) {
 // quickest there is (poorly, soup). o.waited: they paged you for it, and gave up waiting)
 function fend(S, t, present, rng, ev, k, o) {
   const poorly = S.activity.kind === 'poorly', kind = k ? MEAL_KIND[k] : mealNow(S, t);
-  let D = poorly ? Sub.dish('soup') : ownDish(S, kind, rng, false);
+  // (lunch: a proper one, or crisps and a biscuit, eaten stood up)
+  const L = k === 'lunch' && !poorly ? lunchHow(S) : null, scrappy = !!(L && L.scrappy);
+  let D = poorly ? Sub.dish('soup') : scrappy ? SCRAPPY : ownDish(S, kind, rng, false);
   const eat = eatMins(D, rng), cook = cookMins(D, rng);
-  const rushed = !poorly && outAt(S, t + (eat + cook) * MIN), sat = S.activity.kind === 'idle' && !rushed;
-  if (!sat && !poorly) D = ownDish(S, kind, rng, true);
+  const rushed = !poorly && outAt(S, t + (eat + cook) * MIN), sat = S.activity.kind === 'idle' && !rushed && !scrappy;
+  if (!sat && !poorly && !scrappy) D = ownDish(S, kind, rng, true);
   applyNeeds(S, { fed: D ? D.fill : FENDED, attention: -0.03 }); ate(S, D, 1); S.flags.ateAt = t;
   if (sat) startMeal(S, t, eat, true, cook, D.name); else S.room.dishes = Math.min(DISHES_MAX, (S.room.dishes || 0) + 1);
   // (their favourite, and you're there: they say so, and now you know)
   const fav = D.name === tastes(S)[D.kind], learned = fav && present && Memory.learn(S.memory, FAV_KEY[D.kind], D.name, t);
   if (learned) S.memory.known.food = D.name;
-  const key = poorly ? 'self_fedIll' : S.activity.kind === 'working' ? 'self_fedDesk' : !sat ? 'self_fedQuick' : o && o.waited ? 'self_fedWaited' : fav && present ? 'self_fedFav' : 'self_fed';
+  const waited = !!(o && o.waited);
+  const key = scrappy ? (waited ? 'lunch_scrappyWaited' : 'lunch_scrappy') : poorly ? 'self_fedIll' : S.activity.kind === 'working' ? 'self_fedDesk' : !sat ? 'self_fedQuick' : waited ? 'self_fedWaited' : fav && present ? 'self_fedFav' : 'self_fed';
   Memory.add(S.memory, t, 'fended', { food: D.name }, 0.35); today(S).fended++;
+  if (L) {
+    S.flags.lunchToday = { day: dayOf(t, S.clock.tz), dish: D.name, scrappy };
+    // (with the rule: scrappy, broken, and for less if you left them waiting; proper, kept, and now and then, proud, they page you)
+    if (L.rule && scrappy) habitRng(S, r => { const b = outOfSight(S, r, L.rule, t, present, { what: 'crisps', light: waited || undefined }); ev.push({ t, type: 'breach', rule: L.rule.id, breach: b.id, how: b.how }); });
+    else if (L.rule) kept(S, L.rule, t, ev);
+    if (!scrappy && !present && !waited && o && o.info && D.good >= 0) o.info.proud = habitRng(S, r => r.chance(0.12 + 0.35 * S.sub.traits.needy));
+  }
   ev.push({ t, type: 'fended', food: D.name, fav, learned: !!learned, meal: k || null, text: line(S, key, rng, { fills: { dish: D.name } }) });
   return D;
 }
@@ -2345,6 +2364,145 @@ function windDown(S, m0, m1, t, ev) {
   });
   applyNeeds(S, { structure: ROUTINE });
   page(S, 'wind', t, line(S, 'page_wind', null, { screen: was === 'tv', games: was === 'games', tidying }), ev);
+}
+
+// ── Habits: water, a proper lunch, screens in bed ──
+// Water. How well they're keeping up (S.water.h) is hidden, as it would be: it shows in them, not on a meter. Awake, it falls, more slowly
+// at work; they sip from their bottle when they think to (more the more mindful, more still once they're thirsty, more meaning to keep a
+// rule, more once you've reminded them), and refill it when it's done. Under the headache line (HEADACHE) they're headachy, a little more
+// tired, a little brattier, and it shows in their thoughts. What they've drunk today (S.water.drunk, in bottles) is what a rule checks: a
+// bottle by lunch, another by dinner (waterCheck). The second bottle done, they sometimes page you proudly, the needier the likelier.
+//   World.water(S) → { h, bottle, drunk } · World.drinkNow(S, now) · World.askHabit(S, 'water' | 'lunch', now) · World.canAsk(S, what, now)
+const WATER = { drain: 0.065, drainOut: 0.035, drainAsleep: 0.008, sip: 0.25, gives: 0.17, glass: 0.3, thirsty: 0.55 }, HEADACHE = 0.3;
+const SCRAPPY = { name: 'crisps and a biscuit', kind: 'light', fill: 0.15, cook: 0, eat: 4, good: -1 }, WORK_LUNCH = ['soup from the canteen', 'a sandwich and some fruit', 'a salad from the café'], WORK_SCRAPPY = 'crisps from the machine';
+function habitRng(S, fn) { const r = Rng.create(1); r.state = S.habitRng || (S.seed ^ 0x6a09e667); try { return fn(r); } finally { S.habitRng = r.state; } }
+function water(S) {
+  if (!S.water) S.water = { h: 0.8, bottle: 1, drunk: 0, day: null, keep: false };
+  return S.water;
+}
+const headache = S => !!S.water && S.water.h < HEADACHE && !asleep(S);
+function sip(S, W) {
+  if (W.bottle <= 0) return false;
+  W.bottle = Math.max(0, r3(W.bottle - WATER.sip)); W.drunk = r3(W.drunk + WATER.sip); W.h = c01(W.h + WATER.gives);
+  return true;
+}
+// (a fresh day: what's drunk counts from now; meaning to keep a rule, or not, as they wake)
+function waterDay(S, t, r) {
+  const W = water(S), rule = ruleOfType(S, 'water'), first = W.day == null;
+  W.day = dayOf(t, S.clock.tz); W.drunk = 0; W.proud = !!first;
+  // (the very first day, met or brought up to date part way through it: taken as on track, and not checked, not held to a bottle they'd no chance to drink)
+  if (first) { const m = localMin(t, S.clock.tz), M = S.schedule.meals; W.drunk = M && m >= Rules.minutesOf(M.dinner) ? 2 : M && m >= Rules.minutesOf(M.lunch) ? 1 : 0; W.grace = W.day; }
+  W.keep = !!rule && !r.chance(Rules.chance(rule, ruleCtx(S)));
+}
+function waterStep(S, t0, t1, hours, m0, m1, present, ev) {
+  const W = water(S);
+  if (asleep(S)) { W.h = c01(W.h - WATER.drainAsleep * hours); return; }
+  habitRng(S, r => {
+    if (W.day !== dayOf(t1, S.clock.tz)) waterDay(S, t1, r);
+    W.h = c01(W.h - (isOut(S) ? WATER.drainOut : WATER.drain) * hours);
+    if (S.bond.status !== 'together' || S.scene || S.activity.kind === 'corner') return;
+    const mind = S.sub.meters.mindfulness, day = dayOf(t1, S.clock.tz);
+    const rate = 0.2 + 0.5 * mind + 1.0 * clamp((WATER.thirsty - W.h) / WATER.thirsty, 0, 1) + (W.keep ? 0.7 : 0) + (reminded(S, 'water', day) ? 0.4 : 0);
+    const was = W.drunk;
+    if (W.bottle <= 0) { if (r.chance(1 - Math.exp(-(0.6 + 0.4 * mind + (W.keep ? 0.5 : 0)) * hours))) W.bottle = 1; }
+    else if (r.chance(1 - Math.exp(-rate * hours))) sip(S, W);
+    // (headachy: a little more tired)
+    if (W.h < HEADACHE) applyNeeds(S, { rest: -0.02 * hours });
+    // (the second bottle done: sometimes, proud, they page you)
+    if (was < 2 && W.drunk >= 2 && !W.proud && S.bond.status === 'together') {
+      W.proud = true;
+      if (r.chance(0.15 + 0.4 * S.sub.traits.needy)) page(S, 'proud', t1, line(S, 'page_proudWater'), ev, { about: 'water' });
+    }
+    const rule = ruleOfType(S, 'water'), M = S.schedule.meals;
+    if (!rule || !M || S.ill || isOut(S) || W.grace === W.day) return;
+    for (const [k, need] of [['lunch', 1], ['dinner', 2]]) {
+      if (!crossed(m0, m1, Rules.minutesOf(M[k]))) continue;
+      if (W.drunk >= need - 0.25) { kept(S, rule, t1, ev); continue; }
+      const b = outOfSight(S, r, rule, t1, present, { what: k });
+      ev.push({ t: t1, type: 'breach', rule: rule.id, breach: b.id, how: b.how });
+    }
+  });
+}
+// (asked, "Drink some now, then": a long swig, two sips' worth; and they'll think of it more today)
+function drinkNow(S, now) {
+  advance(S, now, { present: true });
+  if (asleep(S) || isOut(S)) return { ok: false, reason: asleep(S) ? 'asleep' : 'out' };
+  const W = water(S); if (W.bottle <= 0) W.bottle = 1;
+  sip(S, W); sip(S, W);
+  S.flags.reminded = Object.assign({}, S.flags.reminded, { water: dayOf(now, S.clock.tz) });
+  return withRng(S, rng => ({ ok: true, say: youLine(S, 'water_drinkNow'), text: line(S, 'water_drank', rng) }));
+}
+// Lunch: with the rule, proper or scrappy as the rule decides (lunchHow); without it, whatever they make, lazier the more tired (ownDish). Both of you out at work, it's had at work
+// (workLunch), and scrappy, they come home starving (cameHomeHungry).
+function lunchHow(S) {
+  const rule = ruleOfType(S, 'lunch');
+  if (!rule) return { scrappy: false, rule: null };
+  return habitRng(S, r => ({ scrappy: r.chance(Rules.chance(rule, ruleCtx(S))), rule }));
+}
+function workLunch(S, t) {
+  const L = lunchHow(S);
+  const dish = L.scrappy ? WORK_SCRAPPY : habitRng(S, r => r.pick(WORK_LUNCH));
+  S.flags.lunchToday = { day: dayOf(t, S.clock.tz), dish, scrappy: L.scrappy, work: true };
+  if (L.scrappy) S.flags.workLunch = { t, rule: L.rule ? L.rule.id : null };
+  else if (L.rule) kept(S, L.rule, t, []);
+}
+function cameHomeHungry(S, t, present, ev) {
+  const WL = S.flags.workLunch; S.flags.workLunch = null;
+  if (!WL || dayOf(WL.t, S.clock.tz) !== dayOf(t, S.clock.tz)) return;
+  applyNeeds(S, { fed: -0.15 });
+  const rule = WL.rule && ruleById(S, WL.rule); if (!rule) return;
+  habitRng(S, r => {
+    // (starving: into the biscuits, more often than not, and that gives it away)
+    const b = r.chance(0.65) ? (applyNeeds(S, { fed: 0.1 }), leaveEvidence(S, r, rule, t, { what: 'snacks' })) : breach(S, r, rule, 'hidden', t, { what: 'snacks' });
+    ev.push({ t, type: 'breach', rule: rule.id, breach: b.id, how: b.how });
+  });
+}
+// Asking: "Have you been drinking water?", "What did you have for lunch?", once a day each, with you and awake. A rule broken today and not
+// yet known: they own up, or fib, by how honest they are (honesty), a little more honest for being asked straight; a fib the bottle shows up
+// is a lie. Nothing to hide: the truth, short or fine. Short on water, you can tell them to drink some now (drinkNow).
+function canAsk(S, what, now) {
+  if (!awakeWithYou(S) || S.ill || S.scene || S.cuddle) return false;
+  const day = dayOf(now, S.clock.tz);
+  if ((S.flags.asked || {})[what] === day) return false;
+  if (what === 'water') return localMin(now, S.clock.tz) >= 11 * 60 && water(S).day === day;
+  return !!(S.flags.lunchToday && S.flags.lunchToday.day === day);
+}
+function askHabit(S, what, now) {
+  advance(S, now, { present: true });
+  if (!canAsk(S, what, now)) return { ok: false, reason: 'notNow' };
+  return withRng(S, rng => {
+    const day = dayOf(now, S.clock.tz); S.flags.asked = Object.assign({}, S.flags.asked, { [what]: day });
+    const rule = ruleOfType(S, what), b = rule && S.breaches.find(x => x.rule === rule.id && x.status === 'unknown' && !x.denied && dayOf(x.t, S.clock.tz) === day);
+    const ask = youLine(S, 'ask_' + what), L = S.flags.lunchToday, fills = { dish: L ? L.dish : 'lunch' };
+    applyNeeds(S, { attention: 0.03 });
+    if (b) {
+      if (rng.chance(clamp(honesty(S) + 0.1, 0.05, 0.95))) {
+        b.status = 'known'; b.how = 'owned'; b.ownedAsked = true; b.knownAt = now;
+        S.evidence = S.evidence.filter(e => e.breach !== b.id); b.evidence = null;
+        Memory.add(S.memory, now, 'ownedAsked', { rule: b.rule }, 0.5);
+        return { ok: true, ask, answer: 'owned', text: line(S, what + '_owned', rng, { fills }), drink: what === 'water' };
+      }
+      b.denied = true;
+      return { ok: true, ask, answer: 'fib', text: line(S, what + '_fib', rng, { fills }) };
+    }
+    if (what === 'water') {
+      const W = water(S), m = localMin(now, S.clock.tz), M = S.schedule.meals, by = M && m >= Rules.minutesOf(M.dinner) ? 2 : M && m >= Rules.minutesOf(M.lunch) ? 1 : 0.5;
+      const short = W.drunk < by - 0.25 || W.h < WATER.thirsty;
+      return { ok: true, ask, answer: short ? 'short' : 'fine', text: line(S, short ? 'water_short' : W.drunk >= 2 ? 'water_lots' : 'water_fine', rng), drink: short };
+    }
+    return { ok: true, ask, answer: L.scrappy ? 'short' : 'fine', text: line(S, L.scrappy ? 'lunch_scrappyHonest' : L.work ? 'lunch_fineWork' : 'lunch_fine', rng, { fills }) };
+  });
+}
+// Screens in bed: once they're in bed, waiting to be tucked in, they're on their handheld under the covers or they're not (screenInBed):
+// with the rule, as it decides; without, now and then, the more playful. You come to tuck them in, and the glow gives them away (tuckIn);
+// asleep before you come, it's left on the pillow, switched on, for the morning.
+function screenInBed(S, TK, t1) {
+  const rule = ruleOfType(S, 'screens');
+  habitRng(S, r => {
+    TK.screen = r.chance(rule ? Rules.chance(rule, ruleCtx(S)) : 0.12 + 0.25 * S.sub.traits.playful);
+    TK.rule = rule ? rule.id : null;
+  });
+  if (TK.screen) applyNeeds(S, { rest: -0.02 });
 }
 
 // ── Night ──
@@ -2548,7 +2706,14 @@ function step(S, t0, t1, present, rng, ev) {
   if (S.ill && t1 >= S.ill.until) recover(S, t1, ev);
   const TK = S.flags.tuck;
   if (TK && !TK.paged && !TK.done && t1 <= TK.until && asleep(S) && !S.activity.nap && S.bond.status === 'together') { TK.paged = true; page(S, 'tuck', t1, line(S, 'page_tuck'), ev); }
-  if (TK && t1 > TK.until) { S.flags.tuck = null; if (!TK.done) { applyNeeds(S, { attention: -UNTUCKED }); S.flags.tuckStreak = 0; ev.push({ t: t1, type: 'untucked' }); } }
+  if (TK && TK.screen == null && !TK.done && t1 <= TK.until && asleep(S) && !S.activity.nap && !readingInBed(S) && S.bond.status === 'together') screenInBed(S, TK, t1);
+  if (TK && t1 > TK.until) {
+    S.flags.tuck = null;
+    if (!TK.done) { applyNeeds(S, { attention: -UNTUCKED }); S.flags.tuckStreak = 0; ev.push({ t: t1, type: 'untucked' }); }
+    // (asleep playing it, the rule broken: left on the pillow, or put away first thing)
+    const sr = TK.screen && !TK.done && TK.rule && ruleById(S, TK.rule);
+    if (sr) habitRng(S, r => { const b = outOfSight(S, r, sr, t1, false, { what: 'handheld' }); ev.push({ t: t1, type: 'breach', rule: sr.id, breach: b.id, how: b.how }); });
+  }
   // (up in the night with their handheld, left to it: put away, and back to sleep)
   const NO = S.flags.nightOwl; if (NO && (t1 >= NO.until || !asleep(S))) S.flags.nightOwl = null;
   // 1b. their own time
@@ -2569,6 +2734,7 @@ function step(S, t0, t1, present, rng, ev) {
   if (S.flags.remember) remembered(S, t1, present, ev);
   if (poorly && S.ill && !S.ill.up) S.room.tissues = Math.min(TISSUE_MAX, (S.room.tissues || 0) + TISSUE_RATE * hours);
   if (S.flags.tidiedFor) noticeTidy(S, t1, rng, ev);
+  waterStep(S, t0, t1, hours, m0, m1, present, ev);
   // 3. their mealtimes (S.schedule.meals: who makes it, by who's home), winding down, and fending for themselves, getting hungry:
   // something of their own, and the dishes left. Only once they're really hungry with a meal coming up, or waiting on you for one; poorly,
   // only once they're really hungry.
@@ -2738,6 +2904,7 @@ function workDone(S, t, present, rng, ev) {
 function comeHome(S, t, present, rng, ev) {
   S.activity = { kind: 'idle', since: t };
   ev.push({ t, type: 'home', text: present ? line(S, 'home_back', rng) : null });
+  cameHomeHungry(S, t, present, ev);
   const due = S.flags.dueOut || []; S.flags.dueOut = null;
   for (const id of due) { const r = ruleById(S, id); if (r && !S.ill) judge(S, r, t, dayOf(t, S.clock.tz), present, rng, ev); }
 }
@@ -3008,6 +3175,14 @@ function tuckIn(S, now, o) {
   if (!asleep(S) || S.activity.nap || !T || T.done || now > T.until) return { ok: false, reason: 'notNow' };
   return withRng(S, rng => {
     T.done = true; S.flags.tuckStreak = (S.flags.tuckStreak || 0) + 1;
+    // (on the handheld under the covers: the glow gives them away. Against the rule, that's it broken in front of you; without, just switched off)
+    let screen = null;
+    if (T.screen) {
+      T.screen = false;
+      const sr = T.rule && ruleById(S, T.rule);
+      if (sr) { const b = breach(S, rng, sr, 'caught', now); b.knownAt = now; screen = { breach: b.id, say: youLine(S, 'tuck_screenRule'), text: line(S, 'tuck_screenCaught', rng) }; }
+      else screen = { say: youLine(S, 'tuck_screen'), text: line(S, 'tuck_screenOff', rng) };
+    }
     // (o.reading: tucked in with their book still open, the lamp on, for you to sit with them while they read)
     if (!reading) stopPastime(S, now);
     applyNeeds(S, { attention: 0.1, structure: 0.02 }); applyRel(S, { comfort: 0.005 });
@@ -3015,7 +3190,7 @@ function tuckIn(S, now, o) {
     S.activity.wakeAt = Math.min(S.activity.wakeAt, usualWake(S));
     const nursed = nurse(S, now, 'tucked');
     Memory.add(S.memory, now, 'tucked', {}, 0.25);
-    return { ok: true, streak: S.flags.tuckStreak, nursed, lateChore: T.lateChore || null, reading, text: line(S, S.ill ? 'goodnight_ill' : reading ? 'goodnight_read' : 'goodnight', rng) };
+    return { ok: true, streak: S.flags.tuckStreak, nursed, lateChore: T.lateChore || null, reading, screen, text: line(S, S.ill ? 'goodnight_ill' : reading ? 'goodnight_read' : 'goodnight', rng) };
   });
 }
 // (reading in bed, tucked in already: the book down, the lamp off, and sleep)
@@ -4034,6 +4209,8 @@ function care(S, action, now, opts) {
     applyNeeds(S, D ? Object.assign({}, C.gives, { fed: D.fill }) : C.gives, k); S.last[action] = now; ate(S, D, k);
     // (a bath you give them is their wash for the day: it keeps a shower rule as well as one they take themselves)
     if (action === 'bath') { showered(S, now, []); today(S).washed = 'bath'; }
+    // (a glass of water: drunk down, more gratefully the more they needed it)
+    if (action === 'water') { const Wt = water(S); if (Wt.h < WATER.thirsty) key = 'care_waterThirsty'; Wt.h = c01(Wt.h + WATER.glass); }
     if (action === 'meal') { today(S).meals++; endMeal(S); }
     if (work) { applyNeeds(S, { attention: 0.06, fun: 0.05 }); applyRel(S, { desire: 0.01 }); Memory.add(S.memory, now, 'drawingPraised', {}, 0.3); }
     if (joined) applyNeeds(S, { attention: 0.06 });
@@ -5219,6 +5396,13 @@ function force(S, what, opts, now) {
         S.pending.push({ id: uid(S, 'p'), kind: 'talk', t, reason: why, text });
         Memory.add(S.memory, t, 'talkRaised', { reason: why }, 0.9); ev.push({ t, type: 'talk', reason: why, text }); break;
       }
+      // (thirsty: a headache coming on, the bottle drunk dry; and on the handheld in bed, waiting to be tucked in)
+      case 'thirst': { const Wt = water(S); Wt.h = 0.15; Wt.bottle = 0; break; }
+      case 'handheld': {
+        if (!asleep(S) || S.activity.nap) { stopPastime(S, t); goToSleep(S, t, null); }
+        const TK = S.flags.tuck || (S.flags.tuck = { from: t, until: t + TUCK_MINS * MIN, done: false });
+        TK.screen = true; TK.rule = (ruleOfType(S, 'screens') || {}).id || null; break;
+      }
       // (awake in the night with their handheld, as if you'd looked in at two in the morning: in bed for the night first, if they're not)
       case 'nightOwl': {
         if (!asleep(S) || S.activity.nap) { stopPastime(S, t); goToSleep(S, t, null); S.flags.tuck = null; }
@@ -5391,10 +5575,12 @@ function status(S) {
     pastime: S.pastime ? { what: S.pastime.what, at: S.pastime.at, until: S.pastime.until } : null, task: task(S),
     book: S.room.book ? { slot: S.room.book.slot, at: S.room.book.at, title: BOOKS[S.room.book.slot], read: S.room.book.read / S.room.book.of } : null,
     ill: !!S.ill, tuck: !!(S.flags.tuck && !S.flags.tuck.done && asleep(S) && S.clock.t <= S.flags.tuck.until), nightOwl: !!S.flags.nightOwl,
+    handheld: !!(S.flags.tuck && S.flags.tuck.screen && !S.flags.tuck.done && asleep(S) && S.clock.t <= S.flags.tuck.until), headache: headache(S),
+    bottle: S.water ? S.water.bottle : 1, askWater: canAsk(S, 'water', S.clock.t), askLunch: canAsk(S, 'lunch', S.clock.t),
     wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, dayTalk: canDayTalk(S, S.clock.t), earlyNight: canEarlyNight(S, S.clock.t), bedSoon: S.flags.bedSoon || null, feeling: feeling(S) };
 }
 
-const api = { answerPage, nightOpen, nightTalk, PAGES, UP_LAPSE, MEAL_PAGE, MEAL_SELF, COMING_MINS, windingDown, unground, groundServed, BACK_HALF, ASK_BACK_AGAIN, ASK_CUDDLE_AT, ASK_CUDDLE_AGAIN, illDrink, illFeel, illUp, onTheMend, illHas, MEND_HOURS, DRINK_GAP, DRINK_MINS, clearUp, TISSUE_RATE, TISSUE_MAX, illTalk, illWant, illMood, creamSoon, ILL_WANT_GAP, CREAM_SOON, illCuddleStart, illCuddleEnd, ILL_CUDDLE, canTalkThrough, talkThrough, RESENT, MEND_RATE, MEND_TO, KEPT_WORD, canOwnUp, ownUp, OWN_WITHIN, canCheckIn, checkIn, standBy, canChoose, letChoose, strictWeek, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, tvTogether, readingInBed, readJoinable, bookDown, canKiss, kiss, KISS_TAP, KISS_HOUR, cuddleStart, cuddleDo, cuddleTalk, cuddleAnswer, cuddleEnd, KISS, CUDDLE, MOOD, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceStake, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, raceOwed, youOwe, raceOwes, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, calledOut, maintain, maintSev, maintWeek, maintExpected, askedFor, MAINT_SEV, MAINT_WEEK, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+const api = { answerPage, nightOpen, nightTalk, water, drinkNow, askHabit, canAsk, HEADACHE, WATER, PAGES, UP_LAPSE, MEAL_PAGE, MEAL_SELF, COMING_MINS, windingDown, unground, groundServed, BACK_HALF, ASK_BACK_AGAIN, ASK_CUDDLE_AT, ASK_CUDDLE_AGAIN, illDrink, illFeel, illUp, onTheMend, illHas, MEND_HOURS, DRINK_GAP, DRINK_MINS, clearUp, TISSUE_RATE, TISSUE_MAX, illTalk, illWant, illMood, creamSoon, ILL_WANT_GAP, CREAM_SOON, illCuddleStart, illCuddleEnd, ILL_CUDDLE, canTalkThrough, talkThrough, RESENT, MEND_RATE, MEND_TO, KEPT_WORD, canOwnUp, ownUp, OWN_WITHIN, canCheckIn, checkIn, standBy, canChoose, letChoose, strictWeek, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, tvTogether, readingInBed, readJoinable, bookDown, canKiss, kiss, KISS_TAP, KISS_HOUR, cuddleStart, cuddleDo, cuddleTalk, cuddleAnswer, cuddleEnd, KISS, CUDDLE, MOOD, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceStake, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, raceOwed, youOwe, raceOwes, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, calledOut, maintain, maintSev, maintWeek, maintExpected, askedFor, MAINT_SEV, MAINT_WEEK, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSchedule, dayDefaults, fromHome, editTerms, askTerm, termWait, TERM_AGAIN, TERM_TRUST, editYou, youLook, IDENTITY, PRESENTS, YOU_LOOK, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, consent, gates, gateOpen, bidAnswer, GATE, TIER, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, cornerCheck, cornerChoose, cornerBack, cornerStrain, cornerCan, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_FADE, TENDER_MIN, tenderFor, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;

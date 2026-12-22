@@ -250,6 +250,31 @@ const SUB = {
     night_you: ['…What are *you* doing up?', '*squints at you over the glow* …What are *you* doing up?', 'I could ask you the same thing.'],
     night_caught: ['And you’re on yours.', '*nods at your phone* Says you.', 'You’re literally holding yours.'],
     night_deal: ['Deal. *the glow goes out* Night.', '…Deal. Night, you.', '*tucks it under the pillow* Night.'],
+    // (proud of themselves: the second bottle of water, a proper lunch; and what they say to a well done, or a nod)
+    page_proudWater: ['Second bottle done!', 'Two bottles. Both gone. Just saying.', 'That’s my second bottle of water. Gold star?'],
+    page_proudLunch: ['Made a proper lunch! {dish}.', 'Proper lunch: {dish}. Not a crisp in sight.', '{dish} for lunch. A real one.'],
+    page_proudThanks: ['*beams* Thank you.', 'Hee. Thanks.', '*glows a bit* I’ll keep it up.'],
+    page_proudOk: ['Mm. Okay.', 'Right. Yes.', '*a small nod*'],
+    // (water: asked how they're doing, owned up, fibbed, short, fine, lots; drinking some now; a glass from you)
+    water_owned: ['…Not really. The bottle’s still mostly full.', '*looks at the bottle* …No. Barely.', 'Honestly? Hardly any.'],
+    water_fib: ['Loads!', 'Yep, plenty.', 'Tons. I’m practically sloshing.'],
+    water_short: ['…Not as much as I should.', 'Some. Not loads.', 'I keep forgetting.'],
+    water_fine: ['Yes. A bottle so far.', 'I’m on it. Bottle’s going down.', 'Yep, keeping up.'],
+    water_lots: ['Two bottles! Well, nearly three.', 'Loads. I’m very hydrated.', 'Second bottle’s gone. I’m a model citizen.'],
+    water_drank: ['*takes a long swig* …Better.', '*drinks* Okay, okay. Happy?', '*gulps half of it* Oh. I needed that.'],
+    care_water: ['*sips* Thanks.', 'Thank you. *drinks*', '*drinks it down* Mm.'],
+    care_waterThirsty: ['*gulps it all down* …I didn’t know how much I needed that.', 'Oh, thank you. My head’s been pounding.', '*drains the glass* More, please?'],
+    // (lunch: scrappy, and said so; asked about it, owned up or fibbed, or the truth)
+    lunch_scrappy: ['Crisps and a biscuit. That’s lunch.', '*eats crisps over the sink*', 'Couldn’t be bothered. Crisps.'],
+    lunch_scrappyWaited: ['I paged you… so it’s crisps.', 'Nobody came. Crisps it is.', 'I waited. Then I gave up and had crisps.'],
+    lunch_owned: ['…Crisps. And a biscuit.', 'Not a proper one. I just grabbed something.', '*sheepish* Crisps.'],
+    lunch_fib: ['{dish}! A proper one.', 'Oh, a proper lunch. Obviously.', 'Something healthy. Definitely.'],
+    lunch_scrappyHonest: ['Crisps, if I’m honest.', 'Just {dish}. I know.', 'Not much. {dish}.'],
+    lunch_fine: ['{dish}. A proper one.', 'I made {dish}.', '{dish}. It was good, actually.'],
+    lunch_fineWork: ['{dish}.', 'Just {dish}. It was fine.', '{dish}, at my desk.'],
+    // (tucked in, on the handheld under the covers: caught at it, against the rule; or just switched off)
+    tuck_screenCaught: ['*the glow goes out, too late* …I was just turning it off.', '*freezes* …Hi. It’s off. It’s off now.', '*shoves it under the pillow* What handheld?'],
+    tuck_screenOff: ['Just finishing a level… okay. *switches it off*', 'One sec— okay. Done.', '*clicks it off* Sorry. Hi.'],
     page_upLateReply: ['I know, I know. Sorry.', 'The alarm and I aren’t speaking.', '*sheepish* It won’t happen again. Probably.'],
     page_mealComing: ['Yay.', 'Thank you!', 'I’ll set the table.'],
     self_fedWaited: ['Got fed up waiting. Making {dish}.', 'I paged you… {Dish}, then.', 'I’ll make my own. {Dish}.'],
@@ -1095,6 +1120,16 @@ const YOU = {
   night_fair: ['…Fair point.', '…Okay. Fair.', '…Touché.'],
   night_first: ['I asked first.', 'Don’t change the subject.'],
   night_deal: ['We’re as bad as each other. Screens off, and sleep?', 'Both of us, then. Off, and sleep?', 'Mine down if yours is. Sleep?'],
+  // (proud pages: a well done, or a nod)
+  page_proudPraise: ['Well done. I’m proud of you.', 'Look at you. Well done.', 'That’s my good one. Well done.'],
+  page_proudNod: ['Good.', 'Mm, good.'],
+  // (asking about their habits; and telling them to drink some now)
+  ask_water: ['Have you been drinking water?', 'How’s the water going today?', 'Drinking enough water?'],
+  ask_lunch: ['What did you have for lunch?', 'What was lunch today?'],
+  water_drinkNow: ['Drink some now, then.', 'Have some now. Go on.', 'A few big gulps, now.'],
+  // (tucking them in, with a glow under the covers)
+  tuck_screenRule: ['What’s that glow under the covers?', 'Is that a screen I see?', 'Handheld. Now.'],
+  tuck_screen: ['Off now. Bedtime.', 'Time to put that away.'],
   page_morning: ['Morning, sleepyhead.', 'Morning. Sleep well?', 'Morning, you.'],
   page_overslept: ['You overslept.', 'Afternoon, is it?', 'Bit of a lie-in, was it?'],
   page_coming: ['Coming up. Give me a minute.', 'On it.', 'Yes. Coming up.'],

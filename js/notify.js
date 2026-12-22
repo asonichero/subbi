@@ -3,6 +3,7 @@
 // and the moments worth a ping are picked out: what's waiting on you, often against the clock. Never a rule broken: that's for you to find.
 //   · up: their page in the morning, up (js/world.js, pages)
 //   · meal: a mealtime, you home, and waiting on you for it; eating: having their lunch, you at work (off unless you turn it on)
+//   · proud: proud of themselves (the second bottle of water done, a proper lunch made), for a well done
 //   · wind: winding down for the night, at its time
 //   · ask: something they ask for, while home and up (what it is only if you've said to show it: a lock screen is seen by others)
 //   · tuck: into bed, paging you to tuck them in
@@ -38,6 +39,7 @@ const KINDS = [
   { k: 'lines', label: 'Lines to check', on: true },
   { k: 'meal', label: 'Mealtimes', on: true },
   { k: 'wind', label: 'Winding down', on: true },
+  { k: 'proud', label: 'Proud of {themself}', on: true },
   { k: 'missing', label: 'Missing you', on: true },
   { k: 'eating', label: 'Having lunch while you’re at work', on: false },
   { k: 'drawing', label: 'A drawing to show you', on: false },
@@ -52,12 +54,12 @@ function settings(saved) {
   return { on: !!s.on, kinds: Object.assign(d.kinds, k), quiet: Object.assign(d.quiet, s.quiet || {}), cap: s.cap > 0 ? s.cap : d.cap, reveal: !!s.reveal };
 }
 // (what's said: their name on top, and a plain line under it; what they're asking for, only if you've said to show it)
-const PAGED = { up: 'Paged you: up.', meal: 'Paged you: hungry.', wind: 'Paged you: winding down.', tuck: 'Getting into bed. Tuck {them} in?', eating: 'Paged you: having {their} lunch.' };
+const PAGED = { up: 'Paged you: up.', meal: 'Paged you: hungry.', wind: 'Paged you: winding down.', tuck: 'Getting into bed. Tuck {them} in?', eating: 'Paged you: having {their} lunch.', proud: 'Paged you: proud of {themself}.' };
 const ASK = { illTv: 'Asking for the telly.', illBook: 'Asking for a book.', illUp: 'Asking to get up.', cuddle: 'Asking for a cuddle.' };
 const ASK_SHOWN = { salve: 'Asking for some cream.', maintenance: 'Asking for {their} maintenance.', scene: 'Asking for a spanking, in fun.', treat: 'Asking for a treat.', privileges: 'Asking for {their} privileges back.' };
 function words(kind, e, reveal) {
   switch (kind) {
-    case 'up': case 'meal': case 'wind': case 'tuck': case 'eating': return e.msg ? `Paged you: “${e.msg}”` : PAGED[kind];
+    case 'up': case 'meal': case 'wind': case 'tuck': case 'eating': case 'proud': return e.msg ? `Paged you: “${e.msg}”` : PAGED[kind];
     case 'ask': return ASK[e.what] || (reveal && ASK_SHOWN[e.what]) || 'Asking for something.';
     case 'talk': return 'Needs to talk to you.';
     case 'ill': return 'Woke up with a cold, and is staying in bed.';
@@ -90,6 +92,7 @@ function faceOf(e, S) {
       if (e.what === 'tuck') return 'soft';
       if (e.what === 'wind') return 'calm';
       if (e.what === 'eating') return 'content';
+      if (e.what === 'proud') return 'happy';
       const m = World.status(S).mood; return m < 0.35 ? 'sad' : e.what === 'meal' ? (m > 0.6 ? 'soft' : 'wistful') : m > 0.6 ? 'happy' : 'neutral';
     }
     case 'request': { const p = S.pending.find(x => x.id === e.id) || {}; return p.what === 'scene' ? 'smug' : p.whine ? 'pout' : p.grounded || p.what === 'privileges' ? 'wistful' : 'shy'; }

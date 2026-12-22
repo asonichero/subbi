@@ -68,6 +68,7 @@ const CARE = {
   cuddle: { label: 'Cuddle', gives: { attention: 0.25, rest: 0.02 }, tau: 0.4 },
   play: { label: 'Play', gives: { fun: 0.35, attention: 0.1, rest: -0.02 }, tau: 1 },
   tidy: { label: 'Tidy up together', gives: { structure: 0.05, attention: 0.06 }, tau: 4 },
+  water: { label: 'A glass of water', gives: { attention: 0.02 }, tau: 0.5 },
 };
 // (how much of it this gives, 0.2–1: the sooner after the last, the less)
 function effect(action, sinceLastHours) {
