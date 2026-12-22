@@ -16,6 +16,7 @@ const ART = {
   structure: ['.kkkkkkk.', '.kwwwwwk.', '.kwkkwwk.', '.kwwwwwk.', '.kwkkkwk.', '.kwwwwwk.', '.kwkkwwk.', '.kkkkkkk.'],
   fun: ['....k....', '...kyk...', 'kkkkykkkk', 'kyyyyyyyk', '.kyyyyyk.', '..kyyyk..', '.kyykyyk.', '.kk...kk.'],
   // care
+  calendar: ['.k.....k.', 'kkkkkkkkk', 'krrrrrrrk', 'kkkkkkkkk', 'kwGwrwGwk', 'kwwwwwwwk', 'kwGwGwrwk', 'kkkkkkkkk'],
   water: ['.k.....k.', '.kwcccck.', '.kwcccck.', '.kwcccck.', '..kccck..', '..kccck..', '..kccck..', '..kkkkk..'],
   meal: ['..k.k.k..', '..k.k.k..', '..kkkkk..', '...kkk...', 'kkkkkkkkk', 'kwwoowwwk', '.kwwwwwk.', '..kkkkk..'],
   snack: ['....kk...', '...kG....', '.kkkkkk..', 'krrrrrrk.', 'krwrrrrk.', 'krrrrrrk.', '.krrrrk..', '..kkkk...'],

@@ -584,6 +584,7 @@ function awakeChips(chip, asSheet) {
     if (p.kind === 'drawing') chip('e_heart', 'A drawing to show you', drawingFlow);
     if (p.kind === 'brat') chip(p.playful ? 'e_note' : p.act === 'sulk' ? 'e_cloud' : p.act === 'mischief' ? 'e_note' : 'e_anger', p.later ? `Later: ${(PLAY[p.act] || 'cheek').toLowerCase()}` : (p.playful ? PLAY : BRAT)[p.act] || 'Bratting', () => bratFlow(p.id));
     if (p.kind === 'request') chip(REQ_ICON[p.what] || 'treat', REQ_CHIP[p.what] || 'Asking for a treat', () => requestFlow(p.id));
+    if (p.kind === 'review') chip('calendar', `${name()} wants to look over the week`, reviewFlow, 'hot');
     if (p.kind === 'page') chip('pager', `Paged you: “${p.text}”`, () => pageFlow(p.id), p.what === 'meal' ? 'hot' : null);
   }
   for (const e of S.evidence.filter(x => !x.gone)) {
@@ -1561,11 +1562,58 @@ function calendarSheet(week) {
     const key = el('div', 'calkey');
     for (const m of World.CAL_MARKS) { const k = el('span'); k.appendChild(el('b', 'm-' + m, CAL_GLYPH[m])); k.appendChild(document.createTextNode(' ' + CAL_SAY[m])); key.appendChild(k); }
     body.appendChild(key);
+    // (the review, waiting: look it over together; or mid-week, a pattern: talk about it, or maintenance now)
+    if (week === 0 && S.pending.some(p => p.kind === 'review')) body.appendChild(btn('Look over the week together', 'wide primary', () => { sh.close(); flow(reviewFlow); }));
+    else if (week === 0) {
+      const pat = World.weekPattern(S, Clock.now());
+      if (pat) {
+        body.appendChild(el('p', null, pat.label ? `“${pat.label}”: that’s a pattern this week.` : 'Several things left unanswered in two days: that’s a pattern.'));
+        const row = el('div', 'row');
+        row.appendChild(btn('Talk about it', '', () => { sh.close(); flow(() => weekFlow('talk')); }));
+        if (S.sub.limits.consequences.includes('spanking')) row.appendChild(btn('Maintenance, now', '', () => { sh.close(); flow(() => weekFlow('maintenance')); }));
+        body.appendChild(row);
+        body.appendChild(el('p', 'small', 'Maintenance now counts as the week’s: it answers for what’s open, and the review won’t ask for it again.'));
+      }
+    }
     const nav = el('div', 'row');
     if (week > -11) nav.appendChild(btn('‹ Week before', 'small', () => { sh.close(); calendarSheet(week - 1); }));
     if (week < 0) nav.appendChild(btn('Week after ›', 'small', () => { sh.close(); calendarSheet(week + 1); }));
     body.appendChild(nav);
   });
+}
+// The review: they ask how the week was; you look it over together. What's offered goes by how it went (World.reviewOpen); maintenance from
+// here is as firm as the week calls for, and answers for what was left open.
+const REVIEW_OPT = { praise: 'Praise {them}', treat: 'Praise, and a treat', nod: 'A nod: good week', talk: 'Talk it over', maintenance: 'Maintenance', leave: 'Leave it there' };
+const GRADE_SAY = { good: 'A good week', mixed: 'A mixed week', poor: 'A poor week' };
+async function reviewFlow() {
+  const r = World.reviewOpen(S, Clock.now()); save(); refresh();
+  if (!r.ok) return toast('Nothing to look over just now.');
+  const R = r.report, D = talker();
+  let o;
+  try {
+    await D.line({ who: 'sub', text: r.text, expr: R.grade === 'good' ? 'happy' : r.expect ? 'shy' : R.grade === 'poor' ? 'sad' : 'shy' });
+    const sum = `${GRADE_SAY[R.grade]}: ${R.kept} kept${R.unanswered ? `, ${R.unanswered} left unanswered` : ''}${R.worst.length ? `. Most missed: ${R.worst.join(', ').toLowerCase()}` : ''}.`;
+    toast(sum + (r.answered ? ' Maintenance was given midweek.' : ''), 4200);
+    o = await D.choose(r.opts.map(v => ({ label: pn(REVIEW_OPT[v]), v })));
+    const a = World.reviewAnswer(S, o.v, Clock.now()); save(); refresh();
+    if (a.maintenance) { await D.line({ who: 'you', text: a.say, react: 'shy' }); }
+    else {
+      await D.line({ who: 'you', text: a.say, react: o.v === 'leave' ? 'shy' : 'happy' });
+      await D.line({ who: 'sub', text: a.text, expr: ['praise', 'treat', 'nod'].includes(o.v) ? 'happy' : 'shy' });
+      if (o.v === 'praise' || o.v === 'treat') { Sound.play('care'); room.emote('e_sparkle', 2.2, 'Proud of {their} week.'); }
+    }
+  } finally { D.close(); }
+  if (o && o.v === 'maintenance') await maintenanceFlow({ review: true });
+}
+async function weekFlow(how) {
+  const r = World.weekTalk(S, how, Clock.now()); save(); refresh();
+  if (!r.ok) return toast(r.reason === 'terms' ? 'A spanking isn’t in {their} terms.' : 'Nothing to talk about just now.');
+  const D = talker();
+  try {
+    await D.line({ who: 'you', text: r.say, react: 'shy' });
+    if (!r.maintenance) await D.line({ who: 'sub', text: r.text, expr: 'shy' });
+  } finally { D.close(); }
+  if (r.maintenance) await maintenanceFlow({ review: true });
 }
 // (the fridge, tapped: their drawings on it, each with when it went up; one can come down)
 function fridgeSheet() {
@@ -2721,7 +2769,10 @@ function dynamicSheet() {
   if (modal || atWork()) return;
   sheet('Dynamic', (body, sh) => {
     const l = el('div', 'list');
-    for (const id of SCENE_LIST.filter(id => World.SCENES[id].group === 'dynamic')) {
+    // (maintenance comes through their week, on the calendar: the review, or a pattern mid-week)
+    const wk = btn('', 'wide scenepick', () => { sh.close(); calendarSheet(0); });
+    wk.append(el('b', null, 'Maintenance: see {their} week'), el('small', null, 'It comes through the calendar on the fridge: at the week’s review, or when a pattern shows midweek.')); l.appendChild(wk);
+    for (const id of SCENE_LIST.filter(id => World.SCENES[id].group === 'dynamic' && id !== 'maintenance')) {
       const on = id !== 'asked' || World.askedFor(S, Clock.now());
       const b = btn('', 'wide scenepick', () => { sh.close(); flow(() => (id === 'maintenance' ? maintenanceFlow() : sceneFlow(id))); });
       b.append(el('b', null, sceneTitle(id)), el('small', null, on ? SCENE_ABOUT[id] : 'Once {theyve} asked for one.')); b.disabled = !on; l.appendChild(b);
@@ -2794,12 +2845,12 @@ async function correctedFlow(out, res) {
 // busy), even with marks still fresh. Your line and their answer, then across your knee, as a correction is, their word alone stopping it:
 // warmed up first, and the rest, Count them included, is yours. Then its verdict (light is fine; more than twice in a week is too much,
 // however light) and aftercare, always: nothing follows it.
-async function maintenanceFlow() {
+async function maintenanceFlow(o) {
   const r = World.maintain(S, Clock.now()); save(); refresh();
   if (!r.ok) { if (r.text) bubble(r.text, 'shy'); else toast(r.reason === 'terms' ? 'A spanking isn’t in {their} terms.' : REFUSED[r.reason] || 'Not now.'); return; }
   const sc = S.scene, D = talker();
   try {
-    await D.line({ who: 'you', text: r.you, react: 'shy' });
+    if (!(o && o.review)) await D.line({ who: 'you', text: r.you, react: 'shy' });
     await D.line({ who: 'sub', text: r.text, expr: ROLE_FACE[r.manner] || 'shy' });
   } finally { D.close(); }
   const res = await Spank.open(spankAt(r, { voice: sceneVoice(sc, r.place), say: sayF, attitude: r.attitude, gate: gateOf(r.open, r.offer) }));
@@ -3336,7 +3387,7 @@ function helpSheet() {
       ['away', 'Time together', `The telly, a game, a book or a drawing, started or joined, is time with ${P.them} for as long as you choose: a bar fills while you keep the app open (a focus timer: get on with your own thing alongside ${P.them}). Stay the whole time and it means the most; leave early and it’s only less.`],
       ['rule', 'Rules', `Your rules are the list at the top of the room. ${cap(P.they)}’ll keep some and break some. You might catch ${P.them} at it, ${P.they} might own up, or there’ll be something to find (Look around: the magnifying glass beside {them}). Ask about it, and see if ${P.they}’${P.is === 'are' ? 're' : 's'} honest.`],
       ['warning', 'Correcting', `Anything to answer for is listed under Correct. Fit matters: too harsh, or for nothing, and ${P.they} resent${P.s} it; too soft, and it doesn’t land. Afterwards, aftercare.`],
-      ['spanking', 'The dynamic, and role play', `Correct also has the dynamic (maintenance, yours to call; a spanking ${P.they} asked for; one because you want to) and role play. Any spanking starts with your hand: implements are to hand once {theyre} warm. Count them when you like. Maintenance is a correction, ${P.their} word stopping it. The rest is play: ${P.they} can say no, and nothing goes on the list. Warm up first, steady and firm, then build: past the edge it feels real, and that’s the point. ${cap(P.they)}’ll call yellow if it’s too fast, too hard, or the implement isn’t feeling good: put it right and ${P.they}’ll say green. Ignore it and it’s red, and red stops it. Ask ${P.their} colour any time.`],
+      ['spanking', 'The dynamic, and role play', `Correct also has the dynamic (a spanking ${P.they} asked for; one because you want to) and role play. Maintenance comes through ${P.their} week: the calendar on the fridge, at the review or when a pattern shows. Any spanking starts with your hand: implements are to hand once {theyre} warm. Count them when you like. Maintenance is a correction, ${P.their} word stopping it. The rest is play: ${P.they} can say no, and nothing goes on the list. Warm up first, steady and firm, then build: past the edge it feels real, and that’s the point. ${cap(P.they)}’ll call yellow if it’s too fast, too hard, or the implement isn’t feeling good: put it right and ${P.they}’ll say green. Ignore it and it’s red, and red stops it. Ask ${P.their} colour any time.`],
       ['salve', '{Their} marks', `While there are any, tap ${name()} to look at them: yours to see, as much as to give. Cream (from Care, or as the spanking ends) eases sitting on them for a few hours, and they heal twice as fast while it’s working: the marks go sooner, and so does the tenderness after them. Looking tells you when each will be gone. ${cap(P.they)} might ask for it.`],
       ['e_heart', '{Their} word', 'It stops anything, at once. Nothing you do can override it. Needed too often, {theyll} want to talk.'],
       ['e_exclaim', 'What needs you', 'Notes over the room: something to deal with, or to answer. Tap one to see to it.'],
@@ -3659,7 +3710,7 @@ function sandboxSheet() {
     body.appendChild(segOf(Object.entries(PLAY), () => false, k => { sh.close(); force('brat', { act: k, present: true, playful: true }); }));
     body.appendChild(el('div', 'group', 'Other things'));
     const other = [['request', 'Ask for a treat', () => force('request')], ['sleep', 'Go to bed', () => force('sleep')], ['wake', 'Wake up', () => force('wake')], ['nap', 'Have a nap', () => force('nap')],
-      ['upLate', 'Stay up late', () => force('upLate')], ['nightOwl', 'Up at 2am', () => force('nightOwl', { mins: 30 })], ['thirst', 'Thirsty', () => force('thirst')], ['handheld', 'Handheld in bed', () => force('handheld')], ['pageUp', 'Page you: up', () => force('page', { what: 'up' })], ['pageMeal', 'Page you: hungry', () => force('page', { what: 'meal', meal: 'lunch' })],
+      ['upLate', 'Stay up late', () => force('upLate')], ['nightOwl', 'Up at 2am', () => force('nightOwl', { mins: 30 })], ['thirst', 'Thirsty', () => force('thirst')], ['review', 'Week review', () => force('review')], ['handheld', 'Handheld in bed', () => force('handheld')], ['pageUp', 'Page you: up', () => force('page', { what: 'up' })], ['pageMeal', 'Page you: hungry', () => force('page', { what: 'meal', meal: 'lunch' })],
       ['pageWind', 'Page you: winding down', () => force('page', { what: 'wind' })], ['pageTuck', 'Page you: tuck me in', () => force('page', { what: 'tuck' })], ['out', S.activity.kind === 'out' || S.activity.kind === 'working' ? 'Done with work' : 'Off to work',
         () => force('out', S.activity.kind === 'out' || S.activity.kind === 'working' ? { on: false, present: SBX.here } : { hours: 8, present: SBX.here })], ['mess', 'Make a mess', () => force('mess', { mess: 0.8 })], ['tidy', 'Tidy the room', () => force('mess', { mess: 0 })],
       ['marks', 'Fresh marks', () => force('marks', { cheekL: 0.7, cheekR: 0.7, sitspotL: 0.8, sitspotR: 0.8, thighsL: 0.3, thighsR: 0.3 })], ['clear', 'Clear the marks', () => force('marks', {})],

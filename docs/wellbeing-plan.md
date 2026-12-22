@@ -153,7 +153,7 @@ Your idea: a poor week opens maintenance as an option at the review, and tapping
 4. Water in place of cleanliness, with the bottle and the rule; a proper lunch; no screens in bed. **Built** (design.md, "Habits"); the bottle stands on the table, the crisp packet's left on the table where it can be seen, the screen is the same handheld as at night, and lunch only changes with the rule set.
 5. Doing it together: tidying, the desk, winding down, and the walk.
 6. They ask about you.
-7. Their week: the calendar, the review, and the maintenance change. The calendar's up early (design.md, "The calendar"): on the fridge's top door, the drawings moved to the bottom door. The review and the maintenance change are still to come.
+7. Their week: the calendar, the review, and the maintenance change. **Built** (design.md, "The calendar" and "The review"): the calendar on the fridge's top door, the drawings moved to the bottom door; the review on the review day; maintenance through the calendar only.
 
 ## Decided
 1. **Maintenance** only through the calendar.

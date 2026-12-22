@@ -220,3 +220,35 @@ test('calendar: the week’s rules kept or broken, up and to bed on time, only w
   // (an older save, with no calendar: filled in from its breaches)
   delete S.calendar; assert.ok(World.calendar(S, 0).rows.length); assert.ok(S.calendar.days);
 });
+
+test('review: on the review day they ask; graded on what wasn’t answered; maintenance from it settles the week; leaving a poor one costs', () => {
+  const S = make({ rules: [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'water' }] });
+  S.schedule.review = { day: 0, time: '19:00' };
+  // (to Sunday evening, six days in: they ask)
+  const ev = [];
+  for (let h = 12; h <= 6 * 24 + 19; h += 6) { ev.push(...runTo(S, Math.min(at(h % 24, 0, Math.floor(h / 24)), at(19, 30, 6)), true)); for (const k of Object.keys(S.needs)) S.needs[k] = Math.max(S.needs[k], 0.75); if (S.bond.status === 'talk') S.bond.status = 'together'; }
+  ev.push(...runTo(S, at(19, 30, 6), true));
+  assert.ok(ev.some(e => e.type === 'page' && e.what === 'review'), S.bond.status + ' ' + S.activity.kind);
+  assert.ok(S.pending.some(p => p.kind === 'review'));
+  S.activity = { kind: 'idle', since: S.clock.t }; S.pastime = null;
+  // (a poor week: things left open)
+  const water = S.rules.find(r => r.type === 'water');
+  for (let i = 0; i < 6; i++) { World.force(S, 'breach', { type: 'water', how: 'caught' }, S.clock.t - i * HOUR); }
+  const o = World.reviewOpen(S, S.clock.t + MIN);
+  assert.ok(o.ok); assert.equal(o.report.grade, 'poor'); assert.ok(o.report.unanswered >= 5);
+  assert.deepEqual(o.opts, ['maintenance', 'talk', 'leave']); assert.ok(said(o.expect ? 'review_poorExpect' : 'review_poor', o.text));
+  const a = World.reviewAnswer(S, 'maintenance', S.clock.t + 2 * MIN); assert.ok(a.maintenance);
+  const m = World.maintain(S, S.clock.t + 3 * MIN); assert.ok(m.ok, JSON.stringify(m)); assert.ok(m.sev >= 2, String(m.sev)); assert.ok(S.scene.review.length >= 5);
+  const ids = S.scene.review.slice();
+  World.spanked(S, { hits: 40, peak: 0.6, outcome: 'done', marks: { cheekL: 0.4, cheekR: 0.4 }, defiance: { from: 0.3, to: 0.1 }, moves: [] }, S.clock.t + 10 * MIN);
+  assert.ok(ids.every(id => ['dealt', 'slid', 'excused'].includes(S.breaches.find(b => b.id === id).status)));
+  assert.ok(!S.pending.some(p => p.kind === 'review'));
+  // (a good week: praise; no maintenance on offer)
+  const G = make({ rules: [{ type: 'water' }] }); runTo(G, at(19, 0, 4), true); World.force(G, 'review', {}, G.clock.t);
+  G.breaches.forEach(b => { if (b.status === 'known') b.status = 'dealt'; });
+  const g = World.reviewOpen(G, G.clock.t + MIN);
+  if (g.report.grade === 'good') { assert.ok(!g.opts.includes('maintenance')); const p = World.reviewAnswer(G, 'praise', G.clock.t + 2 * MIN); assert.ok(said('review_praised', p.text)); }
+  // (left waiting six hours: it lapses)
+  const L = make({ rules: [{ type: 'water' }] }); runTo(L, at(12, 0, 1), true); World.force(L, 'review', {}, L.clock.t);
+  const lev = runTo(L, L.clock.t + 7 * HOUR, true); assert.ok(lev.some(e => e.type === 'reviewLapsed')); assert.ok(!L.pending.some(p => p.kind === 'review'));
+});

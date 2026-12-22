@@ -40,6 +40,7 @@ const KINDS = [
   { k: 'meal', label: 'Mealtimes', on: true },
   { k: 'wind', label: 'Winding down', on: true },
   { k: 'proud', label: 'Proud of {themself}', on: true },
+  { k: 'review', label: 'Looking over the week', on: true },
   { k: 'missing', label: 'Missing you', on: true },
   { k: 'eating', label: 'Having lunch while you’re at work', on: false },
   { k: 'drawing', label: 'A drawing to show you', on: false },
@@ -54,12 +55,13 @@ function settings(saved) {
   return { on: !!s.on, kinds: Object.assign(d.kinds, k), quiet: Object.assign(d.quiet, s.quiet || {}), cap: s.cap > 0 ? s.cap : d.cap, reveal: !!s.reveal };
 }
 // (what's said: their name on top, and a plain line under it; what they're asking for, only if you've said to show it)
-const PAGED = { up: 'Paged you: up.', meal: 'Paged you: hungry.', wind: 'Paged you: winding down.', tuck: 'Getting into bed. Tuck {them} in?', eating: 'Paged you: having {their} lunch.', proud: 'Paged you: proud of {themself}.' };
+const PAGED = { up: 'Paged you: up.', meal: 'Paged you: hungry.', wind: 'Paged you: winding down.', tuck: 'Getting into bed. Tuck {them} in?', eating: 'Paged you: having {their} lunch.', proud: 'Paged you: proud of {themself}.', review: 'How was our week?' };
 const ASK = { illTv: 'Asking for the telly.', illBook: 'Asking for a book.', illUp: 'Asking to get up.', cuddle: 'Asking for a cuddle.' };
 const ASK_SHOWN = { salve: 'Asking for some cream.', maintenance: 'Asking for {their} maintenance.', scene: 'Asking for a spanking, in fun.', treat: 'Asking for a treat.', privileges: 'Asking for {their} privileges back.' };
 function words(kind, e, reveal) {
   switch (kind) {
     case 'up': case 'meal': case 'wind': case 'tuck': case 'eating': case 'proud': return e.msg ? `Paged you: “${e.msg}”` : PAGED[kind];
+    case 'review': return e.msg || PAGED.review;
     case 'ask': return ASK[e.what] || (reveal && ASK_SHOWN[e.what]) || 'Asking for something.';
     case 'talk': return 'Needs to talk to you.';
     case 'ill': return 'Woke up with a cold, and is staying in bed.';

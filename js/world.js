@@ -375,6 +375,9 @@ function calStatus(S, id) {
 }
 function calendar(S, week) {
   const today = dayOf(S.clock.t, S.clock.tz), monday = today - ((today + 3) % 7) + 7 * (week || 0), days = [0, 1, 2, 3, 4, 5, 6].map(i => monday + i);
+  return Object.assign({ from: monday, today }, calCells(S, days));
+}
+function calCells(S, days) {
   const C = calInit(S).days, rows = [{ key: 'up', label: 'Up on time' }];
   if (!ruleOfType(S, 'bedtime')) rows.push({ key: 'bed', label: 'To bed on time' });
   for (const r of S.rules) rows.push({ key: 'r:' + r.id, label: Rules.label(r) });
@@ -389,7 +392,101 @@ function calendar(S, week) {
     if (x.ill) marks.push('ill');
     return marks.sort((a, b) => CAL_MARKS.indexOf(a) - CAL_MARKS.indexOf(b))[0] || null;
   });
-  return { from: monday, days, rows, cells, today };
+  return { days, rows, cells };
+}
+
+// ── The review: looking over their week together ──
+// On the review day, at its time (their schedule), awake, home and well, they ask "How was our week?" It keeps for six hours, then lapses
+// (a little hurt: you didn't come). Looked over, the last seven days are graded on what wasn't answered for: what's been dealt with, let go
+// or owed a spanking doesn't count against them again. Good: praise, a treat too, or a nod. Mixed: a talk, or light maintenance. Poor:
+// maintenance, firmer the poorer, or a talk, or leave it (and leaving a poor week costs, as letting things slide does). Maintenance from the
+// review settles the week's open breaches as dealt with; what slid is marked looked over. After two poor weeks they expect it at a poor
+// review; a talk instead surprises them. Mid-week, a pattern on the calendar (one row missed three times, or three things unanswered in two
+// days) opens a talk or maintenance there and then, and maintenance then counts as the week's. More than twice in seven days stays harsh.
+//   World.weekReport(S, now) → { grade, kept, lapses, unanswered, ids, worst } · World.reviewOpen(S, now) → { ok, report, opts, expect, text }
+//   · World.reviewAnswer(S, how, now) → { ok, say, text, maintenance? } (how: praise | treat | nod | talk | maintenance | leave)
+//   · World.weekPattern(S, now) → { label } | null · World.weekTalk(S, how, now) (how: talk | maintenance)
+const REVIEW_LAPSE = 6 * HOUR, LAPSE_MARKS = ['broken', 'slid', 'late', 'owned'];
+function weekReport(S, now, span) {
+  const today = dayOf(now, S.clock.tz), n = span || 7, days = Array.from({ length: n }, (_, i) => today - n + 1 + i), c = calCells(S, days);
+  const from = (days[0] * 1440 + S.clock.tz) * MIN, cnt = {}, per = [];
+  for (const r of c.rows) { let bad = 0; for (const m of c.cells[r.key]) if (m) { cnt[m] = (cnt[m] || 0) + 1; if (LAPSE_MARKS.includes(m)) bad++; } per.push([r.label, bad]); }
+  const open = S.breaches.filter(b => b.t >= from && b.t <= now && ((b.status === 'known' && !b.owed) || (b.status === 'slid' && !b.reviewed)));
+  const kept = cnt.kept || 0, lapses = (cnt.broken || 0) + (cnt.slid || 0) + 0.5 * ((cnt.owned || 0) + (cnt.late || 0)), ratio = lapses / Math.max(1, kept + lapses);
+  const grade = open.length <= 1 && ratio < 0.15 ? 'good' : open.length >= 5 || ratio >= 0.35 ? 'poor' : 'mixed';
+  const worst = per.filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x[0]);
+  return { grade, kept, lapses: r3(lapses), unanswered: open.length, ids: open.map(b => b.id), worst, most: per.reduce((m, x) => Math.max(m, x[1]), 0) };
+}
+function reviewStep(S, t1, ev) {
+  const P = S.pending.find(p => p.kind === 'review');
+  if (P && t1 - P.t > REVIEW_LAPSE) {
+    S.pending = S.pending.filter(p => p !== P); S.review = null;
+    applyNeeds(S, { attention: -0.05, structure: -0.03 }); Memory.add(S.memory, t1, 'reviewMissed', {}, 0.4);
+    ev.push({ t: t1, type: 'reviewLapsed' });
+  }
+  const R = S.schedule && S.schedule.review; if (!R || S.bond.status !== 'together') return;
+  const d = dayOf(t1, S.clock.tz);
+  if (S.flags.reviewDay === d || weekday(t1, S.clock.tz) !== R.day || localMin(t1, S.clock.tz) < Rules.minutesOf(R.time)) return;
+  if (S.ill || S.scene || ['asleep', 'out', 'poorly'].includes(S.activity.kind)) return;
+  S.flags.reviewDay = d;
+  // (not their first few days: a week of it to look over)
+  const first = Math.min(...Object.keys(calInit(S).days).map(Number).concat([d]));
+  if (d - first < 3) return;
+  const text = line(S, 'review_ask');
+  S.pending.push({ id: uid(S, 'p'), kind: 'review', t: t1, text });
+  S.inbox.push({ t: t1, kind: 'review', text });
+  ev.push({ t: t1, type: 'page', what: 'review', text });
+}
+const poorRun = S => { let n = 0; for (const e of S.memory.log.slice().reverse()) if (e.type === 'review') { if (e.d.grade === 'poor') n++; else break; } return n; };
+const weekAnswered = (S, now) => S.flags.weekMaint != null && now - S.flags.weekMaint < 6 * DAY;
+function reviewOpen(S, now) {
+  advance(S, now, { present: true });
+  if (!S.pending.some(p => p.kind === 'review')) return { ok: false, reason: 'none' };
+  const R = weekReport(S, now), expect = R.grade === 'poor' && poorRun(S) >= 2, answered = weekAnswered(S, now);
+  let opts = { good: ['praise', 'treat', 'nod'], mixed: ['talk', 'maintenance', 'leave'], poor: ['maintenance', 'talk', 'leave'] }[R.grade];
+  if (answered || !Sub.allows(S.sub, 'spanking') || maintWeek(S, now) >= MAINT_WEEK) opts = opts.filter(o => o !== 'maintenance');
+  S.review = { grade: R.grade, ids: R.ids, unanswered: R.unanswered, expect, t: now };
+  return withRng(S, rng => ({ ok: true, report: R, opts, expect, answered, text: line(S, R.grade === 'good' ? 'review_good' : expect ? 'review_poorExpect' : 'review_' + R.grade, rng) }));
+}
+// (how firm, from the review: light for a mixed week; for a poor one, more the more that was left unanswered; less if they've been spanked lately)
+function reviewSev(S, grade, unanswered, now) {
+  const base = grade === 'poor' ? Math.min(3.4, MAINT_SEV + 0.15 * Math.max(0, unanswered - 4)) : MAINT_LEAST;
+  return r3(Math.max(MAINT_LEAST, base - (MAINT_SEV - maintSev(S, now))));
+}
+function lookedOver(S, ids) { for (const b of S.breaches) if (ids.includes(b.id) && b.status === 'slid') b.reviewed = true; }
+function reviewAnswer(S, how, now) {
+  const V = S.review; if (!V) return { ok: false, reason: 'none' };
+  advance(S, now, { present: true });
+  S.pending = S.pending.filter(p => p.kind !== 'review'); S.review = null;
+  Memory.add(S.memory, now, 'review', { grade: V.grade, how, unanswered: V.unanswered }, how === 'praise' || how === 'treat' ? 0.6 : 0.45);
+  if (how === 'maintenance') { S.flags.reviewMaint = { t: now, sev: reviewSev(S, V.grade, V.unanswered, now), ids: V.ids }; return { ok: true, maintenance: true, say: youLine(S, 'review_maint') }; }
+  let key = 'review_' + how;
+  if (how === 'praise' || how === 'treat') { applyNeeds(S, { attention: 0.12, structure: 0.05, fun: how === 'treat' ? 0.15 : 0 }); S.sub.resist.covert = r3(c01(S.sub.resist.covert - 0.005)); key = how === 'treat' ? 'review_treat' : 'review_praised'; }
+  else if (how === 'nod') applyNeeds(S, { attention: 0.04, structure: 0.03 });
+  else if (how === 'talk') { if (V.expect) { applyNeeds(S, { attention: 0.04, structure: -0.02 }); key = 'review_talkExpect'; } else { applyNeeds(S, { attention: 0.06, structure: 0.04 }); applyRel(S, { defiance: -0.02 }); } }
+  else if (how === 'leave') { if (V.grade === 'poor') { applyNeeds(S, { structure: -0.06 }); applyRel(S, { defiance: 0.02 }); } }
+  if (how !== 'leave') lookedOver(S, V.ids);
+  return withRng(S, rng => ({ ok: true, say: youLine(S, 'review_' + (how === 'praise' ? 'praise' : how)), text: line(S, key, rng) }));
+}
+// (mid-week: a pattern, plain on the calendar)
+function weekPattern(S, now) {
+  if (S.pending.some(p => p.kind === 'review') || weekAnswered(S, now) || S.bond.status !== 'together') return null;
+  const W = weekReport(S, now), two = weekReport(S, now, 2);
+  if (W.most >= 3) return { label: W.worst[0], report: W };
+  if (two.unanswered >= 3) return { label: two.worst[0] || null, report: W };
+  return null;
+}
+function weekTalk(S, how, now) {
+  advance(S, now, { present: true });
+  const P = weekPattern(S, now); if (!P) return { ok: false, reason: 'none' };
+  Memory.add(S.memory, now, 'weekTalk', { how }, 0.4);
+  if (how === 'maintenance') {
+    if (!Sub.allows(S.sub, 'spanking')) return { ok: false, reason: 'terms' };
+    S.flags.reviewMaint = { t: now, sev: reviewSev(S, P.report.grade === 'good' ? 'mixed' : P.report.grade, P.report.unanswered, now), ids: P.report.ids, mid: true };
+    return { ok: true, maintenance: true, say: youLine(S, 'week_maint') };
+  }
+  applyNeeds(S, { attention: 0.05, structure: 0.04 }); applyRel(S, { defiance: -0.015 }); lookedOver(S, P.report.ids);
+  return withRng(S, rng => ({ ok: true, say: youLine(S, 'week_talk'), text: line(S, 'week_talked', rng) }));
 }
 function kept(S, rule, t, ev) {
   rule.kept++; applyNeeds(S, { structure: 0.03 * Rules.severity(rule) }); calMark(S, t, 'r:' + rule.id, { kept: true });
@@ -2787,6 +2884,7 @@ function step(S, t0, t1, present, rng, ev) {
   if (S.flags.remember) remembered(S, t1, present, ev);
   if (poorly && S.ill && !S.ill.up) S.room.tissues = Math.min(TISSUE_MAX, (S.room.tissues || 0) + TISSUE_RATE * hours);
   if (S.flags.tidiedFor) noticeTidy(S, t1, rng, ev);
+  reviewStep(S, t1, ev);
   waterStep(S, t0, t1, hours, m0, m1, present, ev);
   // 3. their mealtimes (S.schedule.meals: who makes it, by who's home), winding down, and fending for themselves, getting hungry:
   // something of their own, and the dishes left. Only once they're really hungry with a meal coming up, or waiting on you for one; poorly,
@@ -5029,10 +5127,12 @@ function maintain(S, now) {
   stopPastime(S, now);
   // (a request for it, waiting: this is the answer)
   S.pending = S.pending.filter(p => !(p.kind === 'request' && p.what === 'maintenance'));
-  const sev = maintSev(S, now), week = maintWeek(S, now);
+  // (from the review, or a pattern mid-week: as firm as the week calls for, and it answers for the week's open breaches)
+  const RV = S.flags.reviewMaint && now - S.flags.reviewMaint.t < HOUR ? S.flags.reviewMaint : null; S.flags.reviewMaint = null;
+  const sev = RV ? RV.sev : maintSev(S, now), week = maintWeek(S, now);
   return withRng(S, rng => {
     const manner = sceneManner(S, 'maintenance', rng);
-    const sc = S.scene = { kind: 'maintenance', id: 'maintenance', ids: [], sev, rule: null, t: now, implement: 'hand', position: 'otk', manner, week };
+    const sc = S.scene = { kind: 'maintenance', id: 'maintenance', ids: [], sev, rule: null, t: now, implement: 'hand', position: 'otk', manner, week, review: RV ? RV.ids : undefined, mid: RV && RV.mid ? true : undefined };
     // (partway, their offer, if this one'd take them past one: with the heaviest of theirs below it in hand)
     const top = S.sub.limits.implements.filter(k => TIER[k] != null).sort((a, b) => TIER[b] - TIER[a])[0] || 'hand', offer = offerFor(S, top, now, rng);
     return { ok: true, manner, sev, week, often: week >= MAINT_WEEK, profile: S.sub, rel: Object.assign({}, S.rel), marks: Object.assign({}, S.marks), offer, open: gateOpen(S, now),
@@ -5054,6 +5154,8 @@ function spanked(S, result, now) {
   // (it had got too much to hold, really: a top-up for it is harsh, however short; a race's corner called as attitude for it, unfair)
   if (T && T.genuine && !word) F = { verdict: 'harsh', diff: r3(Math.max(F.diff, 1.2)) };
   if (sc.unfounded && !word) F = { verdict: 'unwarranted', diff: r3(w) };
+  // (maintenance for the week: its open breaches answered for, what slid looked over; mid-week, it's the week's)
+  if (maint && sc.review && !word) { settle(S, S.breaches.filter(b => sc.review.includes(b.id) && b.status === 'known'), now, F.verdict, 'spanking', w); lookedOver(S, sc.review); if (sc.mid) S.flags.weekMaint = now; }
   setMarks(S, result.marks, now);
   const was = took(S);
   applyRel(S, Discipline.afterSpanking(result).rel);
@@ -5467,6 +5569,7 @@ function force(S, what, opts, now) {
       }
       // (thirsty: a headache coming on, the bottle drunk dry; and on the handheld in bed, waiting to be tucked in)
       case 'thirst': { const Wt = water(S); Wt.h = 0.15; Wt.bottle = 0; break; }
+      case 'review': { S.pending = S.pending.filter(p => p.kind !== 'review'); const text = line(S, 'review_ask'); S.pending.push({ id: uid(S, 'p'), kind: 'review', t, text }); ev.push({ t, type: 'page', what: 'review', text }); break; }
       case 'handheld': {
         if (!asleep(S) || S.activity.nap) { stopPastime(S, t); goToSleep(S, t, null); }
         const TK = S.flags.tuck || (S.flags.tuck = { from: t, until: t + TUCK_MINS * MIN, done: false });
@@ -5649,7 +5752,7 @@ function status(S) {
     wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, dayTalk: canDayTalk(S, S.clock.t), earlyNight: canEarlyNight(S, S.clock.t), bedSoon: S.flags.bedSoon || null, feeling: feeling(S) };
 }
 
-const api = { calendar, CAL_MARKS, defer, answerPage, nightOpen, nightTalk, water, drinkNow, askHabit, canAsk, HEADACHE, WATER, PAGES, UP_LAPSE, MEAL_PAGE, MEAL_SELF, COMING_MINS, windingDown, unground, groundServed, BACK_HALF, ASK_BACK_AGAIN, ASK_CUDDLE_AT, ASK_CUDDLE_AGAIN, illDrink, illFeel, illUp, onTheMend, illHas, MEND_HOURS, DRINK_GAP, DRINK_MINS, clearUp, TISSUE_RATE, TISSUE_MAX, illTalk, illWant, illMood, creamSoon, ILL_WANT_GAP, CREAM_SOON, illCuddleStart, illCuddleEnd, ILL_CUDDLE, canTalkThrough, talkThrough, RESENT, MEND_RATE, MEND_TO, KEPT_WORD, canOwnUp, ownUp, OWN_WITHIN, canCheckIn, checkIn, standBy, canChoose, letChoose, strictWeek, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, tvTogether, readingInBed, readJoinable, bookDown, canKiss, kiss, KISS_TAP, KISS_HOUR, cuddleStart, cuddleDo, cuddleTalk, cuddleAnswer, cuddleEnd, KISS, CUDDLE, MOOD, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceStake, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, raceOwed, youOwe, raceOwes, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, calledOut, maintain, maintSev, maintWeek, maintExpected, askedFor, MAINT_SEV, MAINT_WEEK, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+const api = { weekReport, reviewOpen, reviewAnswer, weekPattern, weekTalk, calendar, CAL_MARKS, defer, answerPage, nightOpen, nightTalk, water, drinkNow, askHabit, canAsk, HEADACHE, WATER, PAGES, UP_LAPSE, MEAL_PAGE, MEAL_SELF, COMING_MINS, windingDown, unground, groundServed, BACK_HALF, ASK_BACK_AGAIN, ASK_CUDDLE_AT, ASK_CUDDLE_AGAIN, illDrink, illFeel, illUp, onTheMend, illHas, MEND_HOURS, DRINK_GAP, DRINK_MINS, clearUp, TISSUE_RATE, TISSUE_MAX, illTalk, illWant, illMood, creamSoon, ILL_WANT_GAP, CREAM_SOON, illCuddleStart, illCuddleEnd, ILL_CUDDLE, canTalkThrough, talkThrough, RESENT, MEND_RATE, MEND_TO, KEPT_WORD, canOwnUp, ownUp, OWN_WITHIN, canCheckIn, checkIn, standBy, canChoose, letChoose, strictWeek, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, tvTogether, readingInBed, readJoinable, bookDown, canKiss, kiss, KISS_TAP, KISS_HOUR, cuddleStart, cuddleDo, cuddleTalk, cuddleAnswer, cuddleEnd, KISS, CUDDLE, MOOD, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceStake, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, raceOwed, youOwe, raceOwes, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, calledOut, maintain, maintSev, maintWeek, maintExpected, askedFor, MAINT_SEV, MAINT_WEEK, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSchedule, dayDefaults, fromHome, editTerms, askTerm, termWait, TERM_AGAIN, TERM_TRUST, editYou, youLook, IDENTITY, PRESENTS, YOU_LOOK, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, consent, gates, gateOpen, bidAnswer, GATE, TIER, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, cornerCheck, cornerChoose, cornerBack, cornerStrain, cornerCan, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_FADE, TENDER_MIN, tenderFor, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;
