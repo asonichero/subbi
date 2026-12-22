@@ -249,6 +249,7 @@ function enter(back, o) {
   digest(evs, back);
   save(); refresh();
   if (S.bond.status === 'ended') return ending();
+  nightCheck();
   setTimeout(() => greet(o && o.met), 600);
   requestAnimationFrame(loop);
 }
@@ -367,7 +368,7 @@ function view() {
     doing: S.activity.kind === 'working' ? 'work' : P ? P.what : null, doingAt: P ? P.at : null, readingInBed: !!(P && P.at === 'inBed' && P.what === 'reading'), book: B ? { slot: B.slot, at: B.at } : null, tvBed: S.room.tv === 'bed',
     illUp: !!(S.ill && S.ill.up), tvOn: !!S.room.tvOn, mug: !!S.room.mug,
     evidence: S.evidence.filter(e => !e.gone), localMin: World.localMin(Clock.now(), S.clock.tz), gone: S.bond.status === 'ended', scene: !!S.scene,
-    mood: st.mood, low: Needs.low(S.needs)[0] || null, feeling: st.feeling, blush: false, ill: st.ill, tuckWait: st.tuck,
+    mood: st.mood, low: Needs.low(S.needs)[0] || null, feeling: st.feeling, blush: false, ill: st.ill, tuckWait: st.tuck, nightOwl: st.nightOwl,
     fridge: (S.art ? S.art.fridge : []).map(d => Drawing.swatch(d)), task: taskView(st.task), paused: SANDBOX && !SBX.speed, corner: cornerView() };
 }
 // (in the corner: what they're doing just now, and bare, how red (none shown if you've hidden the marks))
@@ -507,6 +508,7 @@ function refresh() {
   $('b', when).textContent = name(); $('span', when).textContent = ` · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
   const left = S.activity.until ? Math.max(0, Math.ceil((S.activity.until - t) / World.MIN)) : 0;
   let doing = S.pastime && (S.activity.kind === 'idle' || S.pastime.at === 'inBed' || S.pastime.ill) ? PASTIME[S.pastime.what](S.pastime.at) : DOING[S.activity.kind] || null;
+  if (S.flags.nightOwl) doing = 'Awake, a glow under the covers';
   // (a meal, the washing-up, tidying: what, and how long it'll be)
   // (cooking: the minutes till it's on the table; then eating, till it's eaten)
   if (S.activity.kind === 'eating' || S.activity.kind === 'chore') { const ck = S.activity.kind === 'eating' && t < (S.activity.cooked || 0);
@@ -563,6 +565,7 @@ function chips() {
   };
   guideChip(box);
   if (World.status(S).tuck) chip('e_zzz', `Tuck ${name()} in`, tuckFlow, 'hot');
+  if (S.flags.nightOwl) chip('e_zzz', 'A glow under {their} covers', () => flow(nightFlow), 'hot');
   // (asleep, for the night or a nap: nothing of theirs to see to till they're up. It all keeps, and shows again when they wake)
   if (S.activity.kind !== 'asleep') awakeChips(chip, asSheet);
   if (saveDue()) chip('away', 'It’s been a while: save a copy of {them}?', asSheet(() => exportSave()), null,
@@ -729,12 +732,15 @@ function poke() {
     const st = World.status(S);
     // (a few pages before sleep: sit with them while they read (tucked in first, if they're still to be), or the book down)
     if (World.readingInBed(S) && World.readJoinable(S, Clock.now())) return flow(bedReadFlow);
+    if (st.nightOwl) return flow(nightFlow);
     if (st.tuck) return flow(tuckFlow);
     if (S.pastime && S.pastime.at === 'inBed') return bubble(say('busy_readingBed'), 'soft');
     if (st.wakeAt && Clock.now() >= st.wakeAt) return flow(wakeFlow);
-    const said = `${name()}’s asleep. ${cap(theyre())} usually up at ${hhmm(World.localMin(st.wakeAt, S.clock.tz))}.`;
-    if (World.canKiss(S, Clock.now()) === 'asleep') return flow(() => sleepKissFlow(said));
-    room.emote('e_zzz', 1.6, 'Asleep.');
+    // (lights out: tapped, they stir, and tell you to go to sleep)
+    const said = `${name()}’s asleep. ${cap(theyre())} usually up at ${hhmm(World.localMin(st.wakeAt, S.clock.tz))}.`, stir = say('night_stir');
+    room.emote('e_zzz', 1.6, 'Stirring.');
+    if (World.canKiss(S, Clock.now()) === 'asleep') return flow(() => sleepKissFlow(said, stir));
+    bubble(stir, 'sleepy');
     return toast(said);
   }
   if (a === 'asleep') { if (World.canKiss(S, Clock.now()) === 'asleep') return flow(() => sleepKissFlow(`${name()}’s having a nap.`)); room.emote('e_zzz', 1.6, 'Napping.'); return toast(`${name()}’s having a nap.`); }
@@ -822,14 +828,39 @@ async function kissFlow(D) {
   if (!r.refused) Sound.play('care');
   await D.line({ who: 'sub', text: r.text, expr: r.expr });
 }
-async function sleepKissFlow(said) {
+async function sleepKissFlow(said, stir) {
   const D = talker();
   try {
+    if (stir) await D.line({ who: 'sub', text: stir, expr: 'sleepy' }, 'choices');
     const c = await D.choose([{ label: 'A kiss on the forehead', v: true }, { label: 'Let {them} sleep', v: false }], null, said);
     if (!c.v) return;
     const r = World.kiss(S, 'forehead', Clock.now()); save(); refresh();
     if (!r.ok) return;
     Sound.play('care'); room.emote('e_heart', 1.6, 'Kissed goodnight, fast asleep.');
+    await D.line({ who: 'sub', text: r.text, expr: 'sleepy' });
+  } finally { D.close(); }
+}
+// Night: opened in the small hours, and they're awake in bed with their handheld game, the screen glowing under the covers
+// (js/world.js's nightOpen). It's a shared problem: you're up on your phone. Screens off, both of you, with nothing to settle.
+function nightCheck() {
+  if (SANDBOX || !S || S.bond.status !== 'together') return;
+  const r = World.nightOpen(S, Clock.now()); if (!r.caught || r.already) return;
+  save(); refresh();
+  setTimeout(() => { room.emote('e_dots', 2, 'Awake, under the covers.'); toast(`${name()}’s not asleep. There’s a glow under the covers.`, 3200); }, 700);
+}
+async function nightFlow() {
+  if (!S.flags.nightOwl) return;
+  const D = talker();
+  try {
+    await D.line({ who: 'you', text: you('night_up') });
+    await D.line({ who: 'sub', text: say('night_you'), expr: 'surprised' }, 'choices');
+    const c = await D.choose([{ label: you('night_fair'), v: 'fair' }, { label: you('night_first'), v: 'first' }], null, 'You’re up too, on your phone.');
+    const r = World.nightTalk(S, c.v, Clock.now()); save(); refresh();
+    if (!r.ok) return;
+    await D.line({ who: 'you', text: c.label });
+    if (r.caught) await D.line({ who: 'sub', text: r.caught, expr: 'smug' });
+    await D.line({ who: 'you', text: r.say, react: 'soft' });
+    room.emote('e_zzz', 1.6, 'Screens off.');
     await D.line({ who: 'sub', text: r.text, expr: 'sleepy' });
   } finally { D.close(); }
 }
@@ -1968,7 +1999,7 @@ function suggestSheet(id) {
     if (id === 'book' && B) note(`${cap(title(B.slot))}, on the bedside table, about ${Math.min(95, Math.round(100 * B.read / B.of))}% read.`);
     else if (id === 'shelf' && B && !at('reading')) note(`${cap(pr().they)}’${pr().is === 'are' ? 're' : 's'} partway through ${title(B.slot)}.`);
     const why = F ? `You’re with ${pr().them}: ${Math.max(1, Math.ceil((F.until - Clock.now()) / World.MIN))} minutes to go.`
-      : !free() ? (S.activity.kind === 'asleep' ? '{Theyre} asleep.' : REFUSED[S.activity.kind] || 'Not now.') : S.activity.kind === 'upLate' ? 'It’s past {their} bedtime: tap the bed to send {them}.' : S.ill && !['tv', 'shelf', 'book'].includes(id) ? REFUSED.poorly : null;
+      : !free() ? (S.activity.kind === 'asleep' ? (S.flags.nightOwl ? '{Theyre} in bed, under the covers.' : '{Theyre} asleep.') : REFUSED[S.activity.kind] || 'Not now.') : S.activity.kind === 'upLate' ? 'It’s past {their} bedtime: tap the bed to send {them}.' : S.ill && !['tv', 'shelf', 'book'].includes(id) ? REFUSED.poorly : null;
     const gNote = { tv: 'a film', computer: 'video games' }[id] && groundedNote({ tv: 'a film', computer: 'video games' }[id]);
     // (poorly: the telly brought round, a book brought from the shelf, before they can be watched or read)
     const illAt = S.ill && S.activity.kind === 'poorly' && !F;
@@ -3428,7 +3459,8 @@ document.addEventListener('visibilitychange', () => {
   }
   if (SANDBOX) return;
   const evs = World.advance(S, Clock.now(), { present: false }); digest(evs, true); save(); refresh();
-  if (S.bond.status === 'ended') ending();
+  if (S.bond.status === 'ended') return ending();
+  nightCheck();
 });
 
 // ═══ The sandbox (?sandbox): a sub of its own, kept apart from the real one (its own save).
@@ -3522,7 +3554,7 @@ function sandboxSheet() {
     body.appendChild(segOf(Object.entries(PLAY), () => false, k => { sh.close(); force('brat', { act: k, present: true, playful: true }); }));
     body.appendChild(el('div', 'group', 'Other things'));
     const other = [['request', 'Ask for a treat', () => force('request')], ['sleep', 'Go to bed', () => force('sleep')], ['wake', 'Wake up', () => force('wake')], ['nap', 'Have a nap', () => force('nap')],
-      ['upLate', 'Stay up late', () => force('upLate')], ['pageUp', 'Page you: up', () => force('page', { what: 'up' })], ['pageMeal', 'Page you: hungry', () => force('page', { what: 'meal', meal: 'lunch' })],
+      ['upLate', 'Stay up late', () => force('upLate')], ['nightOwl', 'Up at 2am', () => force('nightOwl', { mins: 30 })], ['pageUp', 'Page you: up', () => force('page', { what: 'up' })], ['pageMeal', 'Page you: hungry', () => force('page', { what: 'meal', meal: 'lunch' })],
       ['pageWind', 'Page you: winding down', () => force('page', { what: 'wind' })], ['pageTuck', 'Page you: tuck me in', () => force('page', { what: 'tuck' })], ['out', S.activity.kind === 'out' || S.activity.kind === 'working' ? 'Done with work' : 'Off to work',
         () => force('out', S.activity.kind === 'out' || S.activity.kind === 'working' ? { on: false, present: SBX.here } : { hours: 8, present: SBX.here })], ['mess', 'Make a mess', () => force('mess', { mess: 0.8 })], ['tidy', 'Tidy the room', () => force('mess', { mess: 0 })],
       ['marks', 'Fresh marks', () => force('marks', { cheekL: 0.7, cheekR: 0.7, sitspotL: 0.8, sitspotR: 0.8, thighsL: 0.3, thighsR: 0.3 })], ['clear', 'Clear the marks', () => force('marks', {})],

@@ -396,7 +396,7 @@ const LOW = { fed: 'Feeling low: {theyre} hungry.', rest: 'Feeling low: {theyre}
 // (the book in their hands: where, from their feet, by where they're reading)
 const HOLD = { sofa: [6, -22], table: [6, -22], bedSit: [-3, -25] };
 // (what the screens show: the telly's colours, the game's)
-const TV_GLOW = ['#a8d8f8', '#d8f0ff', '#88b8e8', '#f0e8d0', '#a8e0c8', '#c8c0f0'], GAME_GLOW = ['#7ad05a', '#f0c850', '#5a8ad8', '#e85a5a', '#a0e8ff'], WORK_GLOW = ['#e8eef4', '#dfe8f0'];
+const TV_GLOW = ['#a8d8f8', '#d8f0ff', '#88b8e8', '#f0e8d0', '#a8e0c8', '#c8c0f0'], GAME_GLOW = ['#7ad05a', '#f0c850', '#5a8ad8', '#e85a5a', '#a0e8ff'], WORK_GLOW = ['#e8eef4', '#dfe8f0'], HANDHELD = ['#9bd88a', '#a8e0a0', '#8fd0c0', '#b8e890'];
 
 function create(cv) {
   const g = cv.getContext('2d'); cv.width = W; cv.height = H; g.imageSmoothingEnabled = false;
@@ -775,9 +775,10 @@ function create(cv) {
   function sub() {
     const V = st.view; if (V.gone || V.scene || !st.look || st.outside) return;
     const eyes = st.blink > 0 ? 'closed' : 'open';
-    // (in bed: asleep, the zeds over them; awake, reading, sat up with the book; poorly, sat up; waiting to be tucked in, lying awake)
+    // (in bed: asleep, the zeds over them; awake, reading, sat up with the book; poorly, sat up; waiting to be tucked in, lying awake; up in
+    // the night with their handheld, lying awake, the game's glow under the covers: js/ui/room.js's screens)
     if (V.activity === 'asleep' || (V.activity === 'poorly' && !V.illUp)) {
-      const up = V.readingInBed || V.activity === 'poorly', awake = up || V.tuckWait;
+      const up = V.readingInBed || V.activity === 'poorly', awake = up || V.tuckWait || V.nightOwl;
       if (up) { g.drawImage(fig('front', false, 'sit', 0, eyes, false), 0, 8, Avatar.W, 30, 11, 29, Avatar.W, 30); g.drawImage(coversSit, 0, -TOP); }
       else { const c = fig('front', false, 'stand', 0, awake ? eyes : 'closed', false); g.drawImage(c, Avatar.HEAD.x - 1, Avatar.HEAD.y, 20, 16, 15, 36, 20, 16); g.drawImage(coversLie, 0, -TOP); }
       if (V.readingInBed) g.drawImage(bitCanvas('open' + SHELF[V.book ? V.book.slot : 0][4]), 21, 52);
@@ -905,6 +906,15 @@ function create(cv) {
       g.globalCompositeOperation = 'source-over';
     } else if (tvOn()) glow(TV, tvCol, 116, 194, 28, 0.28);
     if (pcOn()) { const G = st.view.doing === 'work' ? WORK_GLOW : GAME_GLOW; glow(MONITOR, G[Math.floor(st.t * (st.view.doing === 'work' ? 0.5 : 4)) % G.length], 94, 138, 142, 0.3); }
+    // (up in the night with their handheld game, under the covers: a little screen at their chin, its light on their face and the covers)
+    if (V.nightOwl && V.activity === 'asleep' && !st.outside && !V.gone && !V.scene) {
+      const col = HANDHELD[Math.floor(st.t * 2.5) % HANDHELD.length];
+      g.globalCompositeOperation = 'lighter';
+      const grd = g.createRadialGradient(25, 52, 1, 25, 48, 16); grd.addColorStop(0, hexA(col, 0.5)); grd.addColorStop(1, hexA(col, 0));
+      g.fillStyle = grd; g.fillRect(8, 34, 34, 28);
+      g.globalCompositeOperation = 'source-over';
+      g.fillStyle = col; g.fillRect(22, 51, 6, 3); g.fillStyle = '#e8ffe0'; g.fillRect(23, 52, 2, 1);
+    }
   }
   // (what's under a tap, at the canvas's pixels: the evidence, or the sub)
   function hit(px, cy) {

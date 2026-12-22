@@ -243,6 +243,13 @@ const SUB = {
     page_tuck: ['In bed. Tuck me in?', 'In bed. Come and say goodnight?', 'All tucked up. Nearly. Come and finish the job?'],
     page_eating: ['Having my {meal}.', 'Having my {meal}: {dish}.', 'Stopping for {meal}. {Dish}.'],
     page_upReply: ['*smiles* Morning.', 'Mm. Morning to you too.', 'Slept like a log.'],
+    // (the morning after you were both up in the night)
+    page_upNight: ['We were both terrible last night.', 'Morning. I blame you. And me.', 'Up. Bleary. We have to stop doing that.'],
+    // (night: tapped, asleep, they stir; up at two in the morning with their handheld, caught by someone up on their phone)
+    night_stir: ['Mm… go to sleep.', '*stirs* …Go to sleep.', 'Mmph. S’late. Go to sleep.', '*burrows into the pillow* …Sleep.'],
+    night_you: ['…What are *you* doing up?', '*squints at you over the glow* …What are *you* doing up?', 'I could ask you the same thing.'],
+    night_caught: ['And you’re on yours.', '*nods at your phone* Says you.', 'You’re literally holding yours.'],
+    night_deal: ['Deal. *the glow goes out* Night.', '…Deal. Night, you.', '*tucks it under the pillow* Night.'],
     page_upLateReply: ['I know, I know. Sorry.', 'The alarm and I aren’t speaking.', '*sheepish* It won’t happen again. Probably.'],
     page_mealComing: ['Yay.', 'Thank you!', 'I’ll set the table.'],
     self_fedWaited: ['Got fed up waiting. Making {dish}.', 'I paged you… {Dish}, then.', 'I’ll make my own. {Dish}.'],
@@ -1083,6 +1090,11 @@ const YOU = {
   checkin_word: ['Thank you for stopping it. I’d always rather you did.', 'Stopping it was right. I’m proud of you for it.'],
   checkin_standBy: ['I hear you. I still think it was fair. But I’m glad you told me.', 'I thought about it, and I stand by it. I’m glad you said, though.'],
   // (their pages, answered: morning; that they overslept; a meal coming up; or for them to make their own)
+  // (up in the night, the two of you: what you say first; seeing the point; asking first; and screens off)
+  night_up: ['What are you doing up?', 'Why are you still awake?', 'You should be asleep.'],
+  night_fair: ['…Fair point.', '…Okay. Fair.', '…Touché.'],
+  night_first: ['I asked first.', 'Don’t change the subject.'],
+  night_deal: ['We’re as bad as each other. Screens off, and sleep?', 'Both of us, then. Off, and sleep?', 'Mine down if yours is. Sleep?'],
   page_morning: ['Morning, sleepyhead.', 'Morning. Sleep well?', 'Morning, you.'],
   page_overslept: ['You overslept.', 'Afternoon, is it?', 'Bit of a lie-in, was it?'],
   page_coming: ['Coming up. Give me a minute.', 'On it.', 'Yes. Coming up.'],

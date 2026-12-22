@@ -402,6 +402,20 @@ At breakfast, lunch and dinner, who makes it depends on who's home (`mealtimes`,
 - **Not at a mealtime:** asleep at breakfast, it's when they're up; ill, out, or having eaten in the last hour and a half, there's none; left three hours, it's dropped.
 - **Hunger between meals** still sends them to the fridge, but only once they're really hungry, and hungrier still with a meal coming within the hour and a half.
 
+### Night
+Lights out means lights out: asleep for the night, there's nothing of theirs to see to. Tapped before their wake time, they stir and mumble ("Mm… go to sleep."), and the forehead kiss is still there to give.
+
+Now and then, opening the app in the small hours (01:00 to 04:30), you find them awake in bed with their handheld game, the screen glowing under the covers. It's a handheld rather than a phone because they have no phone in the nineties. `World.nightOpen` decides as the app opens or comes back:
+- **How often:** about one night in four that you look, decided once a night however often you look, and never within a fortnight of the last time.
+- **When it can't happen:** not while napping, poorly, or waiting to be tucked in, and not in their first hour asleep.
+
+Tap them or the chip ("A glow under their covers"):
+- **The talk:** You: "What are you doing up?" They: "…What are *you* doing up?" You've your phone in your hand. *Fair point* or *I asked first* ("And you're on yours."), then screens off, both of you, and "Night."
+- **Nothing to settle:** it isn't a breach and can't be corrected. It's remembered, and the next morning's page may be sheepish ("We were both terrible last night.").
+- **Left alone:** they put it away themselves 20 to 45 minutes later. It costs them a little rest either way.
+
+The sandbox has *Up at 2am* to try it.
+
 ### Working from home
 While you're at work, at the desk with the computer on, the screen pale, till you're both done ("Right. Work."; "Done for the day!"). The status line says "Working till 17:00", and Feed, Care, Play and Correct say it'll keep till they're done. Their rules come due as on any day at home; hungry, they have a quick bite at the desk; a wash or a chore can be fitted round it. They miss you more slowly (attention at about a third of the rate), get bored at half the rate, and a working day is a routine of its own (structure at 0.7), but lunch is theirs to make. Thoughts at the desk: busy with work, a tricky bit, getting through it, a long afternoon of it.
 
