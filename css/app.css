@@ -204,6 +204,20 @@ body.still *, body.still *::before, body.still *::after { animation: none !impor
 .pad.sloppy .row { color: #3a4a8a; letter-spacing: 0.04em; opacity: 0.85; }
 .pic { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 2); text-align: center; }
 .pic canvas, #talk .pic canvas { width: calc(var(--u) * 80); height: calc(var(--u) * 96); image-rendering: pixelated; background: #f4ecd8; box-shadow: calc(var(--u) * 2) calc(var(--u) * 2) 0 var(--paper3); align-self: center; }
+.calwrap { overflow-x: auto; margin: calc(var(--u) * 4) 0; }
+table.cal { border-collapse: separate; border-spacing: calc(var(--u) * 1.5); width: 100%; }
+table.cal th { font-weight: normal; font-size: 0.85em; color: var(--ink-soft, #7a6a5a); }
+table.cal th.row { text-align: left; color: inherit; padding-right: calc(var(--u) * 3); line-height: 1.15; }
+table.cal th.today { color: #c84040; }
+table.cal td { width: calc(var(--u) * 16); height: calc(var(--u) * 16); text-align: center; background: #efe6d2; color: #b8ab92; border-radius: 2px; }
+table.cal td.today { outline: 2px solid #c84040; }
+.m-kept { background: #5a9a4a !important; color: #fff !important; } .m-late { background: #e08a2a !important; color: #fff !important; }
+.m-broken { background: #c83232 !important; color: #fff !important; } .m-slid { background: #8a2a4a !important; color: #fff !important; }
+.m-owed { background: #d89a1a !important; color: #fff !important; } .m-owned { background: #d8b83a !important; color: #3a2228 !important; }
+.m-dealt { background: #4a72b8 !important; color: #fff !important; } .m-excused { background: #9a9a9a !important; color: #fff !important; }
+.m-ill { background: #7aa8c8 !important; color: #fff !important; }
+.calkey { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 2) calc(var(--u) * 6); font-size: 0.85em; margin: calc(var(--u) * 4) 0; }
+.calkey b { display: inline-block; min-width: 1.4em; text-align: center; border-radius: 2px; font-weight: normal; }
 .fridge { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 90), 1fr)); gap: calc(var(--u) * 6); }
 .fridge .pic { padding: calc(var(--u) * 4); }
 .fridge .pic canvas { width: calc(var(--u) * 60); height: calc(var(--u) * 72); }

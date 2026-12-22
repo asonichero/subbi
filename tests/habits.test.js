@@ -204,3 +204,19 @@ test('owed: caught out while still tender, a spanking once they’ve healed; it 
   const N = make(); runTo(N, at(20), true); World.addRule(N, 'bedtime', { params: { time: '23:00' } }); World.force(N, 'breach', { type: 'bedtime', how: 'caught' }, N.clock.t);
   assert.equal(World.defer(N, [N.breaches[N.breaches.length - 1].id], N.clock.t).reason, 'notTender');
 });
+
+test('calendar: the week’s rules kept or broken, up and to bed on time, only what you know of; an older save filled in', () => {
+  const S = make({ rules: [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'water' }] }); runTo(S, at(10, 0, 3), true);
+  const c = World.calendar(S, 0);
+  assert.equal(c.days.length, 7); assert.ok(c.days.includes(c.today)); assert.equal((c.from + 3) % 7, 0);
+  assert.ok(c.rows.some(r => r.key === 'up')); assert.ok(c.rows.every(r => c.cells[r.key].length === 7));
+  const marks = c.rows.flatMap(r => c.cells[r.key]).filter(Boolean);
+  assert.ok(marks.length && marks.every(m => World.CAL_MARKS.includes(m)), JSON.stringify(marks));
+  // (a breach you haven't found doesn't show; found, it does)
+  const rule = S.rules.find(r => r.type === 'water');
+  World.force(S, 'breach', { type: 'water', how: 'hidden' }, S.clock.t); const b = S.breaches[S.breaches.length - 1];
+  const day = c.days.indexOf(c.today), cell = () => World.calendar(S, 0).cells['r:' + rule.id][day];
+  assert.notEqual(cell(), 'broken'); b.status = 'known'; assert.equal(cell(), 'broken'); b.status = 'dealt'; assert.notEqual(cell(), 'broken');
+  // (an older save, with no calendar: filled in from its breaches)
+  delete S.calendar; assert.ok(World.calendar(S, 0).rows.length); assert.ok(S.calendar.days);
+});

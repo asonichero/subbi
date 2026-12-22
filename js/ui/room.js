@@ -370,16 +370,18 @@ const THING_OF = { fullBottle: 'bottle', unmadeBed: 'bed', halfBed: 'bed', toldB
 const THINGS = { bed: [8, 28, 42, 104], plant: [166, 166, 189, 205], sink: [136, 22, 156, 48],
   // (and what there is to do: the telly, the computer, the shelf of books, the table)
   tv: [82, 119, 106, 170], computer: [164, 104, 190, 165], shelf: [92, 0, 110, 15], table: [76, 80, 122, 104],
-  // (and the fridge, with their drawings on it)
-  fridge: [170, 9, 189, 76] };
+  // (and the fridge: the calendar on its top door, their drawings on the bottom one)
+  calendar: [170, 20, 189, 41], fridge: [170, 9, 189, 76] };
 const BEDSIDE_BOOK = [43, 44, 57, 57];
 // (their water bottle, on the table, while they're home)
 const BOTTLE_AT = [112, 80], BOTTLE_HIT = [108, 76, 118, 90];
 // (the used tissues, a few an hour while they're poorly: by the bedside table, then on the floor round the bed; and the box)
 const MUG_AT = [51, 48];
 const TISSUE_AT = [[53, 79], [38, 106], [48, 84], [57, 89], [44, 108], [51, 97], [60, 108], [58, 100]], TISSUE_BOX = [44, 72, 52, 78];
-// (where their drawings go on the fridge: the top of the door, by the freezer's edge, low on the door, and at the foot of it)
-const FRIDGE_AT = [[175, 25], [180, 45], [174, 59], [181, 67]];
+// (where their drawings go on the fridge: the bottom door, two high and two low; the top door has the calendar)
+const FRIDGE_AT = [[174, 44], [181, 47], [174, 59], [181, 63]];
+// (the calendar on the fridge's top door: this week, a dot a day for each of a few rows, coloured as it went)
+const CAL_AT = [173, 22], CAL_COL = { kept: '#5a9a4a', late: '#e08a2a', broken: '#c83232', slid: '#8a2a4a', owed: '#d89a1a', owned: '#d8b83a', dealt: '#4a72b8', excused: '#9a9a9a', ill: '#7aa8c8' };
 // (where each pastime happens; a book's read on the sofa, the bed, or at the table) and how it shows, now and then, over their head
 const DO_AT = { tv: () => 'sofa', games: () => 'desk', work: () => 'desk', reading: at => (at === 'bed' ? 'bedSit' : at === 'table' ? 'table' : 'sofa'),
   cards: () => 'table', drawing: () => 'table', puzzle: () => 'table' };
@@ -703,6 +705,14 @@ function create(cv) {
     const m = V.localMin || 720, [s1, s2] = sky(m);
     g.fillStyle = s2; g.fillRect(61, -1, 13, 13); g.fillRect(76, -1, 13, 13); g.fillStyle = s1; g.fillRect(61, 14, 13, 13); g.fillRect(76, 14, 13, 13);
     if (m < 300 || m >= 1290) { g.fillStyle = '#f8f0c8'; g.fillRect(82, 2, 3, 3); g.fillRect(65, 4, 1, 1); g.fillRect(70, 17, 1, 1); g.fillRect(86, 20, 1, 1); }
+    // the calendar on the top door: a sheet with a red band, the days across, a dot each, today's column marked underneath
+    if (V.cal) {
+      const [x, y] = CAL_AT, rows = V.cal.rows;
+      g.fillStyle = '#c8c0b0'; g.fillRect(x + 1, y + 1, 15, 17); g.fillStyle = '#f8f2e2'; g.fillRect(x, y, 15, 17); g.fillStyle = '#c84040'; g.fillRect(x, y, 15, 3);
+      g.fillStyle = '#3a3a42'; g.fillRect(x + 4, y - 1, 1, 2); g.fillRect(x + 10, y - 1, 1, 2);
+      rows.forEach((row, j) => row.forEach((m, i) => { g.fillStyle = m ? CAL_COL[m] || '#9a9a9a' : '#e4dccb'; g.fillRect(x + 1 + 2 * i, y + 5 + 2 * j, 1, 1); }));
+      if (V.cal.today >= 0) { g.fillStyle = '#3a2228'; g.fillRect(x + 1 + 2 * V.cal.today, y + 15, 1, 1); }
+    }
     // their drawings on the fridge, each held up by a magnet: a scrap of paper, the colours it's mostly
     (V.fridge || []).forEach(([c1, c2], i) => {
       const [x, y] = FRIDGE_AT[i]; g.fillStyle = '#c8c0b0'; g.fillRect(x + 1, y + 1, 6, 7); g.fillStyle = '#f4ecd8'; g.fillRect(x, y, 6, 7);

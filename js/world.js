@@ -321,6 +321,7 @@ function breach(S, rng, rule, how, t, extra) {
   const b = Object.assign({ id: uid(S, 'b'), rule: rule.id, type: rule.type, t, how, deliberate: false, status: how === 'hidden' || how === 'evidence' ? 'unknown' : 'known' }, extra || {});
   S.breaches.push(b);
   if (!rule.builtIn) rule.broken++;
+  calMark(S, t, 'r:' + rule.id, { b: b.id });
   Memory.add(S.memory, t, 'breach', { rule: rule.id, type: rule.type, how, deliberate: b.deliberate }, b.deliberate ? 0.6 : 0.45);
   return b;
 }
@@ -341,8 +342,57 @@ function leaveEvidence(S, rng, rule, t, extra) {
   return b;
 }
 const known = S => S.breaches.filter(b => b.status === 'known');
+
+// ── The calendar ──
+// What you'd see on the fridge: each day, each house rule kept or broken, and their day's two fixed points, up on time and to bed on time.
+// Kept as it happens (S.calendar.days[day][row]: kept, the breaches that day, late or on time), twelve weeks of it. What's shown is only what
+// you know: a breach you haven't found doesn't show, and one you have shows as it stands now: broken, owned up, owed, dealt with, let go, or
+// let slide.
+//   World.calendar(S, week) → { from, days: [day…7], rows: [{ key, label }], cells: { [key]: [mark | null ×7] }, today } (week: 0 this week,
+//   -1 last week…; days Monday to Sunday) · World.CAL_MARKS
+const CAL_KEEP = 84, CAL_MARKS = ['broken', 'owed', 'slid', 'owned', 'excused', 'dealt', 'late', 'kept', 'ill'];
+// (an older save: filled in from what's remembered, the breaches and the rules kept)
+function calInit(S) {
+  if (S.calendar) return S.calendar;
+  const C = S.calendar = { days: {} }, put = (t, key) => { const d = dayOf(t, S.clock.tz), D = C.days[d] || (C.days[d] = {}); return D[key] || (D[key] = {}); };
+  for (const b of S.breaches) { const x = put(b.t, 'r:' + b.rule); x.b = (x.b || []).concat([b.id]); }
+  for (const e of (S.memory && S.memory.log) || []) if (e.type === 'kept' && e.d.rule) { const x = put(e.t, 'r:' + e.d.rule); x.kept = (x.kept || 0) + 1; }
+  return C;
+}
+function calMark(S, t, key, o) {
+  const C = calInit(S), d = dayOf(t, S.clock.tz), D = C.days[d] || (C.days[d] = {}), x = D[key] || (D[key] = {});
+  if (o.kept) x.kept = (x.kept || 0) + 1;
+  if (o.b) x.b = (x.b || []).concat([o.b]);
+  if (o.late != null) x.late = !!o.late;
+  if (o.ill) x.ill = true;
+  for (const k of Object.keys(C.days)) if (+k < d - CAL_KEEP) delete C.days[k];
+}
+function calStatus(S, id) {
+  const b = S.breaches.find(x => x.id === id); if (!b) return null;
+  if (b.status === 'unknown' || b.status === 'missed') return null;
+  if (b.status === 'known') return b.how === 'owned' || b.confessed || b.ownedAsked ? 'owned' : 'broken';
+  return { owed: 'owed', dealt: 'dealt', excused: 'excused', slid: 'slid' }[b.status] || null;
+}
+function calendar(S, week) {
+  const today = dayOf(S.clock.t, S.clock.tz), monday = today - ((today + 3) % 7) + 7 * (week || 0), days = [0, 1, 2, 3, 4, 5, 6].map(i => monday + i);
+  const C = calInit(S).days, rows = [{ key: 'up', label: 'Up on time' }];
+  if (!ruleOfType(S, 'bedtime')) rows.push({ key: 'bed', label: 'To bed on time' });
+  for (const r of S.rules) rows.push({ key: 'r:' + r.id, label: Rules.label(r) });
+  // (the rules everyone has, owning up and the like: only in a week they come up)
+  for (const id of Object.keys(Rules.BUILT_IN)) { const key = 'r:' + Rules.BUILT_IN[id].id; if (!rows.some(x => x.key === key) && days.some(d => C[d] && C[d][key] && (C[d][key].b || []).some(b => calStatus(S, b)))) rows.push({ key, label: Rules.label(Rules.BUILT_IN[id]) }); }
+  const cells = {};
+  for (const row of rows) cells[row.key] = days.map(d => {
+    const x = C[d] && C[d][row.key]; if (!x) return null;
+    const marks = (x.b || []).map(b => calStatus(S, b)).filter(Boolean);
+    if (x.late != null) marks.push(x.late ? 'late' : 'kept');
+    if (x.kept) marks.push('kept');
+    if (x.ill) marks.push('ill');
+    return marks.sort((a, b) => CAL_MARKS.indexOf(a) - CAL_MARKS.indexOf(b))[0] || null;
+  });
+  return { from: monday, days, rows, cells, today };
+}
 function kept(S, rule, t, ev) {
-  rule.kept++; applyNeeds(S, { structure: 0.03 * Rules.severity(rule) });
+  rule.kept++; applyNeeds(S, { structure: 0.03 * Rules.severity(rule) }); calMark(S, t, 'r:' + rule.id, { kept: true });
   Memory.add(S.memory, t, 'kept', { rule: rule.id }, 0.15);
   if (ev) ev.push({ t, type: 'kept', rule: rule.id });
 }
@@ -2548,6 +2598,8 @@ function goToSleep(S, t, rng) {
   stopPastime(S, t);
   const over = rng && S.needs.rest < 0.4 ? rng.int(0, 60) : 0;
   S.activity = { kind: 'asleep', since: t, wakeAt: nextAt(t, S.clock.tz, wakeMin(S)) + over * MIN };
+  // (to bed on time, or not, on the calendar: the evening's day)
+  { const past = (localMin(t, S.clock.tz) - intendedBed(S, t) + 1440) % 1440; calMark(S, t - 6 * HOUR, 'bed', { late: past > 15 && past < 12 * 60 }); }
   S.flags.earlyBed = null; S.flags.stayingUp = null; S.flags.bedSoon = null; S.flags.tuck = { from: t, until: t + TUCK_MINS * MIN, done: false };
 }
 // (dropping off, worn out: by day, two or three hours on the bed, like a nap; in the evening, for the night)
@@ -2565,7 +2617,7 @@ function wakeUp(S, t, rng, ev, woken) {
   const day = dayOf(t, S.clock.tz), shower = ruleOfType(S, 'shower');
   // (run down, they wake with a cold, or still have one: poorly, they stay in bed, unwashed, the bed theirs)
   const fell = fallIll(S, t, ev, woken);
-  if (S.ill) { S.activity.kind = 'poorly'; S.flags.lateNight = null; S.flags.bedBy = null; S.flags.willWash = false; S.flags.washAt = null; S.today = freshDay(t); ev.push({ t, type: 'wake', washed: false, ill: true, fellIll: fell, woken: !!woken }); }
+  if (S.ill) { calMark(S, t, 'up', { ill: true }); S.activity.kind = 'poorly'; S.flags.lateNight = null; S.flags.bedBy = null; S.flags.willWash = false; S.flags.washAt = null; S.today = freshDay(t); ev.push({ t, type: 'wake', washed: false, ill: true, fellIll: fell, woken: !!woken }); }
   else {
     // (whether they'll wash today: with a shower rule, as the rule decides; without, most days)
     S.flags.willWash = shower ? !rng.chance(Rules.chance(shower, ruleCtx(S))) : rng.chance(0.85);
@@ -2576,6 +2628,7 @@ function wakeUp(S, t, rng, ev, woken) {
     ev.push({ t, type: 'wake', woken: !!woken });
     // (up: they page you, unless it was you who woke them. Breakfast, come and gone while they slept: now they're up)
     if (!woken) upPage(S, t, ev);
+    { const lt = (localMin(t, S.clock.tz) - wakeMin(S) + 1440) % 1440; calMark(S, t, 'up', { late: !woken && lt >= LATE_UP && lt < 12 * 60 }); }
     S.flags.lateNight = null;
     if (S.flags.mealWake) { const k = S.flags.mealWake; S.flags.mealWake = null; if (S.bond.status === 'together') S.flags.meal = { k, t, wait: !atWork(S, t), paged: false }; }
   }
@@ -5596,7 +5649,7 @@ function status(S) {
     wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, dayTalk: canDayTalk(S, S.clock.t), earlyNight: canEarlyNight(S, S.clock.t), bedSoon: S.flags.bedSoon || null, feeling: feeling(S) };
 }
 
-const api = { defer, answerPage, nightOpen, nightTalk, water, drinkNow, askHabit, canAsk, HEADACHE, WATER, PAGES, UP_LAPSE, MEAL_PAGE, MEAL_SELF, COMING_MINS, windingDown, unground, groundServed, BACK_HALF, ASK_BACK_AGAIN, ASK_CUDDLE_AT, ASK_CUDDLE_AGAIN, illDrink, illFeel, illUp, onTheMend, illHas, MEND_HOURS, DRINK_GAP, DRINK_MINS, clearUp, TISSUE_RATE, TISSUE_MAX, illTalk, illWant, illMood, creamSoon, ILL_WANT_GAP, CREAM_SOON, illCuddleStart, illCuddleEnd, ILL_CUDDLE, canTalkThrough, talkThrough, RESENT, MEND_RATE, MEND_TO, KEPT_WORD, canOwnUp, ownUp, OWN_WITHIN, canCheckIn, checkIn, standBy, canChoose, letChoose, strictWeek, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, tvTogether, readingInBed, readJoinable, bookDown, canKiss, kiss, KISS_TAP, KISS_HOUR, cuddleStart, cuddleDo, cuddleTalk, cuddleAnswer, cuddleEnd, KISS, CUDDLE, MOOD, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceStake, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, raceOwed, youOwe, raceOwes, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, calledOut, maintain, maintSev, maintWeek, maintExpected, askedFor, MAINT_SEV, MAINT_WEEK, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+const api = { calendar, CAL_MARKS, defer, answerPage, nightOpen, nightTalk, water, drinkNow, askHabit, canAsk, HEADACHE, WATER, PAGES, UP_LAPSE, MEAL_PAGE, MEAL_SELF, COMING_MINS, windingDown, unground, groundServed, BACK_HALF, ASK_BACK_AGAIN, ASK_CUDDLE_AT, ASK_CUDDLE_AGAIN, illDrink, illFeel, illUp, onTheMend, illHas, MEND_HOURS, DRINK_GAP, DRINK_MINS, clearUp, TISSUE_RATE, TISSUE_MAX, illTalk, illWant, illMood, creamSoon, ILL_WANT_GAP, CREAM_SOON, illCuddleStart, illCuddleEnd, ILL_CUDDLE, canTalkThrough, talkThrough, RESENT, MEND_RATE, MEND_TO, KEPT_WORD, canOwnUp, ownUp, OWN_WITHIN, canCheckIn, checkIn, standBy, canChoose, letChoose, strictWeek, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, tvTogether, readingInBed, readJoinable, bookDown, canKiss, kiss, KISS_TAP, KISS_HOUR, cuddleStart, cuddleDo, cuddleTalk, cuddleAnswer, cuddleEnd, KISS, CUDDLE, MOOD, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceStake, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, raceOwed, youOwe, raceOwes, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, calledOut, maintain, maintSev, maintWeek, maintExpected, askedFor, MAINT_SEV, MAINT_WEEK, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSchedule, dayDefaults, fromHome, editTerms, askTerm, termWait, TERM_AGAIN, TERM_TRUST, editYou, youLook, IDENTITY, PRESENTS, YOU_LOOK, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, consent, gates, gateOpen, bidAnswer, GATE, TIER, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, cornerCheck, cornerChoose, cornerBack, cornerStrain, cornerCan, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_FADE, TENDER_MIN, tenderFor, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;

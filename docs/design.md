@@ -417,6 +417,13 @@ Tap them or the chip ("A glow under their covers"):
 
 The sandbox has *Up at 2am* to try it.
 
+### The calendar
+- **On the fridge's top door**, a calendar with this week: a dot a day for the rows with most on them. Her drawings go on the bottom door.
+- **Tapped, the week in full:** up on time, to bed on time (when there's no bedtime rule; with one, the rule's row says it), each house rule, and the rules everyone has, such as owning up, in a week they come up. The days run Monday to Sunday.
+- **Each day is marked:** kept, late, broken (still to answer for), owned up to, a spanking owed, dealt with, let go, let slide, or poorly. Where a day has more than one, the worst shows.
+- **Only what you know of:** a breach you haven't found doesn't show. One you've found shows as it stands now, so answering it changes the day from broken to dealt with.
+- **Twelve weeks are kept,** with *Week before* and *Week after* to look back. An older save is filled in from the breaches and rules kept it remembers.
+
 ### Habits
 Three house rules for looking after themselves: water, a proper lunch, and no screens in bed. Each is a rule like any other: off unless you set it, broken out of sight, and given away by what's left lying about.
 

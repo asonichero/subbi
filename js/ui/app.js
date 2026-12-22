@@ -372,7 +372,7 @@ function view() {
     illUp: !!(S.ill && S.ill.up), tvOn: !!S.room.tvOn, mug: !!S.room.mug,
     evidence: S.evidence.filter(e => !e.gone), localMin: World.localMin(Clock.now(), S.clock.tz), gone: S.bond.status === 'ended', scene: !!S.scene,
     mood: st.mood, low: Needs.low(S.needs)[0] || null, feeling: st.feeling, blush: false, ill: st.ill, owed: st.owed, tuckWait: st.tuck, nightOwl: st.nightOwl, handheld: st.handheld, headache: st.headache, bottle: st.bottle,
-    fridge: (S.art ? S.art.fridge : []).map(d => Drawing.swatch(d)), task: taskView(st.task), paused: SANDBOX && !SBX.speed, corner: cornerView() };
+    fridge: (S.art ? S.art.fridge : []).map(d => Drawing.swatch(d)), cal: calView(), task: taskView(st.task), paused: SANDBOX && !SBX.speed, corner: cornerView() };
 }
 // (in the corner: what they're doing just now, and bare, how red (none shown if you've hidden the marks))
 function cornerView() {
@@ -1525,11 +1525,53 @@ async function drawingFlow(o) {
     if (r.down) toast(`${cap(World.DRAW[r.down].thing)} comes down, and goes in the drawer with the rest.`, 3000);
   } finally { D.close(); save(); refresh(); }
 }
+// The calendar on the fridge: their week, each house rule kept or broken, up and to bed on time; only what you know of. In the room, five rows
+// of dots (those with most on them); tapped, the week in full, and the weeks before.
+function calView() {
+  const c = World.calendar(S, 0);
+  const rows = c.rows.map(r => c.cells[r.key]).map((cells, i) => ({ cells, n: cells.filter(Boolean).length, i }));
+  const top = rows.filter(r => r.n).sort((a, b) => b.n - a.n || a.i - b.i).slice(0, 5).sort((a, b) => a.i - b.i).map(r => r.cells);
+  return { rows: top, today: c.days.indexOf(c.today) };
+}
+const CAL_SAY = { kept: 'kept', late: 'late', broken: 'broken', slid: 'let slide', owed: 'a spanking owed', owned: 'owned up to', dealt: 'dealt with', excused: 'let go', ill: 'poorly' };
+const CAL_GLYPH = { kept: '✓', late: 'L', broken: '✗', slid: '↓', owed: '…', owned: '!', dealt: '●', excused: '~', ill: '+' };
+function calendarSheet(week) {
+  week = week || 0;
+  const c = World.calendar(S, week), DN = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  const sh = sheet(week === 0 ? `${cap(pr().their)} week` : week === -1 ? 'Last week' : `${-week} weeks ago`, body => {
+    const d0 = new Date(c.from * 86400000);
+    body.appendChild(el('p', 'small', `Week of ${d0.toLocaleDateString(undefined, { day: 'numeric', month: 'long', timeZone: 'UTC' })}. Only what you know of: what you haven’t found doesn’t show.`));
+    const t = el('table', 'cal'), head = el('tr');
+    head.appendChild(el('th'));
+    c.days.forEach((d, i) => { const th = el('th', d === c.today ? 'today' : null, DN[i]); head.appendChild(th); });
+    t.appendChild(head);
+    const tally = {};
+    for (const r of c.rows) {
+      const tr = el('tr'); tr.appendChild(el('th', 'row', r.label));
+      c.cells[r.key].forEach((m, i) => {
+        const td = el('td', (m ? 'm-' + m : '') + (c.days[i] === c.today ? ' today' : ''), m ? CAL_GLYPH[m] : c.days[i] > c.today ? '' : '·');
+        if (m) { td.title = CAL_SAY[m]; td.setAttribute('aria-label', `${DN[i]}: ${CAL_SAY[m]}`); tally[m] = (tally[m] || 0) + 1; }
+        tr.appendChild(td);
+      });
+      t.appendChild(tr);
+    }
+    const wrap = el('div', 'calwrap'); wrap.appendChild(t); body.appendChild(wrap);
+    const good = (tally.kept || 0), bad = (tally.broken || 0) + (tally.slid || 0) + (tally.late || 0) + (tally.owned || 0) + (tally.owed || 0) + (tally.dealt || 0) + (tally.excused || 0);
+    body.appendChild(el('p', null, !good && !bad ? 'Nothing marked yet this week.' : bad === 0 ? `${good} kept, nothing broken. A good week so far.` : `${good} kept, ${bad} not${tally.broken ? `, ${tally.broken} still to answer for` : ''}.`));
+    const key = el('div', 'calkey');
+    for (const m of World.CAL_MARKS) { const k = el('span'); k.appendChild(el('b', 'm-' + m, CAL_GLYPH[m])); k.appendChild(document.createTextNode(' ' + CAL_SAY[m])); key.appendChild(k); }
+    body.appendChild(key);
+    const nav = el('div', 'row');
+    if (week > -11) nav.appendChild(btn('‹ Week before', 'small', () => { sh.close(); calendarSheet(week - 1); }));
+    if (week < 0) nav.appendChild(btn('Week after ›', 'small', () => { sh.close(); calendarSheet(week + 1); }));
+    body.appendChild(nav);
+  });
+}
 // (the fridge, tapped: their drawings on it, each with when it went up; one can come down)
 function fridgeSheet() {
   const F = World.art(S).fridge;
   sheet('The fridge', (body, sh) => {
-    if (!F.length) { body.appendChild(el('p', null, `Nothing on it yet. When ${name()} shows you a drawing, it could go up here: three at a time.`)); return; }
+    if (!F.length) { body.appendChild(el('p', null, `Nothing on it yet. When ${name()} shows you a drawing, it could go up here: four at a time.`)); return; }
     const grid = el('div', 'fridge');
     for (const d of F) {
       const cell = el('div', 'panel pic'), cv = el('canvas'); Drawing.paint(cv, d); cell.appendChild(cv);
@@ -1956,6 +1998,7 @@ async function thingFlow(id) {
   if (id === 'mug') return quietTidy('mug');
   if (SUGGEST_AT[id]) return suggestSheet(id);
   if (id === 'fridge') return fridgeSheet();
+  if (id === 'calendar') return calendarSheet(0);
   if (id === 'bottle') return bottleTap();
   // (its evidence, found)
   let known = 0;
