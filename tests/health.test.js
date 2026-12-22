@@ -8,7 +8,7 @@ const T0 = Date.UTC(2026, 0, 5, 8, 0);      // (a Monday, eight in the morning, 
 const make = seed => World.create({
   now: T0, tz: 0, seed: seed == null ? 5 : seed, title: 'Sir',
   sub: { name: 'Robin', age: 27, pronouns: 'she', style: 'overt', word: 'Lantern', reasons: ['habits'] },
-  rules: [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'checkin' }, { type: 'manners' }],
+  rules: [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'manners' }],
 });
 const quiet = fn => { const log = console.log; console.log = () => {}; try { return fn(); } finally { console.log = log; } };
 // (to bed at ten, rested enough to sleep the night through)
@@ -28,7 +28,7 @@ test('waking them: not before their usual time, and never from a nap; after it, 
   assert.ok(S.memory.log.some(e => e.type === 'woken'));
   assert.equal(World.wake(S, due + 40 * MIN).reason, 'awake');
   // (a nap's let be)
-  const N = make(2); World.advance(N, T0 + 5 * HOUR); World.force(N, 'nap', {}, T0 + 5 * HOUR);
+  const N = make(2); N.schedule.meals.lunch = '14:30'; World.advance(N, T0 + 5 * HOUR); World.force(N, 'nap', {}, T0 + 5 * HOUR);
   assert.equal(World.wake(N, T0 + 5 * HOUR + 10 * MIN).reason, 'nap');
 });
 

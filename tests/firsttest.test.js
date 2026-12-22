@@ -22,7 +22,7 @@ test('the first test: treats if there’s that rule, caught in front of you, sai
 test('manners when there are no treats to be had; nothing at all with no rule it would fit', () => {
   const S = make([{ type: 'bedtime', params: { time: '23:00' } }, { type: 'manners' }]);
   const [e] = World.firstTest(S, T0 + 10 * 60e3); assert.equal(S.rules.find(x => x.id === e.rule).type, 'manners');
-  const N = make([{ type: 'bedtime', params: { time: '23:00' } }, { type: 'checkin' }]);
+  const N = make([{ type: 'bedtime', params: { time: '23:00' } }]);
   assert.equal(World.firstTestRule(N), null); assert.deepEqual(World.firstTest(N, T0 + 10 * 60e3), []);
   assert.equal(N.breaches.length, 0);
 });

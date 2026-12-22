@@ -10,7 +10,7 @@ const make = (o, seed) => {
   return World.create({
     now: T0, tz: 0, seed: seed == null ? 5 : seed, title: 'Sir',
     sub: Object.assign({ name: 'Robin', age: 27, pronouns: 'she', style: 'overt', word: 'Lantern', reasons: ['habits'] }, o.sub || {}),
-    rules: o.rules || [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'checkin' }, { type: 'manners' }],
+    rules: o.rules || [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'manners' }],
   });
 };
 const quiet = fn => { const log = console.log; console.log = () => {}; try { return fn(); } finally { console.log = log; } };

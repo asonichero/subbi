@@ -27,7 +27,7 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
 // ── What they did, in their own words (for {did}) ──
 const DID = {
-  bedtime: 'I stayed up', checkin: 'I didn’t check in', treats: 'I took a treat without asking', tidy: 'I left the room in a state',
+  bedtime: 'I stayed up', treats: 'I took a treat without asking', tidy: 'I left the room in a state',
   manners: 'I spoke to you like that', telly: 'I had the telly on at a meal', chores: 'I didn’t do the {chore}', shower: 'I skipped my shower', plant: 'I let the plant go dry',
   honesty: 'I lied to you', defied: 'I walked out of my consequence', defiedCorner: 'I came out of the corner before my time was up', bed: 'I didn’t make my bed', told: 'I didn’t do what you asked',
   grounded: 'I had the telly or a game on while I was grounded', playfair: 'I didn’t play fair',
@@ -103,6 +103,7 @@ const SUB = {
     self_fed: ['I’m making {dish}.', 'Just {dish}. It’ll do.', 'I’m starving. {Dish}, I think.', '{Dish}. I can’t face anything more.', 'There’s not much in. {Dish} it is.'],
     self_fedFav: ['I’m making {dish}. My favourite.', '{Dish}. I could eat it every day.', 'I fancy {dish}. I always fancy {dish}.'],
     self_fedQuick: ['No time. {Dish}, on the go.', '{Dish}, quick, before I have to go.'],
+    self_fedDesk: ['{Dish} at my desk. Back to it.', 'A quick {dish}, at the desk.', 'Working lunch: {dish}.'],
     self_fedIll: ['Just some soup. In bed.', 'I managed some soup.'],
     self_wash: ['That’s better.', 'I feel human again.', 'Clean, finally.'],
     self_nap: ['Just resting my eyes…', 'Five minutes. Ten, at most.', '*yawns* I’m having a lie down.'],
@@ -231,6 +232,20 @@ const SUB = {
     off_work: ['Right. Work. See you later.', 'Off to work. See you this evening.', 'Bye. Don’t miss me too much.'],
     start_work: ['Right. Work.', 'Computer on. Work time.', 'To the desk, then.'],
     done_work: ['Done for the day!', 'Computer off. Finally.', 'That’s me finished.'],
+    // (their pages: up; a mealtime, waiting on you; winding down; in bed, to be tucked in; sat down to a meal while you're at work. Then
+    // what they say when you answer: morning, or that they overslept; coming up)
+    page_up: ['Morning!', 'Morning, {you}. I’m up.', 'Up. Just about.', 'Morning. Kettle’s on.'],
+    page_upLate: ['Overslept. Sorry! Up now.', 'Up! Late, I know.', 'Morning… is it still morning?'],
+    page_meal: ['Is it {mealtime}?', 'Is it {mealtime} yet?', 'I’m starving. Is it {mealtime}?', '{Mealtime}? I’m only asking.'],
+    page_wind: [{ t: 'Telly off. Book time.', if: c => c.screen && !c.tidying }, { t: 'Computer off. Book time.', if: c => c.games && !c.tidying },
+      { t: 'Winding down. Just tidying round first.', if: c => c.tidying }, { t: 'Winding down now. Book, then bed.', if: c => !c.tidying },
+      { t: 'Winding down. Nearly bed.', if: c => !c.screen && !c.games && !c.tidying }],
+    page_tuck: ['In bed. Tuck me in?', 'In bed. Come and say goodnight?', 'All tucked up. Nearly. Come and finish the job?'],
+    page_eating: ['Having my {meal}.', 'Having my {meal}: {dish}.', 'Stopping for {meal}. {Dish}.'],
+    page_upReply: ['*smiles* Morning.', 'Mm. Morning to you too.', 'Slept like a log.'],
+    page_upLateReply: ['I know, I know. Sorry.', 'The alarm and I aren’t speaking.', '*sheepish* It won’t happen again. Probably.'],
+    page_mealComing: ['Yay.', 'Thank you!', 'I’ll set the table.'],
+    self_fedWaited: ['Got fed up waiting. Making {dish}.', 'I paged you… {Dish}, then.', 'I’ll make my own. {Dish}.'],
     home_back: ['Home. What a day.', 'I’m back. Did you miss me?', 'Back. My feet are killing me.', 'Home at last.'],
     tell_does_sleep: ['Okay. Going.', 'Fine. Night, then.', '…Yes, {you}. Going now.'],
     tell_later_sleep: ['Five more minutes. Just to the end of this.', 'I’m going. I’m nearly done.', 'In a minute. Really, a minute.'],
@@ -1067,6 +1082,11 @@ const YOU = {
   checkin_lot: ['Thank you for telling me. I’ll keep a closer eye next time.', 'I’ll watch you more closely next time. Tell me sooner if it gets too much.'],
   checkin_word: ['Thank you for stopping it. I’d always rather you did.', 'Stopping it was right. I’m proud of you for it.'],
   checkin_standBy: ['I hear you. I still think it was fair. But I’m glad you told me.', 'I thought about it, and I stand by it. I’m glad you said, though.'],
+  // (their pages, answered: morning; that they overslept; a meal coming up; or for them to make their own)
+  page_morning: ['Morning, sleepyhead.', 'Morning. Sleep well?', 'Morning, you.'],
+  page_overslept: ['You overslept.', 'Afternoon, is it?', 'Bit of a lie-in, was it?'],
+  page_coming: ['Coming up. Give me a minute.', 'On it.', 'Yes. Coming up.'],
+  page_self: ['Make yourself something, would you?', 'Can you make your own today?'],
   // (their choice)
   choose_ask: ['You choose. What would you like to do?', 'Your pick. What would you like to do, the two of us?'],
   choose_yes: ['Then that’s what we’ll do.', 'Done. Come on, then.', 'Good choice. Come on, then.'],
@@ -1132,7 +1152,7 @@ const BACK_CHANCE = 0.5;
 // A line of theirs (their style's, or everyone's), or now and then one of what they remember.
 // (the line they write, by the rule it's for; and, changed (js/world.js linesOutcome 'wrong'), how they slip it)
 const SENTENCE = {
-  bedtime: ['I will be in bed on time.', 'I will be in bed on time. Ish.'], checkin: ['I will check in when I’m told to.', 'I will check in when I remember to.'],
+  bedtime: ['I will be in bed on time.', 'I will be in bed on time. Ish.'],
   treats: ['I will ask before I help myself.', 'I will ask before I get caught helping myself.'], tidy: ['I will keep my room tidy.', 'I will keep my room tidy-ish.'],
   bed: ['I will make my bed every morning.', 'I will make my bed most mornings.'], manners: ['I will not answer back.', 'I will not answer back out loud.'],
   telly: ['I will not watch telly at meals.', 'I will not get caught watching telly at meals.'], chores: ['I will do the washing-up on time.', 'I will do the washing-up eventually.'],

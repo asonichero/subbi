@@ -8,7 +8,7 @@ const T0 = Date.UTC(2026, 0, 5, 8, 0);
 const make = (seed, rules) => World.create({
   now: T0, tz: 0, seed: seed || 5, title: 'Sir',
   sub: { name: 'Robin', age: 27, pronouns: 'she', style: 'overt', word: 'Lantern', reasons: ['habits'] },
-  rules: rules || [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'checkin' }, { type: 'chores', params: { chore: 'washing-up', time: '19:00' } }, { type: 'manners' }],
+  rules: rules || [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'tidy', params: { time: '09:00' } }, { type: 'chores', params: { chore: 'washing-up', time: '19:00' } }, { type: 'manners' }],
 });
 
 test('a rule kept is an event, with the rule, as well as a memory', () => {
@@ -25,7 +25,7 @@ test('a rule kept is an event, with the rule, as well as a memory', () => {
 
 test('a reminder to praise them, not praised in a while: a rule kept or a thing done as asked, for two hours; put away; and praise counts for more', () => {
   const S = make(); World.advance(S, T0 + 2 * HOUR); let t = S.clock.t;
-  assert.equal(World.praiseDue(S, t).type, 'checkin', 'checked in on time, at nine');
+  assert.equal(World.praiseDue(S, t).type, 'tidy', 'the room tidy, at nine');
   World.advance(S, T0 + 4 * HOUR); assert.equal(World.praiseDue(S, S.clock.t), null, 'two hours on, it’s gone');
   const rule = S.rules.find(r => r.type === 'chores');
   World.advance(S, Date.UTC(2026, 0, 5, 18, 55)); S.needs.fed = 1; World.force(S, 'chores', { dishes: 0 });

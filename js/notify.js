@@ -1,9 +1,11 @@
 // Subbi: notifications, worked out ahead. Nothing reaches the phone while the app's closed unless it's sent from somewhere, so when you
 // leave, a copy of them is run on (js/world.js plays out the same however often it's asked, if you leave them be) for the next day or so,
 // and the moments worth a ping are picked out: what's waiting on you, often against the clock. Never a rule broken: that's for you to find.
-//   · checkin: their morning page, if it's a rule
+//   · up: their page in the morning, up (js/world.js, pages)
+//   · meal: a mealtime, you home, and waiting on you for it; eating: having their lunch, you at work (off unless you turn it on)
+//   · wind: winding down for the night, at its time
 //   · ask: something they ask for, while home and up (what it is only if you've said to show it: a lock screen is seen by others)
-//   · tuck: into bed, and the night's first while to tuck them in
+//   · tuck: into bed, paging you to tuck them in
 //   · talk: a serious talk, the one thing that can end it
 //   · ill: woken with a cold, staying in bed
 //   · aftercare: come due while you're away (privileges back, the morning after an early night, corner time over)
@@ -23,35 +25,40 @@ const World = root.World || (typeof require !== 'undefined' ? require('./world.j
 const MIN = 60000, HOUR = 60 * MIN;
 // (where the pings come from: the push server's address and its public key (server/README.md). Empty, and notifications aren't offered yet.)
 const PUSH = { url: 'https://subbi-push.subbi-app.workers.dev', key: 'BKBr4ol6pn8_lwrS0evctN8EAJCD7hel0u969K34EdFpBJIHVKc6IhRJ291MVZ1I3_cugxjzo_aJJsK5CchuQgo' };
-const HORIZON = 24 * HOUR, CHUNK = 30 * MIN, MISS = 0.3, MISS_LEFT = 3 * HOUR, TUCK_MINS = 45, LEAD = MIN;
+const HORIZON = 24 * HOUR, CHUNK = 30 * MIN, MISS = 0.3, MISS_LEFT = 3 * HOUR, LEAD = MIN;
 // (the kinds, most pressing first: when there are more in a day than you want, the first ones stay)
 const KINDS = [
   { k: 'talk', label: 'A serious talk', on: true, waits: true },
   { k: 'ill', label: 'Poorly', on: true, waits: true },
-  { k: 'checkin', label: 'Morning check-in page', on: true },
-  { k: 'tuck', label: 'Getting into bed', on: true },
+  { k: 'up', label: 'Up in the morning', on: true },
+  { k: 'tuck', label: 'Tuck me in', on: true },
   { k: 'ask', label: 'Asking for something', on: true },
   { k: 'aftercare', label: 'Aftercare due', on: true },
   { k: 'corner', label: 'Corner time over', on: true },
   { k: 'lines', label: 'Lines to check', on: true },
+  { k: 'meal', label: 'Mealtimes', on: true },
+  { k: 'wind', label: 'Winding down', on: true },
   { k: 'missing', label: 'Missing you', on: true },
+  { k: 'eating', label: 'Having lunch while you’re at work', on: false },
   { k: 'drawing', label: 'A drawing to show you', on: false },
   { k: 'home', label: 'Home from work', on: false },
 ];
 const RANK = Object.fromEntries(KINDS.map((x, i) => [x.k, i]));
-const DEFAULTS = () => ({ on: false, kinds: Object.fromEntries(KINDS.map(x => [x.k, x.on])), quiet: { on: true, from: 23 * 60 + 30, to: 7 * 60 }, cap: 6, reveal: false });
+const DEFAULTS = () => ({ on: false, kinds: Object.fromEntries(KINDS.map(x => [x.k, x.on])), quiet: { on: true, from: 23 * 60 + 30, to: 7 * 60 }, cap: 8, reveal: false });
 function settings(saved) {
   const d = DEFAULTS(), s = saved || {};
-  return { on: !!s.on, kinds: Object.assign(d.kinds, s.kinds || {}), quiet: Object.assign(d.quiet, s.quiet || {}), cap: s.cap > 0 ? s.cap : d.cap, reveal: !!s.reveal };
+  // (saved before the morning page was a page: the check-in's choice is the morning's)
+  const k = Object.assign({}, s.kinds || {}); if ('checkin' in k) { if (!('up' in k)) k.up = k.checkin; delete k.checkin; }
+  return { on: !!s.on, kinds: Object.assign(d.kinds, k), quiet: Object.assign(d.quiet, s.quiet || {}), cap: s.cap > 0 ? s.cap : d.cap, reveal: !!s.reveal };
 }
 // (what's said: their name on top, and a plain line under it; what they're asking for, only if you've said to show it)
+const PAGED = { up: 'Paged you: up.', meal: 'Paged you: hungry.', wind: 'Paged you: winding down.', tuck: 'Getting into bed. Tuck {them} in?', eating: 'Paged you: having {their} lunch.' };
 const ASK = { illTv: 'Asking for the telly.', illBook: 'Asking for a book.', illUp: 'Asking to get up.', cuddle: 'Asking for a cuddle.' };
 const ASK_SHOWN = { salve: 'Asking for some cream.', maintenance: 'Asking for {their} maintenance.', scene: 'Asking for a spanking, in fun.', treat: 'Asking for a treat.', privileges: 'Asking for {their} privileges back.' };
 function words(kind, e, reveal) {
   switch (kind) {
-    case 'checkin': return `Paged you: “${e.msg || 'Morning.'}”`;
+    case 'up': case 'meal': case 'wind': case 'tuck': case 'eating': return e.msg ? `Paged you: “${e.msg}”` : PAGED[kind];
     case 'ask': return ASK[e.what] || (reveal && ASK_SHOWN[e.what]) || 'Asking for something.';
-    case 'tuck': return 'Getting into bed. Tuck {them} in?';
     case 'talk': return 'Needs to talk to you.';
     case 'ill': return 'Woke up with a cold, and is staying in bed.';
     case 'aftercare': return reveal ? 'Time for aftercare.' : 'Could do with you.';
@@ -79,9 +86,13 @@ function afterFace(S, id) {
 }
 function faceOf(e, S) {
   switch (e.type) {
-    case 'checkin': { const m = World.status(S).mood; return m > 0.6 ? 'happy' : m < 0.35 ? 'sad' : 'neutral'; }
+    case 'page': {
+      if (e.what === 'tuck') return 'soft';
+      if (e.what === 'wind') return 'calm';
+      if (e.what === 'eating') return 'content';
+      const m = World.status(S).mood; return m < 0.35 ? 'sad' : e.what === 'meal' ? (m > 0.6 ? 'soft' : 'wistful') : m > 0.6 ? 'happy' : 'neutral';
+    }
     case 'request': { const p = S.pending.find(x => x.id === e.id) || {}; return p.what === 'scene' ? 'smug' : p.whine ? 'pout' : p.grounded || p.what === 'privileges' ? 'wistful' : 'shy'; }
-    case 'untucked': return 'soft';
     case 'talk': return 'concerned';
     case 'fellIll': return 'sad';
     case 'aftercareDue': return afterFace(S, e.aftercare);
@@ -99,14 +110,10 @@ function faceOf(e, S) {
 }
 function picks(evs, S) {
   const out = [];
-  let bed = null;
   for (const e of evs) {
     switch (e.type) {
-      case 'checkin': { const m = S.inbox.find(x => x.t === e.t && x.kind === 'checkin'); out.push({ kind: 'checkin', at: e.t, msg: m && m.text, face: e.face }); break; }
+      case 'page': if (RANK[e.what] != null) out.push({ kind: e.what, at: e.t, msg: e.text, face: e.face }); break;
       case 'request': out.push({ kind: 'ask', at: e.t, what: e.what || 'treat', face: e.face }); break;
-      case 'bed': bed = e.t; break;
-      // (left untucked: so there was a while to tuck them in, from when they got into bed)
-      case 'untucked': out.push({ kind: 'tuck', at: bed != null && e.t - bed <= (TUCK_MINS + 10) * MIN ? bed : e.t - TUCK_MINS * MIN, face: e.face }); bed = null; break;
       case 'talk': out.push({ kind: 'talk', at: e.t, face: e.face }); break;
       case 'fellIll': out.push({ kind: 'ill', at: e.t, face: e.face }); break;
       case 'aftercareDue': out.push({ kind: 'aftercare', at: e.t, face: e.face }); break;

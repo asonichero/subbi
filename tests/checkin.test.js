@@ -4,7 +4,7 @@ globalThis.window = globalThis;
 const World = require('../js/world.js'), Discipline = require('../js/discipline.js'), Rules = require('../js/rules.js');
 const { HOUR, DAY, MIN } = World;
 const T0 = Date.UTC(2026, 0, 5, 8, 0);      // (a Monday, eight in the morning, in UTC: tz 0)
-const RULES = [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'checkin' }, { type: 'manners' }, { type: 'treats' },
+const RULES = [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'manners' }, { type: 'treats' },
   { type: 'tidy', params: { time: '21:00' } }, { type: 'chores', params: { time: '19:00' } }, { type: 'shower', params: { time: '22:00' } }];
 const make = (seed, rules) => World.create({
   now: T0, tz: 0, seed: seed == null ? 5 : seed, title: 'Sir',

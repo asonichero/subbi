@@ -79,7 +79,7 @@ test('it gives attention and some trust while you stay; closing the app ends it,
 });
 
 test('cuddled up, nothing of their own takes them off: no pastime, no nap, no fending for themselves; hungry, they ask', () => {
-  const S = make(4); close(S); const t = T0 + 5 * HOUR; S.needs.fed = 0.5; S.needs.fun = 0.9; S.needs.rest = 0.9;
+  const S = make(4); close(S); S.schedule.meals.lunch = '14:30'; const t = T0 + 5 * HOUR; S.needs.fed = 0.5; S.needs.fun = 0.9; S.needs.rest = 0.9;
   start(S, t);
   const { ev } = sit(S, 25, t);
   assert.ok(S.cuddle); assert.equal(S.activity.kind, 'idle'); assert.equal(S.pastime, null);

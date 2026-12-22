@@ -290,7 +290,7 @@ function digest(evs, back, title, all) {
     if (e.type === 'drawingBrought') notes.push(['fun', `${name()} did some drawing, and wants to show you how it’s going.`]);
     if (e.type === 'focus' && !e.extra) notes.push(['fun', e.how === 'left' ? `You left ${name()} after ${e.mins} minute${e.mins === 1 ? '' : 's'} together: ${Math.round(e.f * 100)}% of the time.` : `${e.mins} minutes together.`]);
     if (all && e.type === 'bookDone') notes.push(['fun', `${name()} finished ${e.title}, and put it back on the shelf.`]);
-    if (e.type === 'checkin') { const m = S.inbox[S.inbox.length - 1]; notes.push(['pager', `${name()} paged you: “${m ? m.text : 'Morning.'}”`]); }
+    if (e.type === 'page') notes.push(['pager', `${name()} paged you: “${e.text}”`]);
     if (e.type === 'confess') notes.push(['e_sweat', `${name()} owned up: “${e.text}”`]);
     if (e.type === 'snap' && !e.finished) notes.push(['play', `You left the game of Snap unfinished. Half a game with ${pr().them} still counts for something.`]);
     if (e.type === 'puzzle' && !e.finished) notes.push(['play', `You left the jigsaw unfinished. Half a jigsaw with ${pr().them} still counts for something.`]);
@@ -440,7 +440,12 @@ function events(evs) {
       case 'aftercareDue': toast(e.back ? `${name()} ${pr().has} ${pr().their} privileges back. Time for aftercare.` : `${name()}’s up after the early night. Time for aftercare.`, 3200); break;
       case 'bed': toast(World.status(S).tuck ? `${name()} has gone to bed. Tuck ${pr().them} in?` : `${name()} has gone to bed.`); break;
       case 'dozed': toast(`${name()} has dozed off.`); break;
-      case 'checkin': { const m = S.inbox[S.inbox.length - 1]; Sound.play('pager'); room.act('call'); toast(`${name()} paged you${m ? `: “${m.text}”` : '.'}`, 3200); break; }
+      case 'page': {
+        Sound.play('pager');
+        if (e.what === 'tuck') break;
+        if (e.what !== 'eating' && S.activity.kind === 'idle' && !S.pastime) room.act('call');
+        toast(`${name()} paged you: “${e.text}”`, 3200); break;
+      }
       // (their time up: how they come out of it. Sour, it's back-talk, and the manners rule if it's one)
       // (a race forfeit's corner time, done: play, so no aftercare; then what you owe them, if anything)
       case 'served': if (e.play) {
@@ -573,6 +578,7 @@ function awakeChips(chip, asSheet) {
     if (p.kind === 'drawing') chip('e_heart', 'A drawing to show you', drawingFlow);
     if (p.kind === 'brat') chip(p.playful ? 'e_note' : p.act === 'sulk' ? 'e_cloud' : p.act === 'mischief' ? 'e_note' : 'e_anger', p.later ? `Later: ${(PLAY[p.act] || 'cheek').toLowerCase()}` : (p.playful ? PLAY : BRAT)[p.act] || 'Bratting', () => bratFlow(p.id));
     if (p.kind === 'request') chip(REQ_ICON[p.what] || 'treat', REQ_CHIP[p.what] || 'Asking for a treat', () => requestFlow(p.id));
+    if (p.kind === 'page') chip('pager', `Paged you: “${p.text}”`, () => pageFlow(p.id), p.what === 'meal' ? 'hot' : null);
   }
   for (const e of S.evidence.filter(x => !x.gone)) {
     const b = S.breaches.find(x => x.id === e.breach); if (!b || b.status !== 'unknown') continue;
@@ -1830,7 +1836,7 @@ async function answerBrat(D, p, note) {
 
 // ═══ The chores, tapped in the room ═══
 // (a rule kept, said as what they did: in the summary, the Lately list, and the chip to praise them)
-const KEPT = { bedtime: () => 'in bed on time', checkin: () => 'checked in on time', treats: () => 'asked before a treat', tidy: () => 'kept the room tidy', bed: () => 'made the bed',
+const KEPT = { bedtime: () => 'in bed on time', treats: () => 'asked before a treat', tidy: () => 'kept the room tidy', bed: () => 'made the bed',
   telly: () => 'kept the telly off at dinner', chores: () => 'kept on top of the washing-up', shower: () => `had ${pr().their} shower`, plant: () => 'kept the plant watered' };
 const andList = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
 // (a race's forfeits, settled: what's owed, both ways, for the top of the spanking's controls)
@@ -2271,6 +2277,23 @@ async function askFirst(k, cur) {
     const c = await D.choose(S.sub.limits.implements.map(i => ({ label: i === 'hand' ? 'My hand' : IMPL_LABEL[i], v: i })), null, 'Not yet. With what, then?');
     return c.v;
   } finally { D.close(); }
+}
+// Their pages, answered (World.answerPage): up in the morning, a hello back (and, late, that they overslept); a mealtime, coming up to
+// make it (the Feed menu, after), or telling them to make themselves something.
+async function pageFlow(id) {
+  const p = S.pending.find(x => x.id === id && x.kind === 'page'); if (!p) return;
+  const D = talker(); let feed = false;
+  try {
+    await D.line({ who: 'sub', text: p.text, expr: p.what === 'meal' ? 'wistful' : p.late ? 'shy' : 'happy' }, 'choices');
+    const opts = p.what === 'up' ? [{ label: 'Morning', v: 'morning' }].concat(p.late ? [{ label: 'You overslept', v: 'overslept' }] : [])
+      : [{ label: 'Coming up', v: 'coming' }, { label: 'Make yourself something', v: 'self' }];
+    const o = await D.choose(opts);
+    const r = World.answerPage(S, id, o.v, Clock.now()); save(); refresh();
+    if (!r.ok) return;
+    await D.line({ who: 'you', text: r.say });
+    if (r.text) await D.line({ who: 'sub', text: r.text, expr: o.v === 'overslept' ? 'shy' : 'happy' });
+    feed = o.v === 'coming';
+  } finally { D.close(); if (feed) setTimeout(feedSheet, 300); }
 }
 async function requestFlow(id) {
   const p = S.pending.find(x => x.id === id); if (!p) return;
@@ -3350,7 +3373,7 @@ async function notifyPreview() {
 }
 function notifySheet() {
   sheet('Notifications', (body, sh) => {
-    body.appendChild(el('p', null, pn('A ping on this phone when something’s waiting on you while you’re away: {their} morning page, something {they} ask{s} for, getting into bed, and the like. Never a rule broken: that’s for you to find.')));
+    body.appendChild(el('p', null, pn('A ping on this phone when something’s waiting on you while you’re away: {their} pages (up in the morning, a mealtime, winding down, tuck me in), something {they} ask{s} for, and the like. Never a rule broken: that’s for you to find.')));
     if (SANDBOX) { body.append(el('p', 'small', 'The sandbox never sends any. Here’s what one looks like:'), btn('Show me one', 'wide', notifyPreview)); return; }
     if (!pushReady()) { body.appendChild(el('p', 'small', 'Notifications aren’t switched on for Subbi yet.')); return; }
     if (!canPush()) { body.appendChild(el('p', 'small', IOS && !STANDALONE ? 'On an iPhone or iPad, add Subbi to your Home Screen first (in Safari, Share, then Add to Home Screen), open it from there, and turn them on here.' : 'This browser can’t show notifications.')); return; }
@@ -3499,7 +3522,8 @@ function sandboxSheet() {
     body.appendChild(segOf(Object.entries(PLAY), () => false, k => { sh.close(); force('brat', { act: k, present: true, playful: true }); }));
     body.appendChild(el('div', 'group', 'Other things'));
     const other = [['request', 'Ask for a treat', () => force('request')], ['sleep', 'Go to bed', () => force('sleep')], ['wake', 'Wake up', () => force('wake')], ['nap', 'Have a nap', () => force('nap')],
-      ['upLate', 'Stay up late', () => force('upLate')], ['checkin', 'Page you', () => force('checkin')], ['out', S.activity.kind === 'out' || S.activity.kind === 'working' ? 'Done with work' : 'Off to work',
+      ['upLate', 'Stay up late', () => force('upLate')], ['pageUp', 'Page you: up', () => force('page', { what: 'up' })], ['pageMeal', 'Page you: hungry', () => force('page', { what: 'meal', meal: 'lunch' })],
+      ['pageWind', 'Page you: winding down', () => force('page', { what: 'wind' })], ['pageTuck', 'Page you: tuck me in', () => force('page', { what: 'tuck' })], ['out', S.activity.kind === 'out' || S.activity.kind === 'working' ? 'Done with work' : 'Off to work',
         () => force('out', S.activity.kind === 'out' || S.activity.kind === 'working' ? { on: false, present: SBX.here } : { hours: 8, present: SBX.here })], ['mess', 'Make a mess', () => force('mess', { mess: 0.8 })], ['tidy', 'Tidy the room', () => force('mess', { mess: 0 })],
       ['marks', 'Fresh marks', () => force('marks', { cheekL: 0.7, cheekR: 0.7, sitspotL: 0.8, sitspotR: 0.8, thighsL: 0.3, thighsR: 0.3 })], ['clear', 'Clear the marks', () => force('marks', {})],
       ['salve', 'Ask for cream', () => force('request', { what: 'salve' })], ['maintenance', 'Ask for maintenance', () => force('request', { what: 'maintenance' })], ['scene', 'Ask for a spanking', () => force('request', { what: 'scene' })],

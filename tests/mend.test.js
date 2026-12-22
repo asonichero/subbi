@@ -9,7 +9,7 @@ const T0 = Date.UTC(2026, 0, 5, 8, 0);      // (a Monday, eight in the morning, 
 const make = seed => World.create({
   now: T0, tz: 0, seed: seed == null ? 5 : seed, title: 'Sir',
   sub: { name: 'Robin', age: 27, pronouns: 'she', style: 'overt', word: 'Lantern', reasons: ['habits'] },
-  rules: [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'checkin' }, { type: 'manners' }],
+  rules: [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'manners' }],
 });
 const near = (a, b, e, msg) => assert.ok(Math.abs(a - b) <= (e || 0.002), `${msg || ''} ${a} vs ${b}`);
 // (an hour at a time, kept company: attention up, so nothing else adds to the grudge)

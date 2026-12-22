@@ -5,7 +5,7 @@ const T0 = Date.UTC(2026, 0, 5, 8, 0), MIN = 60e3, HOUR = 3600e3;
 const make = (seed, now) => World.create({
   now: now || T0, tz: 0, seed: seed == null ? 5 : seed, title: 'Sir',
   sub: { name: 'Robin', age: 27, pronouns: 'she', style: 'overt', word: 'Lantern', reasons: ['habits'] },
-  rules: [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'checkin' }],
+  rules: [{ type: 'bedtime', params: { time: '23:00' } }],
 });
 const at = (h, m) => Date.UTC(2026, 0, 5, h, m || 0);
 
@@ -48,7 +48,7 @@ test('their favourite of each kind found out one at a time; their own, cooked wh
   // (their own: hungry, they make what suits the time; their favourite, with you there, they say so and you know it)
   let told = null;
   for (let seed = 1; seed < 40 && !told; seed++) {
-    const T = make(seed); World.advance(T, at(18, 30), { present: false }); T.needs.fed = 0.29; T.activity = { kind: 'idle', since: at(18, 30) }; T.room.dishes = 0;
+    const T = make(seed); World.advance(T, at(18, 30), { present: false }); T.needs.fed = 0.12; T.activity = { kind: 'idle', since: at(18, 30) }; T.room.dishes = 0;
     const e = World.advance(T, at(18, 35), { present: true }).find(x => x.type === 'fended');
     assert.ok(e, 'they made something'); assert.equal(Sub.dish(e.food).kind, 'main', e.food);
     assert.ok(Sub.dish(e.food).cook <= 45, 'nothing that’s an hour at the hob, hungry');
@@ -59,7 +59,7 @@ test('their favourite of each kind found out one at a time; their own, cooked wh
 });
 
 test('their own: cooked first, for as long as that dish takes; at breakfast, breakfast; poorly, soup', () => {
-  const S = make(3, at(7)); World.tick(S, at(7)); S.needs.fed = 0.29;
+  const S = make(3, at(7)); World.tick(S, at(7)); S.needs.fed = 0.12;
   const e = World.advance(S, at(7, 5), { present: false }).find(x => x.type === 'fended'), D = Sub.dish(e.food);
   assert.equal(D.kind, 'breakfast'); assert.equal(S.activity.kind, 'eating'); assert.equal(S.activity.food, D.name);
   const cook = (S.activity.cooked - S.activity.since) / MIN, eat = (S.activity.until - S.activity.cooked) / MIN;

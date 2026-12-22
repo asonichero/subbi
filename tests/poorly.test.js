@@ -8,7 +8,7 @@ const T0 = Date.UTC(2026, 0, 5, 8, 0);      // (a Monday, eight in the morning, 
 const make = seed => World.create({
   now: T0, tz: 0, seed: seed == null ? 5 : seed, title: 'Sir',
   sub: { name: 'Robin', age: 27, pronouns: 'she', style: 'overt', word: 'Lantern', reasons: ['habits'] },
-  rules: [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'checkin' }, { type: 'manners' }],
+  rules: [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'manners' }],
 });
 // (poorly, in bed, awake, at t)
 const poorly = (seed, t) => { const S = make(seed); World.advance(S, t, { present: true }); World.force(S, 'ill', {}, t); World.force(S, 'needs', { fed: 0.9, attention: 0.5 }, t); return S; };

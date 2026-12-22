@@ -56,17 +56,18 @@ test('attention drains slower at work than left at home; hunger too, for lunch t
   assert.ok(W.needs.fed > 0.4, `fed after a day at work: ${W.needs.fed.toFixed(2)}`);
 });
 
-test('a chore come due while they’re out is seen to once they’re home; the check-in they make from work', () => {
+test('a chore come due while they’re out is seen to once they’re home; up, they page you before they go', () => {
   let judged = 0, checked = 0;
   for (const seed of [1, 2, 3, 4, 5, 6]) {
-    const S = make(WORK, seed, [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'tidy', params: { time: '12:00' } }, { type: 'checkin', params: { time: '09:30' } }]);
-    const rule = S.rules.find(r => r.type === 'tidy'), ci = S.rules.find(r => r.type === 'checkin');
+    const S = make(WORK, seed, [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'tidy', params: { time: '12:00' } }]);
+    const rule = S.rules.find(r => r.type === 'tidy');
     const ev = runTo(S, Date.UTC(2026, 0, 5, 17, 30));
     const at = ev.filter(e => (e.type === 'kept' || e.type === 'breach') && e.rule === rule.id);
     assert.equal(at.length, 1, 'judged once'); assert.ok(at[0].t >= Date.UTC(2026, 0, 5, 17, 0), 'when they’re home, not at noon'); judged++;
-    if (ev.some(e => e.type === 'checkin' || (e.type === 'breach' && e.rule === ci.id))) checked++;
+    const up = ev.find(e => e.type === 'page' && e.what === 'up'), out = ev.find(e => e.type === 'out');
+    if (up && out && up.t < out.t) checked++;
   }
-  assert.equal(judged, 6); assert.equal(checked, 6, 'the check-in comes at its time, from work');
+  assert.equal(judged, 6); assert.equal(checked, 6, 'the morning page comes before work');
 });
 
 test('a save from before working hours: nobody goes out; asked how their day’s been, work comes first', () => {
@@ -83,6 +84,8 @@ test('the day you meet, they’ve taken off', () => {
 
 test('the sandbox: off out for so many hours, and home again', () => {
   const S = make(null, 5, null, MON); World.advance(S, MON + HOUR);
+  // (at breakfast, made themselves at the half hour: done first)
+  if (S.activity.kind === 'eating') World.advance(S, S.activity.until + MIN);
   World.force(S, 'out', { hours: 2 }, S.clock.t); assert.equal(S.activity.kind, 'out');
   runTo(S, MON + 3 * HOUR + 15 * MIN); assert.equal(S.activity.kind, 'idle');
   World.force(S, 'out', { hours: 5 }, S.clock.t); World.force(S, 'out', { on: false }, S.clock.t); assert.equal(S.activity.kind, 'idle');

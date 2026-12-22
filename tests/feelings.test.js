@@ -9,7 +9,7 @@ const T0 = Date.UTC(2026, 0, 5, 8, 0);      // (a Monday, eight in the morning, 
 const make = (seed, sub) => World.create({
   now: T0, tz: 0, seed: seed == null ? 5 : seed, title: 'Sir',
   sub: Object.assign({ name: 'Robin', age: 27, pronouns: 'she', style: 'overt', word: 'Lantern', reasons: ['habits'] }, sub),
-  rules: [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'checkin' }, { type: 'manners' }, { type: 'treats' }],
+  rules: [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'manners' }, { type: 'treats' }],
 });
 const quiet = fn => { const log = console.log; console.log = () => {}; try { return fn(); } finally { console.log = log; } };
 // (hour by hour, their needs held where they're put, so only what's being tested moves their feelings)

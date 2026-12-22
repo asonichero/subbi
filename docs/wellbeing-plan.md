@@ -31,7 +31,7 @@ What it isn't:
 
 ### Pages
 They always send these. They never forget one or decide not to. Each one lands on the pager and is a notification kind you can switch on or off.
-- **Up:** when they get up. A late page is the sign they overslept. It replaces the check-in page, and answering it opens the morning check-in conversation as now.
+- **Up:** when they get up. A late page is the sign they overslept. It replaces the check-in page; answering it is a hello back (or "You overslept").
 - **Mealtime:** "Is it lunchtime?", 15 minutes after the agreed time, when they're waiting on you (see Meals).
 - **Winding down:** at its time. They switch off the telly or the computer and pick up a book, or tidy round.
 - **Tuck me in:** when they're in bed and ready, as the "Getting into bed" notification does now.
@@ -148,7 +148,7 @@ Your idea: a poor week opens maintenance as an option at the review, and tapping
 
 ## Build order
 1. Their schedule: the creator, the new button, meal times, working from home, the review day. **Built** (design.md, "Their schedule" and "Working from home"); "at home" is a third choice while you're at work.
-2. Pages (up, mealtime, winding down, tuck me in), the check-in rule taken out, and meals by who's home.
+2. Pages (up, mealtime, winding down, tuck me in), the check-in rule taken out, and meals by who's home. **Built** (design.md, "Pages" and "Meals by who's home"); "Having my lunch" too, off to start with as a notification.
 3. Night: lights out, stirring, and 2am on the phone.
 4. Water in place of cleanliness, with the bottle and the rule; a proper lunch; no screens in bed.
 5. Doing it together: tidying, the desk, winding down, and the walk.

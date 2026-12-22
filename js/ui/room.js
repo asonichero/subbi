@@ -8,7 +8,7 @@
 // washing-up piling up in the sink, a meal at a time: each of them tapped), and the sub, going about their day as the world has it (js/world.js): asleep, up late
 // (at the telly, a game, a book, or something at the table), reading in bed, in the corner, writing lines, sulking, watching TV, at a game,
 // reading (the book taken from the shelf, or the bedside table, and put back), at the table with patience, a drawing or a jigsaw, napping, or pottering about: a wash in the morning, something from the fridge when they're
-// hungry. The care you give plays out here too (eating, a bath, playing on the rug), and so does their check-in: they page you from the wall phone. After dark the room's lights are on; in bed, they're out, and only
+// hungry. The care you give plays out here too (eating, a bath, playing on the rug), and so do their pages: up, a mealtime, winding down, tuck me in, from the wall phone. After dark the room's lights are on; in bed, they're out, and only
 // the bedside lamp is lit, close round it, while they're awake; up late at the telly or a game, the screen's the only light. What they stayed up
 // at, or took back while grounded, shows where it was left: the telly on standby, the computer left on with a game paused, a cold mug on
 // the table, patience laid out on it, pencils and a drawing, the jigsaw further on, the remote down the side of the sofa, the joystick moved.
@@ -357,7 +357,7 @@ const PICK = [[49, 134, 'bed'], [153, 186, 'desk'], [83, 199, 'fore'], [43, 148,
 // (where evidence is found, and what you tap)
 const EVIDENCE_AT = { wrapper: [34, 198], dryTowel: null, lateTelly: [22, 171], lateGame: [170, 116], lateBook: [110, 83], remote: [20, 142], joystick: [177, 131],
   lateCards: [79, 85], lateDrawing: [80, 88], latePuzzle: [80, 85], piece: [15, 166],
-  chore: [140, 36], mess: [46, 128], noCheckin: null,
+  chore: [140, 36], mess: [46, 128],
   unmadeBed: [24, 70], halfBed: [24, 70], toldBed: [24, 70], toldPlant: [176, 180], dryPlant: [176, 180], toldDishes: [140, 36], toldTidy: [46, 128], toldShower: null };
 // (the evidence a chore leaves: found by tapping the chore itself)
 const THING_OF = { unmadeBed: 'bed', halfBed: 'bed', toldBed: 'bed', toldPlant: 'plant', dryPlant: 'plant', chore: 'sink', toldDishes: 'sink', mess: 'mess', toldTidy: 'mess' };

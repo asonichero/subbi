@@ -66,6 +66,19 @@ MIGRATE[6] = S => {
   catch (e) { S.schedule = World.schedule({ wake: C.wake || '07:30', bed: C.bed || '23:30', work: null }); }
   S.v = 7; return S;
 };
+// 7 → 8: the check-in rule has gone: their morning page does its job now (js/world.js's pages). Taken out, with its breaches, settled or
+// not, and anything of it still open; what they remember of it stays. The pager's check-ins are their morning pages.
+MIGRATE[7] = S => {
+  const gone = new Set((S.rules || []).filter(r => r.type === 'checkin').map(r => r.id));
+  S.rules = (S.rules || []).filter(r => !gone.has(r.id));
+  const was = new Set((S.breaches || []).filter(b => gone.has(b.rule)).map(b => b.id));
+  S.breaches = (S.breaches || []).filter(b => !was.has(b.id));
+  S.evidence = (S.evidence || []).filter(e => !was.has(e.breach));
+  S.pending = (S.pending || []).filter(p => !(p.breach && was.has(p.breach)));
+  if (S.flags && S.flags.dueOut) S.flags.dueOut = S.flags.dueOut.filter(id => !gone.has(id));
+  S.inbox = (S.inbox || []).map(m => (m.kind === 'checkin' ? Object.assign({}, m, { kind: 'up' }) : m));
+  S.v = 8; return S;
+};
 function toJSON(S) { return JSON.stringify({ app: 'subbi', v: S.v, saved: S.clock.t, state: S }); }
 function fromJSON(text) {
   let o; try { o = JSON.parse(text); } catch (e) { throw new Error('That isn’t a Subbi save.'); }

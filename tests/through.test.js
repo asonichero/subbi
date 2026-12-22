@@ -9,7 +9,7 @@ const T0 = Date.UTC(2026, 0, 5, 8, 0);      // (a Monday, eight in the morning, 
 const make = seed => World.create({
   now: T0, tz: 0, seed: seed == null ? 5 : seed, title: 'Sir',
   sub: { name: 'Robin', age: 27, pronouns: 'she', style: 'overt', word: 'Lantern', reasons: ['habits'] },
-  rules: [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'checkin' }, { type: 'manners' }],
+  rules: [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'manners' }],
 });
 // (upset with you from noon on Monday, and the day after at one: awake, and a full day of it)
 const upset = (S, rel) => {

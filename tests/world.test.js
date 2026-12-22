@@ -7,18 +7,18 @@ const T0 = Date.UTC(2026, 0, 5, 8, 0);      // (a Monday, eight in the morning, 
 const make = (o, seed) => World.create(Object.assign({
   now: T0, tz: 0, seed: seed == null ? 5 : seed, title: 'Sir',
   sub: { name: 'Robin', age: 27, pronouns: 'she', style: 'overt', word: 'Lantern', reasons: ['habits'] },
-  rules: [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'checkin' }, { type: 'treats' }, { type: 'tidy' }, { type: 'manners' }],
+  rules: [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'treats' }, { type: 'tidy' }, { type: 'manners' }],
 }, o || {}));
 const clone = S => JSON.parse(JSON.stringify(S));
 
 test('a new world: an adult sub, your rules, and the terms to begin', () => {
   assert.throws(() => make({ sub: { name: 'X', age: 16, word: 'Stop' } }), /adult/);
   const S = make();
-  assert.equal(S.sub.name, 'Robin'); assert.equal(S.rules.length, 5); assert.equal(S.bond.status, 'together');
+  assert.equal(S.sub.name, 'Robin'); assert.equal(S.rules.length, 4); assert.equal(S.bond.status, 'together');
   const steps = World.termsSteps(S); assert.ok(steps.some(s => /My word’s red/.test(s.text)));
   assert.throws(() => World.addRule(S, 'bedtime', {}), /already/);
   const r = World.addRule(S, 'chores', { params: { chore: 'hoovering', time: '18:00' } }); assert.equal(World.editRule(S, r.id, { strictness: 'strict' }).strictness, 'strict');
-  assert.ok(World.removeRule(S, r.id)); assert.equal(S.rules.length, 5);
+  assert.ok(World.removeRule(S, r.id)); assert.equal(S.rules.length, 4);
 });
 
 test('catching up: the same save plays out the same way however it’s opened, and their day goes on while you’re gone', () => {
@@ -247,7 +247,7 @@ test('aftercare: none after a warning; after privileges lost, once they’re bac
   if (S.activity.until) gev.push(...World.advance(S, S.activity.until + 10 * 60e3, { present: true }));
   const gp = S.pending.find(x => x.kind === 'aftercare');
   assert.ok(gev.some(x => x.type === 'aftercareDue' && x.back) && gp && gp.back); World.aftercare(S, { id: gp.id, approaches: ['ask'] }, S.clock.t);
-  const e = World.consequence(S, [], 'earlyBed', { hours: 1 }, S.clock.t);
+  Object.assign(S.rel, { defiance: 0, resentment: 0 }); const e = World.consequence(S, [], 'earlyBed', { hours: 1 }, S.clock.t);
   assert.ok(e.aftercareMorning); assert.ok(!S.pending.some(p => p.kind === 'aftercare'), 'not tonight');
   const ev = World.advance(S, T0 + DAY + 2 * HOUR, { present: true });
   const bed = ev.find(x => x.type === 'bed'), up = ev.find(x => x.type === 'aftercareDue');
@@ -297,7 +297,7 @@ test('the arrangement can be taken back: left alone, they ask to talk; listened 
   const D = make(); World.advance(D, T0 + 5 * DAY); assert.equal(World.talk(D, 'dismiss', D.clock.t).ended, true);
 });
 
-test('what they get up to while you’re away waits for you; an early check-in gets them up for it', () => {
+test('what they get up to while you’re away waits for you; up early by their schedule, they’re up for it', () => {
   let found = false;
   for (let seed = 1; seed <= 30 && !found; seed++) {
     const S = make({}, seed); S.needs.fun = 0; S.needs.structure = 0.1; S.needs.attention = 0.1;
@@ -307,9 +307,9 @@ test('what they get up to while you’re away waits for you; an early check-in g
     World.tick(S, T0 + 30 * HOUR + 60e3); assert.ok(m.seen); World.tick(S, T0 + 32 * HOUR); assert.ok(!S.pending.includes(m), 'seen and left: ignored');
   }
   assert.ok(found, 'mischief while away');
-  const E = make({ rules: [{ type: 'checkin', params: { time: '06:30' }, strictness: 'strict' }], schedule: { wake: '08:00' } });
+  const E = make({ rules: [], schedule: { wake: '06:30', bed: '22:30' } });
   World.advance(E, T0 + 14 * HOUR); E.activity = { kind: 'idle', since: E.clock.t }; World.advance(E, T0 + 16 * HOUR);
-  assert.equal(E.activity.kind, 'asleep'); assert.equal(World.localMin(E.activity.wakeAt, 0) <= 6 * 60 + 10 + 60, true, 'up before half six, give or take a lie-in');
+  assert.equal(E.activity.kind, 'asleep'); assert.equal(World.localMin(E.activity.wakeAt, 0) <= 6 * 60 + 30 + 60, true, 'up by half six, give or take a lie-in');
 });
 
 test('the save: round trip, and an import that isn’t an adult sub is refused', () => {
@@ -429,12 +429,13 @@ test('a save from before their word was Red (v5): Red now; one switch for kisses
   delete o.state.flags.firstKiss; o.state.sub.limits.kisses = [];
   const C = Save.fromJSON(JSON.stringify(o)); assert.equal(C.sub.limits.kisses, false); assert.equal(C.sub.limits.intimacy, false);
 });
-test('the check-in: they page you, and it waits in the pager; the telly at meals is a rule', () => {
-  const S = make({ rules: [{ type: 'checkin', params: { time: '09:00' } }, { type: 'telly' }] }, 3);
-  let paged = 0;
-  for (let d = 0; d < 6; d++) { const ev = World.advance(S, T0 + d * DAY + 4 * HOUR); paged += ev.filter(e => e.type === 'checkin').length; }
-  assert.ok(paged > 0 && S.inbox.length === paged, `${paged} pages`);
-  const ev = World.force(S, 'checkin', {}, S.clock.t); assert.equal(ev[0].type, 'checkin'); assert.equal(S.inbox.length, paged + 1);
+test('up in the morning: they page you every day, and it waits in the pager; the telly at meals is a rule', () => {
+  const S = make({ rules: [{ type: 'telly' }] }, 3);
+  let paged = 0, woke = 0;
+  for (let d = 0; d < 6; d++) { const ev = World.advance(S, T0 + d * DAY + 4 * HOUR); paged += ev.filter(e => e.type === 'page' && e.what === 'up').length; woke += ev.filter(e => e.type === 'wake' && !e.ill).length; }
+  const ups = () => S.inbox.filter(m => m.kind === 'up').length;
+  assert.ok(paged > 0 && paged === woke && ups() === paged, `${paged} pages, up ${woke} mornings`);
+  const ev = World.force(S, 'page', { what: 'up' }, S.clock.t); assert.equal(ev[0].type, 'page'); assert.equal(ups(), paged + 1);
   let broke = 0;
   for (let i = 0; i < 40; i++) { const r = World.care(S, 'meal', S.clock.t + i * 3 * HOUR); if (r.breach) broke++; }
   assert.ok(broke > 0, 'sometimes the telly goes on through dinner');
@@ -841,7 +842,7 @@ test('back from time away after bedtime, or kept up late: still up and at a loos
     const ev = World.advance(S, back + 10 * MIN, { present: true });
     return { S, ev, breaches, kept };
   };
-  for (const [seed, rules, sulk] of [[1], [2, [{ type: 'checkin' }]], [3, null, true]]) {
+  for (const [seed, rules, sulk] of [[1], [2, []], [3, null, true]]) {
     const { S, ev, breaches, kept } = run(seed, rules, sulk);
     assert.equal(S.activity.kind, 'asleep', `seed ${seed}: off to bed`); assert.ok(ev.some(e => e.type === 'bed'));
     assert.equal(S.breaches.length, breaches, 'no rule broken'); assert.equal(S.memory.log.filter(e => e.type === 'kept').length, kept, 'nor kept');
@@ -1228,8 +1229,10 @@ test('Snap: a game with you; left unfinished, half the attention; a cheat in fun
   const Q = ready(2); Q.flags.snapForce = 'playful'; const gq = World.snapStart(Q, t); const oq = World.snapEnd(Q, play(Q, gq.game), t + 5 * 60e3);
   assert.equal(Q.breaches.find(b => b.id === oq.breach).how, 'confessed');
   // (in earnest, caught: a breach in full, and denied; not caught: nothing to show for it)
-  const M = ready(3, { resentment: 0.6, defiance: 0.6 }); M.flags.snapForce = 'malicious'; const gm = World.snapStart(M, t);
-  const rm = play(M, gm.game, { call: true }); assert.ok(rm.cheats.length >= 1, 'behind, they cheat');
+  // (whether they fall behind is the deal's: the first game where they do)
+  let M = null, rm = null;
+  for (let seed = 3; seed < 15 && !(rm && rm.cheats.length); seed++) { M = ready(seed, { resentment: 0.6, defiance: 0.6 }); M.flags.snapForce = 'malicious'; rm = play(M, World.snapStart(M, t).game, { call: true }); }
+  assert.ok(rm.cheats.length >= 1, 'behind, they cheat');
   const om = World.snapEnd(M, rm, t + 5 * 60e3); assert.ok(om.mean && om.breach && !om.brat);
   assert.ok(M.breaches.find(b => b.id === om.breach).deliberate);
   // (low: no, and it isn't naughty)
@@ -1536,7 +1539,7 @@ test('tired by their own day: a quiet day leaves them about as rested at their b
     // (well: poorly, resting gets them rested)
     const bed = [];
     for (let seed = 11; seed < 20 && !bed.length; seed++) {
-      const S = make({ schedule, rules: [{ type: 'checkin' }] }, seed);
+      const S = make({ schedule, rules: [] }, seed);
       World.advance(S, T0 + DAY + 4 * HOUR, { present: false });     // (past a night, to a morning)
       for (let t = S.clock.t; t < T0 + 3 * DAY; t += World.STEP) { const ev = World.advance(S, t + World.STEP, { present: false }); if (ev.some(e => e.type === 'bed') && !S.ill) bed.push(S.needs.rest); }
     }

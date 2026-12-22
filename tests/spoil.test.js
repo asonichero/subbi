@@ -44,12 +44,14 @@ test('holding a line undoes it: a consequence carried out, a treat said no to, d
 test('a second warning for the same thing within two days, with nothing behind the first, spoils; something stronger in between, and it doesn’t; let off again and again, the same', () => {
   const S = make(); let t = S.clock.t;
   World.consequence(S, [caught(S)], 'warning', {}, t); assert.equal(World.spoilt(S), 0, 'once is a warning');
-  t += 3 * HOUR; World.tick(S, t); World.consequence(S, [caught(S)], 'warning', {}, t);
+  // (at lunch, made themselves at the half hour: once they're done)
+  t += 3 * HOUR; World.tick(S, t); if (S.activity.kind === 'eating') { t = S.activity.until + MIN; World.tick(S, t); }
+  World.consequence(S, [caught(S)], 'warning', {}, t);
   assert.ok(World.spoilt(S) >= 0.049); assert.equal(S.flags.hollowWarning, t);
   // (lines in between: the next warning has something behind it)
   const C = make(); let u = C.clock.t;
   World.consequence(C, [caught(C)], 'warning', {}, u); u += HOUR; World.tick(C, u); World.consequence(C, [caught(C)], 'lines', { lines: 10 }, u);
-  u += 2 * HOUR; World.tick(C, u); const c0 = World.spoilt(C); World.consequence(C, [caught(C)], 'warning', {}, u); assert.equal(World.spoilt(C), c0);
+  u += 2 * HOUR; World.tick(C, u); if (C.activity.kind === 'eating') { u = C.activity.until + MIN; World.tick(C, u); } const c0 = World.spoilt(C); World.consequence(C, [caught(C)], 'warning', {}, u); assert.equal(World.spoilt(C), c0);
   // (let off: once is grace; again within two days, it spoils)
   const L = make(); World.letGo(L, caught(L), L.clock.t); assert.equal(World.spoilt(L), 0);
   World.letGo(L, caught(L), L.clock.t + HOUR); assert.ok(World.spoilt(L) > 0);

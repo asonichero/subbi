@@ -12,7 +12,7 @@ function world(style, seed, traits, work) {
     now: Date.UTC(2026, 0, 5, 8, 0), tz: 0, seed, schedule: work ? { work } : undefined,
     sub: { name: 'Robin', age: 27, pronouns: 'she', body: 'f', style, word: 'Lantern', reasons: ['habits', 'guilt'], traits },
     title: 'Sir',
-    rules: [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'checkin' }, { type: 'treats' }, { type: 'tidy' }, { type: 'manners' }, { type: 'chores' }],
+    rules: [{ type: 'bedtime', params: { time: '23:00' } }, { type: 'treats' }, { type: 'tidy' }, { type: 'manners' }, { type: 'chores' }],
   });
 }
 // A spanking played headless: runs at the given strength until distress reaches `to` (firmer and faster if it levels off short of it),
@@ -64,6 +64,11 @@ function visit(S, now, P, rng, log) {
     if (S.needs.attention < 0.6) World.care(S, 'cuddle', now);
     if (S.needs.clean < 0.4) World.care(S, 'bath', now);
     if (S.room.mess > 0.5) World.care(S, 'tidy', now);
+  }
+  // (their pages: answered, by a player who keeps an eye on the phone; at a mealtime, a meal, coming up)
+  if (P.care) for (const p of S.pending.filter(x => x.kind === 'page')) {
+    if (p.what === 'up') World.answerPage(S, p.id, p.late ? 'overslept' : 'morning', now);
+    else if (p.what === 'meal') { World.answerPage(S, p.id, 'coming', now); World.care(S, 'meal', now); now = waitOut(S, now); }
   }
   // (a drawing they've brought you: looked at, and praised, by a player who takes an interest)
   if (P.drawings) for (const p of S.pending.filter(x => x.kind === 'drawing')) World.drawingShown(S, p.drawing, 'praise', now);
