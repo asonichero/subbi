@@ -1,6 +1,6 @@
 # Intimacy: the plan
 
-Planning notes, not yet built. Your ideas, with my additions, and the decisions still to make before building.
+**Built** (js/world.js, "Intimacy: drive, bids, and the fade"; tests/intimacy.test.js). The plan as it was agreed, kept for reference; how it was built and the decisions taken are at the end.
 
 ## The idea
 Under the Intimacy term, a cuddle can go further than kissing. The game never shows it: the screen fades to black and comes back afterwards. It can happen at any time of day. It's tiring, and by day it leaves the bed unmade. Each sub has a hidden **drive** that works with *Wanting more* and with what they've come to expect. With drive and energy left over, they may ask to go again, with no daily limit. Left full for a day, an unmet drive makes them likelier to act up.
@@ -114,3 +114,14 @@ To be tuned by simulation, as other balance was.
 1. **The term's wording.** "Kissing properly, and wanting more" doesn't say it can go further. Suggested: "Kissing properly, and more (never shown)". Older saves with Intimacy on would be covered by the bid each time; or they could be asked again once.
 2. **Your bid's place.** In a cuddle once *Wanting more* is up, and at tuck-in. Is anywhere else wanted, such as tapping them in the room?
 3. **The bed rule.** Should a daytime unmade bed ever count against it (for example, still unmade at bedtime)? Suggested: no.
+
+## As built
+- **The decisions:**
+  1. The term now reads "Kissing properly, and more. Never shown: the screen fades to black." Older saves with Intimacy on aren't asked again: every time is a bid either of you can say not now to.
+  2. Your bid is in a cuddle (*Come to bed?*, once *Wanting more* is half up) and at tuck-in (*Stay with {them}*). Nowhere else.
+  3. A daytime unmade bed never counts against the bed rule. Made that morning, the rule's been kept; unmade by day, it's a chore they see to (tidy sooner).
+- **Drive** is set on the terms page, under Intimacy, as a slider (middling to start), in the creator and in Change their terms. There's no separate Change page for traits.
+- **By day** the screen goes black for the afternoon in bed (45 minutes, real time), with a line saying when you'll both be up; the app can be closed meanwhile. The room is left as on a walk. After, they doze if it's tired them, or are up; with drive and energy left, a chip and a question, *Again?*, open for 15 minutes.
+- **By night** it's black a moment ("Later."), then their line, maybe *Again?*, and they're tucked in.
+- **Sandbox:** Drive full, Drive full a day, and Tired (only with Intimacy on); the drive, what they expect, and hours going without, under In fun.
+- **Balance** (a fortnight, needs kept up): left alone, drive fills by day three and going without starts on day four. Together most evenings, it sits between 0.65 and 0.85 while their expectation climbs past a half.

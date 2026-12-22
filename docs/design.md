@@ -417,6 +417,13 @@ Tap them or the chip ("A glow under their covers"):
 
 The sandbox has *Up at 2am* to try it.
 
+### Intimacy
+- **Under the Intimacy term only.** With it off, none of this exists. Never shown or described: a fade to black, and what comes after. Never tied to discipline, and their word stops anything.
+- **Bids:** theirs in a cuddle (wanting more full a minute to three, with drive) or at tuck-in (now and then, with drive); yours in a cuddle (*Come to bed?*) or at tuck-in (*Stay with {them}*). Either of you can say not now: yours costs nothing, theirs a small pout. Not when they're tired, poorly, not close to you, waiting on aftercare, or busy.
+- **The fade:** by day, an afternoon in bed (45 minutes, the bed left unmade, then up or a doze); by night, tucked in after. It tops up attention and warms them a little; tiring, it costs a fifth of their rest.
+- **Drive,** hidden: builds through the day, with their drive trait and what they've come to expect; each time spends a quarter. With drive left, they may ask to go again. Full and unmet a day: their feelings dip a little, and it pushes them to act up (in fun if they're fond of you; a sulk if you just said no). Both end the next time.
+- See docs/intimacy-plan.md for the numbers.
+
 ### They care back
 - **Now and then, answering a page,** they ask about you: at the up page, "Did you sleep all right?"; at a mealtime, "Have you eaten?"
   - **Yes** (*Like a log*, *Yes, I have*) makes them smile.

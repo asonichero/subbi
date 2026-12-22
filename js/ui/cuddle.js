@@ -428,12 +428,15 @@ function open(o) {
     const toggle = k => [TOGGLE[k][st.on[k] ? 1 : 0], st.on[k] ? 'on' : '', () => act(k)];
     function controls() {
       if (st.ended) return rows([]);
+      if (st.wants === 'more') return rows([[['Yes', 'go', () => answer(true)], ['Not now', '', () => answer(false)]]]);
       if (st.wants) return rows([[['Off you go', 'go', () => answer(true)], ['A little longer', '', () => answer(false)]]]);
       if (st.dozing) return rows([[toggle('hair'), toggle('hold')], ...(kisses.includes('forehead') ? [[['Kiss {their} forehead', '', () => act('forehead')]]] : []),
         [['Carry {them} to bed', 'go', () => end('carry')], ['Wake {them} gently', '', () => end('wake')]]]);
       const K = kisses.map(k => [KL[k], '', () => act(k)]);
       // (kissing properly, once it's open; and leaning in, stopping just short)
       const more = close ? [...(st.open.deep ? [toggle('deep')] : []), ['Stop just short', '', () => act('tease')]] : [];
+      // (once they're wanting more: Come to bed, yours to ask)
+      if (close && st.canBed) more.push(['Come to bed?', '', () => bed()]);
       const T = o.talk ? ['Talk', [['Praise {them}', '', () => talk('praise')], ['How was your day?', '', () => talk('day')]]] : [];
       return rows([[toggle('hair'), toggle('hold')], ...(K.length ? ['A kiss', K] : []), ...(more.length ? [more] : []), ...T, [['That’s enough for now', '', () => end('you')]]]);
     }
@@ -489,9 +492,20 @@ function open(o) {
     }
     // (talking, or that's enough: the kissing stops, there and then)
     function stopKissing() { st.peckT = 0; if (!st.on.deep) return; st.on.deep = false; if (!st.busy) controls(); }
+    // (Come to bed: yes, and it's over to the fade; not now, and you're still cuddled up)
+    async function bed() {
+      if (st.busy || st.ended) return; hush(); stopKissing(); st.busy = true; rows([]);
+      say('you', V0.you && V0.you('bed_ask'), 1.4); await wait(1100);
+      const r = o.act('bed'); st.busy = false;
+      if (!r || !r.ok) { if (r && r.reason === 'gone') return finish(null); controls(); return; }
+      react(r);
+      if (r.bed) { st.ended = r; await wait(1800); return finish(r); }
+      st.canBed = false; controls();
+    }
     async function answer(yes) {
       if (st.busy) return; hush(); stopKissing(); st.busy = true; rows([]);
-      say('you', V0.you && V0.you(yes ? 'cuddle_up' : 'cuddle_longer'), 1.4); await wait(1100);
+      const more = st.wants === 'more';
+      say('you', V0.you && V0.you(more ? (yes ? 'bed_yes' : 'bed_no') : yes ? 'cuddle_up' : 'cuddle_longer'), 1.4); await wait(1100);
       const r = o.answer(yes); st.busy = false;
       if (!r || !r.ok) return finish(r);
       if (r.longer) { st.wants = null; react(r); controls(); return; }
@@ -525,6 +539,7 @@ function open(o) {
         const X = x.state; st.mins = X.mins; st.warm = X.warm; if (X.owed) st.owed = X.owed; if (X.tv != null) st.tv = !!X.tv;
         if (X.mood) st.mood = X.mood;
         let redo = false;
+        if (X.canBed != null && !!X.canBed !== !!st.canBed) { st.canBed = !!X.canBed; redo = true; }
         if (X.open) for (const k in X.open) if (!!X.open[k] !== st.open[k]) { st.open[k] = !!X.open[k]; redo = true; }
         if (X.on) for (const k in X.on) if (!!X.on[k] !== st.on[k]) { st.on[k] = !!X.on[k]; redo = true; }
         if (redo && !st.busy && !st.ended) controls();

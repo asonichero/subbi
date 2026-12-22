@@ -80,14 +80,14 @@ const TRAITS = [['needy', 'Needs you', 'How much {they} need{s} your attention']
 
 // (their terms now, to change: from the world)
 function fromWorld(S) {
-  return { name: S.sub.name, pronouns: S.sub.pronouns, terms: Sub.termsOf(S.sub.limits) };
+  return { name: S.sub.name, pronouns: S.sub.pronouns, terms: Sub.termsOf(S.sub.limits), traits: { drive: S.sub.traits.drive == null ? 0.5 : S.sub.traits.drive } };
 }
 function open(root_, o) {
   const E = o.edit || null;
   const C = E ? fromWorld(E) : {
     name: '', age: '', pronouns: 'she', body: 'f', style: 'charm', feelings: 'usual', tolerance: 0.5, reasons: ['habits'], title: 'Sir', address: 'sir',
     look: Object.assign({}, Figure.LOOK, { skin: pick(Figure.SKIN), hair: pick(Figure.HAIRS.slice(0, 7)), eyes: pick(Figure.EYES), top: pick(Figure.CLOTH.slice(2, 11)) }),
-    traits: { needy: 0.5, playful: 0.5, appetite: 0.5, tidy: 0.5 },
+    traits: { needy: 0.5, playful: 0.5, appetite: 0.5, tidy: 0.5, drive: 0.5 },
     rules: Object.keys(Rules.TYPES).map(k => ({ type: k, on: k in DEFAULT_RULES, time: (Rules.TYPES[k].params || {}).time ? DEFAULT_RULES[k] || Rules.TYPES[k].params.time : null, strictness: 'firm' })),
     schedule: { wake: '07:30', bed: '23:30', work: null },
     terms: { consequences: Sub.CONSEQUENCES.filter(k => k !== 'warning'), bare: true, implements: true, off: [], kisses: true, intimacy: false },
@@ -258,7 +258,12 @@ function open(root_, o) {
       }
     }
     row('Kisses', T.kisses, () => { T.kisses = !T.kisses; if (!T.kisses) T.intimacy = false; }, { k: 'kisses', note: 'On the forehead, the cheek, and the lips, once {theyre} ready.' }).style.marginTop = 'calc(var(--u) * 4)';
-    if (T.kisses) row('Intimacy', T.intimacy, () => { T.intimacy = !T.intimacy; }, { k: 'intimacy', indent: 1, note: 'Kissing properly, and wanting more.' });
+    if (T.kisses) row('Intimacy', T.intimacy, () => { T.intimacy = !T.intimacy; }, { k: 'intimacy', indent: 1, note: 'Kissing properly, and more. Never shown: the screen fades to black.' });
+    // (their drive: how often they want more. Hidden in the game; shown in how they act)
+    if (T.kisses && T.intimacy) {
+      const r = el('input'); r.type = 'range'; r.min = 0; r.max = 100; r.value = Math.round((C.traits.drive == null ? 0.5 : C.traits.drive) * 100); r.oninput = () => { C.traits.drive = r.value / 100; };
+      const d = el('div', 'slider'); d.style.marginLeft = 'calc(var(--u) * 6)'; d.append(el('span', null, 'Drive'), r, el('small', null, 'How often {they} want{s} more')); p.appendChild(d);
+    }
     p.appendChild(el('h2', null, '{Their} word')).style.marginTop = 'calc(var(--u) * 8)';
     p.appendChild(el('p', null, 'Red.'));
     p.appendChild(el('small', null, 'If it’s ever too much, {they} say{s} it and everything stops at once. Nothing you do can override it. If {they} need{s} it too often, {theyll} want to talk.'));
@@ -275,7 +280,7 @@ function open(root_, o) {
     p.appendChild(el('small', null, 'Next: {they} ask{s} you, and you set out the terms together. It all starts from there, on your clock, in real time.'));
   }
   function finish(err) {
-    if (E) { try { o.done({ terms: C.terms }); } catch (e) { err.textContent = e.message; } return; }
+    if (E) { try { o.done({ terms: C.terms, drive: C.traits.drive }); } catch (e) { err.textContent = e.message; } return; }
     const input = {
       title: C.title.trim(), address: C.address, schedule: C.schedule,
       sub: { name: C.name.trim(), age: Math.floor(+C.age), pronouns: C.pronouns, body: C.body, style: C.style, reasons: C.reasons, look: C.look,

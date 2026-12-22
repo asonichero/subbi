@@ -375,3 +375,8 @@ table.cal td.today { outline: 2px solid #c84040; }
 #scene .yellow.hide { display: none; }
 #scene .yellow b { font-weight: normal; color: var(--ink); } #scene .yellow small { color: var(--woodD); line-height: 1.35; }
 #scene .yellow .fixes { display: flex; gap: calc(var(--u) * 4); flex-wrap: wrap; } #scene .yellow .fixes:empty { display: none; } #scene .yellow .fixes .btn { flex: 1; }
+
+/* The fade (intimacy): never shown, only black over everything, and a line */
+#fade { position: fixed; inset: 0; background: #08060a; z-index: 40; display: flex; flex-direction: column; gap: calc(var(--u) * 6); align-items: center; justify-content: center; transition: opacity 0.8s; padding: calc(var(--u) * 8); }
+#fade.gone { opacity: 0; pointer-events: none; }
+#fade p { color: #b8a8b0; text-align: center; max-width: 24em; line-height: 1.5; }

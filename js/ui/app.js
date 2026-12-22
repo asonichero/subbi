@@ -298,6 +298,7 @@ function digest(evs, back, title, all) {
     if (e.type === 'snap' && !e.finished) notes.push(['play', `You left the game of Snap unfinished. Half a game with ${pr().them} still counts for something.`]);
     if (e.type === 'puzzle' && !e.finished) notes.push(['play', `You left the jigsaw unfinished. Half a jigsaw with ${pr().them} still counts for something.`]);
     if (e.type === 'race' && !e.finished) notes.push(['play', `You left the race game unfinished. Half a game with ${pr().them} still counts for something.`]);
+    if (e.type === 'abedBack') notes.push(['cuddle', 'An afternoon in bed together.']);
     if (e.type === 'walkBack') notes.push(['away', `Back from your walk together. “${e.text}”`]);
     if (e.type === 'owedDue') notes.push(['spanking', `${name()}’s healed. The spanking ${pr().they} ${pr().was} owed is on the list to answer for: a day to give it.`]);
     if (e.type === 'laterLapsed') notes.push(['e_cloud', `You said later, and didn’t come back to it. “${e.text}”`]);
@@ -439,6 +440,8 @@ function events(evs) {
         if (e.text) bubble(e.text, e.cared ? 'happy' : 'sulk'); break;
       // (off to work, and home again: in at the door, then a word)
       case 'out': toast(`${name()}’s off to work. Back at ${hhmm(World.localMin(e.until, S.clock.tz))}.`); if (e.text) bubble(e.text, 'neutral'); break;
+      case 'abedBack': fadeOverlay(false); if (e.text) setTimeout(() => bubble(e.text, e.dozed ? 'sleepy' : 'happy'), 900); if (e.again) setTimeout(() => flow(() => againFlow(e.again)), 2400); break;
+      case 'driveSay': bubble(e.text, 'shy'); room.emote('e_heart', 2.4, '{Theyre} missing you.'); break;
       case 'walkBack': toast('Back from your walk together.'); if (e.text) setTimeout(() => bubble(e.text, 'happy'), 900); room.emote('e_heart', 2, 'Refreshed from the walk.'); break;
       case 'home': toast(`${name()}’s home from work.`); if (e.text) setTimeout(() => bubble(e.text, 'happy'), 1600); break;
       case 'working': toast(`${name()}’s working from home till ${hhmm(World.localMin(e.until, S.clock.tz))}.`); if (e.text) bubble(e.text, 'neutral'); break;
@@ -521,6 +524,8 @@ function refresh() {
       + ` · ${Math.max(1, Math.ceil(((ck ? S.activity.cooked : S.activity.until) - t) / World.MIN))} min`; }
   if (doing && (S.activity.kind === 'corner' || S.activity.kind === 'lines')) doing += ` · ${left} min`;
   if (S.activity.kind === 'out' && S.activity.walk) doing = 'Out for a walk with you';
+  if (S.activity.kind === 'out' && S.activity.abed) doing = 'In bed with you';
+  fadeOverlay(!!S.activity.abed);
   if (S.activity.kind === 'out' || S.activity.kind === 'working') doing += ' till ' + hhmm(World.localMin(S.activity.until, S.clock.tz));
   if (S.activity.kind === 'upLate' && UP_LATE_SHORT[S.activity.what]) doing += ' ' + UP_LATE_SHORT[S.activity.what];
   if (S.activity.kind === 'poorly' && S.pastime) doing = 'Poorly, ' + doing[0].toLowerCase() + doing.slice(1);
@@ -552,9 +557,9 @@ function moodWord() {
 }
 const BRAT = { sass: 'Answered back', deliberate: 'Broke a rule, on purpose', mischief: 'Up to mischief', sulk: 'Sulking' };
 const PLAY = { sass: 'Being cheeky', deliberate: 'Broke a rule, grinning', mischief: 'Up to something, grinning', cheat: 'Cheated at Snap, grinning', hide: 'Hid a jigsaw piece, grinning', miscount: 'Miscounted, grinning' };
-const REQ_ICON = { salve: 'salve', maintenance: 'spanking', scene: 'spanking', illTv: 'telly', illBook: 'book', illUp: 'rest', cuddle: 'cuddle', privileges: 'telly' },
+const REQ_ICON = { salve: 'salve', maintenance: 'spanking', scene: 'spanking', illTv: 'telly', illBook: 'book', illUp: 'rest', cuddle: 'cuddle', privileges: 'telly', again: 'cuddle' },
   REQ_CHIP = { salve: 'Asking for some cream', maintenance: 'Asking for {their} maintenance', scene: 'Asking for a spanking, in fun', illTv: 'Asking for the telly', illBook: 'Asking for a book', illUp: 'Asking to get up',
-    cuddle: 'Asking for a cuddle', privileges: 'Asking for {their} privileges back' };
+    cuddle: 'Asking for a cuddle', privileges: 'Asking for {their} privileges back', again: 'Asking you back to bed' };
 const REQ_EMOTE = { salve: 'Asking you for some cream on {their} marks.', maintenance: 'Asking you for {their} maintenance.', scene: 'Asking you for a spanking, in fun.',
   illTv: 'Asking if the telly can come round to the bed.', illBook: 'Asking you to bring {them} a book.', illUp: 'Asking to get up, to the sofa.',
   cuddle: 'Asking you for a cuddle.', privileges: 'Asking for {their} privileges back.' };
@@ -1044,13 +1049,15 @@ async function cuddleScene(o) {
       if (Date.now() - lastSave > 10000) save();
       const C = S.cuddle;
       const kissed = C ? C.kisses.forehead + C.kisses.cheek + C.kisses.lips + (C.kisses.deep || 0) : 0;
-      return { events: mine, state: C ? { mins: C.mins, dozing: !!C.dozing, wants: C.wants && C.wants.why, warm: World.feeling(S) === 'warm', tv: !!C.tv,
+      return { events: mine, state: C ? { mins: C.mins, dozing: !!C.dozing, wants: C.wants && C.wants.why, warm: World.feeling(S) === 'warm', tv: !!C.tv, canBed: World.canBidBed(S, C, Clock.now()),
         owed: C.owed ? { mins: C.owed.mins, kisses: C.owed.kisses, kissed, paid: !!C.owed.paid } : null,
         mood: C.mood ? Object.assign({}, C.mood) : null, open: C.open ? Object.assign({}, C.open) : null, on: C.on ? { hair: !!C.on.hair, hold: !!C.on.hold, deep: !!C.on.deep } : null } : null };
     } });
   if (!S.focus && !S.illCuddle && S.activity.kind !== 'corner') wakeLock(false);
   save(); refresh();
   if (!res) return;
+  // (to bed together: the fade)
+  if (res.how === 'bed') return fadeFlow(World.intimacy(S, Clock.now(), { from: 'cuddle' }));
   const mins = res.mins || 0, kissed = res.kisses ? res.kisses.forehead + res.kisses.cheek + res.kisses.lips + (res.kisses.deep || 0) : 0;
   if (res.how === 'carry') toast(res.night ? `Carried to bed, and tucked in. ${cap(pr().they)}’ll sleep till morning.` : `Carried to bed for a nap.`, 3200);
   else if (res.how === 'work') toast(`Time for work. ${name()}’s off.`, 3000);
@@ -1155,9 +1162,12 @@ function talkTo() {
 const nursedNote = () => toast(`Looked after, ${pr().they}’ll be over it sooner.`);
 // Bedtime: tucked in, the book put down and the lamp off; goodnight.
 async function tuckFlow() {
-  const D = talker();
+  const D = talker(); fadeNext = null;
   try { await tuckTalk(D, {}); } finally { D.close(); }
+  if (fadeNext) { const f = fadeNext; fadeNext = null; await fadeFlow(f); }
 }
+// (to bed together from tuck-in: done once the talk's closed)
+let fadeNext = null;
 // (o.reading: tucked in with the book still open, and the lamp left on, for you to sit with them while they read. True if they were)
 async function tuckTalk(D, o) {
   const reading = !!(S.pastime && S.pastime.at === 'inBed'), stay = !!o.reading && reading;
@@ -1172,8 +1182,25 @@ async function tuckTalk(D, o) {
   }
   // (kept up past their bedtime by something you asked them to do: you say it doesn't count against them)
   if (r.lateChore) await D.line({ who: 'you', text: `You were up past your bedtime doing ${CHORE_NAME[r.lateChore] || 'what I asked'}. That doesn’t count against you.`, react: 'soft' });
-  // (before they sleep: anything to tell you about today. Owned up, it's on the list for the morning.)
-  const c0 = await D.choose([{ label: 'Anything to tell me about today?', v: 'ask' }, { label: r.reading ? 'Read your book' : 'Goodnight', v: 'night' }]);
+  // (theirs, now and then: stay. Yes, and it's the fade once the talk's closed; not tonight, a small pout, and goodnight)
+  if (r.bid) {
+    await D.line({ who: 'sub', text: r.text, expr: 'tender', blush: 1 }, 'choices');
+    const b = await D.choose([{ label: 'Yes', v: true }, { label: 'Not tonight', v: false }]);
+    if (b.v) { await D.line({ who: 'you', text: you('bed_yes'), react: 'soft' }); fadeNext = World.intimacy(S, Clock.now(), { from: 'tuck' }); save(); return true; }
+    await D.line({ who: 'you', text: 'Not tonight. Sleep.', react: 'soft' });
+    const n = World.intimacyNo(S, Clock.now()); save(); await D.line({ who: 'sub', text: n.text, expr: 'pout' });
+    room.emote('e_heart', 1.6, 'Tucked in.'); toast('Tucked in, and the lamp off.', 2400); return true;
+  }
+  // (before they sleep: anything to tell you about today. Owned up, it's on the list for the morning. Or, under Intimacy, staying with them)
+  const stayOk = !r.reading && World.intimacyReady(S, Clock.now(), { night: true }) === null;
+  const c0 = await D.choose([{ label: 'Anything to tell me about today?', v: 'ask' }, ...(stayOk ? [{ label: pn('Stay with {them}'), v: 'stay' }] : []), { label: r.reading ? 'Read your book' : 'Goodnight', v: 'night' }]);
+  if (c0.v === 'stay') {
+    await D.line({ who: 'you', text: 'Shift up. I’m staying.', react: 'soft' });
+    const a = World.intimacyAsk(S, Clock.now()); save();
+    if (a.ok && a.yes) { await D.line({ who: 'sub', text: a.text, expr: 'tender', blush: 2 }); fadeNext = World.intimacy(S, Clock.now(), { from: 'tuck' }); save(); return true; }
+    if (a.text) await D.line({ who: 'sub', text: a.text, expr: 'sleepy' });
+    room.emote('e_heart', 1.6, 'Tucked in.'); toast('Tucked in, and the lamp off.', 2400); return true;
+  }
   let owned = 0;
   if (c0.v === 'ask') {
     await D.line({ who: 'you', text: 'Anything you want to tell me about today?', react: 'soft' });
@@ -2020,6 +2047,7 @@ const free = () => S.bond.status === 'together' && !S.clock.away && !['asleep', 
 // (out at work: it'll all keep till they're home; at a meal or a chore, till they've done: it isn't interrupted)
 const atWork = () => {
   const A = S.activity;
+  if (A.kind === 'out' && A.abed) { fadeOverlay(true); return true; }
   if (A.kind === 'out' && A.walk) { toast(`You’re out for a walk with ${pr().them} till ${hhmm(World.localMin(A.until, S.clock.tz))}.`); return true; }
   if (A.kind === 'out') { toast(`${name()}’s at work till ${hhmm(World.localMin(A.until, S.clock.tz))}. It’ll keep till ${theyre()} home.`); return true; }
   if (A.kind === 'working') { toast(`${name()}’s working till ${hhmm(World.localMin(A.until, S.clock.tz))}. It’ll keep till ${theyre()} done.`); return true; }
@@ -2477,6 +2505,7 @@ async function requestFlow(id) {
   if (p.what === 'illTv' || p.what === 'illBook') return illAsked(p);
   if (p.what === 'illUp') return illUpAsked(p);
   if (p.what === 'cuddle') return cuddleAskedFlow(p);
+  if (p.what === 'again') return againFlow(p.id);
   if (p.what === 'privileges') return backAskedFlow(p);
   const D = talker();
   try {
@@ -2595,7 +2624,7 @@ function endWhy(r) {
 // Feeding them, looking after them, playing with them: a sheet each.
 // (talking to them is tapping them)
 const FEED = [['meal', 'Meal'], ['snack', 'Snack'], ['treat', 'Treat'], ['water', 'Water']], CARE = [['bath', 'Bath'], ['praise', 'Praise'], ['cuddle', 'Cuddle']];
-const REFUSED = { asked: 'You asked a little while ago. Give {them} a while.', drinking: '{Theyre} still drinking the last one.', notIll: '{Theyre} not poorly.', noMarks: 'There’s nothing left to see. The marks have gone.', scene: 'Not now.', notLate: 'It’s not past {their} bedtime.', asleep: '{Theyre} asleep.', corner: '{Theyre} in the corner.', lines: '{Theyre} doing {their} lines.', eating: '{Theyre} eating. It’ll keep till {theyve} finished.', chore: '{Theyre} in the middle of a chore. It’ll keep till {theyve} finished.', gone: '{Theyve} gone.', out: '{Theyre} at work.', poorly: '{Theyre} poorly, in bed. That can wait till {theyre} better.',
+const REFUSED = { tired: '{Theyre} shattered.', close: 'Not now: {theyre} not feeling close enough.', terms: 'Not in {their} terms.', aftercare: 'Aftercare first.', asked: 'You asked a little while ago. Give {them} a while.', drinking: '{Theyre} still drinking the last one.', notIll: '{Theyre} not poorly.', noMarks: 'There’s nothing left to see. The marks have gone.', scene: 'Not now.', notLate: 'It’s not past {their} bedtime.', asleep: '{Theyre} asleep.', corner: '{Theyre} in the corner.', lines: '{Theyre} doing {their} lines.', eating: '{Theyre} eating. It’ll keep till {theyve} finished.', chore: '{Theyre} in the middle of a chore. It’ll keep till {theyve} finished.', gone: '{Theyve} gone.', out: '{Theyre} at work.', poorly: '{Theyre} poorly, in bed. That can wait till {theyre} better.',
   cuddling: 'You’re cuddled up with {them}. Finish that first.', soupLater: 'Not hungry enough for soup yet.', noTv: '{They} can’t see the telly from bed. Bring it round first.', noBook: 'There’s no book by the bed. Bring {them} one first.', notIll: '{Theyre} not poorly.', already: 'It’s there already.' };
 // (playing with you happens where the game is)
 const PLAY_AT = { 'a film': { at: 'sofa', tv: true }, 'video games': { at: 'desk', pc: true }, cards: { at: 'table', prop: 'patience' }, drawing: { at: 'table', prop: 'drawing' },
@@ -2724,6 +2753,51 @@ function playSheet() {
     sh.body.appendChild(el('p', 'small', 'Real things, side by side: tidy up, get on at the desk, wind down, or go out for a walk. Nothing checks it.'));
     lowNote(sh.body);
   }
+}
+// The fade (js/world.js's intimacy): never shown. By day, black over the room for the afternoon in bed together, a line to say when
+// you'll both be up; the app can be closed. By night, black a moment, then their line, and maybe "Again?"; then they're tucked in.
+function fadeOverlay(on, text) {
+  let v = $('#fade');
+  if (!on) { if (v) { v.classList.add('gone'); setTimeout(() => v.remove(), 900); } return; }
+  if (!v) {
+    v = el('div', 'fade gone'); v.id = 'fade'; v.appendChild(el('p'));
+    // (the sandbox: its clock controls are under this, so a way to the end of it)
+    if (SANDBOX) v.appendChild(btn('Skip to the end', '', () => { if (S.activity.abed) { SBX.t = Math.max(SBX.t, S.activity.until + 30000); refresh(); } }));
+    document.body.appendChild(v); requestAnimationFrame(() => v.classList.remove('gone'));
+  }
+  const A = S.activity;
+  $('p', v).textContent = text || (A.abed ? `An afternoon in bed together. Back about ${hhmm(World.localMin(A.until, S.clock.tz))}. You can close the app.` : '');
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function fadeFlow(r) {
+  save(); refresh();
+  if (!r || !r.ok) { toast(pn(REFUSED[r && r.reason] || 'Not now.')); return; }
+  Sound.play('goodnight');
+  if (!r.night) { fadeOverlay(true); return; }
+  fadeOverlay(true, 'Later.'); await wait(2600); fadeOverlay(false); await wait(700);
+  if (r.again) {
+    const D = talker(); let yes = false;
+    try {
+      await D.line({ who: 'sub', text: r.text, expr: 'tender', blush: 1 }, 'choices');
+      yes = (await D.choose([{ label: 'Yes', v: true }, { label: 'Not now: sleep', v: false }])).v;
+      if (!yes) { const n = World.intimacyNo(S, Clock.now()); save(); await D.line({ who: 'sub', text: n.text, expr: 'sleepy' }); }
+    } finally { D.close(); }
+    if (yes) return fadeFlow(World.intimacy(S, Clock.now(), { from: 'again' }));
+  } else bubble(r.text, 'sleepy');
+  room.emote('e_heart', 1.6, 'Tucked in.'); toast('An early night together. Tucked in, and the lamp off.', 2600);
+}
+// (theirs, after an afternoon in bed: again?)
+async function againFlow(id) {
+  const p = S.pending.find(x => x.id === id); if (!p) return;
+  const D = talker(); let r = null;
+  try {
+    await D.line({ who: 'sub', text: p.text, expr: 'tender', blush: 1 }, 'choices');
+    const c = await D.choose([{ label: 'Yes', v: true }, { label: 'Not now', v: false }]);
+    r = World.intimacyAgain(S, id, c.v, Clock.now()); save();
+    if (!c.v && r.text) await D.line({ who: 'sub', text: r.text, expr: 'pout' });
+  } finally { D.close(); }
+  if (r && r.ok && r.until != null || (r && r.ok && r.night)) return fadeFlow(r);
+  if (r && !r.ok && r.reason !== 'gone') toast(pn(REFUSED[r.reason] || 'Not now.'));
 }
 // Doing it together (js/world.js's togetherStart, walk, woundDown): tidying, ten minutes; the desk, a block or two; winding down, in their
 // last hour, reading together or a cuddle on the sofa; a walk, the two of you out for half an hour, the app closed.
@@ -3288,7 +3362,7 @@ function scheduleSheet() {
 // them about, one at a time, in the order the page has them. Not yet waits a week, greyed on the page. Who they are is theirs: fixed.
 const TERM_SAID = { lines: 'lines', corner: 'corner time', bare: 'corner time bare, if I say so', earlyBed: 'an early night', privileges: 'losing privileges',
   spanking: 'a spanking, across my knee', implements: 'the hairbrush and the wooden spoon, as well as my hand', kisses: 'kisses',
-  intimacy: 'kissing properly, and more than a peck' };
+  intimacy: 'kissing properly, and more' };
 // (free to ask: up, home, and not in the middle of anything)
 const askable = () => S.bond.status === 'together' && !S.scene && !['asleep', 'upLate', 'corner', 'lines', 'out', 'working', 'poorly', 'gone'].includes(S.activity.kind);
 function termsPage() {
@@ -3297,6 +3371,7 @@ function termsPage() {
     edit: S, wait: World.termWait(S, Clock.now()),
     done(input) {
       // (what's taken out goes now; what's new stays out till they say yes)
+      if (input.drive != null) S.sub.traits.drive = Math.max(0, Math.min(1, +input.drive));
       const free = askable(), r = World.editTerms(S, input.terms, Clock.now());
       save(); enter(true);
       if (r.ask.length && free) return flow(() => askTerms(r.ask));
@@ -3388,6 +3463,7 @@ function diary(e) {
     together: e.d.action === 'meal' ? 'You ate together, after.' : 'You sat together, after.', book: `Finished ${e.d.title}.`,
     followUp: { lines: 'Lines, after a spanking.', corner: 'Corner time, after a spanking.', privileges: 'Privileges lost, after a spanking.', bed: 'Sent to bed, after a spanking.' }[e.d.kind],
     excused: `You let it go: ${rule(e.d.rule)}.`, ungrounded: e.d.earned ? 'Privileges back early: {they} earned it.' : 'Privileges back early.', spoilt: '{They} started taking things for granted.', unspoilt: '{They} stopped taking things for granted.', didAsked: `${cap(choreDid(e.d.what))}, as you asked.`, refused: '{They} refused a consequence.', brat: e.d.playful ? 'Cheeky, in fun.' : { sass: 'Answered back.', deliberate: 'Broke a rule on purpose.', mischief: 'Mischief.', sulk: 'Sulked.' }[e.d.act], playAnswered: 'Cheek, answered: just what {they} {was} after.', drawingPraised: 'You praised {their} drawing.', drawingGiven: '{They} gave you a drawing.', drawingFridge: `{Their} drawing went on the fridge.`,
+    intimacy: e.d.night ? 'An early night together.' : 'An afternoon in bed together.',
     talk: 'A serious talk. You listened.', cuddle: `Cuddled up${e.d.mins >= 1 ? `, ${e.d.mins} minute${e.d.mins === 1 ? '' : 's'}` : ''}${e.d.kisses ? `, ${e.d.kisses === 1 ? 'a kiss' : e.d.kisses + ' kisses'}` : ''}.`, firstKiss: 'A first kiss, on the lips.', cuddleNo: '{They} didn’t want a cuddle.', cuddleDozed: '{They} fell asleep on you.', talkRaised: '{They} asked for a serious talk.', awayStart: 'You went away.', awayEnd: null, ended: '{They} left.', lieWorked: null, unfair: null, harsh: null, kept: null, served: null, bratHandled: null, bratLater: null, snap: 'A game of Snap.', letWin: 'You let {them} win at Snap.', cheated: '{They} cheated at Snap, in fun.', puzzle: `A jigsaw: ${World.PUZZLE_PICS[e.d.picture] || 'a picture'}.`, hidPiece: '{They} hid a jigsaw piece, in fun.', race: `A race game${e.d.rules === 'house' ? ', house rules' : ''}.`, miscounted: '{They} miscounted at the race game, in fun.', forfeit: e.d.tooHard ? 'Forfeit swats: too hard for a forfeit.' : 'Forfeit swats, paid.', houseRules: null, laterLapsed: 'You said later, and later never came.', gotAway: null, slid: null, fended: e.d.food ? `Made {themself} ${e.d.food}.` : 'Fended for {themself}.',
   }[e.type];
   return t ? [t, ago] : null;
@@ -3766,6 +3842,8 @@ function sandboxSheet() {
     body.appendChild(segOf(Object.entries(BRAT), () => false, k => { sh.close(); force('brat', { act: k, present: SBX.here }); }));
     // (in fun: a trusting, obedient, loving sub's cheek, to be caught; their playfulness is hidden in the game, shown here)
     body.appendChild(el('p', 'small', `In fun (playfulness ${Math.round((S.flags.playUrge || 0) * 100)}%, from 60% with you there):`));
+    const DV = World.status(S).drive;
+    if (DV) body.appendChild(el('p', 'small', `Drive ${Math.round(DV.v * 100)}%, expecting ${Math.round(DV.expect * 100)}%${DV.without >= 0 ? `, going without ${Math.round(DV.without)} h` : ''}.`));
     body.appendChild(segOf(Object.entries(PLAY), () => false, k => { sh.close(); force('brat', { act: k, present: true, playful: true }); }));
     body.appendChild(el('div', 'group', 'Other things'));
     const other = [['request', 'Ask for a treat', () => force('request')], ['sleep', 'Go to bed', () => force('sleep')], ['wake', 'Wake up', () => force('wake')], ['nap', 'Have a nap', () => force('nap')],
@@ -3774,6 +3852,7 @@ function sandboxSheet() {
         () => force('out', S.activity.kind === 'out' || S.activity.kind === 'working' ? { on: false, present: SBX.here } : { hours: 8, present: SBX.here })], ['mess', 'Make a mess', () => force('mess', { mess: 0.8 })], ['tidy', 'Tidy the room', () => force('mess', { mess: 0 })],
       ['marks', 'Fresh marks', () => force('marks', { cheekL: 0.7, cheekR: 0.7, sitspotL: 0.8, sitspotR: 0.8, thighsL: 0.3, thighsR: 0.3 })], ['clear', 'Clear the marks', () => force('marks', {})],
       ['salve', 'Ask for cream', () => force('request', { what: 'salve' })], ['maintenance', 'Ask for maintenance', () => force('request', { what: 'maintenance' })], ['scene', 'Ask for a spanking', () => force('request', { what: 'scene' })],
+      ...(Sub.allows(S.sub, 'intimacy') ? [['driveFull', 'Drive full', () => force('driveFull')], ['driveDay', 'Drive full a day', () => force('driveDay')], ['tired', 'Tired', () => force('tired')]] : []),
       ['cuddle', 'Ask for a cuddle', () => force('request', { what: 'cuddle' })], ['cuddleWhine', 'Whine for a cuddle', () => force('request', { what: 'cuddle', whine: true })]];
     body.appendChild(segOf(other.map(([k, l]) => [k, l]), () => false, k => { sh.close(); other.find(x => x[0] === k)[2](); }));
     // (the chores as they stand; and how they'll answer the next time they're told to do one)

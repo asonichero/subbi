@@ -144,7 +144,7 @@ function lineRng(S) { const r = Rng.create(1); r.state = S.lineRng || (S.seed ^ 
 function line(S, key, _rng, extra) { const r = lineRng(S); try { return Lines.say(key, ctx(S, Object.assign({}, extra, { rng: r }))); } finally { S.lineRng = r.state; } }
 const ruleById = (S, id) => S.rules.find(r => r.id === id) || Rules.BUILT_IN[id] || null;
 const ruleOfType = (S, type) => S.rules.find(r => r.type === type);
-const pressure = S => Math.min(1.2, Brat.pressure(S.needs, S.rel, S.sub) + 0.2 * (S.flags.spoil || 0) + (S.water && S.water.h < HEADACHE ? 0.1 * (HEADACHE - S.water.h) / HEADACHE : 0));
+const pressure = S => Math.min(1.2, Brat.pressure(S.needs, S.rel, S.sub) + 0.2 * (S.flags.spoil || 0) + withoutPush(S) + (S.water && S.water.h < HEADACHE ? 0.1 * (HEADACHE - S.water.h) / HEADACHE : 0));
 const asleep = S => S.activity.kind === 'asleep';
 const busy = S => ['corner', 'lines', 'eating', 'chore'].includes(S.activity.kind);
 // (at a meal, or a chore under way: it plays out as long as it takes, and nothing else is taken up, or given, till it's done)
@@ -2139,7 +2139,7 @@ function cuddleOf(C) {
 function moodBy(S, C, d, k) {
   const f = MOOD.feel[feeling(S)] || 1, M = C.mood;
   M.comfort = r3(c01(M.comfort + (d.comfort || 0) * f * k));
-  M.desire = r3(c01(M.desire + (d.desire || 0) * f * k));
+  M.desire = r3(c01(M.desire + (d.desire || 0) * f * k * (intimate(S) && (d.desire || 0) > 0 ? 0.6 + 0.8 * driveOf(S).v : 1)));
   if (!lipsOk(S)) M.desire = Math.min(M.desire, MOOD.shy);
   else if (!intimate(S)) M.desire = Math.min(M.desire, MOOD.lips);
 }
@@ -2191,6 +2191,7 @@ function cuddleStart(S, now, o) {
       stolen: 0, gestureAt: now + rng.int(MOOD.gap[0], MOOD.gap[1]) * 1000, teaseAt: 0 };
     if (owed) S.cuddle.owed = owed;
     if (tv) S.cuddle.tv = true;
+    if (intimate(S) && lipsOk(S)) S.cuddle.mood.desire = r3(0.35 * driveOf(S).v);
     return { ok: true, text: line(S, key, rng), sulk, together: key === 'care_togetherCuddle', owed, tv };
   });
 }
@@ -2215,19 +2216,27 @@ function cuddleStep(S, t0, t1, present, rng, ev) {
   if (O.hair) { applyNeeds(S, { rest: 0.006 * dt }); C.hairAt = t1; moodBy(S, C, MOOD.hair, dt); }
   if (O.hold) { applyNeeds(S, { attention: 0.01 * dt }); moodBy(S, C, MOOD.hold, dt); }
   if (O.deep) {
-    applyNeeds(S, { attention: 0.02 * dt, fun: 0.015 * dt }); moodBy(S, C, MOOD.deep, dt);
+    applyNeeds(S, { attention: 0.02 * dt, fun: 0.015 * dt }); moodBy(S, C, MOOD.deep, dt); if (intimate(S)) driveBy(S, DRIVE.deep * dt, t1);
     C.dacc = Math.min((C.dacc || 0) + 0.004 * dt, Math.max(0, CUDDLE.desireMax - (C.desire || 0)));
     if (C.dacc >= 0.001) { const d = Math.floor(C.dacc * 1000) / 1000; applyRel(S, { desire: d }); C.desire = (C.desire || 0) + d; C.dacc -= d; }
   }
   // (and fading, with nothing keeping it up)
   const still = !C.lastKiss || t1 - C.lastKiss > MOOD.still;
   if (still && !O.hair && !O.hold) C.mood.comfort = r3(c01(C.mood.comfort - MOOD.fade.comfort * dt));
-  if (still && !O.deep && !O.hold) C.mood.desire = r3(c01(C.mood.desire - MOOD.fade.desire * dt));
+  if (still && !O.deep && !O.hold) C.mood.desire = r3(c01(C.mood.desire - MOOD.fade.desire * dt * (intimate(S) ? 1.4 - 0.8 * driveOf(S).v : 1)));
   // (trust, a little at a time: gathered till it's a thousandth, which is as fine as it's kept)
   C.acc = Math.min((C.acc || 0) + 0.0015 * dt * k, Math.max(0, CUDDLE.comfortMax - C.comfort));
   if (C.acc >= 0.001) { const d = Math.floor(C.acc * 1000) / 1000; applyRel(S, { comfort: d }); C.comfort += d; C.acc -= d; }
   const r = cuddleRng(S, C, Math.floor(t1 / STEP) + Math.round(C.mins));
   const opened = moodOpens(S, C); if (opened) { ev.push({ t: t1, type: 'cuddleOpen', what: opened, text: line(S, 'cuddle_open_' + opened, r) }); return; }
+  // (wanting more, full a while, and drive enough: they ask. Once a cuddle, and only if it could be)
+  if (intimate(S) && !C.bid && !C.dozing && !C.wants && !C.owed && C.mood.desire >= 0.99 && driveOf(S).v >= DRIVE.bidAt) {
+    const v = Math.min(0.8, driveOf(S).v), wait = DRIVE.bidWait[0] + (DRIVE.bidWait[1] - DRIVE.bidWait[0]) * (0.8 - v) / (0.8 - DRIVE.bidAt);
+    if (!C.fullAt) C.fullAt = t1;
+    else if ((t1 - C.fullAt) / 1000 >= wait && !intimacyReady(S, t1)) {
+      C.bid = t1; C.wants = { why: 'more', t: t1 }; O.deep = 0; ev.push({ t: t1, type: 'cuddleWants', why: 'more', text: line(S, 'intim_bid', r) }); return;
+    }
+  } else if (C.mood.desire < 0.99) C.fullAt = 0;
   // (kissing properly a good while: they come up for air)
   if (O.deep && t1 >= C.breathAt) { O.deep = 0; C.lastKiss = t1; ev.push({ t: t1, type: 'cuddleBreath', text: line(S, 'cuddle_breath', r) }); return; }
   if (C.owed && !C.owed.paid && !C.dozing) { const said = cuddlePaid(S, C, t1, r); if (said) { ev.push({ t: t1, type: 'cuddlePaid', text: said }); return; } }
@@ -2271,6 +2280,7 @@ function cuddleDo(S, what, now) {
   if (!S.cuddle) return { ok: false, reason: 'gone' };
   const C = cuddleOf(S.cuddle), kiss = !!KISS[what], O = C.on;
   if (what === 'tease') return cuddleTease(S, C, now);
+  if (what === 'bed') return cuddleBed(S, C, now);
   if (!kiss && !CUDDLE_ON.includes(what)) throw new Error('No such thing to do: ' + what);
   if ((kiss && !Sub.allows(S.sub, 'kiss', what)) || (what === 'deep' && !intimate(S))) return { ok: false, reason: 'terms' };
   if (C.dozing && (what === 'cheek' || what === 'lips' || what === 'deep')) return { ok: false, reason: 'dozing' };
@@ -2385,6 +2395,12 @@ function cuddleAnswer(S, yes, now) {
   const C = S.cuddle; if (!C || !C.wants) return { ok: false, reason: 'nothing' };
   return withRng(S, rng => {
     const why = C.wants.why;
+    // (theirs, to come to bed: yes, and it's the fade; not now, a small pout)
+    if (why === 'more') {
+      C.wants = null; C.quietUntil = now + CUDDLE.quiet;
+      if (yes) { const e = endCuddle(S, now, 'bed', rng, null); e.text = line(S, 'intim_go', rng); return Object.assign(e, { why }); }
+      const n = intimacyNo(S, now); return { ok: true, longer: true, why, text: n.text, expr: 'pout' };
+    }
     if (yes) return Object.assign(endCuddle(S, now, 'up', rng, null), { why });
     // (a little longer: once more, and they stay; hungry, not twice, and a third time not at all)
     if ((why === 'hungry' && C.longer >= 1) || C.longer >= 2) { const e = endCuddle(S, now, 'theyUp', rng, null); e.text = line(S, 'cuddle_upAnyway', rng); return Object.assign(e, { why }); }
@@ -2405,6 +2421,7 @@ function endCuddle(S, t, how, rng, ev) {
   // (owed, and not all of it given: up before the time, or short of kisses. They mind, a little)
   if (C.owed) { out.owed = Object.assign({}, C.owed); if (!C.owed.paid) { out.short = true; applyNeeds(S, { attention: -0.01 }); } }
   S.last.cuddle = t;
+  if (intimate(S) && kissed(C)) driveBy(S, DRIVE.kiss, t);
   Memory.add(S.memory, t, 'cuddle', { mins, kisses: kissed(C), how }, 0.3);
   if (how === 'carry' && dozing) {
     // (carried to bed: for the night, tucked in, if it's late; by day, a nap)
@@ -2416,6 +2433,172 @@ function endCuddle(S, t, how, rng, ev) {
   else if (how === 'you') out.text = line(S, out.short ? 'race_cuddleShort' : out.tv ? 'cuddle_endTv' : 'cuddle_end' + (feeling(S) === 'warm' ? '' : 'Cool'), rng);
   if (ev) ev.push(Object.assign({ t, type: 'cuddleEnded' }, out));
   return out;
+}
+
+// ── Intimacy: drive, bids, and the fade ──
+// Under the Intimacy term only: with it off, none of this exists, drive included. A cuddle can go further than kissing, and the game never
+// shows it: a fade to black, and back. By day, an afternoon in bed together: the curtains drawn, about 45 minutes (the room's left to
+// itself, as on a walk), then up, or a doze if it's tired them, and the bed left unmade (a chore, not a breach of the bed rule). By night,
+// it leads into being tucked in. Each time is a bid, theirs or yours, and either of you can say not now: your no costs nothing, theirs to
+// you a small pout. Never tied to discipline (not after a correction till aftercare's done, nor in a scene or game), and it never clears a grudge.
+// Their drive is hidden (S.drive.v, 0 to 1): it builds through the day (half as fast asleep, faster well rested, slower tired), with their
+// drive trait, and with what they've come to expect (how often lately, a half-life of a week; once a day is the top). Kisses and cuddles
+// nudge it; each time spends a quarter of it, and a fifth of their rest. With drive, wanting more starts higher in a cuddle, climbs faster
+// and fades slower; full of it, they ask (in a cuddle, wanting more full a minute to three; at tuck-in, now and then). After, with drive and
+// energy left, they may ask to go again. Left full and unmet for a day: their feelings dip a little (capped), and it pushes them to act up,
+// in fun if they're fond of you, or a sulk if you'd just said no; both end the next time.
+//   S.drive: { v, since (full since, or 0), times: [t], turned (t of your last no), dipped, said }
+//   World.intimacyReady(S, now, o?) → null | reason · cuddleDo(S, 'bed', now) · cuddleAnswer for wants.why 'more'
+//   World.intimacy(S, now, { from }) → { ok, night, until?, text, again? } · World.intimacyAsk(S, now) (at tuck-in) · World.intimacyNo(S, now)
+//   World.intimacyAgain(S, id, yes, now) · World.expectation(S, t)
+const DRIVE = { rate: 0.025, spend: 0.25, rest: 0.2, bidAt: 0.4, bidWait: [60, 180], bedBid: 0.5, again: { v: 0.5, rest: 0.4, p: 0.6 }, tired: 0.3, doze: 0.5,
+  half: 7 * DAY, daily: 1 / (1 - Math.pow(2, -1 / 7)), without: 24 * HOUR, dip: 0.01, dipMax: 0.08, push: [0.05, 0.15, 72 * HOUR], abed: 45, kiss: 0.02, deep: 0.01, askAgain: 10 * MIN };
+const driveTrait = S => (S.sub.traits.drive == null ? 0.5 : S.sub.traits.drive);
+function driveOf(S) {
+  if (!S.drive) S.drive = { v: 0.5, since: 0, times: [], turned: 0, dipped: 0, said: 0 };
+  return S.drive;
+}
+function expectation(S, t) {
+  const D = driveOf(S); let n = 0;
+  for (const x of D.times) n += Math.pow(2, -(t - x) / DRIVE.half);
+  return Math.min(1, n / DRIVE.daily);
+}
+// (going without: full, and unmet, for a day or more; hours past that)
+const without = (S, t) => { if (!intimate(S)) return -1; const D = driveOf(S); return D.since ? (t - D.since - DRIVE.without) / HOUR : -1; };
+function withoutPush(S) {
+  const h = without(S, S.clock.t); if (h < 0) return 0;
+  return DRIVE.push[0] + (DRIVE.push[1] - DRIVE.push[0]) * Math.min(1, h / ((DRIVE.push[2] - DRIVE.without) / HOUR));
+}
+function driveBy(S, d, t) {
+  const D = driveOf(S); D.v = c01(D.v + d);
+  if (D.v >= 0.99) { if (!D.since) D.since = t; } else if (D.v < 0.95) D.since = 0;
+}
+function driveStep(S, t0, t1, hours, present, rng, ev) {
+  if (!intimate(S) || S.bond.status !== 'together') return;
+  const D = driveOf(S), rest = S.needs.rest;
+  const k = asleep(S) ? 0.5 : rest >= 0.6 ? 1.2 : rest < 0.3 ? 0.5 : 1;
+  driveBy(S, DRIVE.rate * (0.5 + driveTrait(S)) * (0.4 + 0.6 * expectation(S, t1)) * k * hours, t1);
+  D.times = D.times.filter(x => t1 - x < 60 * DAY);
+  const h = without(S, t1); if (h < 0) return;
+  // (going without: their feelings dip a little, capped)
+  if (D.dipped < DRIVE.dipMax) {
+    D.dacc = (D.dacc || 0) + Math.min(DRIVE.dipMax - D.dipped, DRIVE.dip * hours / 24);
+    if (D.dacc >= 0.001) { const d = Math.floor(D.dacc * 1000) / 1000; applyRel(S, { desire: -d }); D.dipped += d; D.dacc -= d; }
+  }
+  // (and now and then, they say so)
+  if (present && atLooseEnd(S, t1) && !S.cuddle && t1 - (D.said || 0) > 18 * HOUR && rng.chance(1 - Math.exp(-0.15 * hours))) {
+    D.said = t1; ev.push({ t: t1, type: 'driveSay', text: line(S, 'intim_while', rng) });
+  }
+}
+// (whether it can happen now, or why not. o.night: at tuck-in, in bed for the night already)
+function intimacyReady(S, t, o) {
+  if (!intimate(S)) return 'terms';
+  if (S.bond.status !== 'together') return 'gone';
+  if (S.ill) return 'poorly';
+  const night = !!(o && o.night);
+  if (isOut(S) || (!night && asleep(S)) || S.scene || S.focus || S.snap || S.puzzle || S.race || S.illCuddle || ['corner', 'lines', 'chore', 'eating', 'working'].includes(S.activity.kind)) return 'busy';
+  if (S.pending.some(p => p.kind === 'aftercare')) return 'aftercare';
+  if (sulking(S) || !lipsReady(S)) return 'close';
+  if (S.needs.rest < DRIVE.tired) return 'tired';
+  return null;
+}
+// (your bid: yes, gladly, with drive; middling, if they're wanting more; low, not right now)
+function bidYes(S, desire) { const v = driveOf(S).v; return v >= 0.6 || (v >= DRIVE.bidAt && desire >= 0.5); }
+// (the fade: what it gives and takes, and by night, tucked in; by day, the afternoon in bed)
+function intimacy(S, now, o) {
+  advance(S, now, { present: true });
+  const from = (o && o.from) || 'cuddle', night = from === 'tuck' || (asleep(S) && !S.activity.nap) || lateFor(S, now);
+  const why = intimacyReady(S, now, { night: night && asleep(S) }); if (why && !(from === 'again' && why === 'tired' && S.needs.rest >= DRIVE.tired - 0.05)) return { ok: false, reason: why };
+  if (S.cuddle) S.cuddle = null;
+  return withRng(S, rng => {
+    const D = driveOf(S), first = !S.flags.firstNight;
+    D.v = r3(c01(D.v - DRIVE.spend)); D.since = 0; D.turned = 0; D.dipped = 0; D.times.push(now);
+    applyNeeds(S, { rest: -DRIVE.rest, attention: 0.15 }); applyRel(S, { comfort: 0.004, desire: 0.01 });
+    if (first) { S.flags.firstNight = now; Memory.add(S.memory, now, 'firstNight', { night }, 0.6); }
+    Memory.add(S.memory, now, 'intimacy', { night }, 0.3);
+    stopPastime(S, now);
+    const again = D.v >= DRIVE.again.v && S.needs.rest >= DRIVE.again.rest && rng.chance(DRIVE.again.p);
+    if (night) {
+      if (!asleep(S)) goToSleep(S, now, rng);
+      if (S.flags.tuck) S.flags.tuck.done = true;
+      S.flags.tuckStreak = (S.flags.tuckStreak || 0) + (from === 'tuck' || from === 'again' ? 0 : 1);
+      S.activity.wakeAt = Math.min(S.activity.wakeAt, usualWake(S));
+      return { ok: true, night: true, first, text: line(S, again ? 'intim_againNight' : 'intim_night', rng), again };
+    }
+    // (by day: the bed left unmade; made already this morning, the bed rule's been kept, and this doesn't undo it)
+    if (S.room.bed === 'made' && S.flags.bedBy) S.flags.bedBy = null;
+    S.room.bed = 'unmade';
+    const until = now + DRIVE.abed * MIN;
+    S.activity = { kind: 'out', since: now, until, abed: true };
+    return { ok: true, night: false, first, until };
+  });
+}
+// (back up after an afternoon in bed: dozing if it's tired them; or, with drive and energy left, wanting to go again)
+function abedBack(S, t, present, rng, ev) {
+  const D = driveOf(S), tired = S.needs.rest < DRIVE.doze;
+  if (tired) S.activity = { kind: 'asleep', since: t, wakeAt: t + rng.int(30, 60) * MIN, nap: true, doze: true };
+  else S.activity = { kind: 'idle', since: t };
+  const again = !tired && present && D.v >= DRIVE.again.v && S.needs.rest >= DRIVE.again.rest && rng.chance(DRIVE.again.p);
+  let id = null;
+  if (again) { id = uid(S, 'p'); S.pending.push({ id, kind: 'request', what: 'again', t, text: line(S, 'intim_again', rng) }); }
+  // (the bed: tidy sorts it soon; others maybe not)
+  if (rng.chance(0.2 + 0.6 * tidyOf(S))) S.flags.remake = t + rng.int(20, 120) * MIN;
+  ev.push({ t, type: 'abedBack', dozed: tired, again: id, text: tired ? line(S, 'intim_doze', rng) : again ? S.pending[S.pending.length - 1].text : line(S, 'intim_back', rng) });
+}
+// (the bed, made again after: theirs to do)
+function remakeStep(S, t, ev) {
+  if (S.pending.some(p => p.kind === 'request' && p.what === 'again' && t - p.t > 15 * MIN)) S.pending = S.pending.filter(p => !(p.kind === 'request' && p.what === 'again' && t - p.t > 15 * MIN));
+  const at = S.flags.remake; if (!at || t < at) return;
+  if (S.room.bed === 'made') { S.flags.remake = null; return; }
+  if (S.activity.kind !== 'idle' || S.cuddle || S.focus || S.scene) return;
+  S.flags.remake = null; S.room.bed = 'made'; noteChore(S, 'bed'); ev.push({ t, type: 'madeBed' });
+}
+// (their ask to go again, answered; or lapsed)
+function intimacyAgain(S, id, yes, now) {
+  advance(S, now, { present: true });
+  const p = S.pending.find(x => x.id === id && x.kind === 'request' && x.what === 'again'); if (!p) return { ok: false, reason: 'gone' };
+  S.pending = S.pending.filter(x => x !== p);
+  if (!yes) return intimacyNo(S, now);
+  return intimacy(S, now, { from: 'again' });
+}
+// (their bid turned down: fine, a small pout; wanting more falls back. Full of drive, it counts towards going without)
+function intimacyNo(S, now) {
+  advance(S, now, { present: true });
+  driveOf(S).turned = now;
+  if (S.cuddle) { const C = cuddleOf(S.cuddle); C.mood.desire = Math.min(C.mood.desire, 0.3); }
+  return withRng(S, rng => ({ ok: true, text: line(S, 'intim_pout', rng), expr: 'pout' }));
+}
+// (yours at tuck-in: in bed for the night already)
+function intimacyAsk(S, now) {
+  advance(S, now, { present: true });
+  const why = intimacyReady(S, now, { night: true }); if (why) return withRng(S, rng => ({ ok: false, reason: why, text: why === 'tired' ? line(S, 'intim_tired', rng) : null }));
+  if (!bidYes(S, 0.5)) return withRng(S, rng => ({ ok: true, yes: false, text: line(S, 'intim_notTonight', rng) }));
+  return withRng(S, rng => ({ ok: true, yes: true, text: line(S, 'intim_yesYours', rng) }));
+}
+// (yours, in a cuddle: Come to bed. Not ready, or not wanting to: said so, and not again for ten minutes)
+function cuddleBed(S, C, now) {
+  if (!intimate(S)) return { ok: false, reason: 'terms' };
+  if (C.dozing) return { ok: false, reason: 'dozing' };
+  if (C.bedNo && now - C.bedNo < DRIVE.askAgain) return { ok: false, reason: 'soon' };
+  if (C.on.deep) C.on.deep = 0;
+  return withRng(S, rng => {
+    const why = intimacyReady(S, now);
+    if (why || !bidYes(S, C.mood.desire)) {
+      C.bedNo = now;
+      return { ok: true, what: 'bed', no: true, text: line(S, why === 'tired' ? 'intim_tired' : why ? 'intim_notNow' : 'intim_notRightNow', rng), expr: why === 'tired' ? 'sleepy' : 'soft' };
+    }
+    const e = endCuddle(S, now, 'bed', rng, null);
+    return Object.assign(e, { what: 'bed', bed: true, text: line(S, 'intim_yesYours', rng), expr: 'tender', blush: 2 });
+  });
+}
+// (whether to offer Come to bed in a cuddle: wanting more half up, and not just turned down)
+const canBidBed = (S, C, t) => intimate(S) && !!C && C.mood.desire >= 0.5 && !(C.bedNo && t - C.bedNo < DRIVE.askAgain) && !C.dozing;
+// (at tuck-in, now and then, theirs: from drive 0.5, up to one evening in two at full; likelier after an evening cuddle)
+function tuckBid(S, now, rng) {
+  if (intimacyReady(S, now, { night: true })) return null;
+  const v = driveOf(S).v; if (v < DRIVE.bedBid) return null;
+  const p = Math.min(0.5, (v - DRIVE.bedBid) + (S.last.cuddle && now - S.last.cuddle < 2 * HOUR ? 0.15 : 0));
+  return rng.chance(p) ? line(S, 'intim_bidBed', rng) : null;
 }
 
 // ── Spoiling ──
@@ -2911,6 +3094,7 @@ function step(S, t0, t1, present, rng, ev) {
   if (S.illCuddle) illCuddleStep(S, t0, t1, present, rng, ev);
   creamOwed(S, t1, ev);
   if (S.cuddle) cuddleStep(S, t0, t1, present, rng, ev);
+  driveStep(S, t0, t1, (t1 - t0) / HOUR, present, rng, ev); remakeStep(S, t1, ev);
   if (!present) dropGames(S, t0, rng, ev);
   // (privileges lost: their aftercare once they're back, and they're up and about)
   if ((S.flags.afterGrounded || []).length && !(S.flags.groundedUntil > t1) && S.activity.kind === 'idle' && S.bond.status === 'together') {
@@ -3161,6 +3345,7 @@ function workDone(S, t, present, rng, ev) {
 }
 // (home: and what came due while they were out is seen to now, as it would have been)
 function comeHome(S, t, present, rng, ev) {
+  if (S.activity.abed) return abedBack(S, t, present, rng, ev);
   const walked = !!S.activity.walk;
   S.activity = { kind: 'idle', since: t };
   // (back from a walk with you: refreshed, and glad of it)
@@ -3191,6 +3376,8 @@ function brat(S, hours, t, present, rng, ev) {
   let kind = Brat.choose(rng, S.needs, S.rel, S.sub, present); if (!kind) return;
   // (spoilt: a sulk, over nothing, to get their way)
   if (kind !== 'sulk' && spoilt(S) > 0.25 && !sulking(S) && rng.chance(spoilt(S) - 0.25)) kind = 'sulk';
+  // (going without, and just turned down: a sulk likelier)
+  if (kind !== 'sulk' && without(S, t) >= 0 && driveOf(S).turned && t - driveOf(S).turned < DAY && rng.chance(0.4)) kind = 'sulk';
   if (kind === 'sulk' && sulking(S)) return;
   if (S.pending.some(p => p.kind === 'brat' && p.act === kind)) return;      // (one of each at a time)
   bratAct(S, kind, t, present, rng, ev);
@@ -3208,7 +3395,7 @@ const fondness = S => { const R = S.rel, f = (v, a, b) => c01((v - a) / (b - a))
 function playful(S, hours, t, present, rng, ev) {
   if (S.bond.status !== 'together') return;
   const F = fondness(S), tr = S.sub.traits.playful == null ? 0.5 : S.sub.traits.playful, U = S.flags.playUrge || 0;
-  S.flags.playUrge = r3(c01(U + (F > 0 ? F * (0.5 + tr) / 36 : -1 / 48) * hours));
+  S.flags.playUrge = r3(c01(U + (F > 0 ? F * (0.5 + tr) / 36 + (without(S, t) >= 0 ? F * withoutPush(S) / 6 : 0) : -1 / 48) * hours));
   if (!present || S.flags.playUrge < PLAY_AT || !atLooseEnd(S, t) || pressure(S) > Brat.THRESHOLD || S.pending.some(p => p.kind === 'brat')) return;
   if (!rng.chance(1 - Math.exp(-1.5 * (S.flags.playUrge - PLAY_AT) / (1 - PLAY_AT) * hours))) return;
   const canDefy = playOptions(S, t).length > 0;
@@ -3452,7 +3639,8 @@ function tuckIn(S, now, o) {
     S.activity.wakeAt = Math.min(S.activity.wakeAt, usualWake(S));
     const nursed = nurse(S, now, 'tucked');
     Memory.add(S.memory, now, 'tucked', {}, 0.25);
-    return { ok: true, streak: S.flags.tuckStreak, nursed, lateChore: T.lateChore || null, reading, screen, text: line(S, S.ill ? 'goodnight_ill' : reading ? 'goodnight_read' : 'goodnight', rng) };
+    const bid = !reading && !screen ? tuckBid(S, now, rng) : null;
+    return { ok: true, streak: S.flags.tuckStreak, nursed, lateChore: T.lateChore || null, reading, screen, bid, text: bid || line(S, S.ill ? 'goodnight_ill' : reading ? 'goodnight_read' : 'goodnight', rng) };
   });
 }
 // (reading in bed, tucked in already: the book down, the lamp off, and sleep)
@@ -5554,7 +5742,8 @@ function askCuddle(S, hours, t, present, ev) {
   if (t - (S.flags.askedCuddle || 0) < ASK_CUDDLE_AGAIN) return;
   const f = feeling(S); if (f === 'guarded' || sourness(S) > 0.4) return;
   const A = S.needs.attention, need = A < ASK_CUDDLE_AT, sp = spoilt(S);
-  const rate = need ? 0.5 * (0.3 + S.rel.comfort) * (1 + 2 * (ASK_CUDDLE_AT - A)) * (f === 'hurt' ? 0.5 : 1) : A < 0.8 && sp > 0.2 ? 0.8 * (sp - 0.2) : 0;
+  const dv = intimate(S) && f === 'warm' ? driveOf(S).v : 0;
+  const rate = need ? 0.5 * (0.3 + S.rel.comfort) * (1 + 2 * (ASK_CUDDLE_AT - A)) * (f === 'hurt' ? 0.5 : 1) : A < 0.8 && sp > 0.2 ? 0.8 * (sp - 0.2) : dv >= 0.7 ? 0.6 * (dv - 0.6) : 0;
   if (!(rate > 0)) return;
   const r = Rng.create(((S.seed >>> 0) ^ Math.imul(Math.floor(t / STEP), 2869860233)) >>> 0);
   if (!r.chance(1 - Math.exp(-rate * hours))) return;
@@ -5606,6 +5795,10 @@ function force(S, what, opts, now) {
   if (S.bond.status === 'ended') return ev;
   withRng(S, rng => {
     switch (what) {
+      // (intimacy: drive full; full and unmet a day; tired)
+      case 'driveFull': { const D = driveOf(S); D.v = 1; D.since = t; break; }
+      case 'driveDay': { const D = driveOf(S); D.v = 1; D.since = t - DRIVE.without - HOUR; break; }
+      case 'tired': S.needs.rest = 0.25; break;
       case 'breach': {
         const rule = ruleOfType(S, o.type); if (!rule) throw new Error('No such rule in force: ' + o.type);
         const how = FORCE_HOW.includes(o.how) ? o.how : 'caught', extra = { deliberate: !!o.deliberate };
@@ -5849,7 +6042,9 @@ function task(S) {
 }
 function status(S) {
   const P = pressure(S);
-  return { t: S.clock.t, away: !!S.clock.away, bond: S.bond.status, activity: S.activity.kind, sulking: sulking(S), talkThrough: canTalkThrough(S, S.clock.t), mending: !!S.flags.mend, ownUp: canOwnUp(S, S.clock.t), checkIn: canCheckIn(S, S.clock.t), choose: canChoose(S, S.clock.t),
+  const DV = intimate(S) ? driveOf(S) : null;
+  return { drive: DV ? { v: r3(DV.v), expect: r3(expectation(S, S.clock.t)), without: r3(without(S, S.clock.t)) } : null, abed: !!S.activity.abed, canBed: canBidBed(S, S.cuddle, S.clock.t),
+    t: S.clock.t, away: !!S.clock.away, bond: S.bond.status, activity: S.activity.kind, sulking: sulking(S), talkThrough: canTalkThrough(S, S.clock.t), mending: !!S.flags.mend, ownUp: canOwnUp(S, S.clock.t), checkIn: canCheckIn(S, S.clock.t), choose: canChoose(S, S.clock.t),
     grounded: S.flags.groundedUntil > S.clock.t, needs: Object.assign({}, S.needs), mood: r3(Needs.mood(S.needs)), pressure: r3(P), bratty: P > Brat.THRESHOLD,
     rel: Object.assign({}, S.rel), known: known(S).map(b => b.id), evidence: S.evidence.filter(e => !e.gone).map(e => ({ id: e.id, kind: e.kind, found: e.found })),
     pending: S.pending.map(p => ({ id: p.id, kind: p.kind, act: p.act, what: p.what })), marks: marked(S), sore: sore(S, S.clock.t), tender: tender(S), owed: S.breaches.filter(b => b.status === 'owed').length, salved: marked(S) && salved(S, S.clock.t), room: Object.assign({}, S.room),
@@ -5861,7 +6056,7 @@ function status(S) {
     wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, dayTalk: canDayTalk(S, S.clock.t), earlyNight: canEarlyNight(S, S.clock.t), bedSoon: S.flags.bedSoon || null, feeling: feeling(S) };
 }
 
-const api = { youAnswer, ASK_YOU, ASK_YOU_GAP, windTime, togetherStart, walk, woundDown, deskBreak, DESK_MINS, WALK_MINS, weekReport, reviewOpen, reviewAnswer, weekPattern, weekTalk, calendar, CAL_MARKS, defer, answerPage, nightOpen, nightTalk, water, drinkNow, askHabit, canAsk, HEADACHE, WATER, PAGES, UP_LAPSE, MEAL_PAGE, MEAL_SELF, COMING_MINS, windingDown, unground, groundServed, BACK_HALF, ASK_BACK_AGAIN, ASK_CUDDLE_AT, ASK_CUDDLE_AGAIN, illDrink, illFeel, illUp, onTheMend, illHas, MEND_HOURS, DRINK_GAP, DRINK_MINS, clearUp, TISSUE_RATE, TISSUE_MAX, illTalk, illWant, illMood, creamSoon, ILL_WANT_GAP, CREAM_SOON, illCuddleStart, illCuddleEnd, ILL_CUDDLE, canTalkThrough, talkThrough, RESENT, MEND_RATE, MEND_TO, KEPT_WORD, canOwnUp, ownUp, OWN_WITHIN, canCheckIn, checkIn, standBy, canChoose, letChoose, strictWeek, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, tvTogether, readingInBed, readJoinable, bookDown, canKiss, kiss, KISS_TAP, KISS_HOUR, cuddleStart, cuddleDo, cuddleTalk, cuddleAnswer, cuddleEnd, KISS, CUDDLE, MOOD, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceStake, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, raceOwed, youOwe, raceOwes, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, calledOut, maintain, maintSev, maintWeek, maintExpected, askedFor, MAINT_SEV, MAINT_WEEK, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+const api = { canBidBed, intimacyReady, intimacy, intimacyAsk, intimacyNo, intimacyAgain, expectation, DRIVE, youAnswer, ASK_YOU, ASK_YOU_GAP, windTime, togetherStart, walk, woundDown, deskBreak, DESK_MINS, WALK_MINS, weekReport, reviewOpen, reviewAnswer, weekPattern, weekTalk, calendar, CAL_MARKS, defer, answerPage, nightOpen, nightTalk, water, drinkNow, askHabit, canAsk, HEADACHE, WATER, PAGES, UP_LAPSE, MEAL_PAGE, MEAL_SELF, COMING_MINS, windingDown, unground, groundServed, BACK_HALF, ASK_BACK_AGAIN, ASK_CUDDLE_AT, ASK_CUDDLE_AGAIN, illDrink, illFeel, illUp, onTheMend, illHas, MEND_HOURS, DRINK_GAP, DRINK_MINS, clearUp, TISSUE_RATE, TISSUE_MAX, illTalk, illWant, illMood, creamSoon, ILL_WANT_GAP, CREAM_SOON, illCuddleStart, illCuddleEnd, ILL_CUDDLE, canTalkThrough, talkThrough, RESENT, MEND_RATE, MEND_TO, KEPT_WORD, canOwnUp, ownUp, OWN_WITHIN, canCheckIn, checkIn, standBy, canChoose, letChoose, strictWeek, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, tvTogether, readingInBed, readJoinable, bookDown, canKiss, kiss, KISS_TAP, KISS_HOUR, cuddleStart, cuddleDo, cuddleTalk, cuddleAnswer, cuddleEnd, KISS, CUDDLE, MOOD, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceStake, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, raceOwed, youOwe, raceOwes, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, calledOut, maintain, maintSev, maintWeek, maintExpected, askedFor, MAINT_SEV, MAINT_WEEK, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSchedule, dayDefaults, fromHome, editTerms, askTerm, termWait, TERM_AGAIN, TERM_TRUST, editYou, youLook, IDENTITY, PRESENTS, YOU_LOOK, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, consent, gates, gateOpen, bidAnswer, GATE, TIER, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, cornerCheck, cornerChoose, cornerBack, cornerStrain, cornerCan, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_FADE, TENDER_MIN, tenderFor, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;

@@ -146,7 +146,7 @@ function create(input, rng) {
     pain: { tolerance: P.tolerance != null ? c01(P.tolerance) : 0.5, resilience: P.resilience != null ? c01(P.resilience) : 0.5 },
     feelings: { rate: feelings },
     traits: { needy: T.needy != null ? c01(T.needy) : 0.5, playful: T.playful != null ? c01(T.playful) : 0.5,
-      appetite: T.appetite != null ? c01(T.appetite) : 0.5, tidy: T.tidy != null ? c01(T.tidy) : 0.5 },
+      appetite: T.appetite != null ? c01(T.appetite) : 0.5, tidy: T.tidy != null ? c01(T.tidy) : 0.5, drive: T.drive != null ? c01(T.drive) : 0.5 },
     limits: { consequences, implements: implements_, later, off, bare: consequences.includes('corner') && L.bare !== false, kisses, intimacy },
     prefs,
   };
