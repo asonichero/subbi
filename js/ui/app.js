@@ -2459,6 +2459,13 @@ async function pageFlow(id) {
     if (!r.ok) return;
     await D.line({ who: 'you', text: r.say });
     if (r.text) await D.line({ who: 'sub', text: r.text, expr: o.v === 'overslept' ? 'shy' : o.v === 'nod' ? 'neutral' : 'happy' });
+    // (now and then, they ask about you: no score, just them caring back)
+    if (r.ask) {
+      await D.line({ who: 'sub', text: r.ask.text, expr: 'concerned' }, 'choices');
+      const a = await D.choose(r.ask.key === 'slept' ? [{ label: 'Like a log', v: true }, { label: 'Not really', v: false }] : [{ label: 'Yes, I have', v: true }, { label: 'Not yet', v: false }]);
+      const y = World.youAnswer(S, r.ask.key, a.v, Clock.now()); save();
+      await D.line({ who: 'sub', text: y.text, expr: a.v ? 'happy' : 'concerned' });
+    }
     if (o.v === 'praise') { Sound.play('care'); room.emote('e_sparkle', 1.6, 'Proud of {themself}, and you noticed.'); }
     feed = o.v === 'coming';
   } finally { D.close(); if (feed) setTimeout(feedSheet, 300); }
@@ -3348,6 +3355,8 @@ function youSheet() {
     if (L.hairStyle !== 'shaved') body.appendChild(sw(Figure.HAIRS, 'hair'));
     body.append(field('Facial hair', seg(FACE_SAID, () => L.face, v => { set({ look: { face: v } }); sh.redraw(); })));
     body.append(field('Skin', sw(Figure.SKIN, 'skin')));
+    body.appendChild(el('div', 'group', pn('{They} ask about you')));
+    body.append(field(pn('Now and then, {they} ask{s} if you’ve slept or eaten'), seg([[true, 'On'], [false, 'Off']], () => P.askAboutYou !== false, v => { set({ askAboutYou: v }); sh.redraw(); })));
     body.appendChild(el('p', 'small', pn('Your work, and theirs, is in {their} schedule: About {them}, then {Their} schedule.')));
   });
 }

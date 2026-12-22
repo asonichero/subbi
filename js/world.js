@@ -254,6 +254,7 @@ function editYou(S, o, now) {
   if (o.presents != null) { if (!PRESENTS.includes(o.presents)) throw new Error('No such presentation: ' + o.presents); P.presents = o.presents; }
   if (o.look) P.look = youLook({ look: Object.assign({}, P.look || {}, o.look) });
   if ('work' in o) S.schedule = schedule(Object.assign({}, S.schedule, { work: o.work }));
+  if ('askAboutYou' in o) P.askAboutYou = !!o.askAboutYou;
   return P;
 }
 // (their day, checked: up; breakfast, lunch and dinner; winding down; in bed; your work, if you work, and while you're at it, them out
@@ -2473,6 +2474,28 @@ function upPage(S, t, ev) {
   const night = S.flags.lateNight != null && t - S.flags.lateNight < 12 * HOUR && nightRng(S, r => r.chance(NIGHT_SAID));
   page(S, 'up', t, line(S, night ? 'page_upNight' : over ? 'page_upLate' : 'page_up'), ev, { late: over });
 }
+// ── They care back: now and then, answering a page, they ask about you ──
+// At the up page, "Did you sleep all right?"; at a mealtime, "Have you eaten?" A yes makes them smile; a no gets "Go and have something.
+// I'll wait." No score, no streak; about a third of the time, not more than once in eight hours, and off with the setting on the You page
+// ("{They} ask about you", on to start).
+//   answerPage's result may carry ask: { key: 'slept' | 'eaten', text } · World.youAnswer(S, key, yes, now) → { ok, text }
+const ASK_YOU = 0.33, ASK_YOU_GAP = 8 * HOUR;
+function askAboutYou(S, key, now) {
+  if (S.player && S.player.askAboutYou === false) return null;
+  if (S.flags.askedYouAt != null && now - S.flags.askedYouAt < ASK_YOU_GAP) return null;
+  if (sulking(S) || S.bond.status !== 'together') return null;
+  return withRng(S, rng => {
+    if (!rng.chance(ASK_YOU)) return null;
+    S.flags.askedYouAt = now;
+    return { key, text: line(S, 'askYou_' + key, rng) };
+  });
+}
+function youAnswer(S, key, yes, now) {
+  advance(S, now, { present: true });
+  Memory.add(S.memory, now, 'askedYou', { key, yes: !!yes }, 0.25);
+  applyNeeds(S, { attention: yes ? 0.03 : 0.02 });
+  return withRng(S, rng => ({ ok: true, text: line(S, 'askYou_' + key + (yes ? 'Yes' : 'No'), rng) }));
+}
 function answerPage(S, id, how, now) {
   advance(S, now, { present: true });
   const p = S.pending.find(x => x.id === id && x.kind === 'page'); if (!p) return { ok: false, reason: 'gone' };
@@ -2480,7 +2503,7 @@ function answerPage(S, id, how, now) {
   if (p.what === 'up') {
     applyNeeds(S, { attention: 0.08, structure: ROUTINE }); applyRel(S, { comfort: 0.005 });
     const late = how === 'overslept' && p.late;
-    return { ok: true, say: youLine(S, late ? 'page_overslept' : 'page_morning'), text: line(S, late ? 'page_upLateReply' : 'page_upReply') };
+    return { ok: true, say: youLine(S, late ? 'page_overslept' : 'page_morning'), text: line(S, late ? 'page_upLateReply' : 'page_upReply'), ask: askAboutYou(S, 'slept', now) };
   }
   // (proud of themselves: a well done means a lot; a nod, a little)
   if (p.what === 'proud') {
@@ -2495,12 +2518,12 @@ function answerPage(S, id, how, now) {
     const say = youLine(S, 'page_self');
     if (!W || !canCook(S)) { if (W) { W.wait = false; W.coming = null; } return { ok: true, say, text: null }; }
     const ev = []; mealRng(S, r => fend(S, now, true, r, ev, W.k, {})); endMeal(S);
-    return { ok: true, say, text: ev.length ? ev[ev.length - 1].text : null, until: S.activity.kind === 'eating' ? S.activity.until : null };
+    return { ok: true, say, text: ev.length ? ev[ev.length - 1].text : null, until: S.activity.kind === 'eating' ? S.activity.until : null, ask: askAboutYou(S, 'eaten', now) };
   }
   // (coming up: they'll wait a while longer for it)
   if (W) W.coming = now + COMING_MINS * MIN;
   applyNeeds(S, { attention: 0.03 });
-  return { ok: true, say: youLine(S, 'page_coming'), text: line(S, 'page_mealComing') };
+  return { ok: true, say: youLine(S, 'page_coming'), text: line(S, 'page_mealComing'), ask: askAboutYou(S, 'eaten', now) };
 }
 
 // ── Their day: mealtimes ──
@@ -5838,7 +5861,7 @@ function status(S) {
     wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, dayTalk: canDayTalk(S, S.clock.t), earlyNight: canEarlyNight(S, S.clock.t), bedSoon: S.flags.bedSoon || null, feeling: feeling(S) };
 }
 
-const api = { windTime, togetherStart, walk, woundDown, deskBreak, DESK_MINS, WALK_MINS, weekReport, reviewOpen, reviewAnswer, weekPattern, weekTalk, calendar, CAL_MARKS, defer, answerPage, nightOpen, nightTalk, water, drinkNow, askHabit, canAsk, HEADACHE, WATER, PAGES, UP_LAPSE, MEAL_PAGE, MEAL_SELF, COMING_MINS, windingDown, unground, groundServed, BACK_HALF, ASK_BACK_AGAIN, ASK_CUDDLE_AT, ASK_CUDDLE_AGAIN, illDrink, illFeel, illUp, onTheMend, illHas, MEND_HOURS, DRINK_GAP, DRINK_MINS, clearUp, TISSUE_RATE, TISSUE_MAX, illTalk, illWant, illMood, creamSoon, ILL_WANT_GAP, CREAM_SOON, illCuddleStart, illCuddleEnd, ILL_CUDDLE, canTalkThrough, talkThrough, RESENT, MEND_RATE, MEND_TO, KEPT_WORD, canOwnUp, ownUp, OWN_WITHIN, canCheckIn, checkIn, standBy, canChoose, letChoose, strictWeek, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, tvTogether, readingInBed, readJoinable, bookDown, canKiss, kiss, KISS_TAP, KISS_HOUR, cuddleStart, cuddleDo, cuddleTalk, cuddleAnswer, cuddleEnd, KISS, CUDDLE, MOOD, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceStake, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, raceOwed, youOwe, raceOwes, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, calledOut, maintain, maintSev, maintWeek, maintExpected, askedFor, MAINT_SEV, MAINT_WEEK, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+const api = { youAnswer, ASK_YOU, ASK_YOU_GAP, windTime, togetherStart, walk, woundDown, deskBreak, DESK_MINS, WALK_MINS, weekReport, reviewOpen, reviewAnswer, weekPattern, weekTalk, calendar, CAL_MARKS, defer, answerPage, nightOpen, nightTalk, water, drinkNow, askHabit, canAsk, HEADACHE, WATER, PAGES, UP_LAPSE, MEAL_PAGE, MEAL_SELF, COMING_MINS, windingDown, unground, groundServed, BACK_HALF, ASK_BACK_AGAIN, ASK_CUDDLE_AT, ASK_CUDDLE_AGAIN, illDrink, illFeel, illUp, onTheMend, illHas, MEND_HOURS, DRINK_GAP, DRINK_MINS, clearUp, TISSUE_RATE, TISSUE_MAX, illTalk, illWant, illMood, creamSoon, ILL_WANT_GAP, CREAM_SOON, illCuddleStart, illCuddleEnd, ILL_CUDDLE, canTalkThrough, talkThrough, RESENT, MEND_RATE, MEND_TO, KEPT_WORD, canOwnUp, ownUp, OWN_WITHIN, canCheckIn, checkIn, standBy, canChoose, letChoose, strictWeek, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, tvTogether, readingInBed, readJoinable, bookDown, canKiss, kiss, KISS_TAP, KISS_HOUR, cuddleStart, cuddleDo, cuddleTalk, cuddleAnswer, cuddleEnd, KISS, CUDDLE, MOOD, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceStake, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, raceOwed, youOwe, raceOwes, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, calledOut, maintain, maintSev, maintWeek, maintExpected, askedFor, MAINT_SEV, MAINT_WEEK, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSchedule, dayDefaults, fromHome, editTerms, askTerm, termWait, TERM_AGAIN, TERM_TRUST, editYou, youLook, IDENTITY, PRESENTS, YOU_LOOK, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, consent, gates, gateOpen, bidAnswer, GATE, TIER, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, cornerCheck, cornerChoose, cornerBack, cornerStrain, cornerCan, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_FADE, TENDER_MIN, tenderFor, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;

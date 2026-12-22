@@ -282,3 +282,19 @@ test('together: ten minutes tidying, the desk in blocks, a walk, winding down; l
   // (winding down: only in their last hour)
   assert.ok(World.woundDown(S, S.clock.t).ok);
 });
+
+test('they ask about you: now and then at a page, never more than once in eight hours, and not with the setting off', () => {
+  const S = make(); runTo(S, at(7, 0), true);
+  let asked = 0, last = null; const t0 = S.clock.t;
+  for (let i = 0; i < 40; i++) {
+    const t = t0 + i * 9 * HOUR; World.advance(S, t, { present: true }); S.flags.sulkUntil = 0; S.bond.status = 'together';
+    S.pending.push({ id: 'pg' + i, kind: 'page', what: 'up', t, text: 'Up.' });
+    const r = World.answerPage(S, 'pg' + i, 'morning', t);
+    if (r.ask) { asked++; assert.equal(r.ask.key, 'slept'); assert.ok(said('askYou_slept', r.ask.text)); if (last != null) assert.ok(t - last >= World.ASK_YOU_GAP); last = t; }
+  }
+  assert.ok(asked >= 5 && asked <= 25, String(asked));
+  const y = World.youAnswer(S, 'eaten', false, S.clock.t); assert.ok(said('askYou_eatenNo', y.text));
+  // (off: never)
+  World.editYou(S, { askAboutYou: false });
+  const t1 = S.clock.t; for (let i = 0; i < 20; i++) { const t = t1 + i * 9 * HOUR; World.advance(S, t, { present: true }); S.pending.push({ id: 'q' + i, kind: 'page', what: 'up', t, text: 'Up.' }); assert.ok(!World.answerPage(S, 'q' + i, 'morning', t).ask); }
+});

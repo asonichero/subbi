@@ -417,6 +417,13 @@ Tap them or the chip ("A glow under their covers"):
 
 The sandbox has *Up at 2am* to try it.
 
+### They care back
+- **Now and then, answering a page,** they ask about you: at the up page, "Did you sleep all right?"; at a mealtime, "Have you eaten?"
+  - **Yes** (*Like a log*, *Yes, I have*) makes them smile.
+  - **No** (*Not really*, *Not yet*) gets "Go and have something. I'll wait.", or an early night for you too.
+- **About a third of the time,** never more than once in eight hours, and not while they're sulking. No score, no streak for you.
+- **The You page** has "{They} ask about you", on to start; off, they never do.
+
 ### Doing it together
 - **Play → Doing it together:** real things done side by side, on the same timer as time together, with the app kept open. Whether you joined in for real is never checked; what you get is their thanks.
   - **Tidy up:** ten minutes. The floor clears thing by thing as you go, or the washing-up if the floor's clear. It counts as their chore, done with you. If there's nothing to tidy, it says so.

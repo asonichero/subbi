@@ -587,6 +587,13 @@ const SUB = {
     // (consequences, given)
     warned: ['Yes, {you}.', 'Okay. I hear you.', 'I know. Sorry.'],
     excused: ['Thank you.', 'Oh. Okay. Thank you.'],
+    // (they care back: asking about you)
+    askYou_slept: ['Did you sleep all right?', 'Did you sleep okay? You looked tired yesterday.', 'Morning. …Did you sleep?'],
+    askYou_eaten: ['Have you eaten?', 'Have you had anything yourself today?', 'Are you eating too? You should.'],
+    askYou_sleptYes: ['*smiles* Good.', 'Good. I like it when you sleep.', '*pleased* Okay, good.'],
+    askYou_sleptNo: ['Oh no. Early night tonight, then. For you too.', '*frowns* Nap later. I mean it.', 'Have a coffee. And be nice to yourself today.'],
+    askYou_eatenYes: ['*smiles* Good.', 'Good. Just checking.', '*nods, satisfied*'],
+    askYou_eatenNo: ['Go and have something. I’ll wait.', '*folds arms* Go and eat. I’m not going anywhere.', 'You look after me. Go and look after you.'],
     // (doing it together: tidying, the desk, a walk)
     together_tidy: ['Okay. You do that side, I’ll do this side.', '*rolls up sleeves* Right. Ten minutes.', 'Race you to the last sock.', 'Tidying’s better with two.'],
     together_desk: ['Okay. Heads down.', '*opens the folder* Right. Letters first.', 'Twenty-five minutes. No talking. …Mostly.', '*sits down at the desk, pen ready*'],
