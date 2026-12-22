@@ -33,6 +33,42 @@ function timePick(value, set) {
   w.append(h, el('b', null, ':'), m);
   return w;
 }
+// ── Their day: up, breakfast, lunch, dinner, winding down, bed; your work, and while you're at it, them out at work too, working from
+// home, or at home; and when you look over their week together. The creator's, and their schedule's, changed later (js/ui/app.js). A
+// time not set yet (null) shows what it would be (World.dayDefaults), and follows when they're up, or bed, till it's set. ──
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], WEEK = [1, 2, 3, 4, 5, 6, 0];
+const WORK_MODE = [['out', 'Out at work too'], ['home', 'Working from home'], ['free', 'At home']];
+const WORK_NOTE = {
+  out: 'While you’re both at work, nothing happens at home, and {they} miss{es} you more slowly. A rule that comes due then is seen to when {theyre} home.',
+  home: 'While you’re at work, {theyre} at the desk, working, till you’re both done. {They} miss{es} you more slowly, and {their} rules come due as on any day at home.',
+  free: 'While you’re at work, {theyre} at home with {their} own day.',
+};
+function dayFields(p, D, redraw, say) {
+  const t = say || pn, W = root.World, def = W.dayDefaults(D), M = D.meals || (D.meals = {});
+  // (up, or bed, moved: a time that was only what it would have been follows)
+  const anchor = (k, v) => { const d0 = W.dayDefaults(D); D[k] = v; if (k === 'wake' && M.breakfast === d0.breakfast) M.breakfast = null; if (k === 'bed' && D.wind === d0.wind) D.wind = null; redraw(); };
+  const r1 = el('div', 'row stretch'); r1.append(field('Up at', timePick(D.wake, v => anchor('wake', v))), field('In bed by', timePick(D.bed, v => anchor('bed', v)))); p.appendChild(r1);
+  const meal = k => timePick(M[k] || def[k], v => { M[k] = v; });
+  const r2 = el('div', 'row stretch'); r2.append(field('Breakfast', meal('breakfast')), field('Lunch', meal('lunch')), field('Dinner', meal('dinner'))); p.appendChild(r2);
+  p.appendChild(field('Winding down from', timePick(D.wind || def.wind, v => { D.wind = v; })));
+  p.appendChild(el('small', null, 'An hour before bed to start: the telly off, a book, the day wound down.'));
+  // (your work: the hours and the days; and them, while you're at it)
+  const Wk = D.work, wr = el('div', 'li'), wc = check(!!Wk); wr.style.padding = 'calc(var(--u) * 4) 0 calc(var(--u) * 2)';
+  wc.onclick = () => { D.work = D.work ? null : { from: '09:00', to: '17:00', days: [1, 2, 3, 4, 5], mode: 'out' }; redraw(); };
+  wr.append(wc, el('span', 'grow', 'You work')); p.appendChild(wr);
+  if (Wk) {
+    const r3 = el('div', 'row stretch'); r3.append(field('From', timePick(Wk.from, v => { Wk.from = v; })), field('Till', timePick(Wk.to, v => { Wk.to = v; }))); p.appendChild(r3);
+    const dd = el('div', 'seg days'); dd.setAttribute('role', 'group'); dd.setAttribute('aria-label', 'Working days');
+    for (const d of WEEK) { const on = (Wk.days || []).includes(d), b = btn(DAYS[d], on ? 'on' : '', () => { Wk.days = on ? Wk.days.filter(x => x !== d) : (Wk.days || []).concat(d); redraw(); }); b.setAttribute('aria-pressed', String(on)); dd.appendChild(b); }
+    p.appendChild(field('On', dd));
+    p.appendChild(field(t('While you’re at work, {theyre}'), seg(WORK_MODE, () => Wk.mode || 'out', v => { Wk.mode = v; redraw(); })));
+    p.appendChild(el('small', null, t(WORK_NOTE[Wk.mode || 'out'])));
+  }
+  // (the day, and the time, you look over their week together)
+  const R = D.review || (D.review = { day: 0, time: '19:00' });
+  p.appendChild(field(t('Looking over {their} week'), seg(WEEK.map(d => [d, DAYS[d]]), () => R.day, v => { R.day = v; })));
+  p.appendChild(field('At', timePick(R.time, v => { R.time = v; })));
+}
 function check(on, fixed) { const c = el('span', 'check' + (on ? ' on' : '') + (fixed ? ' fixed' : '')); return c; }
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const DEFAULT_RULES = { bedtime: '23:00', checkin: '09:00', treats: null, bed: null, manners: null };
@@ -77,7 +113,7 @@ function open(root_, o) {
   }
   function draw() {
     if (E) return drawAll();
-    sc.innerHTML = '';
+    const y = sc.scrollTop; sc.innerHTML = '';
     sc.appendChild(el('div', 'title', 'A new sub'));
     const st = el('div', 'steps'); STEPS.forEach((_, i) => st.appendChild(el('i', i <= step ? 'on' : ''))); sc.appendChild(st);
     const panel = el('div', 'panel'); sc.appendChild(panel);
@@ -91,7 +127,7 @@ function open(root_, o) {
       if (step === STEPS.length - 1) return finish(err);
       step++; draw(); sc.scrollTop = 0;
     }));
-    sc.appendChild(foot);
+    sc.appendChild(foot); sc.scrollTop = y;
   }
   function check_(f) {
     if (f === who) {
@@ -168,14 +204,6 @@ function open(root_, o) {
     function drawAddr() { a.innerHTML = ''; for (const [k, l] of ADDRESSES) a.appendChild(btn(l, C.address === k ? 'on' : '', () => { C.address = k; drawAddr(); })); }
     drawAddr();
     p.append(field('Strangers call you', a), el('small', null, 'In role play, as a librarian or a pit boss: Sir or Ma’am, as a stranger would. Neither, and it’s left out.'));
-    // (out at work on weekdays, the two of you: nothing happens at home while you're gone, and they miss you more slowly)
-    const W = C.schedule.work, wr = el('div', 'li'), wc = check(!!W); wr.style.padding = 'calc(var(--u) * 4) 0 calc(var(--u) * 2)';
-    wc.onclick = () => { C.schedule.work = C.schedule.work ? null : { from: '09:00', to: '17:00', days: [1, 2, 3, 4, 5] }; draw(); };
-    wr.append(wc, el('span', 'grow', 'Out at work on weekdays, both of you')); p.appendChild(wr);
-    if (W) {
-      const r2 = el('div', 'row stretch'); r2.append(field('From', timePick(W.from, v => { W.from = v; })), field('Till', timePick(W.to, v => { W.to = v; }))); p.appendChild(r2);
-      p.appendChild(el('small', null, 'While you’re both at work, nothing happens at home, and {they} miss{es} you more slowly. A rule that comes due then is seen to when {theyre} home; the morning check-in, {they} make{s} from work. You can change it later, under You in the menu.'));
-    }
     if (!E) p.appendChild(el('h2', null, 'House rules')).style.marginTop = 'calc(var(--u) * 10)';
     for (const r of C.rules) {
       const T = Rules.TYPES[r.type], row = el('div', 'rulepick'), c = check(r.on);
@@ -188,8 +216,8 @@ function open(root_, o) {
     }
     if (!E) p.appendChild(el('small', null, 'Each rule can be made more or less strict once {theyre} settled in. Telling the truth, and taking a consequence once it’s given, always apply.'));
     p.appendChild(el('h2', null, '{Their} day')).style.marginTop = 'calc(var(--u) * 10)';
-    const w = timePick(C.schedule.wake, v => { C.schedule.wake = v; }), b = timePick(C.schedule.bed, v => { C.schedule.bed = v; });
-    const r = el('div', 'row stretch'); r.append(field('Usually up at', w), field('Usually in bed by', b)); p.appendChild(r);
+    p.appendChild(el('small', null, 'When {theyre} up, eat, wind down and go to bed. You can change it later: {their} schedule, in About {them}.'));
+    dayFields(p, C.schedule, draw);
   }
   // ── 6. Their terms ──
   // The consequences, corner time bare under corner time; a spanking, with implements under it, and under that what's off limits (yours to
@@ -258,5 +286,5 @@ function open(root_, o) {
   }
   draw();
 }
-root.Creator = { open, timePick, field, seg, check };
+root.Creator = { open, timePick, field, seg, check, dayFields };
 })(typeof window !== 'undefined' ? window : globalThis);

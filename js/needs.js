@@ -33,6 +33,7 @@ const DRAIN = {
 };
 const PRESENT = { attention: 0.3 };            // (with you there, attention drains at this share)
 const OUT = { attention: 0.35, fun: 0.5, fed: 0.4, structure: 0.7 };   // (out at work, as you are: busy, with people about, lunch there, and a working day's routine)
+const WORKING = { attention: 0.35, fun: 0.5, structure: 0.7 };   // (working from home: busy, and a working day's routine, but lunch is theirs to make)
 const GROUNDED = { fun: 1.6 };                 // (privileges lost: no telly, no games; boredom comes faster)
 const AMUSED = { fun: -0.4 }, FAVOURITE = { fun: -1 }, AMUSED_CAP = 0.65;   // (at something of their own: fun comes back, a little, up to so far)
 const AMUSED_GROUNDED = { fun: 0.5 };         // (grounded, at a book: boredom comes slower, but it comes)
@@ -46,6 +47,7 @@ function drain(N, p, hours, ctx) {
     const D = DRAIN[k]; let r = c.asleep ? D.asleep : k === 'rest' && c.restRate != null ? c.restRate : D.awake;
     if (r > 0 && D.trait) r *= traitK(tr[D.trait]);
     if (!c.asleep && c.out && OUT[k] != null) r *= OUT[k];
+    else if (!c.asleep && c.working && WORKING[k] != null) r *= WORKING[k];
     else if (!c.asleep && c.present && PRESENT[k] != null) r *= PRESENT[k];
     if (c.grounded && GROUNDED[k]) r *= GROUNDED[k];
     if (c.amused && AMUSED[k] != null) r *= c.grounded ? AMUSED_GROUNDED[k] : c.amused === 'fav' ? FAVOURITE[k] : AMUSED[k];

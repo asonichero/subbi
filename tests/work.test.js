@@ -14,7 +14,7 @@ const make = (work, seed, rules, at) => World.create({
 const runTo = (S, until, present) => { const ev = []; for (let t = S.clock.t + 15 * MIN; t <= until; t += 15 * MIN) ev.push(...World.advance(S, t, { present: !!present })); return ev; };
 
 test('their day, checked: weekdays by default; work after they’re up, and over an hour before bed', () => {
-  assert.deepEqual(make(WORK).schedule.work, { from: '09:00', to: '17:00', days: [1, 2, 3, 4, 5] });
+  assert.deepEqual(make(WORK).schedule.work, { from: '09:00', to: '17:00', days: [1, 2, 3, 4, 5], mode: 'out' });
   assert.equal(make(null).schedule.work, null);
   assert.throws(() => make({ from: '17:00', to: '09:00' }), /finish after it starts/);
   assert.throws(() => make({ from: '06:00', to: '14:00' }), /before {theyre} up/);

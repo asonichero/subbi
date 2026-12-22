@@ -147,7 +147,7 @@ Your idea: a poor week opens maintenance as an option at the review, and tapping
 - **The existing limit stays:** more than twice in seven days is harsh.
 
 ## Build order
-1. Their schedule: the creator, the new button, meal times, working from home, the review day.
+1. Their schedule: the creator, the new button, meal times, working from home, the review day. **Built** (design.md, "Their schedule" and "Working from home"); "at home" is a third choice while you're at work.
 2. Pages (up, mealtime, winding down, tuck me in), the check-in rule taken out, and meals by who's home.
 3. Night: lights out, stirring, and 2am on the phone.
 4. Water in place of cleanliness, with the bottle and the rule; a proper lunch; no screens in bed.

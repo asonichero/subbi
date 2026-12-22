@@ -33,7 +33,7 @@
 // Listen and put it right, and it goes on, with a week's probation: only what happens after the talk counts. Dismiss it, ignore it for
 // three days, or let it happen again on probation, and they end it.
 //
-//   World.create({ sub, title, rules, now, tz, seed, schedule: { wake, bed, work: null | { from, to, days } } }) → state · World.advance(S, now, { present }) → events · World.tick(S, now)
+//   World.create({ sub, title, rules, now, tz, seed, schedule: { wake, bed, meals?, wind?, review?, work: null | { from, to, days, mode } } }) → state · World.advance(S, now, { present }) → events · World.tick(S, now)
 //   · World.setAway(S, on, now) · World.care(S, action, now, opts?) · World.suggest(S, pastime, now, { kind?, book?, agreed?, together? }) · World.focusStart(S, mins, now, { joined? }) / focusLeave(S, now, at?, stopped?) / focusMore(S, now) · World.handleBrat(S, id, response, now) · World.answer(S, id, yes, now)
 //   · World.find(S, evidenceId, now) · World.ask(S, evidenceId, now) · World.press(S, evidenceId, now) · World.believe(S, evidenceId, now)
 //   · World.consequence(S, breachIds, kind, opts, now) · World.spanked(S, result, now) · World.cancelScene(S) · World.letGo(S, breachId, now)
@@ -43,7 +43,8 @@
 //   · World.followUps(S, aftercareId, now) · World.followUp(S, aftercareId, kind, opts, now) (after a spanking, before its aftercare)
 //   · World.aftercare(S, { id, approaches }, now) · World.talk(S, response, now) · World.addRule / editRule / removeRule
 //   · World.editTerms(S, terms, now) → { ask, removed } · World.askTerm(S, key, now) · World.termWait(S, now) (their terms, changed: out is
-//     yours, anything new you ask them about) · World.editYou(S, { title, address, identity, presents, look, work }, now) (you)
+//     yours, anything new you ask them about) · World.editYou(S, { title, address, identity, presents, look }, now) (you)
+//   · World.editSchedule(S, { wake?, bed?, meals?, wind?, review?, work? }, now) → S.schedule (their day: World.schedule checks it)
 //   · World.chore(S, thing, how, now, opts) (thing: 'tidy' | 'dishes' | 'bed' | 'plant'; how: 'tell' | 'help' | 'remind', or for the plant
 //     'ask' | 'press' | 'believe' | 'water' | 'replace'; opts.deal answers a bargain) · World.choreState(S) (how each looks)
 //   · World.wake(S, now) (from their usual time up) · World.tuckIn(S, now) (their first while in bed for the night) · S.ill: a cold, or null
@@ -56,7 +57,7 @@ const Rng = use('Rng', './rng.js'), Sub = use('Sub', './sub.js'), Needs = use('N
 const Memory = use('Memory', './memory.js'), Brat = use('Brat', './brat.js'), Discipline = use('Discipline', './discipline.js'), Lines = use('Lines', './lines.js');
 const MIN = 60e3, HOUR = 3600e3, DAY = 86400e3, STEP = 5 * MIN;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), c01 = x => clamp(x, 0, 1), r3 = x => Math.round(x * 1000) / 1000;
-const V = 6;
+const V = 7;
 
 // ── Time of day: the save keeps the device's offset (minutes, as Date.getTimezoneOffset gives it) ──
 const localMin = (t, tz) => ((((t / MIN - tz) % 1440) + 1440) % 1440);
@@ -252,24 +253,60 @@ function editYou(S, o, now) {
   if (o.identity != null) { if (!IDENTITY.includes(o.identity)) throw new Error('No such identity: ' + o.identity); P.identity = o.identity; }
   if (o.presents != null) { if (!PRESENTS.includes(o.presents)) throw new Error('No such presentation: ' + o.presents); P.presents = o.presents; }
   if (o.look) P.look = youLook({ look: Object.assign({}, P.look || {}, o.look) });
-  if ('work' in o) S.schedule = Object.assign({}, S.schedule, schedule(Object.assign({}, S.schedule, { work: o.work })));
+  if ('work' in o) S.schedule = schedule(Object.assign({}, S.schedule, { work: o.work }));
   return P;
 }
-// (their day, checked: up, in bed, and out at work on their working days, if they work. Work starts once they're up, and finishes an hour
-// or more before bed, so there's an evening.)
+// (their day, checked: up; breakfast, lunch and dinner; winding down; in bed; your work, if you work, and while you're at it, them out
+// at work too (mode 'out'), working from home ('home') or at home and not working ('free'); and the day and time you look over their week together (review). Each in its order through the
+// day from when they're up, past midnight if it runs on: breakfast once they're up, then lunch, then dinner, winding down after dinner,
+// and bed after that. What isn't given is filled in (dayDefaults). Work starts once they're up, and finishes an hour or more before
+// bed, so there's an evening.)
+const HHMM = /^\d{1,2}:\d{2}$/;
+const hm = m => { m = ((Math.round(m / 5) * 5 % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+// (what isn't given: breakfast half an hour after they're up, lunch at half twelve, dinner at half six, and winding down an hour before
+// bed; or, for a day that doesn't fit those, spread through it the same way)
+function dayDefaults(o) {
+  const wake = Rules.minutesOf(o.wake), bed = Rules.minutesOf(o.bed), span = ((bed - wake) % 1440 + 1440) % 1440 || 1440, rel = m => ((m - wake) % 1440 + 1440) % 1440;
+  let d = { breakfast: wake + 30, lunch: 12 * 60 + 30, dinner: 18 * 60 + 30, wind: bed - 60 };
+  if (!(rel(d.breakfast) < rel(d.lunch) && rel(d.lunch) < rel(d.dinner) && rel(d.dinner) <= rel(d.wind) && rel(d.wind) < span))
+    d = { breakfast: wake + Math.min(30, span * 0.04), lunch: wake + span * 0.3, dinner: wake + span * 0.65, wind: wake + Math.max(span * 0.85, span - 60) };
+  return { breakfast: hm(d.breakfast), lunch: hm(d.lunch), dinner: hm(d.dinner), wind: hm(d.wind) };
+}
 function schedule(o) {
-  const out = { wake: o.wake, bed: o.bed, work: null }, W = o.work;
+  for (const k of ['wake', 'bed']) if (!HHMM.test(o[k] || '')) throw new Error('A time is hh:mm.');
+  const D = dayDefaults(o), M = o.meals || {}, R = o.review || {};
+  const out = { wake: o.wake, bed: o.bed, meals: { breakfast: M.breakfast || D.breakfast, lunch: M.lunch || D.lunch, dinner: M.dinner || D.dinner }, wind: o.wind || D.wind,
+    review: { day: Number.isInteger(R.day) && R.day >= 0 && R.day <= 6 ? R.day : 0, time: R.time || '19:00' }, work: null };
+  for (const t of [out.meals.breakfast, out.meals.lunch, out.meals.dinner, out.wind, out.review.time]) if (!HHMM.test(t)) throw new Error('A time is hh:mm.');
+  const wake = Rules.minutesOf(o.wake), rel = t => ((Rules.minutesOf(t) - wake) % 1440 + 1440) % 1440, span = rel(o.bed) || 1440;
+  if (!(rel(out.meals.breakfast) < rel(out.meals.lunch) && rel(out.meals.lunch) < rel(out.meals.dinner) && rel(out.meals.dinner) < span)) throw new Error('Breakfast comes once {theyre} up, then lunch, then dinner, all before bed.');
+  if (!(rel(out.meals.dinner) <= rel(out.wind) && rel(out.wind) < span)) throw new Error('Winding down comes after dinner, and before bed.');
+  const W = o.work;
   if (!W) return out;
-  for (const k of ['from', 'to']) if (!/^\d{1,2}:\d{2}$/.test(W[k] || '')) throw new Error('A time is hh:mm.');
+  for (const k of ['from', 'to']) if (!HHMM.test(W[k] || '')) throw new Error('A time is hh:mm.');
   const days = Array.isArray(W.days) ? W.days.filter(d => d >= 0 && d <= 6) : [1, 2, 3, 4, 5];
   if (!days.length) throw new Error('Which days do {they} work{s}?');
-  const from = Rules.minutesOf(W.from), to = Rules.minutesOf(W.to), wake = Rules.minutesOf(o.wake), bedM = Rules.minutesOf(o.bed), bed = bedM < 6 * 60 ? bedM + 1440 : bedM;
+  const from = Rules.minutesOf(W.from), to = Rules.minutesOf(W.to), bedM = Rules.minutesOf(o.bed), bed = bedM < 6 * 60 ? bedM + 1440 : bedM;
   if (to <= from) throw new Error('Work has to finish after it starts.');
   if (from < wake) throw new Error('Work can’t start before {theyre} up.');
   if (to > bed - 60) throw new Error('Work has to finish an hour or more before {their} bedtime.');
-  out.work = { from: W.from, to: W.to, days: Array.from(new Set(days)).sort() };
+  out.work = { from: W.from, to: W.to, days: Array.from(new Set(days)).sort(), mode: W.mode === 'home' || W.mode === 'free' ? W.mode : 'out' };
   return out;
 }
+// (their schedule, changed: checked as a new one is, what isn't changed kept. Out at work, or at it from home, when it changes: they're
+// home, or done for the day, when the next step finds them outside it)
+function editSchedule(S, o, now) {
+  if (now != null) advance(S, now, { present: true });
+  o = o || {};
+  const cur = S.schedule, next = Object.assign({}, cur, o);
+  next.meals = Object.assign({}, cur.meals, o.meals || {}); next.review = Object.assign({}, cur.review, o.review || {});
+  if (!('wind' in o) && ('bed' in o) && cur.wind === dayDefaults(cur).wind) next.wind = null;      // (winding down kept an hour before bed, if it was)
+  S.schedule = schedule(next);
+  return S.schedule;
+}
+// (at work from home: their working day, while you're at yours; out: both of you gone)
+const fromHome = S => !!(S.schedule.work && S.schedule.work.mode === 'home');
+const outAt = (S, t) => atWork(S, t) && S.schedule.work.mode === 'out';
 function editRule(S, id, opts) {
   const r = S.rules.find(x => x.id === id); if (!r) return null;
   if (opts.params) { const test = Rules.make(r.type, { params: Object.assign({}, r.params, opts.params) }); r.params = test.params; }
@@ -2314,6 +2351,7 @@ function step(S, t0, t1, present, rng, ev) {
   if (A.kind === 'asleep') { if (t1 >= A.wakeAt) { if (A.nap) napEnd(S, t1, ev); else wakeUp(S, t1, rng, ev); } }
   else if (A.kind === 'upLate') { if (t1 >= A.until) goToSleep(S, t1, rng); }
   else if (A.kind === 'out') { if (t1 >= A.until) comeHome(S, t1, present, rng, ev); }
+  else if (A.kind === 'working') { if (t1 >= A.until || !fromHome(S) || !atWork(S, t1)) workDone(S, t1, present, rng, ev); }
   else if (A.kind === 'eating') { if (t1 >= A.until) finishMeal(S, t1, present, rng, ev); }
   else if (A.kind === 'chore') choreStep(S, t1, present, rng, ev);
   else if (A.kind === 'lines') linesStep(S, t0, t1, present, rng, ev);
@@ -2322,7 +2360,7 @@ function step(S, t0, t1, present, rng, ev) {
   else {
     const bed = intendedBed(S, t1), dl = bedDeadline(S), meaning = S.flags.stayingUp != null && t1 - S.flags.stayingUp < 6 * HOUR;
     // (to work on a working day; not the day you met: they took that one off)
-    if (atWork(S, t1) && !S.ill && !S.scene && S.bond.status !== 'ended' && dayOf(t1, S.clock.tz) !== dayOf(S.created, S.clock.tz)) { if (S.cuddle) endCuddle(S, t1, 'work', rng, ev); goOut(S, t1, present, rng, ev); }
+    if (atWork(S, t1) && S.schedule.work.mode !== 'free' && !S.ill && !S.scene && S.bond.status !== 'ended' && dayOf(t1, S.clock.tz) !== dayOf(S.created, S.clock.tz)) { if (S.cuddle) endCuddle(S, t1, 'work', rng, ev); if (fromHome(S)) goWork(S, t1, present, rng, ev); else goOut(S, t1, present, rng, ev); }
     // (turning in, at their time or worn out; still up at the rule's time, meaning to be or not, it's decided then)
     // (an early night you offered, and they finished what they were at first: now)
     // (cuddled up: bedtime comes as asking to get up (js/world.js's cuddleStep), and its deadline isn't theirs to answer for)
@@ -2350,7 +2388,7 @@ function step(S, t0, t1, present, rng, ev) {
   pastimes(S, t0, t1, present, ev);
   // 2. needs
   { const P = S.pastime, at = P && (P.at !== 'inBed' || P.ill);
-    Needs.drain(S.needs, S.sub, hours, { asleep: asleep(S), restRate: restRate(S), present: present && !asleep(S), out: isOut(S), grounded: S.flags.groundedUntil > t1 && !(P && P.sneak),
+    Needs.drain(S.needs, S.sub, hours, { asleep: asleep(S), restRate: restRate(S), present: present && !asleep(S), out: isOut(S), working: S.activity.kind === 'working', grounded: S.flags.groundedUntil > t1 && !(P && P.sneak),
       amused: at ? (AS_PLAYED[P.what] && AS_PLAYED[P.what] === S.sub.prefs.pastime ? 'fav' : true) : false }); }
   const poorly = S.activity.kind === 'poorly';
   spoilFade(S, hours, t1);
@@ -2369,7 +2407,7 @@ function step(S, t0, t1, present, rng, ev) {
     // (cooked, and sat down to; work due before it would be eaten, something quick, eaten on the go; poorly, soup)
     const kind = mealNow(S, t1); let D = poorly ? Sub.dish('soup') : ownDish(S, kind, rng, false);
     const eat = eatMins(D, rng), cook = cookMins(D, rng);
-    const rushed = !poorly && atWork(S, t1 + (eat + cook) * MIN), sat = S.activity.kind === 'idle' && !rushed;
+    const rushed = !poorly && outAt(S, t1 + (eat + cook) * MIN), sat = S.activity.kind === 'idle' && !rushed;
     if (!sat && !poorly) D = ownDish(S, kind, rng, true);
     applyNeeds(S, { fed: D ? D.fill : FENDED, attention: -0.03 }); ate(S, D, 1);
     if (sat) startMeal(S, t1, eat, true, cook, D.name); else S.room.dishes = Math.min(DISHES_MAX, (S.room.dishes || 0) + 1);
@@ -2532,6 +2570,18 @@ function goOut(S, t, present, rng, ev, till) {
   const W = S.schedule.work, until = till || t + (Rules.minutesOf(W.to) - localMin(t, S.clock.tz)) * MIN;
   S.activity = { kind: 'out', since: t, until }; today(S).work = true;
   ev.push({ t, type: 'out', until, text: present ? line(S, 'off_work', rng) : null });
+}
+// (working from home, while you're at work: at the desk, the computer on, till their day's done; whatever they were at put down. Their
+// rules come due as on any day at home, and a quick bite at the desk, a wash or a chore are fitted round it)
+function goWork(S, t, present, rng, ev, till) {
+  stopPastime(S, t, ev);
+  const W = S.schedule.work, until = till || t + (Rules.minutesOf(W.to) - localMin(t, S.clock.tz)) * MIN;
+  S.activity = { kind: 'working', since: t, until }; today(S).work = true;
+  ev.push({ t, type: 'working', until, text: present ? line(S, 'start_work', rng) : null });
+}
+function workDone(S, t, present, rng, ev) {
+  S.activity = { kind: 'idle', since: t };
+  ev.push({ t, type: 'workDone', text: present ? line(S, 'done_work', rng) : null });
 }
 // (home: and what came due while they were out is seen to now, as it would have been)
 function comeHome(S, t, present, rng, ev) {
@@ -5069,7 +5119,8 @@ function force(S, what, opts, now) {
       // (off out, as if to work, for so many hours; or home now)
       case 'out':
         if (o.on === false) { if (isOut(S)) comeHome(S, t, !!o.present, rng, ev); }
-        else if (S.activity.kind === 'idle' && !S.ill) goOut(S, t, !!o.present, rng, ev, t + (o.hours || 8) * HOUR);
+        else if (o.on === false && S.activity.kind === 'working') workDone(S, t, !!o.present, rng, ev);
+        else if (S.activity.kind === 'idle' && !S.ill) (fromHome(S) ? goWork : goOut)(S, t, !!o.present, rng, ev, t + (o.hours || 8) * HOUR);
         else throw new Error('{Theyre} not free.');
         break;
       case 'answer': S.flags.nextAnswer = ANSWERS.includes(o.next) ? o.next : null; break;
@@ -5182,7 +5233,7 @@ function status(S) {
 }
 
 const api = { unground, groundServed, BACK_HALF, ASK_BACK_AGAIN, ASK_CUDDLE_AT, ASK_CUDDLE_AGAIN, illDrink, illFeel, illUp, onTheMend, illHas, MEND_HOURS, DRINK_GAP, DRINK_MINS, clearUp, TISSUE_RATE, TISSUE_MAX, illTalk, illWant, illMood, creamSoon, ILL_WANT_GAP, CREAM_SOON, illCuddleStart, illCuddleEnd, ILL_CUDDLE, canTalkThrough, talkThrough, RESENT, MEND_RATE, MEND_TO, KEPT_WORD, canOwnUp, ownUp, OWN_WITHIN, canCheckIn, checkIn, standBy, canChoose, letChoose, strictWeek, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, tvTogether, readingInBed, readJoinable, bookDown, canKiss, kiss, KISS_TAP, KISS_HOUR, cuddleStart, cuddleDo, cuddleTalk, cuddleAnswer, cuddleEnd, KISS, CUDDLE, MOOD, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceStake, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, raceOwed, youOwe, raceOwes, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, calledOut, maintain, maintSev, maintWeek, maintExpected, askedFor, MAINT_SEV, MAINT_WEEK, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
-  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editTerms, askTerm, termWait, TERM_AGAIN, TERM_TRUST, editYou, youLook, IDENTITY, PRESENTS, YOU_LOOK, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, consent, gates, gateOpen, bidAnswer, GATE, TIER, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, cornerCheck, cornerChoose, cornerBack, cornerStrain, cornerCan, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_FADE, TENDER_MIN, tenderFor, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
+  aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSchedule, dayDefaults, fromHome, editTerms, askTerm, termWait, TERM_AGAIN, TERM_TRUST, editYou, youLook, IDENTITY, PRESENTS, YOU_LOOK, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, consent, gates, gateOpen, bidAnswer, GATE, TIER, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, cornerCheck, cornerChoose, cornerBack, cornerStrain, cornerCan, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_FADE, TENDER_MIN, tenderFor, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;
 })(typeof window !== 'undefined' ? window : globalThis);

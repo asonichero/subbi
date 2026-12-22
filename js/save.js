@@ -58,6 +58,14 @@ MIGRATE[5] = S => {
   } else L.off = [];
   S.v = 6; return S;
 };
+// (6 → 7: their schedule has mealtimes, winding down and the day you look over their week, filled in from when they're up and in bed;
+// work, out as before)
+MIGRATE[6] = S => {
+  const World = use('World', './world.js'), C = S.schedule || { wake: '07:30', bed: '23:30', work: null };
+  try { S.schedule = World.schedule(Object.assign({}, C, { work: C.work ? Object.assign({ mode: 'out' }, C.work) : null })); }
+  catch (e) { S.schedule = World.schedule({ wake: C.wake || '07:30', bed: C.bed || '23:30', work: null }); }
+  S.v = 7; return S;
+};
 function toJSON(S) { return JSON.stringify({ app: 'subbi', v: S.v, saved: S.clock.t, state: S }); }
 function fromJSON(text) {
   let o; try { o = JSON.parse(text); } catch (e) { throw new Error('That isn’t a Subbi save.'); }

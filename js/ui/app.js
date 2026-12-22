@@ -113,7 +113,7 @@ function sheet(title, build, opts) {
   veil.addEventListener('click', close); document.body.append(veil, sh);
   let closed = false, onClose = opts && opts.onClose;
   function close() { if (closed) return; closed = true; veil.remove(); sh.remove(); if (onClose) onClose(); }
-  const api = { body, close, redraw() { body.innerHTML = ''; build(body, api); } };
+  const api = { body, close, redraw() { const y = body.scrollTop, z = sh.scrollTop; body.innerHTML = ''; build(body, api); body.scrollTop = y; sh.scrollTop = z; } };
   build(body, api); return api;
 }
 
@@ -255,7 +255,7 @@ function enter(back, o) {
 function greet(met) {
   if (!S || S.bond.status !== 'together') return;
   const a = S.activity.kind; if (a === 'asleep') return;
-  if (a === 'out') return atWork();
+  if (a === 'out' || a === 'working') return atWork();
   // (just met: the terms have been said, and this is the first moment after)
   if (met) { bubble(say('greetMet'), 'soft'); S.lastSeen = Clock.now(); return; }
   // (the day you met, a week on, a month: said once that day, before anything else)
@@ -364,7 +364,7 @@ function view() {
   const st = World.status(S);
   const P = S.pastime, B = S.room.book;
   return { activity: S.activity.kind, sulking: st.sulking, marks: st.marks, sore: st.sore, mess: S.room.mess, dishes: S.room.dishes, tissues: Math.floor(S.room.tissues || 0), moved: S.room.moved, bed: S.room.bed, plant: World.choreState(S).plant,
-    doing: P ? P.what : null, doingAt: P ? P.at : null, readingInBed: !!(P && P.at === 'inBed' && P.what === 'reading'), book: B ? { slot: B.slot, at: B.at } : null, tvBed: S.room.tv === 'bed',
+    doing: S.activity.kind === 'working' ? 'work' : P ? P.what : null, doingAt: P ? P.at : null, readingInBed: !!(P && P.at === 'inBed' && P.what === 'reading'), book: B ? { slot: B.slot, at: B.at } : null, tvBed: S.room.tv === 'bed',
     illUp: !!(S.ill && S.ill.up), tvOn: !!S.room.tvOn, mug: !!S.room.mug,
     evidence: S.evidence.filter(e => !e.gone), localMin: World.localMin(Clock.now(), S.clock.tz), gone: S.bond.status === 'ended', scene: !!S.scene,
     mood: st.mood, low: Needs.low(S.needs)[0] || null, feeling: st.feeling, blush: false, ill: st.ill, tuckWait: st.tuck,
@@ -435,6 +435,8 @@ function events(evs) {
       // (off to work, and home again: in at the door, then a word)
       case 'out': toast(`${name()}’s off to work. Back at ${hhmm(World.localMin(e.until, S.clock.tz))}.`); if (e.text) bubble(e.text, 'neutral'); break;
       case 'home': toast(`${name()}’s home from work.`); if (e.text) setTimeout(() => bubble(e.text, 'happy'), 1600); break;
+      case 'working': toast(`${name()}’s working from home till ${hhmm(World.localMin(e.until, S.clock.tz))}.`); if (e.text) bubble(e.text, 'neutral'); break;
+      case 'workDone': if (e.text) bubble(e.text, 'happy'); break;
       case 'aftercareDue': toast(e.back ? `${name()} ${pr().has} ${pr().their} privileges back. Time for aftercare.` : `${name()}’s up after the early night. Time for aftercare.`, 3200); break;
       case 'bed': toast(World.status(S).tuck ? `${name()} has gone to bed. Tuck ${pr().them} in?` : `${name()} has gone to bed.`); break;
       case 'dozed': toast(`${name()} has dozed off.`); break;
@@ -482,7 +484,7 @@ function events(evs) {
   }
 }
 // ── The display: the clock and what they're doing, their needs, what needs you ──
-const DOING = { idle: null, asleep: 'Asleep', poorly: 'Poorly, in bed', upLate: 'Up late', corner: 'In the corner', lines: 'Writing lines', gone: 'Gone', out: 'At work' };
+const DOING = { idle: null, asleep: 'Asleep', poorly: 'Poorly, in bed', upLate: 'Up late', corner: 'In the corner', lines: 'Writing lines', gone: 'Gone', out: 'At work', working: 'Working' };
 // (up past their bedtime, at something of their own)
 const UP_LATE = { tv: 'in front of the telly', games: 'playing a game', reading: 'reading', cards: 'playing patience', drawing: 'drawing', puzzle: 'doing a jigsaw' };
 const UP_LATE_SHORT = { tv: 'with the telly', games: 'gaming', reading: 'reading', cards: 'at patience', drawing: 'drawing', puzzle: 'at a jigsaw' };
@@ -506,7 +508,7 @@ function refresh() {
     doing = (ck ? 'Cooking' : S.activity.kind === 'eating' ? 'Eating' : S.activity.what === 'tidy' ? 'Tidying up' : 'Washing up')
       + ` · ${Math.max(1, Math.ceil(((ck ? S.activity.cooked : S.activity.until) - t) / World.MIN))} min`; }
   if (doing && (S.activity.kind === 'corner' || S.activity.kind === 'lines')) doing += ` · ${left} min`;
-  if (S.activity.kind === 'out') doing += ' till ' + hhmm(World.localMin(S.activity.until, S.clock.tz));
+  if (S.activity.kind === 'out' || S.activity.kind === 'working') doing += ' till ' + hhmm(World.localMin(S.activity.until, S.clock.tz));
   if (S.activity.kind === 'upLate' && UP_LATE_SHORT[S.activity.what]) doing += ' ' + UP_LATE_SHORT[S.activity.what];
   if (S.activity.kind === 'poorly' && S.pastime) doing = 'Poorly, ' + doing[0].toLowerCase() + doing.slice(1);
   if (S.activity.kind === 'poorly' && S.ill && S.ill.up && !S.pastime) doing = 'Poorly, on the sofa';
@@ -609,7 +611,7 @@ function hideTip() { const tip = $('#tip'); clearTimeout(tipTimer); tipHover = f
 // they show you. At a book, they put it down where they are, talk, and go back to it.
 // (their marks: while there are any, and they're up and about, a look at them is on offer when you tap them: a chat, a game to join. Not
 // with a drawing to show you, and not up late, in bed, in the corner, at their lines or out.)
-const marksOpen = () => !!World.status(S).marks && S.bond.status === 'together' && !S.scene && !['asleep', 'upLate', 'corner', 'lines', 'out'].includes(S.activity.kind);
+const marksOpen = () => !!World.status(S).marks && S.bond.status === 'together' && !S.scene && !['asleep', 'upLate', 'corner', 'lines', 'out', 'working'].includes(S.activity.kind);
 const MARKS_OPT = { label: 'Let me see your marks', v: 'marks' };
 // In the corner: tapping them. Caught at something, you call them on it and they answer (sorry; sour; it's hard to hold, really; or a plea,
 // put on), and what it means is yours to read: remind them, more time, call it a day, or, the second time or more, back over your knee
@@ -1855,11 +1857,12 @@ const choreDid = w => (w === 'shower' ? 'had a shower' : w === 'sleep' ? 'went t
 // (what the room shows of each: held as it was, from when you ask, till they've gone and done it; let go if they don't)
 const SHOWN = { tidy: 'mess', dishes: 'dishes', bed: 'bed' };
 const keep = (what, on) => { if (SHOWN[what]) room.keep(SHOWN[what], on); };
-const free = () => S.bond.status === 'together' && !S.clock.away && !['asleep', 'corner', 'lines', 'out', 'eating', 'chore'].includes(S.activity.kind);
+const free = () => S.bond.status === 'together' && !S.clock.away && !['asleep', 'corner', 'lines', 'out', 'working', 'eating', 'chore'].includes(S.activity.kind);
 // (out at work: it'll all keep till they're home; at a meal or a chore, till they've done: it isn't interrupted)
 const atWork = () => {
   const A = S.activity;
   if (A.kind === 'out') { toast(`${name()}’s at work till ${hhmm(World.localMin(A.until, S.clock.tz))}. It’ll keep till ${theyre()} home.`); return true; }
+  if (A.kind === 'working') { toast(`${name()}’s working till ${hhmm(World.localMin(A.until, S.clock.tz))}. It’ll keep till ${theyre()} done.`); return true; }
   if (A.kind === 'eating' || A.kind === 'chore') { toast(taskSaid(), 3000); return true; }
   return false;
 };
@@ -2991,11 +2994,27 @@ function themSheet() {
     body.appendChild(kn);
     // (their terms, before the pager and what's happened lately)
     if (S.bond.status !== 'ended' && !TEST) { const ch = btn(pn('{Their} terms'), 'wide', () => { sh.close(); termsPage(); }); ch.style.marginTop = 'calc(var(--u) * 6)'; body.appendChild(ch); }
+    if (S.bond.status !== 'ended' && !TEST) { const sc = btn(pn('{Their} schedule'), 'wide', () => { sh.close(); scheduleSheet(); }); sc.style.marginTop = 'calc(var(--u) * 4)'; body.appendChild(sc); }
     const inbox = S.inbox.slice(-3).reverse();
     if (inbox.length) { body.appendChild(el('div', 'group', 'Pager')); const l = el('div', 'list'); for (const m of inbox) { const r = el('div', 'li'); r.append(img('pager'), el('span', 'grow', `“${m.text}”`), el('small', null, Memory.ago(Clock.now() - m.t))); l.appendChild(r); } body.appendChild(l); }
     body.appendChild(el('div', 'group', 'Lately'));
     const l = el('div', 'list'); for (const e of lately().slice(0, 14)) { const r = el('div', 'li'); r.append(el('span', 'grow', e[0]), el('small', null, e[1])); l.appendChild(r); }
     body.appendChild(l);
+  });
+}
+// Their schedule, changed: the creator's day (js/ui/creator.js's dayFields) on a sheet, saved together once it's right (World.editSchedule
+// checks it: the meals in order, winding down after dinner and before bed, work after they're up and over an hour before bed).
+function scheduleSheet() {
+  if (modal) return;
+  const D = JSON.parse(JSON.stringify(S.schedule));
+  sheet(pn('{Their} schedule'), (body, sh) => {
+    body.appendChild(el('p', 'small', pn('When {theyre} up, eat, wind down and go to bed; your work, and {them} while you’re at it; and when you look over {their} week together.')));
+    Creator.dayFields(body, D, () => sh.redraw(), pn);
+    const err = el('div', 'err'), go = btn('Save', 'wide go', () => {
+      try { World.editSchedule(S, D, Clock.now()); save(); refresh(); sh.close(); toast(pn('{Their} schedule: changed.')); }
+      catch (e) { err.textContent = pn(e.message); }
+    });
+    go.style.marginTop = 'calc(var(--u) * 6)'; body.append(err, go);
   });
 }
 // Their terms, changed: the creator's terms page again (js/ui/creator.js). Taking something out is yours, and done; anything new, you ask
@@ -3004,7 +3023,7 @@ const TERM_SAID = { lines: 'lines', corner: 'corner time', bare: 'corner time ba
   spanking: 'a spanking, across my knee', implements: 'the hairbrush and the wooden spoon, as well as my hand', kisses: 'kisses',
   intimacy: 'kissing properly, and more than a peck' };
 // (free to ask: up, home, and not in the middle of anything)
-const askable = () => S.bond.status === 'together' && !S.scene && !['asleep', 'upLate', 'corner', 'lines', 'out', 'poorly', 'gone'].includes(S.activity.kind);
+const askable = () => S.bond.status === 'together' && !S.scene && !['asleep', 'upLate', 'corner', 'lines', 'out', 'working', 'poorly', 'gone'].includes(S.activity.kind);
 function termsPage() {
   if (modal) return;
   Creator.open($('#app'), {
@@ -3069,16 +3088,7 @@ function youSheet() {
     if (L.hairStyle !== 'shaved') body.appendChild(sw(Figure.HAIRS, 'hair'));
     body.append(field('Facial hair', seg(FACE_SAID, () => L.face, v => { set({ look: { face: v } }); sh.redraw(); })));
     body.append(field('Skin', sw(Figure.SKIN, 'skin')));
-    body.appendChild(el('div', 'group', 'Your day'));
-    // (out at work on weekdays, the two of you: nothing happens at home while you're gone, and they miss you more slowly)
-    const W = S.schedule.work, wr = el('div', 'li'), wc = check(!!W);
-    wc.onclick = () => { set({ work: W ? null : { from: '09:00', to: '17:00', days: [1, 2, 3, 4, 5] } }); sh.redraw(); };
-    wr.append(wc, el('span', 'grow', 'Out at work on weekdays, both of you')); body.appendChild(wr);
-    if (W) {
-      const r2 = el('div', 'row stretch');
-      r2.append(field('From', Creator.timePick(W.from, v => set({ work: Object.assign({}, S.schedule.work, { from: v }) }))), field('Till', Creator.timePick(W.to, v => set({ work: Object.assign({}, S.schedule.work, { to: v }) }))));
-      body.append(r2, el('small', null, 'While you’re both at work, nothing happens at home, and {they} miss{es} you more slowly. A rule that comes due then is seen to when {theyre} home; the morning check-in, {they} make{s} from work.'));
-    }
+    body.appendChild(el('p', 'small', pn('Your work, and theirs, is in {their} schedule: About {them}, then {Their} schedule.')));
   });
 }
 // (what's happened lately, newest first: the rules they've kept gathered into one line, for each half a day or so)
@@ -3147,8 +3157,8 @@ function guideTick() {
 }
 function guideChip(box) {
   const G = guide(); if (!G || S.bond.status === 'ended') return;
-  const a = S.activity.kind, wait = ['talk', 'care', 'rules'].includes(G.step) && (a === 'asleep' || a === 'out');
-  const text = !wait ? GUIDE_TEXT[G.step]() : a === 'asleep' ? `${name()}’s asleep. The guide carries on when ${theyre()} up.` : `${name()}’s at work. The guide carries on when ${theyre()} home.`;
+  const a = S.activity.kind, wait = ['talk', 'care', 'rules'].includes(G.step) && (a === 'asleep' || a === 'out' || a === 'working');
+  const text = !wait ? GUIDE_TEXT[G.step]() : a === 'asleep' ? `${name()}’s asleep. The guide carries on when ${theyre()} up.` : a === 'working' ? `${name()}’s working. The guide carries on when ${theyre()} done.` : `${name()}’s at work. The guide carries on when ${theyre()} home.`;
   const c = el('div', 'chip guide'); c.append(img('e_question'), el('span', 'grow', text));
   if (G.step === 'after') c.addEventListener('click', () => { guideTo('done'); helpSheet(); });
   const x = el('button', 'x', '✕'); x.type = 'button'; x.title = G.step === 'after' ? 'Close the guide' : 'Skip the guide'; x.setAttribute('aria-label', x.title);
@@ -3489,8 +3499,8 @@ function sandboxSheet() {
     body.appendChild(segOf(Object.entries(PLAY), () => false, k => { sh.close(); force('brat', { act: k, present: true, playful: true }); }));
     body.appendChild(el('div', 'group', 'Other things'));
     const other = [['request', 'Ask for a treat', () => force('request')], ['sleep', 'Go to bed', () => force('sleep')], ['wake', 'Wake up', () => force('wake')], ['nap', 'Have a nap', () => force('nap')],
-      ['upLate', 'Stay up late', () => force('upLate')], ['checkin', 'Page you', () => force('checkin')], ['out', S.activity.kind === 'out' ? 'Home from work' : 'Off to work',
-        () => force('out', S.activity.kind === 'out' ? { on: false, present: SBX.here } : { hours: 8, present: SBX.here })], ['mess', 'Make a mess', () => force('mess', { mess: 0.8 })], ['tidy', 'Tidy the room', () => force('mess', { mess: 0 })],
+      ['upLate', 'Stay up late', () => force('upLate')], ['checkin', 'Page you', () => force('checkin')], ['out', S.activity.kind === 'out' || S.activity.kind === 'working' ? 'Done with work' : 'Off to work',
+        () => force('out', S.activity.kind === 'out' || S.activity.kind === 'working' ? { on: false, present: SBX.here } : { hours: 8, present: SBX.here })], ['mess', 'Make a mess', () => force('mess', { mess: 0.8 })], ['tidy', 'Tidy the room', () => force('mess', { mess: 0 })],
       ['marks', 'Fresh marks', () => force('marks', { cheekL: 0.7, cheekR: 0.7, sitspotL: 0.8, sitspotR: 0.8, thighsL: 0.3, thighsR: 0.3 })], ['clear', 'Clear the marks', () => force('marks', {})],
       ['salve', 'Ask for cream', () => force('request', { what: 'salve' })], ['maintenance', 'Ask for maintenance', () => force('request', { what: 'maintenance' })], ['scene', 'Ask for a spanking', () => force('request', { what: 'scene' })],
       ['cuddle', 'Ask for a cuddle', () => force('request', { what: 'cuddle' })], ['cuddleWhine', 'Whine for a cuddle', () => force('request', { what: 'cuddle', whine: true })]];

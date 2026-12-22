@@ -375,8 +375,20 @@ Without you, they look after themselves a little, never as well as you would:
 
 Each draws on the pastimes' generator, so the rest of the day plays out as it would have. The morning shower, most days, is part of getting up, not the moment they wake: ten minutes or so after, or once the bed's made if they make it first (`washAt`). They go off through the wall to have it, and it's then, not at the shower rule's time, that the rule counts as kept. Asleep by the rule's time on a day they'd washed some other way, it still counts, but the summary doesn't say they had a shower in their sleep.
 
+### Their schedule
+Set in the creator (*{Their} day*) and changed later from *{Their} schedule*, below *{Their} terms* in About them. A sheet of the same fields, saved together once it's right (`World.editSchedule`, checked as a new one is).
+- **Their day:** up at, breakfast, lunch, dinner, winding down from, and in bed by. In order through their day from when they're up, past midnight if it runs on: breakfast once they're up, then lunch, then dinner, winding down after dinner, and bed after that ("Breakfast comes once she's up, then lunch, then dinner, all before bed."; "Winding down comes after dinner, and before bed.").
+- **Filled in** when not set (`World.dayDefaults`): breakfast half an hour after they're up, lunch at 12:30, dinner at 18:30, winding down an hour before bed; a day that doesn't fit those (up in the afternoon, say) has them spread through it the same way. A time not set yet follows when they're up, or bed, till it's set.
+- **Your work,** if you work: from and till, and the days (weekdays to start). While you're at work, they're one of three: **out at work too** (below), **working from home** (below), or **at home** with their own day.
+- **Looking over their week:** a day and a time, Sunday at 19:00 to start. Kept for the review (`docs/wellbeing-plan.md`, not built yet).
+- **Older saves** (v6) have their day filled in from when they're up and in bed, and work out, as before.
+- The mealtimes, winding down and the review are what the pages and the calendar will use (`docs/wellbeing-plan.md`); for now they're set and kept.
+
+### Working from home
+While you're at work, at the desk with the computer on, the screen pale, till you're both done ("Right. Work."; "Done for the day!"). The status line says "Working till 17:00", and Feed, Care, Play and Correct say it'll keep till they're done. Their rules come due as on any day at home; hungry, they have a quick bite at the desk; a wash or a chore can be fitted round it. They miss you more slowly (attention at about a third of the rate), get bored at half the rate, and a working day is a routine of its own (structure at 0.7), but lunch is theirs to make. Thoughts at the desk: busy with work, a tricky bit, getting through it, a long afternoon of it.
+
 ### Out at work
-If you set it, under You in the creator or on your page later (*You*, in the menu), they work as you do: out on weekdays, from and till the times you give. Work starts once they're up, and finishes an hour or more before their bedtime. They're home the day you meet, having taken it off.
+If you set it, they work as you do: out on the days you give, from and till the times you give. Work starts once they're up, and finishes an hour or more before their bedtime. They're home the day you meet, having taken it off.
 - **Going and coming home.** At the time, they stop what they're at, say so ("Right. Work. See you later."), walk to the front door and out of it. When the day's over they come back in at it, with a word ("Home. What a day."). While they're out the status line says "At work till 17:00", and opening the app shows the room empty.
 - **Nothing happens at home** while they're out: no mess, no meals of their own, no rules kept or broken, no bratting, no owning up, and the plant's no thirstier. Feed, Care, Play and Correct, the chips and a chore asked for all say it'll keep till they're home. A chore you do yourself still gets done.
 - **Their needs** drain slower: attention at about a third of the rate it does left at home, fun at half; hunger at 0.4 (there's lunch there), structure at 0.7 (a working day is a routine of its own).

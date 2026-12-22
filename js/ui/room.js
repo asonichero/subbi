@@ -374,13 +374,14 @@ const TISSUE_AT = [[53, 79], [38, 106], [48, 84], [57, 89], [44, 108], [51, 97],
 // (where their drawings go on the fridge: the top of the door, by the freezer's edge, low on the door, and at the foot of it)
 const FRIDGE_AT = [[175, 25], [180, 45], [174, 59], [181, 67]];
 // (where each pastime happens; a book's read on the sofa, the bed, or at the table) and how it shows, now and then, over their head
-const DO_AT = { tv: () => 'sofa', games: () => 'desk', reading: at => (at === 'bed' ? 'bedSit' : at === 'table' ? 'table' : 'sofa'),
+const DO_AT = { tv: () => 'sofa', games: () => 'desk', work: () => 'desk', reading: at => (at === 'bed' ? 'bedSit' : at === 'table' ? 'table' : 'sofa'),
   cards: () => 'table', drawing: () => 'table', puzzle: () => 'table' };
 // (what's on the table while they're at it; lit, up late, by the room's lights, not a screen)
 const ON_TABLE = { cards: ['patience', 79, 85], drawing: ['drawing', 80, 88], puzzle: ['jigsaw', 80, 85] }, LIT = ['reading', 'cards', 'drawing', 'puzzle'];
 const LEFT_ON_TABLE = { lateCards: 'cards', lateDrawing: 'drawing', latePuzzle: 'puzzle' };
 const DO_EMOTES = {
   tv: { e_note: 'Enjoying the telly.', e_heart: 'Loving this programme.', e_dots: 'Following the plot.', e_exclaim: 'Something’s happened on the telly!' },
+  work: { e_dots: 'Busy with work.', e_sweat: 'A tricky bit of work.', e_note: 'Getting through it.', e_cloud: 'A long afternoon of it.' },
   games: { e_exclaim: 'A tricky bit of the game.', e_sparkle: 'Winning!', e_note: 'Getting into the game.', e_anger: 'Losing, and cross about it.', e_sweat: 'Nearly there…' },
   reading: { e_dots: 'Lost in the book.', e_heart: 'A lovely bit of the book.', e_question: 'A twist {they} didn’t see coming.', e_sweat: 'A tense chapter.' },
   cards: { e_dots: 'Working out the next move.', e_sparkle: 'It’s coming out!', e_anger: 'Stuck again.', e_note: 'Laying out another game.' },
@@ -395,7 +396,7 @@ const LOW = { fed: 'Feeling low: {theyre} hungry.', rest: 'Feeling low: {theyre}
 // (the book in their hands: where, from their feet, by where they're reading)
 const HOLD = { sofa: [6, -22], table: [6, -22], bedSit: [-3, -25] };
 // (what the screens show: the telly's colours, the game's)
-const TV_GLOW = ['#a8d8f8', '#d8f0ff', '#88b8e8', '#f0e8d0', '#a8e0c8', '#c8c0f0'], GAME_GLOW = ['#7ad05a', '#f0c850', '#5a8ad8', '#e85a5a', '#a0e8ff'];
+const TV_GLOW = ['#a8d8f8', '#d8f0ff', '#88b8e8', '#f0e8d0', '#a8e0c8', '#c8c0f0'], GAME_GLOW = ['#7ad05a', '#f0c850', '#5a8ad8', '#e85a5a', '#a0e8ff'], WORK_GLOW = ['#e8eef4', '#dfe8f0'];
 
 function create(cv) {
   const g = cv.getContext('2d'); cv.width = W; cv.height = H; g.imageSmoothingEnabled = false;
@@ -845,13 +846,13 @@ function create(cv) {
     if (n >= 8) g.drawImage(bitCanvas('mug'), 150, 33);
   }
   // (the telly's on: they're watching it, up late or not, or poorly, from bed, or it's on through a meal; the computer, while they play)
-  const free = V => V.activity === 'idle' || V.activity === 'upLate';
+  const free = V => V.activity === 'idle' || V.activity === 'upLate' || V.activity === 'working';
   function tvOn() {
     const V = st.view;
     if (V.tvBed) return (V.activity === 'poorly' && V.doing === 'tv') || !!V.tvOn;
     return placed('sofa') && ((V.doing === 'tv' && free(V)) || (V.activity === 'upLate' && !V.doing)) || (V.activity === 'poorly' && V.doing === 'tv') || !!V.tvOn || !!(st.act && st.act.tv && placed(st.act.spot));
   }
-  function pcOn() { const V = st.view; return V.doing === 'games' && placed('desk') && free(V) || !!(st.act && st.act.pc && placed(st.act.spot)); }
+  function pcOn() { const V = st.view; return (V.doing === 'games' || V.doing === 'work') && placed('desk') && free(V) || !!(st.act && st.act.pc && placed(st.act.spot)); }
   function darkScreen(S, col, glint) { g.fillStyle = col; g.fillRect(S.x, S.y, S.w, S.h); if (glint) { g.fillStyle = glint; g.fillRect(S.x + 1, S.y + 2, 1, 6); } }
   // (the light in the room: daylight; the room's lights in the evening; and in bed, the lights out, with only the lamp, if they're awake;
   // up late at the telly or a game, the lights out too, and the screen the only light; up late with a book, or at the table, the lights on)
@@ -903,7 +904,7 @@ function create(cv) {
       g.fillStyle = grd; g.beginPath(); g.moveTo(17, 90); g.lineTo(33, 90); g.lineTo(42, 38); g.lineTo(8, 38); g.closePath(); g.fill();
       g.globalCompositeOperation = 'source-over';
     } else if (tvOn()) glow(TV, tvCol, 116, 194, 28, 0.28);
-    if (pcOn()) glow(MONITOR, GAME_GLOW[Math.floor(st.t * 4) % GAME_GLOW.length], 94, 138, 142, 0.3);
+    if (pcOn()) { const G = st.view.doing === 'work' ? WORK_GLOW : GAME_GLOW; glow(MONITOR, G[Math.floor(st.t * (st.view.doing === 'work' ? 0.5 : 4)) % G.length], 94, 138, 142, 0.3); }
   }
   // (what's under a tap, at the canvas's pixels: the evidence, or the sub)
   function hit(px, cy) {
