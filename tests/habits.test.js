@@ -298,3 +298,22 @@ test('they ask about you: now and then at a page, never more than once in eight 
   World.editYou(S, { askAboutYou: false });
   const t1 = S.clock.t; for (let i = 0; i < 20; i++) { const t = t1 + i * 9 * HOUR; World.advance(S, t, { present: true }); S.pending.push({ id: 'q' + i, kind: 'page', what: 'up', t, text: 'Up.' }); assert.ok(!World.answerPage(S, 'q' + i, 'morning', t).ask); }
 });
+
+test('a nap woken gently: rested enough, glad of it; too soon, groggy and brattier for an hour', () => {
+  for (const [rest, groggy] of [[0.3, true], [0.5, false]]) {
+    const S = make(); const t = at(15, 0, 1); runTo(S, t);
+    S.ill = null; S.activity = { kind: 'idle', since: S.clock.t }; S.needs.rest = 0.3;
+    World.force(S, 'nap', {}, S.clock.t);
+    assert.equal(S.activity.nap, true);
+    S.needs.rest = rest;
+    const r = World.wakeNap(S, S.clock.t);
+    assert.equal(r.ok, true); assert.equal(r.groggy, groggy);
+    assert.equal(S.activity.kind, 'idle');
+    assert.ok(typeof r.text === 'string' && r.text.length);
+    if (groggy) assert.ok(S.flags.groggyUntil > S.clock.t);
+    else assert.ok(!S.flags.groggyUntil);
+  }
+  // (not a nap: the night's sleep is woken as before)
+  const S = make(); runTo(S, at(23, 30, 1));
+  if (S.activity.kind === 'asleep' && !S.activity.nap) assert.equal(World.wakeNap(S, S.clock.t).reason, 'notNap');
+});

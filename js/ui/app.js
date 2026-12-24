@@ -755,7 +755,7 @@ function poke() {
     bubble(stir, 'sleepy');
     return toast(said);
   }
-  if (a === 'asleep') { if (World.canKiss(S, Clock.now()) === 'asleep') return flow(() => sleepKissFlow(`${name()}’s having a nap.`)); room.emote('e_zzz', 1.6, 'Napping.'); return toast(`${name()}’s having a nap.`); }
+  if (a === 'asleep') return flow(napFlow);
   if (a === 'corner') return cornerTap();
   if (a === 'lines') { room.emote('e_dots', 1.4, 'Working through {their} lines.'); return; }
   if (a === 'eating' || a === 'chore') { room.emote(a === 'eating' ? 'e_munch' : 'e_sweat', 1.6, a === 'eating' ? 'Eating.' : S.activity.what === 'tidy' ? 'Tidying up.' : 'Washing up.'); return toast(taskSaid(), 3000); }
@@ -859,6 +859,28 @@ async function kissFlow(D) {
   room.emote(r.refused ? 'e_cloud' : 'e_heart', 1.6, r.refused ? 'Still cross with you.' : r.asleep ? 'Kissed goodnight, fast asleep.' : 'Kissed.');
   if (!r.refused) Sound.play('care');
   await D.line({ who: 'sub', text: r.text, expr: r.expr });
+}
+// A nap: let them sleep, a kiss on the forehead, or wake them gently. Too soon, and they come round groggy and cranky for a while.
+async function napFlow() {
+  const A = S.activity, ill = !!(S.ill || A.ill), kiss = World.canKiss(S, Clock.now()) === 'asleep';
+  const said = `${name()}’s ${ill ? 'poorly, and dozing' : 'having a nap'}${A.wakeAt ? `, till about ${hhmm(World.localMin(A.wakeAt, S.clock.tz))}` : ''}.`;
+  const D = talker(); let r = null;
+  try {
+    const c = await D.choose([...(ill ? [] : [{ label: 'Wake {them} gently', v: 'wake' }]), ...(kiss ? [{ label: 'A kiss on the forehead', v: 'kiss' }] : []), { label: 'Let {them} sleep', v: null }], null, said);
+    if (c.v === 'kiss') {
+      const k = World.kiss(S, 'forehead', Clock.now()); save(); refresh();
+      if (k.ok) { Sound.play('care'); room.emote('e_heart', 1.6, 'A kiss, fast asleep.'); await D.line({ who: 'sub', text: k.text, expr: 'sleepy' }); }
+      return;
+    }
+    if (c.v !== 'wake') { room.emote('e_zzz', 1.6, 'Napping.'); return; }
+    await D.line({ who: 'you', text: 'Hey, sleepyhead. Time to wake up.', react: 'soft' });
+    r = World.wakeNap(S, Clock.now()); save(); refresh();
+    if (!r.ok) return;
+    await D.line({ who: 'sub', text: r.text, expr: r.groggy ? 'sulk' : 'sleepy' });
+  } finally { D.close(); }
+  if (!r || !r.ok) return;
+  if (r.groggy) { room.emote('e_cloud', 2.4, 'Groggy, and cranky with it.'); toast('Woken too soon: groggy and cranky for a while, and likelier to act up.', 3400); }
+  else { Sound.play('wake'); room.emote('e_sparkle', 1.6, 'Up from {their} nap.'); }
 }
 async function sleepKissFlow(said, stir) {
   const D = talker();

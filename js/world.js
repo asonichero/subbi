@@ -144,7 +144,7 @@ function lineRng(S) { const r = Rng.create(1); r.state = S.lineRng || (S.seed ^ 
 function line(S, key, _rng, extra) { const r = lineRng(S); try { return Lines.say(key, ctx(S, Object.assign({}, extra, { rng: r }))); } finally { S.lineRng = r.state; } }
 const ruleById = (S, id) => S.rules.find(r => r.id === id) || Rules.BUILT_IN[id] || null;
 const ruleOfType = (S, type) => S.rules.find(r => r.type === type);
-const pressure = S => Math.min(1.2, Brat.pressure(S.needs, S.rel, S.sub) + 0.2 * (S.flags.spoil || 0) + withoutPush(S) + (S.water && S.water.h < HEADACHE ? 0.1 * (HEADACHE - S.water.h) / HEADACHE : 0));
+const pressure = S => Math.min(1.2, Brat.pressure(S.needs, S.rel, S.sub) + 0.2 * (S.flags.spoil || 0) + withoutPush(S) + (groggy(S) ? 0.1 : 0) + (S.water && S.water.h < HEADACHE ? 0.1 * (HEADACHE - S.water.h) / HEADACHE : 0));
 const asleep = S => S.activity.kind === 'asleep';
 const busy = S => ['corner', 'lines', 'eating', 'chore'].includes(S.activity.kind);
 // (at a meal, or a chore under way: it plays out as long as it takes, and nothing else is taken up, or given, till it's done)
@@ -3618,6 +3618,24 @@ function wake(S, now) {
     return { ok: true, ill: !!S.ill, events: ev, text: line(S, S.ill ? 'ill_woken' : tired ? 'woken_tired' : 'woken', rng) };
   });
 }
+// (a nap, woken gently: rested enough (NAP_WAKE), up and glad of it; woken too soon, groggy and cranky for an hour, a little sore
+// with you, and brattier for it. Poorly, they're left to sleep)
+const NAP_WAKE = 0.4, GROGGY = HOUR;
+const groggy = S => (S.flags.groggyUntil || 0) > S.clock.t;
+function wakeNap(S, now) {
+  advance(S, now, { present: true });
+  if (S.bond.status === 'ended') return { ok: false, reason: 'gone' };
+  if (!asleep(S) || !S.activity.nap) return { ok: false, reason: 'notNap' };
+  if (S.ill || S.activity.ill) return { ok: false, reason: 'poorly' };
+  return withRng(S, rng => {
+    const tooSoon = S.needs.rest < NAP_WAKE, ev = [];
+    napEnd(S, now, ev);
+    if (tooSoon) { S.flags.groggyUntil = now + GROGGY; applyNeeds(S, { fun: -0.05 }); applyRel(S, { resentment: 0.01 }); }
+    else { applyNeeds(S, { attention: 0.03 }); applyRel(S, { comfort: 0.002 }); }
+    Memory.add(S.memory, now, 'napWoken', { groggy: tooSoon }, 0.15);
+    return { ok: true, groggy: tooSoon, text: line(S, tooSoon ? 'nap_wokenGroggy' : 'nap_woken', rng) };
+  });
+}
 function tuckIn(S, now, o) {
   advance(S, now, { present: true });
   const T = S.flags.tuck, reading = !!(o && o.reading) && readingInBed(S);
@@ -6056,7 +6074,7 @@ function status(S) {
     wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, dayTalk: canDayTalk(S, S.clock.t), earlyNight: canEarlyNight(S, S.clock.t), bedSoon: S.flags.bedSoon || null, feeling: feeling(S) };
 }
 
-const api = { canBidBed, intimacyReady, intimacy, intimacyAsk, intimacyNo, intimacyAgain, expectation, DRIVE, youAnswer, ASK_YOU, ASK_YOU_GAP, windTime, togetherStart, walk, woundDown, deskBreak, DESK_MINS, WALK_MINS, weekReport, reviewOpen, reviewAnswer, weekPattern, weekTalk, calendar, CAL_MARKS, defer, answerPage, nightOpen, nightTalk, water, drinkNow, askHabit, canAsk, HEADACHE, WATER, PAGES, UP_LAPSE, MEAL_PAGE, MEAL_SELF, COMING_MINS, windingDown, unground, groundServed, BACK_HALF, ASK_BACK_AGAIN, ASK_CUDDLE_AT, ASK_CUDDLE_AGAIN, illDrink, illFeel, illUp, onTheMend, illHas, MEND_HOURS, DRINK_GAP, DRINK_MINS, clearUp, TISSUE_RATE, TISSUE_MAX, illTalk, illWant, illMood, creamSoon, ILL_WANT_GAP, CREAM_SOON, illCuddleStart, illCuddleEnd, ILL_CUDDLE, canTalkThrough, talkThrough, RESENT, MEND_RATE, MEND_TO, KEPT_WORD, canOwnUp, ownUp, OWN_WITHIN, canCheckIn, checkIn, standBy, canChoose, letChoose, strictWeek, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, tvTogether, readingInBed, readJoinable, bookDown, canKiss, kiss, KISS_TAP, KISS_HOUR, cuddleStart, cuddleDo, cuddleTalk, cuddleAnswer, cuddleEnd, KISS, CUDDLE, MOOD, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceStake, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, raceOwed, youOwe, raceOwes, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, calledOut, maintain, maintSev, maintWeek, maintExpected, askedFor, MAINT_SEV, MAINT_WEEK, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+const api = { wakeNap, NAP_WAKE, canBidBed, intimacyReady, intimacy, intimacyAsk, intimacyNo, intimacyAgain, expectation, DRIVE, youAnswer, ASK_YOU, ASK_YOU_GAP, windTime, togetherStart, walk, woundDown, deskBreak, DESK_MINS, WALK_MINS, weekReport, reviewOpen, reviewAnswer, weekPattern, weekTalk, calendar, CAL_MARKS, defer, answerPage, nightOpen, nightTalk, water, drinkNow, askHabit, canAsk, HEADACHE, WATER, PAGES, UP_LAPSE, MEAL_PAGE, MEAL_SELF, COMING_MINS, windingDown, unground, groundServed, BACK_HALF, ASK_BACK_AGAIN, ASK_CUDDLE_AT, ASK_CUDDLE_AGAIN, illDrink, illFeel, illUp, onTheMend, illHas, MEND_HOURS, DRINK_GAP, DRINK_MINS, clearUp, TISSUE_RATE, TISSUE_MAX, illTalk, illWant, illMood, creamSoon, ILL_WANT_GAP, CREAM_SOON, illCuddleStart, illCuddleEnd, ILL_CUDDLE, canTalkThrough, talkThrough, RESENT, MEND_RATE, MEND_TO, KEPT_WORD, canOwnUp, ownUp, OWN_WITHIN, canCheckIn, checkIn, standBy, canChoose, letChoose, strictWeek, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, tvTogether, readingInBed, readJoinable, bookDown, canKiss, kiss, KISS_TAP, KISS_HOUR, cuddleStart, cuddleDo, cuddleTalk, cuddleAnswer, cuddleEnd, KISS, CUDDLE, MOOD, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceStake, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, raceOwed, youOwe, raceOwes, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, calledOut, maintain, maintSev, maintWeek, maintExpected, askedFor, MAINT_SEV, MAINT_WEEK, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSchedule, dayDefaults, fromHome, editTerms, askTerm, termWait, TERM_AGAIN, TERM_TRUST, editYou, youLook, IDENTITY, PRESENTS, YOU_LOOK, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, consent, gates, gateOpen, bidAnswer, GATE, TIER, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, cornerCheck, cornerChoose, cornerBack, cornerStrain, cornerCan, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_FADE, TENDER_MIN, tenderFor, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;
