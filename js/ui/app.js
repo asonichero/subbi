@@ -749,7 +749,7 @@ function poke() {
     if (S.pastime && S.pastime.at === 'inBed') return bubble(say('busy_readingBed'), 'soft');
     if (st.wakeAt && Clock.now() >= st.wakeAt) return flow(wakeFlow);
     // (lights out: tapped, they stir, and tell you to go to sleep)
-    const lie = S.activity.lie ? ` After the late night, ${pr().theyre} having a lie-in.` : '';
+    const lie = S.activity.lie ? ` After the late night, ${theyre()} having a lie-in.` : '';
     const said = `${name()}’s asleep. ${cap(theyre())} usually up at ${hhmm(World.localMin(st.wakeAt, S.clock.tz))}.${lie}`, stir = say('night_stir');
     room.emote('e_zzz', 1.6, 'Stirring.');
     if (World.canKiss(S, Clock.now()) === 'asleep') return flow(() => sleepKissFlow(said, stir));
