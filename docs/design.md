@@ -591,6 +591,8 @@ More in Talk, each in its own window; tapping them opens the menu while any is o
 
 A nap can be woken gently, any time (tap them: Wake them gently, a kiss on the forehead, or let them sleep). Rested enough (rest 0.4 or more, about halfway through a nap that was needed) they come round glad of it. Sooner, they're groggy and cranky for an hour: a little less fun, a touch of resentment, and more likely to act up. Poorly, they're left to doze.
 
+A late night earns a lie-in: three quarters of the time they went to bed past their bedtime (more than a quarter of an hour late), up to two and a half hours; up in the small hours with the handheld adds to it the same way. Tucking them in keeps it (it only does away with the worn-out extra). Not before a work day: an alarm, and only the shorter night. You can still wake them from their usual time, but woken from a lie-in they're groggy and cranky for an hour, as from a nap woken too soon.
+
 ### Sound
 Short square-wave bleeps, made on the spot by the browser (no sound files): a tap on any button, the pager, being caught at something, bratting, a request, care and meals, a chore done, waking, goodnight, falling ill and getting better. In a correction, each smack is heard as it lands (besides the taps on its controls). There are no voices, ever. It's made the same way, from a burst of noise shaped to the implement with a low thump under it:
 - the hand, a broad, fleshy slap;

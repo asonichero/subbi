@@ -2425,7 +2425,7 @@ function endCuddle(S, t, how, rng, ev) {
   Memory.add(S.memory, t, 'cuddle', { mins, kisses: kissed(C), how }, 0.3);
   if (how === 'carry' && dozing) {
     // (carried to bed: for the night, tucked in, if it's late; by day, a nap)
-    if (lateFor(S, t)) { goToSleep(S, t, rng); S.flags.tuck.done = true; S.flags.tuckStreak = (S.flags.tuckStreak || 0) + 1; applyNeeds(S, { attention: 0.1, structure: 0.02 }); applyRel(S, { comfort: 0.005 }); S.activity.wakeAt = Math.min(S.activity.wakeAt, usualWake(S)); out.night = true; }
+    if (lateFor(S, t)) { goToSleep(S, t, rng); S.flags.tuck.done = true; S.flags.tuckStreak = (S.flags.tuckStreak || 0) + 1; applyNeeds(S, { attention: 0.1, structure: 0.02 }); applyRel(S, { comfort: 0.005 }); S.activity.wakeAt = tuckedWake(S); out.night = true; }
     else S.activity = { kind: 'asleep', since: t, wakeAt: t + rng.int(30, 60) * MIN, nap: true, doze: true };
     out.text = line(S, 'cuddle_carried', rng);
   } else if (how === 'up' || how === 'theyUp') out.text = line(S, 'cuddle_up_' + ((C.wants && C.wants.why) || 'restless'), rng);
@@ -2522,7 +2522,7 @@ function intimacy(S, now, o) {
       if (!asleep(S)) goToSleep(S, now, rng);
       if (S.flags.tuck) S.flags.tuck.done = true;
       S.flags.tuckStreak = (S.flags.tuckStreak || 0) + (from === 'tuck' || from === 'again' ? 0 : 1);
-      S.activity.wakeAt = Math.min(S.activity.wakeAt, usualWake(S));
+      S.activity.wakeAt = tuckedWake(S);
       return { ok: true, night: true, first, text: line(S, again ? 'intim_againNight' : 'intim_night', rng), again };
     }
     // (by day: the bed left unmade; made already this morning, the bed rule's been kept, and this doesn't undo it)
@@ -2964,7 +2964,12 @@ function nightOpen(S, now) {
   nightOwl(S, now, mins);
   return { caught: true };
 }
-function nightOwl(S, t, mins) { S.flags.nightOwl = { t, until: t + mins * MIN }; S.flags.nightOwlAt = t; applyNeeds(S, { rest: -NIGHT_REST }); }
+function nightOwl(S, t, mins) {
+  S.flags.nightOwl = { t, until: t + mins * MIN }; S.flags.nightOwlAt = t; applyNeeds(S, { rest: -NIGHT_REST });
+  // (up in the small hours: a lie-in for it, as a late night earns)
+  const W = S.schedule.work, working = !!(W && asleep(S) && W.days.includes(weekday(usualWake(S), S.clock.tz)));
+  if (asleep(S) && !S.activity.nap && !working) { const add = Math.min(LIE_IN.max - (S.activity.lie || 0), Math.round(mins * LIE_IN.per)); if (add > 0) { S.activity.lie = (S.activity.lie || 0) + add; S.activity.wakeAt += add * MIN; } }
+}
 function nightTalk(S, how, now) {
   advance(S, now, { present: true });
   if (!S.flags.nightOwl) return { ok: false, reason: 'asleep' };
@@ -2980,12 +2985,21 @@ function ruleCtx(S) { return { sub: S.sub, rel: S.rel, needs: S.needs, brat: pre
 function wakeMin(S) { return Rules.minutesOf(S.schedule.wake); }
 // (in bed for the night: up at their time, later if they went to bed worn out; and for the first while, awake, the lamp on, there to be
 // tucked in)
+const LIE_IN = { per: 0.75, max: 150, from: 15 };
+const lieFor = past => (past > LIE_IN.from && past < 12 * 60 ? Math.round(Math.min(LIE_IN.max, past * LIE_IN.per)) : 0);
+// (tucked in: they sleep soundly, up at their time, plus whatever lie-in a late night's earned)
+const tuckedWake = S => Math.min(S.activity.wakeAt, usualWake(S) + (S.activity.lie || 0) * MIN);
 function goToSleep(S, t, rng) {
   stopPastime(S, t);
+  // (a late night, a lie-in: three quarters of the time past their bed, up to two and a half hours (LIE_IN), kept even if tucked in;
+  // worn out besides, up to an hour more that tucking in does away with)
+  // (a work morning: an alarm, and no lie-in; only the shorter night)
+  const up = nextAt(t, S.clock.tz, wakeMin(S)), W = S.schedule.work, working = !!(W && W.days.includes(weekday(up, S.clock.tz)));
+  const past = (localMin(t, S.clock.tz) - intendedBed(S, t) + 1440) % 1440, lie = working ? 0 : lieFor(past);
   const over = rng && S.needs.rest < 0.4 ? rng.int(0, 60) : 0;
-  S.activity = { kind: 'asleep', since: t, wakeAt: nextAt(t, S.clock.tz, wakeMin(S)) + over * MIN };
+  S.activity = { kind: 'asleep', since: t, wakeAt: up + (lie + over) * MIN, lie };
   // (to bed on time, or not, on the calendar: the evening's day)
-  { const past = (localMin(t, S.clock.tz) - intendedBed(S, t) + 1440) % 1440; calMark(S, t - 6 * HOUR, 'bed', { late: past > 15 && past < 12 * 60 }); }
+  calMark(S, t - 6 * HOUR, 'bed', { late: past > 15 && past < 12 * 60 });
   S.flags.earlyBed = null; S.flags.stayingUp = null; S.flags.bedSoon = null; S.flags.tuck = { from: t, until: t + TUCK_MINS * MIN, done: false };
 }
 // (dropping off, worn out: by day, two or three hours on the bed, like a nap; in the evening, for the night)
@@ -3613,9 +3627,12 @@ function wake(S, now) {
   if (S.activity.nap) return { ok: false, reason: 'nap' };
   const due = usualWake(S); if (now < due) return { ok: false, reason: 'early', at: due };
   return withRng(S, rng => {
+    // (woken from a lie-in they'd earned with a late night: groggy and grumbling, and brattier for an hour, as a nap woken too soon)
+    const lieIn = !!S.activity.lie && now < S.activity.wakeAt - 10 * MIN;
     const ev = [], tired = S.needs.rest < 0.45; wakeUp(S, now, rng, ev, true);
-    Memory.add(S.memory, now, 'woken', {}, 0.2);
-    return { ok: true, ill: !!S.ill, events: ev, text: line(S, S.ill ? 'ill_woken' : tired ? 'woken_tired' : 'woken', rng) };
+    if (lieIn && !S.ill) { S.flags.groggyUntil = now + GROGGY; applyNeeds(S, { fun: -0.05 }); }
+    Memory.add(S.memory, now, 'woken', { lieIn }, 0.2);
+    return { ok: true, ill: !!S.ill, lieIn: lieIn && !S.ill, events: ev, text: line(S, S.ill ? 'ill_woken' : lieIn ? 'woken_lieIn' : tired ? 'woken_tired' : 'woken', rng) };
   });
 }
 // (a nap, woken gently: rested enough (NAP_WAKE), up and glad of it; woken too soon, groggy and cranky for an hour, a little sore
@@ -3654,7 +3671,7 @@ function tuckIn(S, now, o) {
     if (!reading) stopPastime(S, now);
     applyNeeds(S, { attention: 0.1, structure: 0.02 }); applyRel(S, { comfort: 0.005 });
     // (tucked in, they sleep soundly: up at their time, not after)
-    S.activity.wakeAt = Math.min(S.activity.wakeAt, usualWake(S));
+    S.activity.wakeAt = tuckedWake(S);
     const nursed = nurse(S, now, 'tucked');
     Memory.add(S.memory, now, 'tucked', {}, 0.25);
     const bid = !reading && !screen ? tuckBid(S, now, rng) : null;
@@ -6074,7 +6091,7 @@ function status(S) {
     wakeAt: asleep(S) && !S.activity.nap ? usualWake(S) : null, out: isOut(S) ? S.activity.until : null, dayTalk: canDayTalk(S, S.clock.t), earlyNight: canEarlyNight(S, S.clock.t), bedSoon: S.flags.bedSoon || null, feeling: feeling(S) };
 }
 
-const api = { wakeNap, NAP_WAKE, canBidBed, intimacyReady, intimacy, intimacyAsk, intimacyNo, intimacyAgain, expectation, DRIVE, youAnswer, ASK_YOU, ASK_YOU_GAP, windTime, togetherStart, walk, woundDown, deskBreak, DESK_MINS, WALK_MINS, weekReport, reviewOpen, reviewAnswer, weekPattern, weekTalk, calendar, CAL_MARKS, defer, answerPage, nightOpen, nightTalk, water, drinkNow, askHabit, canAsk, HEADACHE, WATER, PAGES, UP_LAPSE, MEAL_PAGE, MEAL_SELF, COMING_MINS, windingDown, unground, groundServed, BACK_HALF, ASK_BACK_AGAIN, ASK_CUDDLE_AT, ASK_CUDDLE_AGAIN, illDrink, illFeel, illUp, onTheMend, illHas, MEND_HOURS, DRINK_GAP, DRINK_MINS, clearUp, TISSUE_RATE, TISSUE_MAX, illTalk, illWant, illMood, creamSoon, ILL_WANT_GAP, CREAM_SOON, illCuddleStart, illCuddleEnd, ILL_CUDDLE, canTalkThrough, talkThrough, RESENT, MEND_RATE, MEND_TO, KEPT_WORD, canOwnUp, ownUp, OWN_WITHIN, canCheckIn, checkIn, standBy, canChoose, letChoose, strictWeek, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, tvTogether, readingInBed, readJoinable, bookDown, canKiss, kiss, KISS_TAP, KISS_HOUR, cuddleStart, cuddleDo, cuddleTalk, cuddleAnswer, cuddleEnd, KISS, CUDDLE, MOOD, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceStake, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, raceOwed, youOwe, raceOwes, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, calledOut, maintain, maintSev, maintWeek, maintExpected, askedFor, MAINT_SEV, MAINT_WEEK, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
+const api = { wakeNap, NAP_WAKE, LIE_IN, canBidBed, intimacyReady, intimacy, intimacyAsk, intimacyNo, intimacyAgain, expectation, DRIVE, youAnswer, ASK_YOU, ASK_YOU_GAP, windTime, togetherStart, walk, woundDown, deskBreak, DESK_MINS, WALK_MINS, weekReport, reviewOpen, reviewAnswer, weekPattern, weekTalk, calendar, CAL_MARKS, defer, answerPage, nightOpen, nightTalk, water, drinkNow, askHabit, canAsk, HEADACHE, WATER, PAGES, UP_LAPSE, MEAL_PAGE, MEAL_SELF, COMING_MINS, windingDown, unground, groundServed, BACK_HALF, ASK_BACK_AGAIN, ASK_CUDDLE_AT, ASK_CUDDLE_AGAIN, illDrink, illFeel, illUp, onTheMend, illHas, MEND_HOURS, DRINK_GAP, DRINK_MINS, clearUp, TISSUE_RATE, TISSUE_MAX, illTalk, illWant, illMood, creamSoon, ILL_WANT_GAP, CREAM_SOON, illCuddleStart, illCuddleEnd, ILL_CUDDLE, canTalkThrough, talkThrough, RESENT, MEND_RATE, MEND_TO, KEPT_WORD, canOwnUp, ownUp, OWN_WITHIN, canCheckIn, checkIn, standBy, canChoose, letChoose, strictWeek, illHelp, ILL_ASK, again, V, MIN, HOUR, DAY, STEP, WARM, GUARDED, RUN_OUT, PASTIMES, AS_PLAYED, BOOKS, ANSWERS, PAST_THING, create, advance, tick, setAway, care, suggest, art, DRAW, FRIDGE, drawingToShow, drawingShown, fridgeDown, joinable, focusStart, focusLeave, focusMore, FOCUS, FOCUS_MINS, canCuddle, tvTogether, readingInBed, readJoinable, bookDown, canKiss, kiss, KISS_TAP, KISS_HOUR, cuddleStart, cuddleDo, cuddleTalk, cuddleAnswer, cuddleEnd, KISS, CUDDLE, MOOD, tastes, mealKind, mealNow, FAV_KEY, SPOIL, spoilt, bedLater, snapStart, snapProgress, snapEnd, puzzleStart, puzzleProgress, puzzleEnd, puzzleGap, PUZZLE_PICS, raceStart, raceRules, raceStake, raceProgress, raceEnd, raceAgain, raceSettle, raceSwatted, raceOwed, youOwe, raceOwes, SCENES, ROLES, ADDRESS, ROLE_N, strangers, roleAddress, favRole, sceneNo, sceneStart, sceneBeat, sceneSettle, sceneDone, calledOut, maintain, maintSev, maintWeek, maintExpected, askedFor, MAINT_SEV, MAINT_WEEK, chore, choreState, wake, tuckIn, earlyNight, EARLY_REST, dayTalk, confide, remindDay, canDayTalk, handleBrat, answer, find, ask, press, believe, consequence, spanked, cancelScene, letGo, force,
   aftercare, aftercareSteps, followUps, followUp, termsSteps, talk, addRule, editRule, removeRule, editSchedule, dayDefaults, fromHome, editTerms, askTerm, termWait, TERM_AGAIN, TERM_TRUST, editYou, youLook, IDENTITY, PRESENTS, YOU_LOOK, schedule, status, praiseDue, hushPraise, atWork, recall, anniversary, consent, gates, gateOpen, bidAnswer, GATE, TIER, firstTest, firstTestRule, checkMarks, salve, marksReport, swat, SWAT_ENOUGH, checkLines, LINES_CHECK, COUNTED_WITH, positionFor, cornerAct, cornerCall, cornerCheck, cornerChoose, cornerBack, cornerStrain, cornerCan, CORNER, MARK_SORE, SALVE_HOURS, SALVE_HEAL, TENDER_FADE, TENDER_MIN, tenderFor, ctx, pressure, severity, localMin, dayOf, nextAt, known, feeling };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.World = api;

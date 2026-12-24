@@ -317,3 +317,18 @@ test('a nap woken gently: rested enough, glad of it; too soon, groggy and bratti
   const S = make(); runTo(S, at(23, 30, 1));
   if (S.activity.kind === 'asleep' && !S.activity.nap) assert.equal(World.wakeNap(S, S.clock.t).reason, 'notNap');
 });
+
+test('a late night earns a lie-in, kept when tucked in; woken from it, they’re groggy', () => {
+  const S = make(); runTo(S, at(20, 0, 1));
+  S.ill = null; S.needs.rest = 0.8; S.pastime = null; S.activity = { kind: 'idle', since: S.clock.t };
+  // (two hours past their bed: an hour and a half's lie-in)
+  const t = S.clock.t; S.schedule.bed = '22:00';
+  World.force(S, 'sleep', {}, t + 4 * 60 * MIN);
+  assert.equal(S.activity.kind, 'asleep');
+  assert.equal(S.activity.lie, 90);
+  const usualUp = World.status(S).wakeAt;
+  assert.equal(S.activity.wakeAt - usualUp >= 90 * MIN, true);
+  const r = World.wake(S, usualUp + 5 * MIN);
+  assert.equal(r.ok, true); assert.equal(r.lieIn, true);
+  assert.ok(S.flags.groggyUntil > usualUp);
+});

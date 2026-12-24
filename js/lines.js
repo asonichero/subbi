@@ -202,6 +202,7 @@ const SUB = {
     woken: ['Mm. Morning. I’m up. Mostly.', '…Is it that time? Okay. Okay.', 'Morning, {you}. I was nearly awake anyway.', '*stretches* All right, I’m getting up.'],
     nap_woken: ['*stretches* Mm. That was a good nap.', '*blinks up at you* Hi. I feel better.', 'Is it evening? …Thanks for waking me.'],
     nap_wokenGroggy: ['*groans* I’d only just dropped off…', 'Mmf. Why. I was asleep.', '*pulls the pillow over {their} head* Five more minutes.', '*squints at you, cross* I’m up. Don’t talk to me.'],
+    woken_lieIn: ['*buries {their} face in the pillow* It was a late one. Five more minutes. Please.', 'Mmf. I only went to bed a few hours ago…', '*groans* I was going to lie in. I earned a lie-in.', '*squints at the clock* No. Too early. Go away. …Sorry. I’m up.'],
     woken_tired: ['Five more minutes. …No? Fine.', 'Mmf. I only just got to sleep.', '*groans into the pillow* I’m up. I’m up.', 'Why is it morning already?'],
     ill_woken: ['…{You}? I don’t feel well. My throat’s all scratchy.', 'I feel awful. Can I stay in bed?', 'Everything aches. I think I’ve got a cold.', '*sniffs* Don’t come too close. I’m full of it.'],
     // (waking with a cold, on their own)

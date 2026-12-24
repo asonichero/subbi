@@ -749,7 +749,8 @@ function poke() {
     if (S.pastime && S.pastime.at === 'inBed') return bubble(say('busy_readingBed'), 'soft');
     if (st.wakeAt && Clock.now() >= st.wakeAt) return flow(wakeFlow);
     // (lights out: tapped, they stir, and tell you to go to sleep)
-    const said = `${name()}’s asleep. ${cap(theyre())} usually up at ${hhmm(World.localMin(st.wakeAt, S.clock.tz))}.`, stir = say('night_stir');
+    const lie = S.activity.lie ? ` After the late night, ${pr().theyre} having a lie-in.` : '';
+    const said = `${name()}’s asleep. ${cap(theyre())} usually up at ${hhmm(World.localMin(st.wakeAt, S.clock.tz))}.${lie}`, stir = say('night_stir');
     room.emote('e_zzz', 1.6, 'Stirring.');
     if (World.canKiss(S, Clock.now()) === 'asleep') return flow(() => sleepKissFlow(said, stir));
     bubble(stir, 'sleepy');
@@ -1266,6 +1267,7 @@ async function wakeFlow() {
     if (!r.ok) return toast('Let {them} sleep.');
     await D.line({ who: 'sub', text: r.text, expr: r.ill ? 'sad' : 'sleepy' });
     if (r.ill) { Sound.play('ill'); room.emote('e_sick', 2.4, 'Poorly: a cold.'); toast(`${name()}’s poorly, and staying in bed. Soup, a talk and a cuddle will help ${pr().them} get better.`, 3600); }
+    else if (r.lieIn) { room.emote('e_cloud', 2.4, 'Groggy, and cranky with it.'); toast('A late night, and woken from {their} lie-in: groggy and cranky for a while.', 3400); }
     else { Sound.play('wake'); room.emote('e_sparkle', 1.6, 'Awake, and up.'); }
   } finally { D.close(); }
   // (anything else waking brought round: an early night's aftercare, owed this morning)
